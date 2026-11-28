@@ -363,6 +363,67 @@ test('package script without the completion marker is not recorded as applied', 
   assert.equal((await control.owner())!.phase, 'writing');
 });
 
+test('a package script that ran to its end with compile errors fails without holding the run', async () => {
+  const { ctx, service, fake, calls } = await prepared();
+  await atomicWrite(
+    path.join(ctx.root, ctx.config.database.packagesDir, 'example.sql'),
+    'create or replace package body example as procedure p is begin x; end; end;\n/',
+  );
+  const plan = await service.plan(ctx, 'dev');
+  fake.session = async (sql: string) => {
+    const marker = String(sql).match(/APEXREST_SCRIPT_COMPLETE_\w+/)?.[0] ?? '';
+    throw new Fault(
+      'ORACLE_COMMAND_FAILED',
+      `Package Body EXAMPLE compiled\n\nLINE/COL  ERROR\n1/40  PLS-00201: identifier 'X' must be declared\n${marker}`,
+      1,
+      'failed',
+    );
+  };
+  calls.length = 0;
+  await assert.rejects(service.apply(ctx, plan), (error: Fault) => {
+    assert.equal(error.code, 'PACKAGE_SCRIPT_FAILED');
+    assert.equal(error.status, 'failed');
+    assert.match(error.message, /PLS-00201/u);
+    assert.doesNotMatch(error.message, /APEXREST_SCRIPT_COMPLETE/u);
+    return true;
+  });
+  assert.ok(!calls.includes('import'), 'no import after a failed package script');
+  const control = new LocalDeploymentControl(ctx.config.environments.dev!);
+  assert.deepEqual(await control.packages(ctx.config.projectId), {}, 'not recorded as applied');
+  assert.equal(await control.owner(), undefined, 'the run is not held for reconciliation');
+  fake.session = async (sql: string) => ({
+    output: `Package Body EXAMPLE compiled\n${String(sql).match(/APEXREST_SCRIPT_COMPLETE_\w+/)?.[0] ?? ''}`,
+  });
+  const retry = await service.plan(ctx, 'dev');
+  assert.ok(
+    retry.operations.some((operation) => operation.kind === 'package'),
+    'the next plan runs the package again',
+  );
+});
+
+for (const [name, message] of [
+  ['without the completion marker', () => 'ORA-00942: table or view does not exist'],
+  [
+    'after a lost connection',
+    (marker: string) => `ORA-03113: end-of-file on communication channel\n${marker}`,
+  ],
+] as const)
+  test(`a package script error ${name} stays an unknown outcome`, async () => {
+    const { ctx, service, fake } = await prepared();
+    await atomicWrite(
+      path.join(ctx.root, ctx.config.database.packagesDir, 'example.sql'),
+      'begin null; end;\n/',
+    );
+    const plan = await service.plan(ctx, 'dev');
+    fake.session = async (sql: string) => {
+      const marker = String(sql).match(/APEXREST_SCRIPT_COMPLETE_\w+/)?.[0] ?? '';
+      throw new Fault('ORACLE_COMMAND_FAILED', message(marker), 1, 'failed');
+    };
+    await assert.rejects(service.apply(ctx, plan), { code: 'OUTCOME_UNKNOWN' });
+    const control = new LocalDeploymentControl(ctx.config.environments.dev!);
+    assert.equal((await control.owner())!.phase, 'writing');
+  });
+
 test('local interrupted migration retains writing ownership and started journal without blind retry', async () => {
   const { ctx, service, fake } = await prepared();
   await atomicWrite(

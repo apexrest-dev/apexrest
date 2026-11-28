@@ -2,6 +2,12 @@
 
 The current source and bundled plugin version is **2.9.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
 
+## Experiment 1 fixes: package compile failures and validation defaults (2026-11-28, local)
+
+**[APE-452](https://linear.app/apexrest/issue/APE-452).** A package script that SQLcl ran to its end (the run's completion marker is in the reported output) and that Oracle answered with errors, such as a compilation failure, now fails with `PACKAGE_SCRIPT_FAILED` instead of `outcome_unknown`. The script is not recorded as applied, ownership is released, the working copy stays ready (no import started) and the next plan runs the script again. Migrations, a missing marker, a lost connection and cancellation stay unknown. Verified by `tests/unit/deployment.test.ts`. Not yet observed against a real SQLcl compile failure.
+
+**[APE-453](https://linear.app/apexrest/issue/APE-453).** Export comparison accepts two Oracle 26.2 omissions in page validations: `language: plsql` beside a PL/SQL body, and `error.displayLocation: inlineWithFieldAndInNotification`. Evidence: the server export of pages 11, 21 and 41 in the `apexrest-test` experiment, which raised `SYNC_SERVER_CHANGED` before this rule. Verified by `tests/unit/apexlang-equivalence.test.ts`.
+
 ## Working copy after reviewed reconciliation (2026-11-28, local)
 
 **[APE-451](https://linear.app/apexrest/issue/APE-451).** `apexrest deploy reconcile` now also releases the working copy a held run claimed, when the run's journal shows it stopped before `importing`. A run that reached the import keeps the working copy held and points to `apexrest_ship mode:recover`. The result and `reconciliation.json` record `workingCopy` (`released`, `held-import-started` or `not-held`). Verified:

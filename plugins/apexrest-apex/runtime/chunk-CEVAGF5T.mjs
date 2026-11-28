@@ -1,7 +1,7 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   resourceRoot
-} from "./chunk-OKEQDTRJ.mjs";
+} from "./chunk-YDDL5PM4.mjs";
 import {
   loadProject,
   managedHome,

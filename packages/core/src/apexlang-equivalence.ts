@@ -8,6 +8,8 @@ const defaultRule = 'pageItem.selectList.layout.startNewRow:true-default';
 const pageDefaultRule = 'page.security.pageAccessProtection:argumentsMustHaveChecksum-default';
 const regionDefaultRule = 'region.layout.startNewRow:true-default';
 const chartDefaultRule = 'region.chart.type:bar-default';
+const validationLanguageRule = 'validation.validation.language:plsql-default';
+const validationDisplayRule = 'validation.error.displayLocation:inlineWithFieldAndInNotification-default';
 const cursorDefaultRule = 'page.navigation.cursorFocus:doNotFocusCursor-default';
 const autocompleteDefaultRule = 'page.security.formAutoComplete:false-default';
 const paginationDefaultRule = 'region.classicReport.pagination.type:nextAndPreviousLinks-default';
@@ -240,6 +242,17 @@ function normalizeExport(
       )
     )
       omit('type', 'bar', chartDefaultRule);
+    // Page validations (local DEV 26.2 readbacks, 2026-11-28): a PL/SQL validation omits its
+    // default `language: plsql`, and the error group omits the default display location.
+    if (node.kind === 'group' && parent?.kind === 'component' && parent.name === 'validation') {
+      if (
+        node.name === 'validation' &&
+        children.some((entry) => entry.kind === 'property' && entry.name.startsWith('plsql'))
+      )
+        omit('language', 'plsql', validationLanguageRule);
+      if (node.name === 'error')
+        omit('displayLocation', 'inlineWithFieldAndInNotification', validationDisplayRule);
+    }
     // Duplicate fields/keys are not an equivalence proof, even for an omitted default.
     const identities = node.children
       .filter((entry) => entry.kind !== 'literal')

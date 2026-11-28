@@ -2237,6 +2237,7 @@ export class DeploymentService {
       writeStarted = false,
       importConfirmed = false,
       importRejected = false,
+      packageRejected = false,
       syncMarked = false,
       syncSucceeded = false;
     let freshBackupId: string | null = null;
@@ -2509,18 +2510,48 @@ export class DeploymentService {
           // a script that exits early or consumes the remaining stdin (ACCEPT,
           // PAUSE) must not be recorded as applied.
           const marker = scriptCompletionMarker();
-          const executed = await this.oracle.session(
-            `@${sqlclToken(file)}\nprompt ${marker}`,
-            deployConnection,
-            true,
-            controller.signal,
-            undefined,
-            'text',
-            SCRIPT_RESTRICT_LEVEL,
-            false,
-            'session',
-            scriptSession?.usable ? scriptSession : undefined,
-          );
+          let executed: Awaited<ReturnType<OracleAdapter['session']>>;
+          try {
+            executed = await this.oracle.session(
+              `@${sqlclToken(file)}\nprompt ${marker}`,
+              deployConnection,
+              true,
+              controller.signal,
+              undefined,
+              'text',
+              SCRIPT_RESTRICT_LEVEL,
+              false,
+              'session',
+              scriptSession?.usable ? scriptSession : undefined,
+            );
+          } catch (error) {
+            // A package script is re-runnable CREATE OR REPLACE source. When SQLcl ran it to its
+            // end (the completion marker is in the reported output) and Oracle answered with an
+            // error such as a compilation failure, the outcome is known: the script is not
+            // recorded as applied and runs again on the next ship. No import has started.
+            // Lost connections, cancellation, a missing marker and migrations stay unknown.
+            if (
+              operation.kind === 'package' &&
+              error instanceof Fault &&
+              error.code === 'ORACLE_COMMAND_FAILED' &&
+              error.message.includes(marker) &&
+              !CONNECTION_LOST.test(error.message) &&
+              !controller.signal.aborted
+            ) {
+              packageRejected = true;
+              throw new Fault(
+                'PACKAGE_SCRIPT_FAILED',
+                `${path.basename(file)} ran to completion and Oracle reported errors; it is not recorded as applied. Fix the script and ship again.\n${error.message.replace(marker, '').trim()}`.slice(
+                  0,
+                  6000,
+                ),
+                1,
+                'failed',
+                { file: operation.file },
+              );
+            }
+            throw error;
+          }
           if (!scriptCompleted(executed?.output, marker))
             throw new Fault(
               'SCRIPT_INCOMPLETE',
@@ -2874,9 +2905,10 @@ export class DeploymentService {
       const unknown =
         writeStarted &&
         !importRejected &&
+        !packageRejected &&
         (!importConfirmed || !(error instanceof Fault) || error.exitCode === 6);
       // A refused or rejected APEX import leaves the application working copy unchanged.
-      const applicationWritten = writeStarted && !importRejected;
+      const applicationWritten = writeStarted && !importRejected && !packageRejected;
       if (working && syncMarked) {
         try {
           await syncStore.lock(async () => {

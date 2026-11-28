@@ -6,7 +6,7 @@ import {
 import {
   deploymentBinding,
   verifyDeploymentPredicates
-} from "./chunk-KNRJIVWR.mjs";
+} from "./chunk-WWR4ZVGG.mjs";
 import {
   correlationId,
   openSpan,
@@ -42,7 +42,7 @@ import {
   stageSelection,
   supportedFile,
   syncPath
-} from "./chunk-OKEQDTRJ.mjs";
+} from "./chunk-YDDL5PM4.mjs";
 import {
   VERSION
 } from "./chunk-4GRGGAQV.mjs";
@@ -2179,7 +2179,7 @@ var DeploymentService = class {
       throw new Fault("CANCELLED", "Deployment cancelled before lease acquisition.", 6, "cancelled");
     const runs = path2.join(ctx.root, ".apexrest/deployments"), runDir = path2.join(runs, runId);
     await mkdir(runDir, { recursive: true, mode: 448 });
-    let state = "planned", writeStarted = false, importConfirmed = false, importRejected = false, syncMarked = false, syncSucceeded = false;
+    let state = "planned", writeStarted = false, importConfirmed = false, importRejected = false, packageRejected = false, syncMarked = false, syncSucceeded = false;
     let freshBackupId = null;
     const controller = new AbortController();
     const abort = () => controller.abort();
@@ -2393,19 +2393,38 @@ var DeploymentService = class {
             );
           writeStarted = true;
           const marker = scriptCompletionMarker();
-          const executed = await this.oracle.session(
-            `@${sqlclToken(file)}
+          let executed;
+          try {
+            executed = await this.oracle.session(
+              `@${sqlclToken(file)}
 prompt ${marker}`,
-            deployConnection,
-            true,
-            controller.signal,
-            void 0,
-            "text",
-            SCRIPT_RESTRICT_LEVEL,
-            false,
-            "session",
-            scriptSession?.usable ? scriptSession : void 0
-          );
+              deployConnection,
+              true,
+              controller.signal,
+              void 0,
+              "text",
+              SCRIPT_RESTRICT_LEVEL,
+              false,
+              "session",
+              scriptSession?.usable ? scriptSession : void 0
+            );
+          } catch (error) {
+            if (operation.kind === "package" && error instanceof Fault && error.code === "ORACLE_COMMAND_FAILED" && error.message.includes(marker) && !CONNECTION_LOST.test(error.message) && !controller.signal.aborted) {
+              packageRejected = true;
+              throw new Fault(
+                "PACKAGE_SCRIPT_FAILED",
+                `${path2.basename(file)} ran to completion and Oracle reported errors; it is not recorded as applied. Fix the script and ship again.
+${error.message.replace(marker, "").trim()}`.slice(
+                  0,
+                  6e3
+                ),
+                1,
+                "failed",
+                { file: operation.file }
+              );
+            }
+            throw error;
+          }
           if (!scriptCompleted(executed?.output, marker))
             throw new Fault(
               "SCRIPT_INCOMPLETE",
@@ -2708,8 +2727,8 @@ ${error.message}`,
       await record("succeeded");
       return { runId, state, directory: runDir, ...freshBackupId ? { backupId: freshBackupId } : {} };
     } catch (error) {
-      const unknown = writeStarted && !importRejected && (!importConfirmed || !(error instanceof Fault) || error.exitCode === 6);
-      const applicationWritten = writeStarted && !importRejected;
+      const unknown = writeStarted && !importRejected && !packageRejected && (!importConfirmed || !(error instanceof Fault) || error.exitCode === 6);
+      const applicationWritten = writeStarted && !importRejected && !packageRejected;
       if (working && syncMarked) {
         try {
           await syncStore.lock(async () => {

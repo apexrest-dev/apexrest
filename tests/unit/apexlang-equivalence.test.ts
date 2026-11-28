@@ -462,3 +462,53 @@ test('a process identifier the reviewed source states must match the server exac
   // The server may add an identifier; it may not lose one the source states.
   assert.equal(compareApexlangSource(serverForm(), handWritten()).equivalent, false);
 });
+
+const validation = (inner: string, error: string) => `page 11 (
+    title: Transaction
+    validation protect-period-balances (
+        name: Protect submitted period balances
+        execution {
+            sequence: 10
+        }
+        validation {
+            type: functionBody
+${inner}            plsqlFunctionBody:
+                \`\`\`plsql
+                return hf_close_lock.transaction_change_error(:P11_ID);
+                \`\`\`
+        }
+        error {
+${error}            associatedItem: @P11_AMOUNT
+        }
+    )
+)
+`;
+
+test('a PL/SQL page validation equals its Oracle export without the default language and display location', () => {
+  const authored = validation(
+    '            language: plsql\n',
+    '            displayLocation: inlineWithFieldAndInNotification\n',
+  );
+  const exported = validation('', '');
+  const result = compareApexlangSource(authored, exported);
+  assert.equal(result.equivalent, true);
+  assert.ok(result.rules.includes('validation.validation.language:plsql-default'));
+  assert.ok(
+    result.rules.includes('validation.error.displayLocation:inlineWithFieldAndInNotification-default'),
+  );
+});
+
+test('validation default rules accept only the pinned values', () => {
+  for (const [left, right] of [
+    [validation('', '            displayLocation: inlineInNotification\n'), validation('', '')],
+    [validation('            language: javascript\n', ''), validation('', '')],
+    [
+      validation('            language: plsql\n', '').replace(
+        'validation protect-period-balances (',
+        'process protect-period-balances (',
+      ),
+      validation('', '').replace('validation protect-period-balances (', 'process protect-period-balances ('),
+    ],
+  ] as const)
+    assert.equal(compareApexlangSource(left, right).equivalent, false, right);
+});

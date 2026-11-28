@@ -15,7 +15,7 @@ import {
 import {
   resourceRoot,
   sourceRelease
-} from "./chunk-OKEQDTRJ.mjs";
+} from "./chunk-YDDL5PM4.mjs";
 import {
   environment,
   parse

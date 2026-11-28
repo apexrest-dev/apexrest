@@ -1017,6 +1017,8 @@ var defaultRule = "pageItem.selectList.layout.startNewRow:true-default";
 var pageDefaultRule = "page.security.pageAccessProtection:argumentsMustHaveChecksum-default";
 var regionDefaultRule = "region.layout.startNewRow:true-default";
 var chartDefaultRule = "region.chart.type:bar-default";
+var validationLanguageRule = "validation.validation.language:plsql-default";
+var validationDisplayRule = "validation.error.displayLocation:inlineWithFieldAndInNotification-default";
 var cursorDefaultRule = "page.navigation.cursorFocus:doNotFocusCursor-default";
 var autocompleteDefaultRule = "page.security.formAutoComplete:false-default";
 var paginationDefaultRule = "region.classicReport.pagination.type:nextAndPreviousLinks-default";
@@ -1179,6 +1181,12 @@ function normalizeExport(nodes, rules, parent) {
       (entry) => entry.kind === "property" && entry.name === "type" && entry.value === "chart"
     ))
       omit("type", "bar", chartDefaultRule);
+    if (node.kind === "group" && parent?.kind === "component" && parent.name === "validation") {
+      if (node.name === "validation" && children.some((entry) => entry.kind === "property" && entry.name.startsWith("plsql")))
+        omit("language", "plsql", validationLanguageRule);
+      if (node.name === "error")
+        omit("displayLocation", "inlineWithFieldAndInNotification", validationDisplayRule);
+    }
     const identities = node.children.filter((entry) => entry.kind !== "literal").map(
       (entry) => entry.kind + ":" + ("name" in entry ? entry.name : "") + ":" + ("key" in entry ? entry.key : "")
     );
