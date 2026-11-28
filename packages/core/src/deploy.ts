@@ -2237,7 +2237,7 @@ export class DeploymentService {
       writeStarted = false,
       importConfirmed = false,
       importRejected = false,
-      packageRejected = false,
+      scriptRejected = false,
       syncMarked = false,
       syncSucceeded = false;
     let freshBackupId: string | null = null;
@@ -2525,23 +2525,44 @@ export class DeploymentService {
               scriptSession?.usable ? scriptSession : undefined,
             );
           } catch (error) {
-            // A package script is re-runnable CREATE OR REPLACE source. When SQLcl ran it to its
-            // end (the completion marker is in the reported output) and Oracle answered with an
-            // error such as a compilation failure, the outcome is known: the script is not
-            // recorded as applied and runs again on the next ship. No import has started.
-            // Lost connections, cancellation, a missing marker and migrations stay unknown.
+            // SQLcl runs scripts under WHENEVER SQLERROR EXIT, so when the run's completion marker
+            // is in the reported output every statement executed and Oracle only reported errors
+            // that do not stop a script, such as objects compiled with errors. The outcome is then
+            // known and no import has started. Lost connections, cancellation and a missing marker
+            // stay unknown.
             if (
-              operation.kind === 'package' &&
               error instanceof Fault &&
               error.code === 'ORACLE_COMMAND_FAILED' &&
-              error.message.includes(marker) &&
+              scriptCompleted(error.message, marker) &&
               !CONNECTION_LOST.test(error.message) &&
               !controller.signal.aborted
             ) {
-              packageRejected = true;
+              scriptRejected = true;
+              const report = error.message.replace(marker, '').trim();
+              // A package script is re-runnable CREATE OR REPLACE source: it is not recorded as
+              // applied and runs again on the next ship.
+              if (operation.kind === 'package')
+                throw new Fault(
+                  'PACKAGE_SCRIPT_FAILED',
+                  `${path.basename(file)} ran to completion and Oracle reported errors; it is not recorded as applied. Fix the script and ship again.\n${report}`.slice(
+                    0,
+                    6000,
+                  ),
+                  1,
+                  'failed',
+                  { file: operation.file },
+                );
+              // A migration ran every statement, so it is applied and never runs again. Its invalid
+              // objects are fixed forward by a new migration.
+              await new LocalDeploymentControl(env).migration(
+                runId,
+                path.basename(file),
+                operation.sha256!,
+                'succeeded',
+              );
               throw new Fault(
-                'PACKAGE_SCRIPT_FAILED',
-                `${path.basename(file)} ran to completion and Oracle reported errors; it is not recorded as applied. Fix the script and ship again.\n${error.message.replace(marker, '').trim()}`.slice(
+                'MIGRATION_COMPILED_WITH_ERRORS',
+                `${path.basename(file)} ran every statement and is recorded as applied, but Oracle reported errors such as objects compiled with errors. It will not run again: add a new migration that fixes the reported objects (for example CREATE OR REPLACE), then ship again.\n${report}`.slice(
                   0,
                   6000,
                 ),
@@ -2905,10 +2926,10 @@ export class DeploymentService {
       const unknown =
         writeStarted &&
         !importRejected &&
-        !packageRejected &&
+        !scriptRejected &&
         (!importConfirmed || !(error instanceof Fault) || error.exitCode === 6);
       // A refused or rejected APEX import leaves the application working copy unchanged.
-      const applicationWritten = writeStarted && !importRejected && !packageRejected;
+      const applicationWritten = writeStarted && !importRejected && !scriptRejected;
       if (working && syncMarked) {
         try {
           await syncStore.lock(async () => {

@@ -424,6 +424,51 @@ for (const [name, message] of [
     assert.equal((await control.owner())!.phase, 'writing');
   });
 
+test('a migration that ran every statement with compile errors is applied and the run is released', async () => {
+  const { ctx, service, fake, calls } = await prepared();
+  await atomicWrite(
+    path.join(ctx.root, ctx.config.database.migrationsDir, '0001__fixture.sql'),
+    'create or replace trigger fixture_trg before insert on fixture_rows for each row begin x; end;\n/',
+  );
+  await atomicWrite(
+    path.join(ctx.root, ctx.config.database.packagesDir, 'example.sql'),
+    'create or replace package example as end;\n/',
+  );
+  const plan = await service.plan(ctx, 'dev');
+  fake.session = async (sql: string) => {
+    const marker = String(sql).match(/APEXREST_SCRIPT_COMPLETE_\w+/)?.[0] ?? '';
+    throw new Fault(
+      'ORACLE_COMMAND_FAILED',
+      `Trigger FIXTURE_TRG compiled\n\nLINE/COL  ERROR\n1/71  PLS-00201: identifier 'X' must be declared\n${marker}`,
+      1,
+      'failed',
+    );
+  };
+  calls.length = 0;
+  await assert.rejects(service.apply(ctx, plan), (error: Fault) => {
+    assert.equal(error.code, 'MIGRATION_COMPILED_WITH_ERRORS');
+    assert.equal(error.status, 'failed');
+    assert.match(error.message, /new migration/u);
+    return true;
+  });
+  assert.ok(!calls.includes('import'), 'no import after a failed migration');
+  const control = new LocalDeploymentControl(ctx.config.environments.dev!);
+  const history = await control.history();
+  assert.equal(history.length, 1);
+  assert.equal(history[0]!.status, 'succeeded', 'every statement ran, so the migration is applied');
+  assert.deepEqual(await control.packages(ctx.config.projectId), {}, 'the later package did not run');
+  assert.equal(await control.owner(), undefined, 'the run is not held for reconciliation');
+  fake.session = async (sql: string) => ({
+    output: `ok\n${String(sql).match(/APEXREST_SCRIPT_COMPLETE_\w+/)?.[0] ?? ''}`,
+  });
+  const retry = await service.plan(ctx, 'dev');
+  assert.deepEqual(
+    retry.operations.filter((o) => o.kind === 'migration' || o.kind === 'package').map((o) => o.kind),
+    ['package'],
+    'the applied migration does not run again; the package does',
+  );
+});
+
 test('local interrupted migration retains writing ownership and started journal without blind retry', async () => {
   const { ctx, service, fake } = await prepared();
   await atomicWrite(

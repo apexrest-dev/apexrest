@@ -11,27 +11,27 @@ import {
   shipPlan,
   validateApplication,
   validationSource
-} from "./chunk-TOOMQBDJ.mjs";
+} from "./chunk-SVUVTJ34.mjs";
 import {
   brokerStatus,
   startBroker,
   stopBroker
-} from "./chunk-5TE5GH34.mjs";
+} from "./chunk-NEOMKNIR.mjs";
 import {
   schemas
-} from "./chunk-LMHLDWKT.mjs";
+} from "./chunk-RZN7WNKB.mjs";
 import {
   browserPreferences
 } from "./chunk-JY4RDLCW.mjs";
 import {
   JobService,
   jobToolResult
-} from "./chunk-QZIDLVRY.mjs";
+} from "./chunk-NMBC4JYK.mjs";
 import {
   lovContext,
   lovEdit,
   lovFile
-} from "./chunk-EBFMIJMV.mjs";
+} from "./chunk-4ZPWMV7G.mjs";
 import {
   scaffoldSpec
 } from "./chunk-NPVR2OKL.mjs";
@@ -40,18 +40,18 @@ import {
   insertComponents,
   pageContext,
   patchPage
-} from "./chunk-SRXCJPN6.mjs";
+} from "./chunk-MS3JMQDM.mjs";
 import {
   editHistory,
   redoEdit,
   undoEdit
-} from "./chunk-7ZD5A74J.mjs";
+} from "./chunk-BMVI6O2I.mjs";
 import {
   DeploymentService,
   deployPlanSchema,
   planDigest,
   sourceInventory
-} from "./chunk-N67C3J4N.mjs";
+} from "./chunk-WHHNXBD2.mjs";
 import {
   recordRevision,
   revisionOf,
@@ -4016,7 +4016,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       return { ...result, operation };
     }
     if (operation === "preview" || operation.startsWith("preview.")) {
-      const { previewDispatch } = await import("./chunk-2O443RQF.mjs");
+      const { previewDispatch } = await import("./chunk-SR4JFWVP.mjs");
       return success(operation, await previewDispatch(operation, parsed, root));
     }
     const oracle = await sharedOracle();
@@ -4058,17 +4058,17 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       case "setup":
       case "plugin.install":
       case "plugin.update": {
-        const { setup } = await import("./chunk-SWNMSQS6.mjs");
+        const { setup } = await import("./chunk-KFFT7ZG7.mjs");
         data = await setup(parsed);
         break;
       }
       case "plugin.validate": {
-        const { validateNative } = await import("./chunk-SWNMSQS6.mjs");
+        const { validateNative } = await import("./chunk-KFFT7ZG7.mjs");
         data = await validateNative(text2("from"));
         break;
       }
       case "plugin.uninstall": {
-        const { uninstallNative } = await import("./chunk-SWNMSQS6.mjs");
+        const { uninstallNative } = await import("./chunk-KFFT7ZG7.mjs");
         data = await uninstallNative(text2("home") ?? managedHome(), Boolean(parsed.keepRuntime), {
           ...text2("codex") ? { codex: text2("codex") } : {}
         });
@@ -4390,7 +4390,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           }
           case "ship.intent": {
-            const { runShipIntent } = await import("./chunk-NSMNP2T6.mjs");
+            const { runShipIntent } = await import("./chunk-UXDW4BBZ.mjs");
             data = await runShipIntent(ctx, text2("intent"), deployment, parseDiagnostics, signal, progress);
             break;
           }

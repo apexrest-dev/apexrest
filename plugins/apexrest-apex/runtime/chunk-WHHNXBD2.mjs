@@ -2179,7 +2179,7 @@ var DeploymentService = class {
       throw new Fault("CANCELLED", "Deployment cancelled before lease acquisition.", 6, "cancelled");
     const runs = path2.join(ctx.root, ".apexrest/deployments"), runDir = path2.join(runs, runId);
     await mkdir(runDir, { recursive: true, mode: 448 });
-    let state = "planned", writeStarted = false, importConfirmed = false, importRejected = false, packageRejected = false, syncMarked = false, syncSucceeded = false;
+    let state = "planned", writeStarted = false, importConfirmed = false, importRejected = false, scriptRejected = false, syncMarked = false, syncSucceeded = false;
     let freshBackupId = null;
     const controller = new AbortController();
     const abort = () => controller.abort();
@@ -2409,12 +2409,31 @@ prompt ${marker}`,
               scriptSession?.usable ? scriptSession : void 0
             );
           } catch (error) {
-            if (operation.kind === "package" && error instanceof Fault && error.code === "ORACLE_COMMAND_FAILED" && error.message.includes(marker) && !CONNECTION_LOST.test(error.message) && !controller.signal.aborted) {
-              packageRejected = true;
+            if (error instanceof Fault && error.code === "ORACLE_COMMAND_FAILED" && scriptCompleted(error.message, marker) && !CONNECTION_LOST.test(error.message) && !controller.signal.aborted) {
+              scriptRejected = true;
+              const report = error.message.replace(marker, "").trim();
+              if (operation.kind === "package")
+                throw new Fault(
+                  "PACKAGE_SCRIPT_FAILED",
+                  `${path2.basename(file)} ran to completion and Oracle reported errors; it is not recorded as applied. Fix the script and ship again.
+${report}`.slice(
+                    0,
+                    6e3
+                  ),
+                  1,
+                  "failed",
+                  { file: operation.file }
+                );
+              await new LocalDeploymentControl(env).migration(
+                runId,
+                path2.basename(file),
+                operation.sha256,
+                "succeeded"
+              );
               throw new Fault(
-                "PACKAGE_SCRIPT_FAILED",
-                `${path2.basename(file)} ran to completion and Oracle reported errors; it is not recorded as applied. Fix the script and ship again.
-${error.message.replace(marker, "").trim()}`.slice(
+                "MIGRATION_COMPILED_WITH_ERRORS",
+                `${path2.basename(file)} ran every statement and is recorded as applied, but Oracle reported errors such as objects compiled with errors. It will not run again: add a new migration that fixes the reported objects (for example CREATE OR REPLACE), then ship again.
+${report}`.slice(
                   0,
                   6e3
                 ),
@@ -2727,8 +2746,8 @@ ${error.message}`,
       await record("succeeded");
       return { runId, state, directory: runDir, ...freshBackupId ? { backupId: freshBackupId } : {} };
     } catch (error) {
-      const unknown = writeStarted && !importRejected && !packageRejected && (!importConfirmed || !(error instanceof Fault) || error.exitCode === 6);
-      const applicationWritten = writeStarted && !importRejected && !packageRejected;
+      const unknown = writeStarted && !importRejected && !scriptRejected && (!importConfirmed || !(error instanceof Fault) || error.exitCode === 6);
+      const applicationWritten = writeStarted && !importRejected && !scriptRejected;
       if (working && syncMarked) {
         try {
           await syncStore.lock(async () => {
