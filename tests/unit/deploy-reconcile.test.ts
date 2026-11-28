@@ -7,6 +7,7 @@ import { fixture } from '../fixtures/project.ts';
 import { reconcileRun } from '../../packages/core/src/deploy-reconcile.ts';
 import { LocalDeploymentControl } from '../../packages/core/src/deployment-control.ts';
 import { targetDigest } from '../../packages/core/src/config.ts';
+import { SyncStore } from '../../packages/core/src/sync.ts';
 
 const RUN = '08e6e532-db75-4e14-9a35-ba79295ec15f';
 const SHA = (c: string) => c.repeat(64);
@@ -145,4 +146,61 @@ test('succeeded runs are not reconciled', async (t) => {
   await assert.rejects(reconcileRun(done.ctx, { ...base, confirm: `${RUN}:${SHA('d').slice(0, 12)}` }), {
     code: 'RUN_NOT_HELD',
   });
+});
+
+async function holdWorkingCopy(ctx: Awaited<ReturnType<typeof held>>['ctx']) {
+  const env = ctx.config.environments.dev!;
+  const store = new SyncStore(ctx, env, 'dev');
+  const digest = targetDigest(env);
+  await store.write({
+    schemaVersion: 1,
+    syncId: 'a6b0c1d2-3e4f-4a5b-8c6d-7e8f9a0b1c2d',
+    revision: 3,
+    projectRoot: ctx.root,
+    projectId: ctx.config.projectId,
+    environment: 'dev',
+    targetDigest: digest,
+    target: {},
+    sourceDir: ctx.config.application.sourceDir,
+    toolchainDigest: SHA('e'),
+    runtimeVersion: 'fixture',
+    compilerVersion: 'fixture',
+    exportedAt: new Date().toISOString(),
+    baseline: { directory: `.apexrest/sync/${digest}/baselines/x/application`, files: {}, digest: SHA('f') },
+    backup: { backupId: 'b6b0c1d2-3e4f-4a5b-8c6d-7e8f9a0b1c2d', checksum: SHA('a') },
+    observedMetadata: { lastUpdatedOn: null, lastUpdatedBy: null },
+    lastSuccessfulImport: null,
+    status: 'outcome_unknown',
+    importingRunId: RUN,
+  });
+  return store;
+}
+
+test('a run stopped before its import also releases the working copy it held', async (t) => {
+  const { ctx } = await held(t);
+  const store = await holdWorkingCopy(ctx);
+  const result = await reconcileRun(ctx, { ...base, confirm: `${RUN}:${SHA('d').slice(0, 12)}` });
+  assert.equal(result.workingCopy, 'released');
+  const working = await store.read(true);
+  assert.equal(working?.status, 'ready');
+  assert.equal(working?.importingRunId, null);
+  assert.equal(working?.revision, 4);
+});
+
+test('a run that reached its import keeps the working copy held for import recovery', async (t) => {
+  const { ctx, control, runDir } = await held(t);
+  await writeFile(
+    path.join(runDir, 'journal.jsonl'),
+    ['migrating', 'importing', 'outcome_unknown']
+      .map((state) => JSON.stringify({ runId: RUN, state }))
+      .join('\n') + '\n',
+  );
+  const store = await holdWorkingCopy(ctx);
+  const result = await reconcileRun(ctx, { ...base, confirm: `${RUN}:${SHA('d').slice(0, 12)}` });
+  assert.equal(result.workingCopy, 'held-import-started');
+  assert.match(result.nextAction, /mode:recover/u);
+  assert.equal(await control.owner(), undefined, 'database ownership is still released as stated');
+  const working = await store.read(true);
+  assert.equal(working?.status, 'outcome_unknown');
+  assert.equal(working?.importingRunId, RUN);
 });

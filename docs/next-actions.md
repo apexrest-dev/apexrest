@@ -1,5 +1,9 @@
 # Next actions and verification limits
 
+## Reviewed reconciliation (2026-11-28)
+
+- Give a held run that reached the application import and also ran database scripts a recovery path; today `deploy reconcile` keeps its working copy held and `mode:recover` refuses with `DATABASE_RECOVERY_REQUIRED` ([APE-451](https://linear.app/apexrest/issue/APE-451)).
+
 ## Omarchy bar widget (2026-11-26)
 
 - Observe the review-comment and deployment notifications of `integrations/omarchy/` against real events with a 2.9 managed CLI, and check a vertical bar. Decide whether the widget ships in the release bundle or stays a repository integration. In pair mode, observe a mid-turn Codex checkpoint note reaching Claude through the `PostToolUse` hook on a long real task. Re-check how `apexrest-pair` reads Claude Code's screen (working indicator, dialog footer, prompt box) after Claude Code updates.

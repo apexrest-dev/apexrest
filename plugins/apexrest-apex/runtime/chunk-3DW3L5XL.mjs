@@ -2537,7 +2537,7 @@ async function runRecipe(ctx, input) {
 
 // packages/core/src/deploy-reconcile.ts
 import path7 from "node:path";
-import { appendFile } from "node:fs/promises";
+import { appendFile, readFile as readFile6 } from "node:fs/promises";
 async function reconcileRun(ctx, input) {
   if (!input.userRequest.trim())
     throw new Fault(
@@ -2602,11 +2602,32 @@ async function reconcileRun(ctx, input) {
     checksum: op.sha256,
     applied: stated.get(op.file) === "applied"
   }));
+  const journal = await readFile6(path7.join(runDir, "journal.jsonl"), "utf8").catch(() => "");
+  const importStarted = journal.split("\n").filter(Boolean).some((line) => {
+    try {
+      return ["importing", "verifying", "succeeded"].includes(String(JSON.parse(line).state));
+    } catch {
+      return true;
+    }
+  });
   const owner = await new LocalDeploymentControl(env).reconcileRun(
     input.run,
     ctx.config.projectId,
     statements
   );
+  const syncStore = new SyncStore(ctx, env, input.env);
+  const workingCopy = await syncStore.lock(async () => {
+    const working = await syncStore.read(true);
+    if (!working || working.importingRunId !== input.run) return "not-held";
+    if (importStarted) return "held-import-started";
+    await syncStore.write({
+      ...working,
+      status: "ready",
+      importingRunId: null,
+      revision: working.revision + 1
+    });
+    return "released";
+  });
   const at = (/* @__PURE__ */ new Date()).toISOString();
   const record = {
     runId: input.run,
@@ -2615,7 +2636,8 @@ async function reconcileRun(ctx, input) {
     at,
     userRequest: input.userRequest,
     statements: input.statements,
-    releasedOwner: owner
+    releasedOwner: owner,
+    workingCopy
   };
   await writeJson(path7.join(runDir, "reconciliation.json"), record);
   await appendFile(
@@ -2629,7 +2651,8 @@ async function reconcileRun(ctx, input) {
       file: entry.file,
       outcome: entry.applied ? "applied" : "not_applied"
     })),
-    nextAction: "Create a fresh plan: scripts stated not_applied run again; applied ones are skipped."
+    workingCopy,
+    nextAction: workingCopy === "held-import-started" ? "The run reached the application import, so the working copy stays held. Recover the import with apexrest_ship mode:recover before a fresh plan." : "Create a fresh plan: scripts stated not_applied run again; applied ones are skipped."
   };
 }
 
@@ -3278,12 +3301,12 @@ async function usageStatus(limit = 20) {
 // packages/core/src/peer-review.ts
 import path11 from "node:path";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile as readFile7, rm } from "node:fs/promises";
+import { mkdir, readFile as readFile8, rm } from "node:fs/promises";
 import { performance as performance2 } from "node:perf_hooks";
 
 // packages/core/src/cli-command.ts
 import path10 from "node:path";
-import { readFile as readFile6, stat as stat4 } from "node:fs/promises";
+import { readFile as readFile7, stat as stat4 } from "node:fs/promises";
 var SHIM_LIMIT = 64 * 1024;
 var NODE_FLAG = /^--?[A-Za-z0-9][\w-]*(?:=[\w./:-]*)?$/u;
 function npmShimTarget(text2) {
@@ -3321,7 +3344,7 @@ async function resolveCliCommand(command, args, host = {}) {
     );
   const extension = path10.extname(located).toLowerCase();
   if (extension === ".cmd" || extension === ".bat") {
-    const content = await readFile6(located);
+    const content = await readFile7(located);
     const shim = content.length <= SHIM_LIMIT ? npmShimTarget(content.toString("utf8")) : void 0;
     if (shim) {
       const target = path10.join(path10.dirname(located), ...shim.target.split(/[\\/]/u));
@@ -3600,7 +3623,7 @@ async function runPeer(vendor, ctx, prompt, options) {
         `The ${vendor} reviewer exited with code ${result.code}: ${result.stderr.trim().slice(-600) || "no diagnostics"}`,
         1
       );
-    if (vendor === "codex") return parseVerdict(await readFile7(lastFile, "utf8"));
+    if (vendor === "codex") return parseVerdict(await readFile8(lastFile, "utf8"));
     const envelope = JSON.parse(result.stdout);
     if (envelope.is_error)
       throw new Fault("PEER_FAILED", "The claude reviewer reported an error: " + (envelope.result ?? ""), 1);

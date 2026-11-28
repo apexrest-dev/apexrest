@@ -2,6 +2,14 @@
 
 The current source and bundled plugin version is **2.9.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
 
+## Working copy after reviewed reconciliation (2026-11-28, local)
+
+**[APE-451](https://linear.app/apexrest/issue/APE-451).** `apexrest deploy reconcile` now also releases the working copy a held run claimed, when the run's journal shows it stopped before `importing`. A run that reached the import keeps the working copy held and points to `apexrest_ship mode:recover`. The result and `reconciliation.json` record `workingCopy` (`released`, `held-import-started` or `not-held`). Verified:
+
+- Repository tests: `tests/unit/deploy-reconcile.test.ts` (released before import, held after import started).
+- Local APEX 26.2 (`apexrest-test`, run `696df6b5`, stopped during migrations): the person's reconciliation released the run and the working copy; `apex sync` invalidate and init then passed, and a full baseline import succeeded.
+- Not covered: a run that reached the import and also ran database scripts still has no recovery path (`mode:recover` refuses with `DATABASE_RECOVERY_REQUIRED`).
+
 ## Omarchy bar widget (2026-11-26, local)
 
 `integrations/omarchy/` adds an optional bar widget for the Omarchy desktop (`integrations/omarchy/install.sh`). A Python helper reads `apexrest version`, `preview status`, `panel status` and `preview comments` (all read-only, no database call). The panel shows live previews, recent projects (Git changes, sync problems, last deployment, jobs, open review comments) and desktop notifications for new comments and deployment results. Its actions are open, start (local SQLite preview only, never `--env`) and stop (CLI-owned previews only) for a preview, plus a terminal, Claude Code or Codex in the project, or the project folder. It never plans, applies, restores or imports. Verified:

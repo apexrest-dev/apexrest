@@ -1,9 +1,10 @@
 import path from 'node:path';
-import { appendFile } from 'node:fs/promises';
+import { appendFile, readFile } from 'node:fs/promises';
 import { environment, refuseProductionDeployment, targetDigest, type ProjectContext } from './config.ts';
 import { LocalDeploymentControl } from './deployment-control.ts';
 import { contained, exists, readJson, writeJson } from './fs.ts';
 import { Fault } from './result.ts';
+import { SyncStore } from './sync.ts';
 
 /**
  * Human-confirmed reconciliation of a held deployment run (`apexrest deploy reconcile`).
@@ -15,6 +16,11 @@ import { Fault } from './result.ts';
  * run's ownership so that a fresh plan can follow. It never touches the database, never infers an
  * outcome, and is bound to the exact run, plan and target by a confirmation the person types.
  * Production targets are refused.
+ *
+ * A run that also planned an application import holds the working copy too. When the run's own
+ * journal shows it stopped before the import started, the server application is still the
+ * working copy's checkpoint, so the working copy returns to ready with the run. A run that
+ * reached the import keeps the working copy held for import recovery.
  */
 
 export interface ReconcileInput {
@@ -98,11 +104,35 @@ export async function reconcileRun(ctx: ProjectContext, input: ReconcileInput) {
     checksum: op.sha256!,
     applied: stated.get(op.file!) === 'applied',
   }));
+  const journal = await readFile(path.join(runDir, 'journal.jsonl'), 'utf8').catch(() => '');
+  const importStarted = journal
+    .split('\n')
+    .filter(Boolean)
+    .some((line) => {
+      try {
+        return ['importing', 'verifying', 'succeeded'].includes(String(JSON.parse(line).state));
+      } catch {
+        return true; // An unreadable entry cannot prove the import never started.
+      }
+    });
   const owner = await new LocalDeploymentControl(env).reconcileRun(
     input.run,
     ctx.config.projectId,
     statements,
   );
+  const syncStore = new SyncStore(ctx, env, input.env);
+  const workingCopy = await syncStore.lock(async () => {
+    const working = await syncStore.read(true);
+    if (!working || working.importingRunId !== input.run) return 'not-held' as const;
+    if (importStarted) return 'held-import-started' as const;
+    await syncStore.write({
+      ...working,
+      status: 'ready',
+      importingRunId: null,
+      revision: working.revision + 1,
+    });
+    return 'released' as const;
+  });
   const at = new Date().toISOString();
   const record = {
     runId: input.run,
@@ -112,6 +142,7 @@ export async function reconcileRun(ctx: ProjectContext, input: ReconcileInput) {
     userRequest: input.userRequest,
     statements: input.statements,
     releasedOwner: owner,
+    workingCopy,
   };
   // Evidence stays with the run; state.json keeps the interrupted state the run ended in.
   await writeJson(path.join(runDir, 'reconciliation.json'), record);
@@ -126,6 +157,10 @@ export async function reconcileRun(ctx: ProjectContext, input: ReconcileInput) {
       file: entry.file,
       outcome: entry.applied ? 'applied' : 'not_applied',
     })),
-    nextAction: 'Create a fresh plan: scripts stated not_applied run again; applied ones are skipped.',
+    workingCopy,
+    nextAction:
+      workingCopy === 'held-import-started'
+        ? 'The run reached the application import, so the working copy stays held. Recover the import with apexrest_ship mode:recover before a fresh plan.'
+        : 'Create a fresh plan: scripts stated not_applied run again; applied ones are skipped.',
   };
 }
