@@ -22,7 +22,7 @@ It needs Python 3 and the APEXREST CLI. The helper uses `$APEXREST_CLI` if it is
 | Blue badge           | A job or deployment is running, or Claude or Codex is working in a pair session                                               |
 | Red badge, `!`       | Last deployment failed or has an unknown outcome, sync is blocked, an import was interrupted, or the CLI is unavailable       |
 
-Click to open the panel. Middle-click to refresh. Key bindings can use `omarchy-shell apexrest toggle` and `omarchy-shell apexrest refresh`.
+Click to open the panel. Middle-click to refresh. Key bindings can use `omarchy-shell apexrest toggle`, `omarchy-shell apexrest refresh` and `omarchy-shell apexrest settings` (opens the panel with APEXREST settings expanded).
 
 ## The panel
 
@@ -36,6 +36,13 @@ Click to open the panel. Middle-click to refresh. Key bindings can use `omarchy-
   - a terminal
   - the project folder
 - **Pair sessions** are shown inside their project's row, so a project is never listed twice. A session for a folder that is not in the project list gets its own **Pair sessions** section. It shows whether Claude is working, idle or waiting for your permission, the turn number, Codex's review state and its latest notes. The buttons send a held review to Claude (󰒊, shown only when one is held), open the session (in a project row, the project's green 󰕘 button does this), ask Codex to review now, pause or resume reviews, and end the session. Ending takes two clicks, because it also closes Claude. The list refreshes every 4 s while the panel is open and every 15 s otherwise. It reads local state files only and makes no CLI call.
+- **APEXREST settings** shows the machine-wide settings from `apexrest settings status`: one line with the Decisions API state, the number of catalog components and the usage log. Expand it to change them through `apexrest settings configure`:
+  - **Decisions API** (`--decision-api on|off`): OpenAI Decisions picks components before an agent writes a page, for projects without their own `decisionApi`. The OpenAI key and the timeout are not set here: they stay in the ENV file.
+  - **Component catalog** (`--catalog on|off`), with the number of components, patterns and references per APEX profile. Off makes reference search, read and select return `CATALOG_DISABLED`.
+  - **Usage log** (`--usage-log on|off`): the private local log of operation time and Decisions token counters.
+
+  The settings are read when the panel opens. A project's `decisionApi` in `apexrest.json` always wins. Hide the section with `showSettings: false`.
+
 - **Notifications** report new review comments, finished deployments and failed deployments. A failed deployment tells you to run `deploy status` and reconcile rather than replay the import. In pair mode they also report a Codex review that is held for you and a Codex review that failed.
 
 ## Pair mode: Claude works, Codex reviews
@@ -70,7 +77,7 @@ The bar widget lists the session with the same controls (see [The panel](#the-pa
 
 ## Safety
 
-The widget only reads state, through `apexrest version`, `preview status`, `panel status` and `preview comments`. Each of these is local and read-only and makes no database call.
+The widget reads state through `apexrest version`, `preview status`, `panel status`, `preview comments` and `settings status`. Each of these is local and read-only and makes no database call. The only change it writes is `apexrest settings configure` with one of three on/off switches, from the settings section; that edits `~/.apexrest/settings.json` and nothing else.
 
 The only process it starts on its own is `apexrest preview start --project <path>` without `--env`. That preview runs on Node.js and SQLite and touches no database.
 
@@ -81,6 +88,8 @@ The helper also checks every action before it runs:
 - Open accepts only `http(s)` URLs on `127.0.0.1`, `localhost` or `::1`.
 - Start, terminal and folder accept only a project from the last snapshot that still has an `apexrest.json`.
 - Stop accepts only a running preview that a terminal owns.
+- Configure accepts only `decision-api`, `catalog` or `usage-log` with `on` or `off`. It never sets the OpenAI key or the timeout.
+- Pair options are checked again (checkpoint 30–3600 s, rounds 0–10, `all`/`changes`, a plain model name, a known effort).
 
 Every string from the CLI is bounded and drawn as plain text. Tooltips have markup removed.
 
@@ -93,13 +102,23 @@ Every string from the CLI is bounded and drawn as plain text. Tooltips have mark
   "notifications": true,
   "maxProjects": 6,
   "includeTempProjects": false,
-  "projects": ["~/Code/my-app"]
+  "projects": ["~/Code/my-app"],
+  "showSettings": true,
+  "pairCheckpointSec": 150,
+  "pairRounds": 2,
+  "pairReview": "all",
+  "pairModel": "",
+  "pairEffort": "high"
 }
 ```
 
 - `refreshIntervalSec` sets how often the widget refreshes. A refresh costs about 0.5 s of local CLI calls. Set it to `0` to refresh only when the panel opens.
 - `projects` pins projects to the top of the list.
 - `includeTempProjects` also shows agent scratch projects under `/tmp`.
+- `showSettings` shows the APEXREST settings section.
+- `pairCheckpointSec`, `pairRounds`, `pairReview`, `pairModel` (blank: the reviewer's default) and `pairEffort` set the pair sessions the 󰕘 button starts. They map to the `APEXREST_PAIR_*` variables below.
+
+All of these except `projects` can also be changed in Omarchy's plugin settings.
 
 ## Files
 

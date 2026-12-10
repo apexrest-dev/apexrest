@@ -21,6 +21,15 @@ Commands:
   pairs [--notify]           Live pair sessions (Claude works, Codex reviews); no CLI call
   pair <attach|review|pause|resume|send|stop> <session>
                              Control a live pair session
+  settings                   Machine-wide APEXREST settings and catalog sizes
+                             (`apexrest settings status`; no database, network or key read)
+  configure <option> <value> Change one machine-wide switch through
+                             `apexrest settings configure`: decision-api,
+                             catalog or usage-log, on|off. The OpenAI key and
+                             timeout stay in the ENV file.
+
+terminal <project> pair also accepts --every N, --rounds N, --review all|changes,
+--model NAME and --effort minimal|low|medium|high|xhigh for the pair session.
 """
 
 import concurrent.futures
@@ -48,6 +57,9 @@ MAX_TEXT = 200
 CLI_TIMEOUT = 20
 TEMP_ROOTS = ("/tmp/", "/var/tmp/", "/dev/shm/")
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1", "[::1]")
+SWITCHES = ("decision-api", "catalog", "usage-log")
+PAIR_EFFORTS = ("minimal", "low", "medium", "high", "xhigh")
+PAIR_MODEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$")
 
 
 def text(value, limit=MAX_TEXT):
@@ -480,6 +492,76 @@ def cmd_pair(args):
     emit({"ok": True, "message": text(p.stdout.strip(), 200)})
 
 
+# ---------- Machine-wide settings ----------
+
+def count(value):
+    return value if isinstance(value, int) and not isinstance(value, bool) and 0 <= value < 10 ** 7 else None
+
+
+def settings_view(result):
+    """Bounded view of `apexrest settings status`; never a key value."""
+    if result.get("ok") is False or not isinstance(result.get("data"), dict):
+        return {"ok": False, "error": error_of(result)}
+    d = result["data"]
+    dec = d.get("decisionApi") if isinstance(d.get("decisionApi"), dict) else {}
+    cat = d.get("catalog") if isinstance(d.get("catalog"), dict) else {}
+    usage = d.get("usageLog") if isinstance(d.get("usageLog"), dict) else {}
+    refs = cat.get("references") if isinstance(cat.get("references"), dict) else {}
+    return {
+        "ok": True,
+        "file": text(d.get("file"), 300),
+        "decisionApi": {"enabled": dec.get("enabled") is True},
+        "catalog": {"enabled": cat.get("enabled") is not False,
+                    "components": count(cat.get("components")),
+                    "patterns": count(cat.get("patterns")),
+                    "references": [{"profile": text(k, 12), "count": count(v)}
+                                   for k, v in sorted(refs.items())[:6] if count(v) is not None]},
+        "usageLog": {"enabled": usage.get("enabled") is True},
+    }
+
+
+def cmd_settings(_args):
+    emit(settings_view(run_cli(["settings", "status"])))
+
+
+def cmd_configure(args):
+    if len(args) != 2:
+        fail("configure needs an option and a value", 2)
+    option, value = args
+    if option not in SWITCHES:
+        fail("Unknown setting: %s" % text(option, 40), 2)
+    if value not in ("on", "off"):
+        fail("%s takes on or off" % option, 2)
+    result = run_cli(["settings", "configure", "--" + option, value])
+    if result.get("ok") is False:
+        fail(error_of(result))
+    view = settings_view(run_cli(["settings", "status"]))
+    view["changed"] = option
+    emit(view)
+
+
+def pair_env(options):
+    """Environment for `apexrest-pair start` from validated --every/--rounds/--review/--model/--effort."""
+    env, it = {}, iter(options)
+    for flag in it:
+        value = next(it, "")
+        if flag == "--every" and value.isdigit():
+            env["APEXREST_PAIR_EVERY"] = str(max(30, min(3600, int(value))))
+        elif flag == "--rounds" and value.isdigit():
+            env["APEXREST_PAIR_ROUNDS"] = str(min(10, int(value)))
+        elif flag == "--review" and value in ("all", "changes"):
+            env["APEXREST_PAIR_REVIEW"] = value
+        elif flag == "--model" and PAIR_MODEL.match(value):
+            env["APEXREST_PAIR_MODEL"] = value
+        elif flag == "--effort" and value in PAIR_EFFORTS:
+            env["APEXREST_PAIR_EFFORT"] = value
+        elif flag == "--model" and value == "":
+            continue  # blank: the reviewer's own default model
+        else:
+            fail("Invalid pair option %s %s" % (text(flag, 20), text(value, 40)), 2)
+    return env
+
+
 def known_project(path):
     snap = load_cache() or {}
     real = os.path.realpath(path) if isinstance(path, str) else ""
@@ -489,10 +571,11 @@ def known_project(path):
     fail("Not a listed APEXREST project", 2)
 
 
-def spawn(argv, cwd=None, log=None):
+def spawn(argv, cwd=None, log=None, env=None):
     out = open(log, "ab") if log else subprocess.DEVNULL
     try:
-        subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True)
+        subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True,
+                         env=dict(os.environ, **env) if env else None)
     finally:
         if log:
             out.close()
@@ -569,6 +652,7 @@ def cmd_terminal(args):
     tool = args[1] if len(args) > 1 else "shell"
     if tool not in ("shell", "claude", "codex", "pair"):
         fail("Unknown tool", 2)
+    env = pair_env(args[2:]) if tool == "pair" else {}
     for need in {"shell": [], "claude": ["claude"], "codex": ["codex"], "pair": ["tmux", "codex", "claude"]}[tool]:
         if not shutil.which(need):
             fail("%s is not installed" % need, 3)
@@ -579,7 +663,7 @@ def cmd_terminal(args):
            "codex": "codex; exec \"${SHELL:-bash}\"",
            "pair": "exec %s start %s" % (shlex.quote(pair), shlex.quote(path))}[tool]
     spawn(launcher(["xdg-terminal-exec", "--dir=" + path, "--title=apexrest-" + os.path.basename(path),
-                    "-e", "bash", "-c", run]), cwd=path)
+                    "-e", "bash", "-c", run]), cwd=path, env=env)
     emit({"ok": True})
 
 
@@ -617,6 +701,10 @@ def main():
         cmd_pairs(args)
     elif cmd == "pair":
         cmd_pair(args)
+    elif cmd == "settings":
+        cmd_settings(args)
+    elif cmd == "configure":
+        cmd_configure(args)
     else:
         fail("Unknown command: %s" % cmd, 2)
 

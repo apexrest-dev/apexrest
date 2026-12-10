@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "apexrest",
   "name": "APEXREST",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "APEXREST",
   "license": "Apache-2.0",
-  "description": "APEXREST in the Omarchy bar: live local previews, recent APEXlang projects with Git changes, sync state and the last deployment, and open review comments waiting for an agent. Start, open or stop a local preview, or open a terminal, Claude Code or Codex in a project. Never deploys or opens a database session.",
+  "description": "APEXREST in the Omarchy bar: live local previews, recent APEXlang projects with Git changes, sync state and the last deployment, and open review comments waiting for an agent, and the machine-wide APEXREST settings: component catalog size, Decisions API, catalog and usage log. Start, open or stop a local preview, or open a terminal, Claude Code or Codex in a project. Never deploys or opens a database session.",
   "kinds": ["bar-widget"],
   "entryPoints": {
     "barWidget": "Panel.qml"
@@ -22,7 +22,13 @@
       "notifications": true,
       "maxProjects": 6,
       "includeTempProjects": false,
-      "projects": []
+      "projects": [],
+      "showSettings": true,
+      "pairCheckpointSec": 150,
+      "pairRounds": 2,
+      "pairReview": "all",
+      "pairModel": "",
+      "pairEffort": "high"
     },
     "schema": [
       {
@@ -58,6 +64,56 @@
         "label": "Show scratch projects",
         "defaultValue": false,
         "description": "Also list recent projects under /tmp, such as agent scratchpads."
+      },
+      {
+        "key": "showSettings",
+        "type": "boolean",
+        "label": "Show APEXREST settings",
+        "defaultValue": true,
+        "description": "A panel section with the component catalog size and switches for the machine-wide Decisions API, catalog and usage log (apexrest settings configure). Read only when the panel opens."
+      },
+      {
+        "key": "pairCheckpointSec",
+        "type": "integer",
+        "label": "Pair: checkpoint review (seconds)",
+        "min": 30,
+        "max": 3600,
+        "step": 30,
+        "defaultValue": 150,
+        "description": "While Claude is still editing, Codex reviews at this interval. Applies to pair sessions started from the panel."
+      },
+      {
+        "key": "pairRounds",
+        "type": "integer",
+        "label": "Pair: automatic notes per prompt",
+        "min": 0,
+        "max": 10,
+        "step": 1,
+        "defaultValue": 2,
+        "description": "How many Codex notes are typed into Claude's console per prompt of yours; later notes are held for you to send."
+      },
+      {
+        "key": "pairReview",
+        "type": "enum",
+        "label": "Pair: review turns",
+        "options": ["all", "changes"],
+        "defaultValue": "all",
+        "description": "all: review every Claude turn. changes: only turns that edited files."
+      },
+      {
+        "key": "pairModel",
+        "type": "string",
+        "label": "Pair: Codex review model",
+        "defaultValue": "",
+        "description": "Blank uses the reviewer's default (gpt-6.2-sol)."
+      },
+      {
+        "key": "pairEffort",
+        "type": "enum",
+        "label": "Pair: Codex reasoning effort",
+        "options": ["minimal", "low", "medium", "high", "xhigh"],
+        "defaultValue": "high",
+        "description": "Reasoning effort Codex uses for each review."
       }
     ]
   }

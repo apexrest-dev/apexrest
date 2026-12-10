@@ -221,3 +221,35 @@ function palette(toml) {
   p.blue = pick(["blue", "color4"]) || p.blue
   return p
 }
+
+// Machine-wide APEXREST settings from `apexrest-omarchy settings` or `configure`.
+function emptySettings() {
+  return { loaded: false, error: "", decisionApi: { enabled: false },
+           catalog: { enabled: true, components: null, patterns: null, references: [] }, usageLog: { enabled: false } }
+}
+
+function settings(raw) {
+  var s = parseJson(raw)
+  var out = emptySettings()
+  out.loaded = true
+  if (!s || s.ok === false) {
+    out.error = s ? text(s.error, 200) || "APEXREST settings unavailable" : "APEXREST settings unavailable"
+    return out
+  }
+  var dec = obj(s.decisionApi) || {}, cat = obj(s.catalog) || {}, use = obj(s.usageLog) || {}
+  out.decisionApi = { enabled: dec.enabled === true }
+  function n(v) { var x = int(v); return x !== null && x >= 0 ? x : null }
+  out.catalog = { enabled: cat.enabled !== false, components: n(cat.components), patterns: n(cat.patterns),
+                  references: arr(cat.references, 6).map(function(r) {
+                    r = obj(r) || {}
+                    return { profile: text(r.profile, 12), count: n(r.count) }
+                  }).filter(function(r) { return r.profile !== "" && r.count !== null }) }
+  out.usageLog = { enabled: use.enabled === true }
+  return out
+}
+
+function referenceTotal(set) {
+  var t = 0
+  for (var i = 0; i < set.catalog.references.length; i++) t += set.catalog.references[i].count
+  return t
+}

@@ -13,8 +13,10 @@ import "Model.js" as Model
 // local preview, start one (Node.js and SQLite, no database), or open a
 // terminal, Claude Code or Codex in a project. Pair sessions (Claude works,
 // Codex reviews, bin/apexrest-pair) are listed live and can be opened, paused,
-// reviewed or ended. It never deploys, imports, restores or opens a database
-// session.
+// reviewed or ended. The Settings section shows the bundled component
+// catalog and changes the machine-wide APEXREST settings (Decisions API,
+// catalog, usage log) through `apexrest settings`. It never deploys, imports,
+// restores or opens a database session.
 Panel {
   id: root
   moduleName: "apexrest"
@@ -27,6 +29,7 @@ Panel {
     function close() { root.close() }
     function toggle() { root.toggle() }
     function refresh() { root.refresh() }
+    function settings() { root.settingsOpen = true; root.open() }
   }
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -40,6 +43,25 @@ Panel {
   readonly property bool notifications: setting("notifications", true) !== false
   readonly property int maxProjects: Math.max(1, Math.min(12, Number(setting("maxProjects", 6)) || 6))
   readonly property bool includeTemp: setting("includeTempProjects", false) === true
+  readonly property bool showSettings: setting("showSettings", true) !== false
+  // Pair mode options, passed to apexrest-pair start; the helper validates them again.
+  readonly property int pairEverySec: Math.max(30, Math.min(3600, Number(setting("pairCheckpointSec", 150)) || 150))
+  readonly property int pairRounds: Math.max(0, Math.min(10, Number(setting("pairRounds", 2))))
+  readonly property string pairReview: setting("pairReview", "all") === "changes" ? "changes" : "all"
+  readonly property string pairModel: {
+    var m = String(setting("pairModel", "") || "").trim()
+    return /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(m) ? m : ""
+  }
+  readonly property string pairEffort: {
+    var e = String(setting("pairEffort", "high"))
+    return ["minimal", "low", "medium", "high", "xhigh"].indexOf(e) >= 0 ? e : "high"
+  }
+  readonly property var pairArgs: {
+    var a = ["--every", String(pairEverySec), "--rounds", String(isNaN(pairRounds) ? 2 : pairRounds),
+             "--review", pairReview, "--effort", pairEffort]
+    if (pairModel !== "") a.push("--model", pairModel)
+    return a
+  }
   readonly property var pinned: {
     var v = setting("projects", [])
     return Array.isArray(v) ? v.filter(function(p) { return typeof p === "string" && p !== "" }).slice(0, 12) : []
@@ -47,6 +69,8 @@ Panel {
 
   property var snap: Model.emptySnapshot()
   property var pairs: []
+  property var prefs: Model.emptySettings()
+  property bool settingsOpen: false
   property string busy: ""
   property string notice: ""
   property double nowMs: Date.now()
@@ -131,6 +155,21 @@ Panel {
     pairsProc.running = true
   }
 
+  function refreshSettings() {
+    if (!showSettings || settingsProc.running || configureProc.running) return
+    settingsProc.command = ["python3", "-I", helper, "settings"]
+    settingsProc.running = true
+  }
+
+  // One machine-wide setting through `apexrest settings configure`; the reply re-reads them.
+  function configure(option, value) {
+    if (configureProc.running || busy !== "") return
+    notice = ""
+    busy = "configure"
+    configureProc.command = ["python3", "-I", helper, "configure", option, String(value)]
+    configureProc.running = true
+  }
+
   function act(kind, args, closeAfter) {
     if (actionProc.running) return
     notice = ""
@@ -171,6 +210,27 @@ Panel {
         if (list !== null) root.pairs = list
       }
     }
+  }
+
+  Process {
+    id: settingsProc
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.prefs = Model.settings(text)
+    }
+  }
+
+  Process {
+    id: configureProc
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var s = Model.settings(text)
+        if (s.error !== "") root.notice = s.error
+        else root.prefs = s
+      }
+    }
+    onExited: if (root.busy === "configure") root.busy = ""
   }
 
   // Pair sessions change by the second; reading them is local and cheap (no CLI call).
@@ -218,7 +278,7 @@ Panel {
   }
 
   Component.onCompleted: cachedProc.running = true
-  onOpenedChanged: if (opened) { refresh(); refreshPairs() }
+  onOpenedChanged: if (opened) { refresh(); refreshPairs(); refreshSettings() }
 
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
@@ -412,6 +472,111 @@ Panel {
             }
           }
 
+          PanelSeparator { visible: root.showSettings; foreground: root.bar.foreground }
+
+          // ---------- Machine-wide APEXREST settings ----------
+          Column {
+            visible: root.showSettings
+            width: parent.width
+            spacing: Style.space(8)
+
+            Item {
+              width: parent.width
+              implicitHeight: Math.max(settingsHeader.implicitHeight, settingsChevron.implicitHeight)
+              PanelSectionHeader {
+                id: settingsHeader
+                text: strings.t("section.settings")
+                foreground: root.bar.foreground
+                fontFamily: root.bar.fontFamily
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+              }
+              MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.settingsOpen = !root.settingsOpen
+              }
+              ActionButton {
+                id: settingsChevron
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                iconText: root.settingsOpen ? "󰅃" : "󰅀"
+                tooltipText: root.settingsOpen ? strings.t("tip.settingsHide") : strings.t("tip.settingsShow")
+                onClicked: root.settingsOpen = !root.settingsOpen
+              }
+            }
+
+            // Collapsed: one line with the switches and the catalog size.
+            PlainText {
+              visible: !root.settingsOpen || root.prefs.error !== ""
+              width: parent.width
+              elide: Text.ElideRight
+              font.pixelSize: Style.font.caption
+              opacity: 0.7
+              text: !root.prefs.loaded ? strings.t("status.loading")
+                : (root.prefs.error !== "" ? root.prefs.error : [
+                  strings.t(root.prefs.decisionApi.enabled ? "settings.summary.decisionsOn" : "settings.summary.decisionsOff"),
+                  root.prefs.catalog.enabled && root.prefs.catalog.components !== null
+                    ? strings.tn("settings.components", root.prefs.catalog.components).arg(Commons.I18n.formatNumber(root.prefs.catalog.components))
+                    : strings.t("settings.summary.catalogOff"),
+                  strings.t(root.prefs.usageLog.enabled ? "settings.summary.usageOn" : "settings.summary.usageOff")
+                ].join("  ·  "))
+            }
+
+            Column {
+              visible: root.settingsOpen && root.prefs.loaded && root.prefs.error === ""
+              width: parent.width
+              spacing: Style.space(6)
+
+              Toggle {
+                width: parent.width
+                label: strings.t("settings.decisions")
+                description: strings.t("settings.decisions.desc")
+                checked: root.prefs.decisionApi.enabled
+                foreground: root.bar.foreground
+                fontFamily: root.bar.fontFamily
+                enabled: root.busy === ""
+                onClicked: root.configure("decision-api", root.prefs.decisionApi.enabled ? "off" : "on")
+              }
+
+
+              Toggle {
+                width: parent.width
+                label: strings.t("settings.catalog")
+                description: strings.t("settings.catalog.desc")
+                  .arg(Model.text(root.prefs.catalog.components === null ? "?" : Commons.I18n.formatNumber(root.prefs.catalog.components)))
+                  .arg(Model.text(root.prefs.catalog.patterns === null ? "?" : Commons.I18n.formatNumber(root.prefs.catalog.patterns)))
+                  .arg(root.prefs.catalog.references.map(function(r) {
+                    return r.profile + ": " + Commons.I18n.formatNumber(r.count)
+                  }).join(", ") || "—")
+                checked: root.prefs.catalog.enabled
+                foreground: root.bar.foreground
+                fontFamily: root.bar.fontFamily
+                enabled: root.busy === ""
+                onClicked: root.configure("catalog", root.prefs.catalog.enabled ? "off" : "on")
+              }
+
+              Toggle {
+                width: parent.width
+                label: strings.t("settings.usage")
+                description: strings.t("settings.usage.desc")
+                checked: root.prefs.usageLog.enabled
+                foreground: root.bar.foreground
+                fontFamily: root.bar.fontFamily
+                enabled: root.busy === ""
+                onClicked: root.configure("usage-log", root.prefs.usageLog.enabled ? "off" : "on")
+              }
+
+              PlainText {
+                width: parent.width
+                wrapMode: Text.Wrap
+                opacity: 0.55
+                font.pixelSize: Style.font.caption
+                text: strings.t("settings.footer")
+              }
+            }
+          }
+
           PlainText {
             visible: root.notice !== ""
             text: root.notice
@@ -580,7 +745,7 @@ Panel {
           spacing: Style.space(1)
           ActionButton {
             iconText: "󰒊"
-            visible: pr.pair.held
+            visible: pr.pair.held === true
             tooltipText: strings.t("tip.pairSend")
             enabled: root.busy === ""
             onClicked: root.act("pair-send", ["pair", "send", pr.pair.session], false)
@@ -724,7 +889,7 @@ Panel {
             enabled: root.busy === ""
             onClicked: row.pairing
               ? root.act("pair-attach", ["pair", "attach", row.pairing.session], true)
-              : root.act("terminal", ["terminal", row.project.path, "pair"], true)
+              : root.act("terminal", ["terminal", row.project.path, "pair"].concat(root.pairArgs), true)
           }
           ActionButton {
             iconText: "✻"

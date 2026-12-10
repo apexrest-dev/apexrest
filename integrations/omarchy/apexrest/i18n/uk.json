@@ -93,5 +93,26 @@
   "tip.folder": "Відкрити теку проєкту",
   "notice.failed": "Дія не вдалася",
   "notice.started": "Перегляд працює за адресою %1",
-  "footer.safety": "Лише читання стану. Розгортання виконує тільки ваш агент: з планом, резервною копією і лише на DEV, QA або TEST."
+  "footer.safety": "Стан лише читається; налаштування вище змінюють тільки ~/.apexrest/settings.json. Розгортання виконує тільки ваш агент: з планом, резервною копією і лише на DEV, QA або TEST.",
+  "section.settings": "Налаштування APEXREST",
+  "settings.summary.decisionsOn": "Decisions API увімкнено",
+  "settings.summary.decisionsOff": "Decisions API вимкнено",
+  "settings.summary.catalogOff": "каталог вимкнено",
+  "settings.summary.usageOn": "журнал використання увімкнено",
+  "settings.summary.usageOff": "журнал використання вимкнено",
+  "settings.components": {
+    "one": "%1 компонент",
+    "few": "%1 компоненти",
+    "many": "%1 компонентів",
+    "other": "%1 компонента"
+  },
+  "settings.decisions": "Decisions API",
+  "settings.decisions.desc": "OpenAI Decisions добирає компоненти перед тим, як агент пише сторінку, для проєктів без decisionApi в apexrest.json. Ключ і тайм-аут задаються в ENV-файлі.",
+  "settings.catalog": "Каталог компонентів",
+  "settings.catalog.desc": "%1 компонентів, %2 шаблонів; довідки %3. Вимкнено: пошук, читання й вибір повертають CATALOG_DISABLED, і агенти працюють без довідок.",
+  "settings.usage": "Журнал використання",
+  "settings.usage.desc": "Приватний локальний запис тривалості операцій і лічильників токенів Decisions.",
+  "settings.footer": "Для всього комп'ютера, у ~/.apexrest/settings.json, для Codex і Claude Code. Власний decisionApi проєкту в apexrest.json завжди має перевагу.",
+  "tip.settingsShow": "Показати налаштування APEXREST",
+  "tip.settingsHide": "Сховати налаштування APEXREST"
 }

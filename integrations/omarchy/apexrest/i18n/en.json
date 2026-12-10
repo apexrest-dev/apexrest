@@ -79,5 +79,24 @@
   "tip.folder": "Open the project folder",
   "notice.failed": "Action failed",
   "notice.started": "Preview running at %1",
-  "footer.safety": "Read-only status. Deployments run only through your agent, with a plan, a backup and DEV, QA or TEST targets."
+  "footer.safety": "Status is read-only; the settings above change only ~/.apexrest/settings.json. Deployments run only through your agent, with a plan, a backup and DEV, QA or TEST targets.",
+  "section.settings": "APEXREST settings",
+  "settings.summary.decisionsOn": "Decisions API on",
+  "settings.summary.decisionsOff": "Decisions API off",
+  "settings.summary.catalogOff": "catalog off",
+  "settings.summary.usageOn": "usage log on",
+  "settings.summary.usageOff": "usage log off",
+  "settings.components": {
+    "one": "%1 component",
+    "other": "%1 components"
+  },
+  "settings.decisions": "Decisions API",
+  "settings.decisions.desc": "OpenAI Decisions picks components before an agent writes a page, for projects without decisionApi in apexrest.json. The key and the timeout come from the ENV file.",
+  "settings.catalog": "Component catalog",
+  "settings.catalog.desc": "%1 components, %2 patterns; references %3. Off: search, read and select return CATALOG_DISABLED and agents continue without lookups.",
+  "settings.usage": "Usage log",
+  "settings.usage.desc": "Private local record of operation time and Decisions token counters.",
+  "settings.footer": "Machine-wide, in ~/.apexrest/settings.json, for Codex and Claude Code. A project's own decisionApi in apexrest.json always wins.",
+  "tip.settingsShow": "Show APEXREST settings",
+  "tip.settingsHide": "Hide APEXREST settings"
 }

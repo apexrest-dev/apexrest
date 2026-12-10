@@ -58,9 +58,30 @@ elif cmd == "panel status":
 elif cmd == "preview comments":
     out({"count": 2, "comments": [{"id": "rc-1", "page": {"id": "1"}, "text": "<img src=x> bigger title"},
                                   {"id": "rc-2", "page": {"id": "2"}, "text": "rename"}]})
+elif cmd == "settings status":
+    out({"file": "/h/.apexrest/settings.json",
+         "decisionApi": {"enabled": True, "apiKeyEnv": "OPENAI_API_KEY; rm -rf /", "timeoutMs": 99999,
+                         "keyInEnvironment": True, "apiKey": "sk-secret"},
+         "catalog": {"enabled": True, "components": 617, "patterns": 406,
+                     "references": {"26.1": 5530, "26.2": 412, "bad": "x"}},
+         "usageLog": {"enabled": False}})
+elif cmd == "settings configure":
+    with open(os.environ["FAKE_LOG"], "a") as fh:
+        fh.write(" ".join(args[2:]) + "\n")
+    out({})
 else:
     out("unknown", ok=False)
 '''
+
+
+def load_helper_module():
+    import importlib.machinery
+    import importlib.util
+    sys.dont_write_bytecode = True
+    loader = importlib.machinery.SourceFileLoader("apexrest_omarchy", HELPER)
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("apexrest_omarchy", loader))
+    loader.exec_module(mod)
+    return mod
 
 
 class HelperTest(unittest.TestCase):
@@ -85,6 +106,7 @@ class HelperTest(unittest.TestCase):
         ]}))
         self.env = dict(os.environ, APEXREST_HOME=self.home, APEXREST_CLI=cli,
                         XDG_STATE_HOME=os.path.join(self.tmp, "state"), FAKE_PROJECT=self.project,
+                        FAKE_LOG=os.path.join(self.tmp, "cli.log"),
                         PATH="/usr/bin:/bin")
 
     def tearDown(self):
@@ -133,6 +155,41 @@ class HelperTest(unittest.TestCase):
         s = self.run_helper("snapshot", env=env)
         self.assertIn("not found", s["error"])
         self.assertEqual(s["state"], "error")
+
+    def test_settings_are_bounded_and_never_carry_a_key(self):
+        s = self.run_helper("settings")
+        self.assertTrue(s["ok"])
+        self.assertNotIn("sk-secret", json.dumps(s))
+        self.assertEqual(s["decisionApi"], {"enabled": True})
+        self.assertEqual(s["catalog"]["components"], 617)
+        self.assertEqual(s["catalog"]["references"], [{"profile": "26.1", "count": 5530},
+                                                      {"profile": "26.2", "count": 412}])
+        self.assertFalse(s["usageLog"]["enabled"])
+
+    def test_configure_allows_only_known_settings(self):
+        log = self.env["FAKE_LOG"]
+        # The OpenAI key and timeout belong in the ENV file, never the panel.
+        for bad in (["catalog", "maybe"], ["decision-api", "--catalog"], ["decision-timeout-ms", "2500"],
+                    ["api-key-env", "MY_OPENAI_KEY"], ["usage", "on"], ["catalog"]):
+            self.assertFalse(self.run_helper("configure", *bad)["ok"], bad)
+        self.assertFalse(os.path.exists(log))
+        r = self.run_helper("configure", "decision-api", "off")
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["changed"], "decision-api")
+        self.run_helper("configure", "usage-log", "on")
+        with open(log, encoding="utf-8") as fh:
+            self.assertEqual(fh.read().splitlines(), ["--decision-api off", "--usage-log on"])
+
+    def test_pair_options_are_validated(self):
+        mod = load_helper_module()
+        self.assertEqual(mod.pair_env(["--every", "5", "--rounds", "3", "--review", "changes",
+                                       "--model", "", "--effort", "xhigh"]),
+                         {"APEXREST_PAIR_EVERY": "30", "APEXREST_PAIR_ROUNDS": "3",
+                          "APEXREST_PAIR_REVIEW": "changes", "APEXREST_PAIR_EFFORT": "xhigh"})
+        self.assertEqual(mod.pair_env(["--model", "gpt-6.2-sol"]), {"APEXREST_PAIR_MODEL": "gpt-6.2-sol"})
+        for bad in (["--model", "$(id)"], ["--effort", "max"], ["--review", "some"], ["--every", "-1"], ["--x", "1"]):
+            with self.assertRaises(SystemExit):
+                mod.pair_env(bad)
 
     def test_actions_refuse_unknown_targets(self):
         self.run_helper("snapshot", "--include-temp")
@@ -528,12 +585,7 @@ class WidgetPairTest(unittest.TestCase):
         self.assertEqual(self.helper("pairs")["pairs"], [])
 
     def test_notifies_only_new_held_or_failed_reviews(self):
-        import importlib.machinery
-        import importlib.util
-        sys.dont_write_bytecode = True
-        loader = importlib.machinery.SourceFileLoader("apexrest_omarchy", HELPER)
-        mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("apexrest_omarchy", loader))
-        loader.exec_module(mod)
+        mod = load_helper_module()
         prod = {"name": "prod", "kind": "production", "applicationId": 1, "baseUrl": "https://p.example/ords/"}
         self.assertIsNone(mod.run_target([prod]))
         sent = []
@@ -583,6 +635,20 @@ class ModelTest(unittest.TestCase):
         self.assertIsNone(self.run_model('runTarget({url: "javascript:alert(1)//f?p=1"})'))
         self.assertIsNone(self.run_model('runTarget({url: "http://h/ords/f?p=1&x=<b>"})'))
         self.assertIsNone(self.run_model('runTarget(null)'))
+
+    def test_settings(self):
+        raw = json.dumps({"ok": True, "decisionApi": {"enabled": "yes", "apiKeyEnv": "<b>", "timeoutMs": 5},
+                          "catalog": {"enabled": False, "components": -1, "patterns": 406,
+                                      "references": [{"profile": "26.1", "count": 5530}, {"profile": "", "count": 1}]},
+                          "usageLog": {"enabled": True}})
+        s = self.run_model("settings(%s)" % json.dumps(raw))
+        self.assertEqual(s["decisionApi"], {"enabled": False})
+        self.assertFalse(s["catalog"]["enabled"])
+        self.assertIsNone(s["catalog"]["components"])
+        self.assertEqual(s["catalog"]["references"], [{"profile": "26.1", "count": 5530}])
+        self.assertTrue(s["usageLog"]["enabled"])
+        failed = self.run_model('settings(%s)' % json.dumps(json.dumps({"ok": False, "error": "x\u0000y"})))
+        self.assertEqual(failed["error"], "x y")
 
     def test_no_markup(self):
         self.assertNotIn("<", self.run_model('noMarkup("<b>APEX</b>")'))
