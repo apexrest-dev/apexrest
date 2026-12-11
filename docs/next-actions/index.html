@@ -22,12 +22,25 @@
 <li><strong>Largest measured native cost.</strong> On the local target a small page ship spends about 4.8 s planning (export and compile) and 6.6 s importing, out of a 14.2 s median. P4 (warm worker) and P6 (export path) work should be measured against that split.</li>
 <li><strong>Visual editor limits.</strong> Template options and number/date format pickers are not in the patch service yet; the editor takes free-text formats. Edits of components declared on the global page are bound to page 0&#39;s file; that path has no test or browser check yet.</li>
 <li><strong>Not yet covered by review mode.</strong> Comments on interactive grid columns and on items inside dialogs are not covered. Screenshots of the selection are not stored.</li>
-<li><strong>Resident CLI ship qualification (APE-437).</strong> Measure cold against resident CLI ships on a native DEV target, using the <code>planning</code> span&#39;s <code>compilerReused</code> and the operation totals, before any speed claim.</li>
-<li><strong>Shared ship read scope (APE-438, experimental).</strong> Qualify <code>APEXREST_SHIP_SHARED_READS=1</code> on an authorized native DEV target (session reset between batches, measured read-server startup saved) before enabling it by default; otherwise keep the per-phase scopes.</li>
-<li><strong>Export observation profile (APE-420).</strong> Measure single-page and full APEXlang export times on an authorized native DEV target, write <code>.apexrest/export-profiles/&lt;target digest&gt;.json</code>, and qualify the full-export extraction choice before claiming a speedup.</li>
-<li><strong>Visible-change qualification (APE-412).</strong> When browser verification is requested, run <code>scripts/bench/visible-change.ts --browser-cdp &lt;endpoint&gt;</code> against a user-selected browser, and supply <code>--host-events</code> from a recorded agent session, to report a complete prompt-to-visible time.</li>
-<li><strong>Scenario paint qualification (APE-436).</strong> Combine <code>scripts/bench/scenarios.ts</code> with the browser mode of <code>scripts/bench/visible-change.ts</code> when browser verification is requested, so the ≤ 1 s and 1-3 s targets are assessed against painted results, and repeat on native APEX separately.</li>
-<li><strong>Paired qualification (APE-421).</strong> With explicit authorization for a DEV/QA/TEST target, run <code>scripts/bench/qualify.ts --env &lt;env&gt; --authorized-target &lt;env&gt;</code> (and <code>--export-profile</code> for D07), add a host MCP session for the warm MCP and D02 cohorts, and record the per-candidate decisions.</li>
+<li><strong>Fast-development qualification follow-ups (local macOS run, 2026-11-25).</strong> The <a href="/apexrest/implementation-status/#local-verification-on-macos-2026-11-25">paired run</a> qualified D05 (APE-437) and D07 for multi-page selections (APE-420) on one local DEV target. D06 (APE-438) and D02 (APE-419) remain experimental.<ul>
+<li>Repeat the paired run (APE-421) on a second authorized DEV/QA/TEST target with <code>scripts/bench/qualify.ts --env &lt;env&gt; --authorized-target &lt;env&gt;</code> and the measured <code>--export-profile</code> for D07. Use a native Codex or Claude Code host session for the MCP comparison. The first run used the scripted stdio client.</li>
+<li>Collect at least 20 successful samples per arm and scenario before reporting p95.</li>
+<li>Keep <code>APEXREST_SHIP_SHARED_READS</code> off by default. Its 4–7 % gain was below the promotion threshold.</li>
+<li>Supply <code>--host-events</code> from a recorded agent session to complete the prompt, model and tool stages of V11 (APE-412). When browser verification is requested, repeat the V12 paint measurements (APE-436) on another host, then measure native APEX separately.</li>
+<li>Write a user-invoked command that measures and writes the D07 export profile; the local profile was assembled from <code>scripts/bench/export-direct.mjs</code> by hand.</li>
+<li>Observe natively what was not covered:<ul>
+<li>A06/A07/A08/A14 on 26.1;</li>
+<li>item and region moves (A08);</li>
+<li>the filtered-dashboard recipe;</li>
+<li>the other five qualified 26.2 recipes;</li>
+<li>cascading LOVs;</li>
+<li>dragging in the visual editor (V05);</li>
+<li>an asset-only live update in a real browser (V10).</li>
+</ul>
+</li>
+<li>Make the managed toolchain select SQLcl 26.3 for 26.2 projects. <code>project init</code> generated the <code>customer-crm</code> template with the managed SQLcl 26.1.2 and a 26.1 lock, so the local run needed <code>APEXREST_SQLCL</code>.</li>
+</ul>
+</li>
 </ul>
 <h2 id="production-qualification">Production qualification</h2>
 <ul>

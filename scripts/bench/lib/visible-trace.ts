@@ -51,6 +51,8 @@ export interface OperationReport {
   missing: StageName[];
   /** Observations that name a different marker or revision than the operation: rejected. */
   misattributed: { stage: StageName; reason: string }[];
+  /** Where the browser showed the marker ('body' or 'document-title'); null without a browser. */
+  shownIn: string | null;
 }
 
 export function operationReport(operationId: string, events: StageEvent[]): OperationReport {
@@ -107,22 +109,33 @@ export function operationReport(operationId: string, events: StageEvent[]): Oper
     sumOfStagesMs: observed.reduce((total, stage) => total + stage.durationMs, 0),
     missing,
     misattributed,
+    shownIn: String(accepted.find((event) => event.stage === 'visible-frame')?.detail?.shownIn ?? '') || null,
   };
 }
 
 /**
  * The page-side check of the browser mode: waits until the expected marker is present, no APEX
  * region is still refreshing, and two animation frames have been rendered after that, then
- * resolves with the page's clock. Runs in the page (as a string), never in Node.
+ * resolves with the page's clock and where the marker is shown. The marker counts in the page body
+ * or, for templates that render the page title only in the window title, in `document.title`; the
+ * result names which, so a report never presents a title-only change as painted body content.
+ * Runs in the page (as a string), never in Node.
  */
 export const BROWSER_WAIT = String.raw`(marker, timeoutMs) => new Promise((resolve, reject) => {
   const started = Date.now();
   const busy = () => document.querySelector('.apex-local-region-refreshing, .u-Processing, .a-IRR-loading');
+  const shownIn = () =>
+    document.body && document.body.innerText.includes(marker)
+      ? 'body'
+      : document.title.includes(marker)
+        ? 'document-title'
+        : undefined;
   const check = () => {
     if (Date.now() - started > timeoutMs) return reject(new Error('marker not visible'));
-    if (!document.body || !document.body.innerText.includes(marker) || busy()) return setTimeout(check, 10);
+    const where = shownIn();
+    if (!document.body || !where || busy()) return setTimeout(check, 10);
     const domAt = Date.now();
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve({ domAt, frameAt: Date.now() })));
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve({ domAt, frameAt: Date.now(), where })));
   };
   check();
 })`;

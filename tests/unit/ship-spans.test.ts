@@ -66,9 +66,12 @@ test('setup before the backup event and the prewrite export before import are at
   assert.ok(phase('importing') >= 135, 'importing includes the prewrite export');
   // ...while the spans put each cost on the operation that ran.
   assert.ok(duration(setup) >= 38 && setup.endMs! <= backup.startMs);
-  assert.ok(duration(backup) < 38, 'the backup span holds no setup time');
+  // Ordering, not a wall-clock ceiling, proves the separation: a loaded machine can stretch any
+  // span, but the setup cannot be inside a backup that starts after it ends.
+  assert.ok(backup.startMs >= setup.endMs!, 'the backup span holds no setup time');
   assert.ok(duration(prewrite) >= 58 && prewrite.endMs! <= submission.startMs);
-  assert.ok(duration(submission) >= 78 && duration(submission) < 138, 'no prewrite time in the import');
+  assert.ok(duration(submission) >= 78, 'the import span holds the import cost');
+  assert.ok(submission.startMs >= prewrite.endMs!, 'no prewrite time in the import');
   assert.equal(backup.attributes?.path, 'retained-plan-observation');
   // Nested work is not counted twice; sequential time never exceeds the wall time.
   assert.ok(report.overlapMs < 1);

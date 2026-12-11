@@ -66,7 +66,8 @@ function targetText(target: DialogTarget) {
       items.length
         ? group(
             'items:',
-            items.map(([key, value]) => `${key.toUpperCase()}: ${JSON.stringify(value)}`).join('\n'),
+            // Oracle writes `P20_ID: #ID#` unquoted; quote only values that need it.
+            items.map(([key, value]) => `${key.toUpperCase()}: ${scalarText(value)}`).join('\n'),
           )
         : '',
       target.clearCache?.length ? `clearCache: ${target.clearCache.join(',')}` : '',
@@ -76,18 +77,43 @@ function targetText(target: DialogTarget) {
   );
 }
 
-/** Replaces a component's `name {` group (its lines) or inserts it before the first child component. */
+/**
+ * Replaces a component's `name {` group or inserts it before the first child component. An existing
+ * group keeps every member the new text does not set (a link icon, attributes, an authorization),
+ * byte for byte, so only the members this operation owns change.
+ */
 function replaceGroup(doc: ApexLangDocument, owner: ComponentNode, name: string, text: string): TextEdit {
   const existing = owner.groups.get(name);
-  const body =
-    indent(text, owner.indent + 4)
-      .split('\n')
-      .join(doc.eol) + doc.eol;
+  const lines = indent(text, owner.indent + 4).split('\n');
   if (existing) {
     const open = doc.lines[existing.open]!;
     const close = doc.lines[existing.close]!;
+    const memberIndent = ' '.repeat(owner.indent + 8);
+    const owned = new Set(
+      lines
+        .map((line) => new RegExp(`^${memberIndent}([A-Za-z]\\w*):`, 'u').exec(line)?.[1])
+        .filter((key): key is string => !!key),
+    );
+    const kept: string[] = [];
+    for (let index = existing.open + 1; index < existing.close; index++) {
+      const line = doc.lines[index]!.text;
+      const member = new RegExp(`^${memberIndent}([A-Za-z]\\w*):\\s*(.*)$`, 'u').exec(line);
+      // A member's nested block ({ or [) ends at the closing line with the member's indent.
+      let end = index;
+      if (member && /^[{[]$/u.test(member[2]!.trim()))
+        while (
+          end + 1 < existing.close &&
+          !new RegExp(`^${memberIndent}[}\\]]`, 'u').test(doc.lines[end]!.text)
+        )
+          end++;
+      if (!member || !owned.has(member[1]!))
+        for (let at = index; at <= end; at++) kept.push(doc.lines[at]!.text);
+      index = end;
+    }
+    const body = [...lines.slice(0, -1), ...kept, lines.at(-1)!].join(doc.eol) + doc.eol;
     return { start: open.offset, end: close.offset + close.text.length + close.eol.length, content: body };
   }
+  const body = lines.join(doc.eol) + doc.eol;
   const before = doc.lines[owner.children[0]?.open ?? owner.close]!;
   return { start: before.offset, end: before.offset, content: body };
 }

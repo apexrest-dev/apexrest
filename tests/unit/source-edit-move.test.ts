@@ -138,3 +138,15 @@ test('invalid slots, missing or cyclic destinations and stale sources are refuse
   );
   assert.equal(await readFile(file, 'utf8'), PAGE);
 });
+
+test('a move shows in the context delta with the new parent and slot', async () => {
+  const { contextDelta } = await import('../../packages/core/src/edit/context.ts');
+  const moved = apply([
+    { op: 'moveComponent', component: 'item:P5_NAME', to: { region: 'right', slot: 'body', sequence: 5 } },
+  ]);
+  const delta = contextDelta(PAGE, moved, 'pages/p00005-layout.apx');
+  const item = delta.changed.find((entry) => entry.target === 'item:P5_NAME');
+  assert.ok(item, 'the moved item is reported as changed');
+  assert.equal(item.region, '@right');
+  assert.equal(item.slot, 'body');
+});

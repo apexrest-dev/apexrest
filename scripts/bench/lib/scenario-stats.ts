@@ -36,11 +36,20 @@ export function summarize(
   };
 }
 
+export const READINESS_BASIS = 'preview readiness (server HTML); browser paint not observed';
+export const PAINT_BASIS = 'browser paint (marker shown, no region refresh, two rendered frames)';
+
 /**
- * A proposed scenario target, assessed against preview readiness: met only when every repetition
- * succeeded and the p95 is within the target. It is never a measured paint time or an SLA.
+ * A proposed scenario target, assessed against preview readiness or, with an explicitly given
+ * browser, the painted result: met only when every repetition succeeded and the p95 is within the
+ * target. It is a scenario target, never an SLA.
  */
-export function assessTarget(name: string, scenarioRows: ScenarioRow[], targetMs: number) {
+export function assessTarget(
+  name: string,
+  scenarioRows: ScenarioRow[],
+  targetMs: number,
+  basis: string = READINESS_BASIS,
+) {
   const measured = scenarioRows.filter((row) => row.repetitions > 0);
   const met =
     measured.length > 0 &&
@@ -48,7 +57,7 @@ export function assessTarget(name: string, scenarioRows: ScenarioRow[], targetMs
   return {
     target: name,
     proposedMs: targetMs,
-    basis: 'preview readiness (server HTML); browser paint not observed',
+    basis,
     scenarios: measured.map((row) => ({ scenario: row.scenario, p95Ms: row.p95Ms, failures: row.failures })),
     assessment: measured.length
       ? met

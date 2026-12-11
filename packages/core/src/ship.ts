@@ -243,6 +243,10 @@ export function planPreview(ctx: ProjectContext, plan: DeployPlan, options?: Dep
       ...(plan.schemaVersion === 4 && plan.importSelection.readbackPolicy
         ? { readbackPolicy: plan.importSelection.readbackPolicy }
         : {}),
+      // How the plan observes the server (D07): strategy, reason and the profile or fallback used.
+      ...(plan.schemaVersion === 4 && plan.importSelection.observation
+        ? { observation: plan.importSelection.observation }
+        : {}),
     },
     backupRequired: plan.backupRequired,
     compiler: plan.compiler,

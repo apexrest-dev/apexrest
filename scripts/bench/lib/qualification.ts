@@ -30,6 +30,8 @@ export interface RunRecord {
   observation: string | null;
   /** Required safeguards observed in this run (drift checks, prewrite observation, recovery read). */
   safeguards: string[];
+  /** For a run that did not succeed: its first diagnostic code and message, so failures stay explainable. */
+  failure?: string;
 }
 
 /** Below this many successful samples a p95 is not reported. */
@@ -63,47 +65,81 @@ export function armSummary(records: RunRecord[]) {
 }
 
 /**
- * Promote only on paired evidence: enough samples on both arms, a success rate no worse than the
- * baseline, every safeguard the baseline observed still observed, no unknown outcomes, and a
- * material median improvement (at least `minimumGain`, default 10 %). Otherwise retain the
+ * One scenario of one candidate. Promote only on paired evidence: enough samples on both arms, no
+ * more unsuccessful runs than the baseline (counts, so a cold run excluded from one arm cannot tip
+ * the comparison), every safeguard the baseline observed still observed, no unknown outcomes, and
+ * a material median improvement (at least `minimumGain`, default 10 %). Otherwise retain the
  * candidate as experimental, or reject it when it lost a safeguard or success.
  */
-export function decide(candidate: string, records: RunRecord[], minimumSamples = 10, minimumGain = 0.1) {
-  const own = records.filter((record) => record.candidate === candidate);
+export function decideScenario(own: RunRecord[], minimumSamples = 10, minimumGain = 0.1) {
   const baseline = armSummary(own.filter((record) => record.arm === 'baseline'));
   const proposed = armSummary(own.filter((record) => record.arm === 'candidate'));
+  const unsuccessful = (summary: ReturnType<typeof armSummary>) =>
+    summary.runs - (summary.outcomes.succeeded ?? 0);
   const lostSafeguards = baseline.safeguards.filter((name) => !proposed.safeguards.includes(name));
   const reasons: string[] = [];
   let decision: 'promote' | 'retain-experimental' | 'reject';
   if (lostSafeguards.length) {
     decision = 'reject';
     reasons.push(`omits safeguards: ${lostSafeguards.join(', ')}`);
-  } else if (proposed.successRate < baseline.successRate) {
+  } else if (unsuccessful(proposed) > unsuccessful(baseline)) {
     decision = 'reject';
-    reasons.push(`success rate ${proposed.successRate} below baseline ${baseline.successRate}`);
+    reasons.push(
+      `${unsuccessful(proposed)} unsuccessful runs against ${unsuccessful(baseline)} in the baseline`,
+    );
   } else if ((proposed.outcomes.outcome_unknown ?? 0) > 0) {
     decision = 'retain-experimental';
     reasons.push('unknown outcomes need investigation');
   } else if (baseline.runs < minimumSamples || proposed.runs < minimumSamples) {
     decision = 'retain-experimental';
     reasons.push(`fewer than ${minimumSamples} comparable runs per arm`);
-  } else if (
-    baseline.medianMs === null ||
-    proposed.medianMs === null ||
-    proposed.medianMs > baseline.medianMs * (1 - minimumGain)
-  ) {
+  } else if (baseline.medianMs === null || proposed.medianMs === null) {
     decision = 'retain-experimental';
-    reasons.push(`median gain below ${minimumGain * 100} %`);
+    reasons.push('no successful runs to compare');
+  } else if (proposed.medianMs > baseline.medianMs * (1 - minimumGain)) {
+    decision = 'retain-experimental';
+    reasons.push(
+      `median ${baseline.medianMs} ms to ${proposed.medianMs} ms: gain below ${minimumGain * 100} %`,
+    );
   } else {
     decision = 'promote';
     reasons.push(`median ${baseline.medianMs} ms to ${proposed.medianMs} ms with equal safeguards`);
   }
+  return { decision, reasons, baseline, candidateArm: proposed };
+}
+
+/**
+ * A candidate's decision from its scenarios: reject when any scenario rejects; promote when at
+ * least one scenario promotes and every other one shows no material change (no unknown outcome,
+ * no missing samples or successes); otherwise retain it as experimental. Pooled arm summaries are
+ * reported for reference only.
+ */
+export function decide(candidate: string, records: RunRecord[], minimumSamples = 10, minimumGain = 0.1) {
+  const own = records.filter((record) => record.candidate === candidate);
+  const scenarios = [...new Set(own.map((record) => record.scenario))].map((scenario) => ({
+    scenario,
+    ...decideScenario(
+      own.filter((record) => record.scenario === scenario),
+      minimumSamples,
+      minimumGain,
+    ),
+  }));
+  const neutral = (entry: (typeof scenarios)[number]) =>
+    entry.decision === 'promote' || entry.reasons.every((reason) => /gain below/u.test(reason));
+  const decision: 'promote' | 'retain-experimental' | 'reject' = scenarios.some(
+    (entry) => entry.decision === 'reject',
+  )
+    ? 'reject'
+    : scenarios.some((entry) => entry.decision === 'promote') && scenarios.every(neutral)
+      ? 'promote'
+      : 'retain-experimental';
   return {
     candidate,
     decision,
-    reasons,
-    baseline,
-    candidateArm: proposed,
+    reasons: scenarios.map((entry) => `${entry.scenario}: ${entry.decision} (${entry.reasons.join('; ')})`),
+    scenarios,
+    baseline: armSummary(own.filter((record) => record.arm === 'baseline')),
+    candidateArm: armSummary(own.filter((record) => record.arm === 'candidate')),
     scope: 'this target, cohort set and dataset only',
   };
 }

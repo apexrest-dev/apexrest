@@ -810,3 +810,21 @@ test('an edit landing while the preview loads keeps the last good page and is re
   const after = await (await call('/r/demo/orders')).text();
   assert.match(after, /Changed orders/u);
 });
+
+test('the review client compares the selected target by its patch id, never by object identity', async () => {
+  // editableOf() builds a new object on every call, so an identity check after the theme request
+  // always failed and the template, options and grid pickers stayed on "Loading the theme…".
+  const { REVIEW_JS } = await import('../../packages/core/src/preview/extensions/review/client.ts');
+  assert.doesNotMatch(REVIEW_JS, /current\(\)\s*[!=]==?\s*editable\b/u);
+  assert.match(REVIEW_JS, /now\.patch !== editable\.patch/u);
+  // Undo, redo and column saves name files from the project root; the next save reads the digest
+  // by the source-folder key, so their new digests go through the same key mapping.
+  assert.doesNotMatch(REVIEW_JS, /config\.digests\[(?:data\.result\.file|state\.file)\]/u);
+  const digestKey = new Function(
+    'config',
+    `${/function digestKey\(file\) \{[\s\S]*?\n {2}\}/u.exec(REVIEW_JS)![0]}; return digestKey;`,
+  )({ digests: { 'pages/p00010-customers.apx': 'a' } }) as (file: string) => string;
+  assert.equal(digestKey('src/apex/crmq/pages/p00010-customers.apx'), 'pages/p00010-customers.apx');
+  assert.equal(digestKey('pages/p00010-customers.apx'), 'pages/p00010-customers.apx');
+  assert.equal(digestKey('other/p00020.apx'), 'other/p00020.apx');
+});

@@ -2,7 +2,17 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { canonical, contained, hash } from './fs.ts';
 
-export const APEXLANG_EQUIVALENCE_POLICY = 'apex262-selected-source-v1';
+/**
+ * v2 adds the named Oracle 26.2 export forms observed after native imports on 2026-11-25 (split
+ * groups, one-line fenced literals, plain quoted scalars, server-assigned report aliases and mapping
+ * ids, saved-report display order, slot case, interactive report/process/form defaults). Plans bound
+ * to v1 are verified with the same rules; every rule a file needed is recorded with its hashes.
+ */
+export const APEXLANG_EQUIVALENCE_POLICY = 'apex262-selected-source-v2';
+export const APEXLANG_EQUIVALENCE_POLICIES = [
+  'apex262-selected-source-v1',
+  APEXLANG_EQUIVALENCE_POLICY,
+] as const;
 const formattingRule = 'structural-whitespace-and-comments';
 const defaultRule = 'pageItem.selectList.layout.startNewRow:true-default';
 const pageDefaultRule = 'page.security.pageAccessProtection:argumentsMustHaveChecksum-default';
@@ -11,6 +21,13 @@ const chartDefaultRule = 'region.chart.type:bar-default';
 const validationLanguageRule = 'validation.validation.language:plsql-default';
 const validationDisplayRule = 'validation.error.displayLocation:inlineWithFieldAndInNotification-default';
 const cursorDefaultRule = 'page.navigation.cursorFocus:doNotFocusCursor-default';
+const valueRequiredDefaultRule = 'pageItem.validation.valueRequired:false-default';
+const displayOrderRule = 'savedReport.displayColumn.sequence:relative-order';
+const slotCaseRule = 'layout.slot:enum-case';
+const processPointDefaultRule = 'process.execution.point:processing-default';
+const lostUpdateDefaultRule = 'region.form.edit.lostUpdateType:rowValues-default';
+const reportLinkDefaultRule = 'region.interactiveReport.link.linkColumn:exclude-default';
+const reportPrintDefaultRule = 'region.interactiveReport.page.borderWidth:0.5,borderColor:#666666-default';
 const autocompleteDefaultRule = 'page.security.formAutoComplete:false-default';
 const paginationDefaultRule = 'region.classicReport.pagination.type:nextAndPreviousLinks-default';
 const orderRule = 'explicit-unique-region-and-chart-component-order';
@@ -24,6 +41,26 @@ const componentOrderRule = 'key-ordered-page-components';
 const lovNullDefaultRule = 'pageItem.selectList.lov.displayNullValue:true-default';
 const buttonActionDefaultRule = 'button.behavior.action:submitPage-default';
 const assignedIdentifierRule = 'process.advanced.executionMappingIdentifier:server-assigned';
+const splitGroupRule = 'same-name-sibling-groups-with-disjoint-members';
+const plainScalarRule = 'quoted-scalar-with-plain-form';
+/** Server-assigned `advanced` members by component, accepted only where the reviewed source has none. */
+const SERVER_ASSIGNED: Record<string, { member: string; pattern: RegExp; rule: string }[]> = {
+  column: [
+    {
+      member: 'endUserAlias',
+      pattern: /^[A-Z]{1,3}$/u,
+      rule: 'column.advanced.endUserAlias:server-assigned',
+    },
+  ],
+  region: [
+    {
+      member: 'savedReportMappingIdentifier',
+      pattern: /^\d+$/u,
+      rule: 'region.advanced.savedReportMappingIdentifier:server-assigned',
+    },
+  ],
+};
+const singleLineLiteralRule = 'single-line-fenced-literal-as-scalar';
 const limit = 8 * 1024 * 1024;
 
 export type ApexlangNode = Node;
@@ -207,6 +244,100 @@ function normalizeExport(
       omit('pageAccessProtection', 'argumentsMustHaveChecksum', pageDefaultRule);
       omit('formAutoComplete', 'false', autocompleteDefaultRule);
     }
+    // A saved report's shown columns: Oracle renumbers their sequences densely (1, 2, 3) and lists
+    // them by key; only their relative order is the reviewed meaning (unique numeric sequences).
+    if (node.kind === 'component' && node.name === 'savedReport') {
+      const shown = children.filter((entry) => entry.kind === 'component' && entry.name === 'displayColumn');
+      const sequenceOf = (entry: Node) => {
+        if (!('children' in entry)) return undefined;
+        const value = entry.children.filter(
+          (child) => child.kind === 'property' && child.name === 'sequence',
+        );
+        return value.length === 1 && value[0]!.kind === 'property' && /^\d+$/u.test(value[0]!.value)
+          ? Number(value[0]!.value)
+          : undefined;
+      };
+      const sequences = shown.map(sequenceOf);
+      const keys = shown.map((entry) => ('key' in entry ? entry.key : ''));
+      if (
+        shown.length > 1 &&
+        sequences.every((value) => value !== undefined) &&
+        new Set(sequences).size === sequences.length &&
+        new Set(keys).size === keys.length
+      ) {
+        const rank = [...sequences].sort((a, b) => a! - b!);
+        const ranked = shown.map((entry, index) =>
+          'children' in entry
+            ? {
+                ...entry,
+                children: entry.children.map((child) =>
+                  child.kind === 'property' && child.name === 'sequence'
+                    ? { ...child, value: String(rank.indexOf(sequences[index]!) + 1) }
+                    : child,
+                ),
+              }
+            : entry,
+        );
+        const sorted = [...ranked].sort((a, b) =>
+          ('key' in a ? a.key : '').localeCompare('key' in b ? b.key : ''),
+        );
+        if (canonical(sorted) !== canonical(shown)) rules.add(displayOrderRule);
+        let index = 0;
+        children = children.map((entry) => (shown.includes(entry) ? sorted[index++]! : entry));
+      }
+    }
+    // A slot is an enumeration identifier: the generator's NEXT and Oracle's export next are one slot.
+    if (node.kind === 'group' && node.name === 'layout')
+      children = children.map((entry) => {
+        if (entry.kind !== 'property' || entry.name !== 'slot' || !/^[A-Za-z]+$/u.test(entry.value))
+          return entry;
+        if (entry.value !== entry.value.toLowerCase() && entry.value === entry.value.toUpperCase()) {
+          rules.add(slotCaseRule);
+          return { ...entry, value: entry.value.toLowerCase() };
+        }
+        return entry;
+      });
+    // Interactive report defaults Oracle omits (or adds to a new report): no row link, and the
+    // print attributes' border (region.md link.linkColumn EXCLUDE; print border 0.5 #666666).
+    const reportRegion =
+      parent?.kind === 'component' &&
+      parent.name === 'region' &&
+      parent.children.some(
+        (entry) => entry.kind === 'property' && entry.name === 'type' && entry.value === 'interactiveReport',
+      );
+    if (node.kind === 'group' && node.name === 'link' && reportRegion)
+      omit('linkColumn', 'exclude', reportLinkDefaultRule);
+    if (node.kind === 'group' && node.name === 'page' && reportRegion) {
+      omit('borderWidth', '0.5', reportPrintDefaultRule);
+      omit('borderColor', '#666666', reportPrintDefaultRule);
+    }
+    // A process runs at Processing unless set (process.md execution.point AFTER_SUBMIT); a form
+    // region detects lost updates by row values unless set (region.md edit.lostUpdateType).
+    if (
+      node.kind === 'group' &&
+      node.name === 'execution' &&
+      parent?.kind === 'component' &&
+      parent.name === 'process'
+    )
+      omit('point', 'processing', processPointDefaultRule);
+    if (
+      node.kind === 'group' &&
+      node.name === 'edit' &&
+      parent?.kind === 'component' &&
+      parent.name === 'region' &&
+      parent.children.some(
+        (entry) => entry.kind === 'property' && entry.name === 'type' && entry.value === 'form',
+      )
+    )
+      omit('lostUpdateType', 'rowValues', lostUpdateDefaultRule);
+    // Value Required is off unless set (page-item.md validation.valueRequired, default N).
+    if (
+      node.kind === 'group' &&
+      node.name === 'validation' &&
+      parent?.kind === 'component' &&
+      parent.name === 'pageItem'
+    )
+      omit('valueRequired', 'false', valueRequiredDefaultRule);
     if (node.kind === 'group' && node.name === 'navigation' && parent?.name === 'page')
       omit('cursorFocus', 'doNotFocusCursor', cursorDefaultRule);
     if (
@@ -273,7 +404,9 @@ function normalizeExport(
           (node.name === 'region' &&
             node.children.some(
               (child) =>
-                child.kind === 'property' && child.name === 'type' && child.value === 'classicReport',
+                child.kind === 'property' &&
+                child.name === 'type' &&
+                (child.value === 'classicReport' || child.value === 'interactiveReport'),
             ) &&
             entry.name === 'column')),
     );
@@ -316,7 +449,9 @@ function normalizeExport(
         !node.children.length &&
         node.kind === 'group' &&
         ((parent?.name === 'page' && ['security', 'navigation'].includes(node.name)) ||
-          (parent?.name === 'region' && ['chart', 'layout', 'pagination'].includes(node.name)))
+          (parent?.name === 'region' &&
+            ['chart', 'layout', 'pagination', 'link', 'page'].includes(node.name)) ||
+          (parent?.name === 'pageItem' && node.name === 'validation'))
       ),
   );
 }
@@ -611,6 +746,175 @@ function orderMembers(nodes: Node[], rules: Set<string>): Node[] {
   });
 }
 
+/**
+ * Oracle's own export can split one group into same-name siblings (an interactive report's two
+ * `advanced { }` groups). Siblings merge into the first one only when their members are disjoint,
+ * so a duplicate property still fails the identity check.
+ */
+function mergeSplitGroups(nodes: Node[], rules: Set<string>): Node[] {
+  return nodes.map((node) => {
+    if (!('children' in node)) return node;
+    const children = mergeSplitGroups(node.children, rules);
+    const merged: Node[] = [];
+    const first = new Map<string, Extract<Node, { children: Node[] }>>();
+    for (const child of children) {
+      if (child.kind !== 'group') {
+        merged.push(child);
+        continue;
+      }
+      const earlier = first.get(child.name);
+      const members = (group: Extract<Node, { children: Node[] }>) =>
+        group.children.map((entry) => entry.kind + ':' + ('name' in entry ? entry.name : ''));
+      if (
+        earlier &&
+        !earlier.children.some((entry) => entry.kind === 'literal') &&
+        !child.children.some((entry) => entry.kind === 'literal') &&
+        !members(child).some((member) => members(earlier).includes(member))
+      ) {
+        const combined = { ...earlier, children: [...earlier.children, ...child.children] };
+        merged[merged.indexOf(earlier)] = combined;
+        first.set(child.name, combined);
+        rules.add(splitGroupRule);
+        continue;
+      }
+      if (!earlier) first.set(child.name, child);
+      merged.push(child);
+    }
+    return { ...node, children: merged };
+  });
+}
+
+/**
+ * Oracle exports a one-line query or code as a scalar (`sqlQuery: select ...`); a fenced literal
+ * whose payload is exactly one line is that scalar. Multi-line payloads keep their exact bytes.
+ */
+function inlineSingleLineLiterals(nodes: Node[], rules: Set<string>): Node[] {
+  return nodes.map((node) => {
+    if (node.kind === 'property' && node.literal !== undefined) {
+      const lines = node.literal.split(/\r\n|\r|\n/u);
+      if (lines.at(-1) === '') lines.pop();
+      // The opening and closing fences enclose exactly one payload line.
+      const body = lines.slice(1, -1);
+      // Only the fence's own indentation is layout; every other byte of the payload is kept.
+      const fenceIndent = node.indent ?? '';
+      if (
+        lines.length === 3 &&
+        /^```[ \t]*$/u.test(lines[2]!) &&
+        body[0]!.startsWith(fenceIndent) &&
+        body[0]!.slice(fenceIndent.length).trim() !== '' &&
+        !/^[ \t]/u.test(body[0]!.slice(fenceIndent.length))
+      ) {
+        rules.add(singleLineLiteralRule);
+        return { kind: 'property', name: node.name, value: body[0]!.slice(fenceIndent.length) };
+      }
+      return node;
+    }
+    if (!('children' in node)) return node;
+    return { ...node, children: inlineSingleLineLiterals(node.children, rules) };
+  });
+}
+
+/**
+ * A quoted scalar whose text could be written without quotes (`"Customers"`, `"#ID#"`) is that
+ * unquoted scalar, which is how Oracle exports it. Values that need quotes (leading spaces, true,
+ * false, @references, brackets, fences, comments) keep their exact form.
+ */
+function unquotePlainScalars(
+  nodes: Node[],
+  rules: Set<string>,
+  parent?: Extract<Node, { children: Node[] }>,
+): Node[] {
+  return nodes.map((node) => {
+    // Quotes make a database object name case-sensitive: never unquote one.
+    const identifierValued =
+      parent?.name === 'invoke' ||
+      /package|procedure|function|table|owner|schema|view/iu.test(node.kind === 'property' ? node.name : '');
+    if (
+      node.kind === 'property' &&
+      node.literal === undefined &&
+      !identifierValued &&
+      /^".*"$/u.test(node.value)
+    ) {
+      try {
+        const decoded = JSON.parse(node.value) as unknown;
+        if (
+          typeof decoded === 'string' &&
+          decoded !== '' &&
+          decoded === decoded.trim() &&
+          !/[\r\n]/u.test(decoded) &&
+          !['true', 'false', '{', '['].includes(decoded) &&
+          !/^["@\\[{]|^```|^\/\/|^\/\*/u.test(decoded)
+        ) {
+          rules.add(plainScalarRule);
+          return { ...node, value: decoded };
+        }
+      } catch {
+        // Not a JSON string: keep the exact scalar.
+      }
+      return node;
+    }
+    if (!('children' in node)) return node;
+    return { ...node, children: unquotePlainScalars(node.children, rules, node) };
+  });
+}
+
+/**
+ * Drops server-assigned `advanced` members (SERVER_ASSIGNED) from the actual export where the
+ * matching reviewed component (same path of kind, name and key) declares no such member.
+ */
+function dropServerAssigned(expected: Node[], actual: Node[], rules: Set<string>): Node[] {
+  const twin = (siblings: Node[], node: Extract<Node, { children: Node[] }>) => {
+    const found = siblings.filter(
+      (entry) =>
+        'children' in entry && entry.kind === node.kind && entry.name === node.name && entry.key === node.key,
+    );
+    return found.length === 1 ? (found[0] as Extract<Node, { children: Node[] }>) : undefined;
+  };
+  const walk = (reviewed: Node[], nodes: Node[]): Node[] =>
+    nodes.map((node) => {
+      if (!('children' in node)) return node;
+      const match = twin(reviewed, node);
+      if (!match) return node;
+      let children = walk(match.children, node.children);
+      const assigned = node.kind === 'component' ? SERVER_ASSIGNED[node.name] : undefined;
+      for (const entry of assigned ?? []) {
+        const declared = match.children.some(
+          (group) =>
+            'children' in group &&
+            group.kind === 'group' &&
+            group.name === 'advanced' &&
+            group.children.some((member) => member.kind === 'property' && member.name === entry.member),
+        );
+        if (declared) continue;
+        children = children
+          .map((group) => {
+            if (!('children' in group) || group.kind !== 'group' || group.name !== 'advanced') return group;
+            const kept = group.children.filter(
+              (member) =>
+                !(
+                  member.kind === 'property' &&
+                  member.name === entry.member &&
+                  entry.pattern.test(member.value)
+                ),
+            );
+            if (kept.length !== group.children.length) rules.add(entry.rule);
+            return { ...group, children: kept };
+          })
+          .filter(
+            (group) =>
+              !(
+                'children' in group &&
+                group.kind === 'group' &&
+                group.name === 'advanced' &&
+                !group.children.length
+              ),
+          );
+      }
+      return { ...node, children };
+    });
+  return walk(expected, actual);
+}
+
 export interface SourceEquivalence {
   equivalent: boolean;
   rules: string[];
@@ -620,12 +924,19 @@ export interface SourceEquivalence {
 export function compareApexlangSource(expected: string, actual: string): SourceEquivalence {
   if (expected === actual) return { equivalent: true, rules: [] };
   try {
-    const left = readStructure(expected),
-      right = readStructure(actual);
-    if (canonical(left) === canonical(right)) return { equivalent: true, rules: [formattingRule] };
+    const shapeRules = new Set<string>();
+    const shape = (nodes: Node[]) =>
+      unquotePlainScalars(
+        mergeSplitGroups(inlineSingleLineLiterals(nodes, shapeRules), shapeRules),
+        shapeRules,
+      );
+    const left = shape(readStructure(expected)),
+      right = dropServerAssigned(left, shape(readStructure(actual)), shapeRules);
+    if (canonical(left) === canonical(right))
+      return { equivalent: true, rules: [formattingRule, ...shapeRules] };
     if (canonical(removeQualifiedDefault(left)) === canonical(removeQualifiedDefault(right)))
-      return { equivalent: true, rules: [formattingRule, defaultRule] };
-    const rules = new Set<string>();
+      return { equivalent: true, rules: [formattingRule, ...shapeRules, defaultRule] };
+    const rules = new Set<string>(shapeRules);
     if (
       canonical(left) !== canonical(removeQualifiedDefault(left)) ||
       canonical(right) !== canonical(removeQualifiedDefault(right))

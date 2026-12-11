@@ -47,7 +47,11 @@ import { deploymentBinding } from './composer/materializer.ts';
 import { verifyDeploymentPredicates } from './composer/service.ts';
 import { VERSION } from './version.ts';
 import { inspectSql, executableSql, type DatabaseOperation } from './sql-review.ts';
-import { APEXLANG_EQUIVALENCE_POLICY, compareApplicationExports } from './apexlang-equivalence.ts';
+import {
+  APEXLANG_EQUIVALENCE_POLICIES,
+  APEXLANG_EQUIVALENCE_POLICY,
+  compareApplicationExports,
+} from './apexlang-equivalence.ts';
 import { databaseMeetsApex262Minimum } from './compatibility.ts';
 import {
   generatedSourceNormalizations,
@@ -2824,7 +2828,7 @@ export class DeploymentService {
               '.apexrest/deployments/' + runId + '/server/' + ctx.config.application.sourceDir,
             );
             const comparison =
-              selection.readbackPolicy === APEXLANG_EQUIVALENCE_POLICY
+              selection.readbackPolicy && APEXLANG_EQUIVALENCE_POLICIES.includes(selection.readbackPolicy)
                 ? await compareApplicationExports(
                     await syncPath(ctx, selection.effective!.directory),
                     await syncPath(ctx, serverSnapshot.directory),

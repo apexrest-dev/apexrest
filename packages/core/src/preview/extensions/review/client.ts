@@ -11,6 +11,7 @@ export const REVIEW_CSS = `
 .apex-local-review-list{margin:6px 0 0;padding:0 12px;list-style:none;counter-reset:none}
 .apex-local-review-list>li{display:grid;grid-template-columns:28px 1fr auto;gap:4px 8px;align-items:start;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.08)}
 .apex-local-review-list>li.is-resolved{opacity:.55}
+.apex-local-review-list>li.is-empty{display:block}
 .apex-local-review-list>li.is-resolved .apex-local-review-text{text-decoration:line-through}
 .apex-local-review-num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#7c4dff;color:#fff;font-size:11px;font-weight:700}
 .apex-local-review-where{font-size:11px;opacity:.75}
@@ -174,6 +175,12 @@ export const REVIEW_JS = String.raw`
     var entry = candidate.entry;
     return entry && entry.patch ? { kind: entry.kind, patch: entry.patch, page: entry.page, file: entry.file, values: entry.values || {} } : null;
   }
+  // Results name files from the project root (src/apex/app/pages/...); the page's digests are keyed
+  // by the source-folder path (pages/...). Map a result file onto the key the next save reads.
+  function digestKey(file) {
+    var keys = Object.keys(config.digests || {});
+    return keys.filter(function (key) { return file === key || file.slice(-(key.length + 1)) === "/" + key; })[0] || file;
+  }
   function editProperties(editable) { return editable ? (config.editable || {})[editable.kind] || [] : []; }
 
   // ------------------------------------------------------------- highlight
@@ -312,7 +319,9 @@ export const REVIEW_JS = String.raw`
       }
       control.innerHTML = '<span class="apex-local-muted">Loading the theme…</span>';
       themeChoices().then(function (data) {
-        if (current() !== editable || propertySelect.value !== property) return;
+        // editableOf builds a new object per call: compare the selected target, not identity.
+        var now = current();
+        if (!now || now.patch !== editable.patch || propertySelect.value !== property) return;
         var kind = editable.kind === "page" ? "page" : "region";
         if (property === "template") {
           control.innerHTML = selectHtml(property, [["", "Theme default"]].concat((data.templates[kind] || []).map(function (entry) { return [entry.id, entry.name + " (" + entry.id + ")"]; })), value);
@@ -555,7 +564,7 @@ export const REVIEW_JS = String.raw`
       if (!operations.length) { message.hidden = false; message.textContent = "Nothing changed yet."; return; }
       saving = true;
       send({ op: "patch", page: state.page, digest: state.digest, operations: operations }).then(function (data) {
-        config.digests[state.file] = data.result.afterDigest;
+        config.digests[digestKey(state.file)] = data.result.afterDigest;
         var ok = composer.querySelector(".apex-local-review-ok");
         ok.hidden = false;
         ok.textContent = "Saved the columns to " + data.result.file + " in one edit. The preview reloads with them; validate or ship to deploy them.";
@@ -698,7 +707,7 @@ export const REVIEW_JS = String.raw`
           ? '<button type="button" class="apex-local-action" data-edit>Edit</button><button type="button" class="apex-local-action" data-resolve>Resolve</button>'
           : '<button type="button" class="apex-local-action" data-reopen>Reopen</button>') +
         '<button type="button" class="apex-local-action" data-delete title="Delete">✕</button></div></li>';
-    }).join("") : '<li class="apex-local-muted">No comments yet. Press “Select on page” (Alt+Shift+C) and click a region, item, button or column.</li>';
+    }).join("") : '<li class="apex-local-muted is-empty">No comments yet. Press “Select on page” (Alt+Shift+C) and click a region, item, button or column.</li>';
     renderPins(openHere);
   }
 
@@ -747,7 +756,7 @@ export const REVIEW_JS = String.raw`
         saving = true;
         return send({ op: direction }).then(function (data) {
           var done = data.result.undone || data.result.redone;
-          config.digests[data.result.file] = data.result.afterDigest;
+          config.digests[digestKey(data.result.file)] = data.result.afterDigest;
           note.hidden = false;
           note.textContent = (direction === "undo" ? "Undid " : "Redid ") + done.summary + " in " + data.result.file +
             ". Local source only: a deployed application is not reverted. The preview reloads.";

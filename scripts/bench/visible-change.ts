@@ -2,6 +2,9 @@
 //   [--page p00010-customers.apx] [--reps 5] [--out FILE]
 //   [--browser-cdp http://127.0.0.1:9222]   explicitly selected, already running browser (Chrome DevTools protocol)
 //   [--host-events FILE]                    JSONL stage events (prompt/model/tool) recorded by the host
+//   [--edit-pattern REGEX]                  multiline pattern whose first group is kept and whose
+//                                           remaining match is replaced by the marker (default: the
+//                                           page title, which some templates show only in the window title)
 //
 // Prompt-to-visible-change trace (V11). Each edit gets an operation id and a unique marker. The
 // harness records the source mutation, preview readiness (the server's source revision), the live
@@ -17,6 +20,7 @@ import path from 'node:path';
 import { PreviewServer } from '../../packages/core/src/preview/server.ts';
 import { defaultAssetsDir } from '../../packages/core/src/preview/assets.ts';
 import { BROWSER_WAIT, operationReport, type StageEvent } from './lib/visible-trace.ts';
+import { openBrowser, type BrowserTab } from './lib/cdp.ts';
 
 const argument = (name: string) =>
   process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined;
@@ -25,6 +29,7 @@ if (!source) throw new Error('Pass --app <APEXlang application folder>.');
 const reps = Number(argument('--reps') ?? 5);
 const out = argument('--out');
 const cdp = argument('--browser-cdp');
+const editPattern = argument('--edit-pattern');
 const hostEvents: StageEvent[] = argument('--host-events')
   ? (await readFile(argument('--host-events')!, 'utf8'))
       .split('\n')
@@ -46,7 +51,7 @@ const server = new PreviewServer({ sourceDir: app, assetsDir: defaultAssetsDir()
 await server.start();
 const events: StageEvent[] = [...hostEvents];
 const operations: string[] = [];
-let browser: { evaluate: (expression: string) => Promise<unknown>; close: () => Promise<void> } | undefined;
+let browser: BrowserTab | undefined;
 try {
   const pageUrl = new URL((await server.pages()).find((page) => page.id === pageId)!.url, server.url).href;
   const first = await fetch(pageUrl);
@@ -64,7 +69,12 @@ try {
   await new Promise((resolve) => (live.onopen = resolve));
   if (cdp) browser = await openBrowser(cdp, pageUrl);
   const original = await readFile(file, 'utf8');
-  const titleLine = /^\s{4}title:/mu.test(original) ? /^(\s{4}title:\s*)(.+)$/mu : /^(\s{4}name:\s*)(.+)$/mu;
+  const titleLine = editPattern
+    ? new RegExp(editPattern, 'mu')
+    : /^\s{4}title:/mu.test(original)
+      ? /^(\s{4}title:\s*)(.+)$/mu
+      : /^(\s{4}name:\s*)(.+)$/mu;
+  if (!titleLine.test(original)) throw new Error(`--edit-pattern matches nothing in ${pageName}.`);
   for (let i = 0; i < reps; i++) {
     const operationId = randomUUID();
     operations.push(operationId);
@@ -127,7 +137,7 @@ try {
       for (const started = Date.now(); Date.now() - started < 15000;) {
         try {
           const shown = (await browser.evaluate(`(${BROWSER_WAIT})(${JSON.stringify(marker)}, 2000)`)) as
-            { domAt: number; frameAt: number } | undefined;
+            { domAt: number; frameAt: number; where: 'body' | 'document-title' } | undefined;
           if (shown) {
             events.push({
               operationId,
@@ -135,6 +145,7 @@ try {
               startedAt: mutationStart,
               endedAt: shown.domAt,
               marker,
+              detail: { shownIn: shown.where },
             });
             events.push({
               operationId,
@@ -142,6 +153,7 @@ try {
               startedAt: shown.domAt,
               endedAt: shown.frameAt,
               marker,
+              detail: { shownIn: shown.where },
             });
             break;
           }
@@ -163,7 +175,7 @@ const report = {
   kind: 'manually invoked prompt-to-visible-change trace',
   date: new Date().toISOString(),
   host: { platform: platform(), release: release(), cpu: cpus()[0]?.model, node: process.version },
-  dataset: `${path.basename(source)}, page ${pageName}, ${reps} title edits`,
+  dataset: `${path.basename(source)}, page ${pageName}, ${reps} ${editPattern ? `edits of /${editPattern}/` : 'title edits'}`,
   browser: cdp ? 'explicit DevTools endpoint' : 'none (browser stages unknown)',
   hostEvents: hostEvents.length ? 'merged by operation id' : 'none (prompt, model and tool stages unknown)',
   outcomes: {
@@ -177,51 +189,3 @@ const report = {
 const text = JSON.stringify(report, null, 2) + '\n';
 if (out) await writeFile(out, text);
 process.stdout.write(text);
-
-/** A new tab in an explicitly given, already running browser, driven over its DevTools socket. */
-async function openBrowser(endpoint: string, url: string) {
-  const target = (await (
-    await fetch(`${endpoint}/json/new?${encodeURIComponent(url)}`, { method: 'PUT' })
-  ).json()) as {
-    id: string;
-    webSocketDebuggerUrl: string;
-  };
-  const socket = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    socket.onopen = resolve;
-    socket.onerror = reject;
-  });
-  let next = 0;
-  const pending = new Map<number, (value: unknown) => void>();
-  socket.onmessage = (event) => {
-    const message = JSON.parse(String(event.data)) as { id?: number; result?: unknown; error?: unknown };
-    // A destroyed execution context (the page reloaded) answers with an error: report it as one.
-    if (message.id !== undefined)
-      pending.get(message.id)?.(message.error ? { exceptionDetails: message.error } : message.result);
-  };
-  const call = (method: string, params: Record<string, unknown>) =>
-    new Promise<unknown>((resolve) => {
-      const id = ++next;
-      pending.set(id, resolve);
-      socket.send(JSON.stringify({ id, method, params }));
-    });
-  await new Promise((resolve) => setTimeout(resolve, 1500));
-  return {
-    evaluate: async (expression: string) => {
-      const result = (await call('Runtime.evaluate', {
-        expression,
-        awaitPromise: true,
-        returnByValue: true,
-      })) as {
-        result?: { value?: unknown };
-        exceptionDetails?: unknown;
-      };
-      if (result.exceptionDetails) throw new Error('page check failed');
-      return result.result?.value;
-    },
-    close: async () => {
-      socket.close();
-      await fetch(`${endpoint}/json/close/${target.id}`).catch(() => undefined);
-    },
-  };
-}

@@ -25,6 +25,12 @@ const text = (component: Parsed, dotted: string) => {
   const value = readProperty(component, dotted);
   return typeof value === 'string' && value ? value : undefined;
 };
+/** A component reference property (`region: @orders`) as its `@id` text. */
+const ref = (component: Parsed, dotted: string) => {
+  const value = readProperty(component, dotted) as { ref?: string } | string | undefined;
+  if (typeof value === 'string') return value || undefined;
+  return value && typeof value === 'object' && typeof value.ref === 'string' ? `@${value.ref}` : undefined;
+};
 const compact = <T extends Record<string, unknown>>(value: T) =>
   Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined && entry !== '')) as T;
 
@@ -57,6 +63,9 @@ export function contextOf(source: string, file: string) {
           type: text(region, 'type'),
           title: text(region, 'name'),
           sequence: text(region, 'layout.sequence'),
+          // Placement, so a move shows in the delta of the edit that made it.
+          parent: ref(region, 'layout.parentRegion'),
+          slot: text(region, 'layout.slot'),
           line: region.line,
           query: REPORTS.has(String(text(region, 'type'))) ? text(region, 'source.sqlQuery') : undefined,
           columns: columnEntries(region),
@@ -69,13 +78,21 @@ export function contextOf(source: string, file: string) {
           target: `item:${item.id}`,
           type: text(item, 'type'),
           label: text(item, 'label.label'),
+          region: ref(item, 'layout.region'),
+          slot: text(item, 'layout.slot'),
           line: item.line,
         }),
       ),
     buttons: parsed.children
       .filter((c) => c.type === 'button')
       .map((button) =>
-        compact({ target: `button:${button.id}`, label: text(button, 'label'), line: button.line }),
+        compact({
+          target: `button:${button.id}`,
+          label: text(button, 'label'),
+          region: ref(button, 'layout.region'),
+          slot: text(button, 'layout.slot'),
+          line: button.line,
+        }),
       ),
     next: 'Change titles, labels, headings, formats, sequences or a report query with project patch or edit and this digest.',
   };

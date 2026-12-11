@@ -349,10 +349,30 @@ export function setFencedText(
   text: string,
 ): TextEdit {
   const property = node.properties.get(path);
-  if (!property?.fence || property.fence.close < 0)
-    throw unsupported(`${path} is not a fenced literal of ${node.kind} ${node.key}.`);
   if (/^\s*```/mu.test(text))
     throw new Fault('INVALID_INPUT', 'The text cannot contain a ``` fence line.', 2);
+  // Oracle's canonical export writes a short query as one line (`sqlQuery: select ...`): that
+  // single-line value becomes a fenced literal holding the new text.
+  if (property && !property.fence && !property.opaque && property.value !== '') {
+    const line = doc.lines[property.line]!;
+    const indent = line.text.slice(0, line.text.length - line.text.trimStart().length);
+    const inner = indent + '    ';
+    const language = /plsql|code/iu.test(path) ? 'plsql' : 'sql';
+    const body = text
+      .replace(/\r\n?/gu, '\n')
+      .replace(/\n+$/u, '')
+      .split('\n')
+      .map((entry) => (entry ? inner + entry : ''))
+      .join(doc.eol);
+    const name = path.split('.').at(-1)!;
+    return {
+      start: line.offset,
+      end: line.offset + line.text.length + line.eol.length,
+      content: `${indent}${name}:${doc.eol}${inner}\`\`\`${language}${doc.eol}${body}${doc.eol}${inner}\`\`\`${doc.eol}`,
+    };
+  }
+  if (!property?.fence || property.fence.close < 0)
+    throw unsupported(`${path} is not a fenced literal of ${node.kind} ${node.key}.`);
   const open = doc.lines[property.fence.open]!;
   const close = doc.lines[property.fence.close]!;
   const indent = open.text.slice(0, open.text.length - open.text.trimStart().length);

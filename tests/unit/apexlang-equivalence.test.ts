@@ -233,8 +233,16 @@ test('Oracle key-ordered report columns with explicit unique sequences are equiv
     assert.equal(compareApexlangSource(changed, report(true)).equivalent, false);
 });
 
-test('report column order remains strict outside qualified classic reports and explicit unique sequences', () => {
-  for (const type of ['interactiveReport', 'interactiveGrid', 'chart', 'customPlugin']) {
+test('report column order remains strict outside qualified classic and interactive reports and explicit unique sequences', () => {
+  // Interactive report columns are key-ordered in Oracle APEX 26.2.0 exports too (local DEV import
+  // of an added CREATED_AT column, 2026-11-25), so they share the classic report rule.
+  const interactive = compareApexlangSource(
+    report().replace('type: classicReport', 'type: interactiveReport'),
+    report(true).replace('type: classicReport', 'type: interactiveReport'),
+  );
+  assert.equal(interactive.equivalent, true);
+  assert.ok(interactive.rules.includes('explicit-unique-report-column-order'));
+  for (const type of ['interactiveGrid', 'chart', 'customPlugin']) {
     const authored = report().replace('type: classicReport', `type: ${type}`);
     const exported = report(true).replace('type: classicReport', `type: ${type}`);
     assert.equal(compareApexlangSource(authored, exported).equivalent, false, type);
@@ -321,7 +329,9 @@ test('Oracle 26.2 export forms: lists, member order, quoted literals, invokeApi 
   assert.equal(result.equivalent, true, result.reason);
   for (const rule of [
     'unique-property-and-group-order',
-    'single-line-literal-quoting',
+    // A one-line fenced payload and its quoted export are both the plain scalar.
+    'single-line-fenced-literal-as-scalar',
+    'quoted-scalar-with-plain-form',
     'invokeApi.parameter.direction:in,dataType:varchar2,ignoreOutput:false-default',
     'invokeApi.invoke.identifier-case',
     'dynamicAction.when.items.event:change-default',
@@ -511,4 +521,173 @@ test('validation default rules accept only the pinned values', () => {
     ],
   ] as const)
     assert.equal(compareApexlangSource(left, right).equivalent, false, right);
+});
+
+const REPORT = (body: string) => `page 10 (
+    name: Customers
+    region customers (
+        name: Customers
+        type: interactiveReport
+${body}
+    )
+)
+`;
+
+test('Oracle 26.2 export forms of an edited interactive report match the reviewed source with named rules', () => {
+  const reviewed = REPORT(`        source {
+            sqlQuery:
+                \`\`\`sql
+                select id, name, created_at from customers where (:P10_STATUS is null)
+                \`\`\`
+        }
+        advanced {
+            htmlDomId: customers_report
+        }
+        link {
+            linkColumn: customTarget
+            target: {
+                items: {
+                    P80_ID: "#ID#"
+                }
+            }
+        }
+        column NAME (
+            layout {
+                sequence: 20
+            }
+        )
+        column CREATED_AT (
+            layout {
+                sequence: 50
+            }
+        )
+        savedReport 100010 (
+            displayColumn NAME (
+                sequence: 1
+            )
+            displayColumn CREATED_AT (
+                sequence: 4
+            )
+        )`);
+  const exported = REPORT(`        source {
+            sqlQuery: select id, name, created_at from customers where (:P10_STATUS is null)
+        }
+        advanced {
+            htmlDomId: customers_report
+        }
+        link {
+            linkColumn: customTarget
+            target: {
+                items: {
+                    P80_ID: #ID#
+                }
+            }
+        }
+        advanced {
+            savedReportMappingIdentifier: 10214928081081357
+        }
+        column CREATED_AT (
+            layout {
+                sequence: 50
+            }
+            advanced {
+                endUserAlias: E
+            }
+        )
+        column NAME (
+            layout {
+                sequence: 20
+            }
+        )
+        page {
+            borderWidth: 0.5
+            borderColor: #666666
+        }
+        savedReport 100010 (
+            displayColumn CREATED_AT (
+                sequence: 2
+            )
+            displayColumn NAME (
+                sequence: 1
+            )
+        )`);
+  const result = compareApexlangSource(reviewed, exported);
+  assert.equal(result.equivalent, true, result.reason);
+  for (const rule of [
+    'single-line-fenced-literal-as-scalar',
+    'same-name-sibling-groups-with-disjoint-members',
+    'quoted-scalar-with-plain-form',
+    'column.advanced.endUserAlias:server-assigned',
+    'region.advanced.savedReportMappingIdentifier:server-assigned',
+    'savedReport.displayColumn.sequence:relative-order',
+    'region.interactiveReport.page.borderWidth:0.5,borderColor:#666666-default',
+  ])
+    assert.ok(result.rules.includes(rule), rule);
+});
+
+test('the export-form rules fail closed on changed meaning', () => {
+  const fenced = (sql: string) =>
+    REPORT(
+      `        source {\n            sqlQuery:\n                \`\`\`sql\n${sql}\n                \`\`\`\n        }`,
+    );
+  const inline = (sql: string) => REPORT(`        source {\n            sqlQuery: ${sql}\n        }`);
+  // A one-line payload is the scalar only byte for byte; two lines are never a scalar.
+  assert.equal(
+    compareApexlangSource(fenced('                select 1 from dual'), inline('select 1 from dual'))
+      .equivalent,
+    true,
+  );
+  assert.equal(
+    compareApexlangSource(fenced('                 select 1 from dual'), inline('select 1 from dual'))
+      .equivalent,
+    false,
+  );
+  assert.equal(
+    compareApexlangSource(fenced('                select 1 from dual'), inline('select 2 from dual'))
+      .equivalent,
+    false,
+  );
+  assert.equal(
+    compareApexlangSource(
+      fenced('                select 1\n                from dual'),
+      inline('select 1 from dual'),
+    ).equivalent,
+    false,
+  );
+  // Quotes that are needed keep their meaning.
+  const label = (value: string) => REPORT(`        heading {\n            heading: ${value}\n        }`);
+  assert.equal(compareApexlangSource(label('"#ID#"'), label('#ID#')).equivalent, true);
+  assert.equal(compareApexlangSource(label('" padded"'), label('padded')).equivalent, false);
+  assert.equal(compareApexlangSource(label('"true"'), label('true')).equivalent, false);
+  // Split groups merge only with disjoint members.
+  const split = (second: string) =>
+    REPORT(
+      `        advanced {\n            htmlDomId: a\n        }\n        advanced {\n            ${second}\n        }`,
+    );
+  const merged = REPORT(`        advanced {\n            htmlDomId: a\n        }`);
+  assert.equal(compareApexlangSource(merged, split('htmlDomId: b')).equivalent, false);
+  // A server-assigned alias is accepted only where the reviewed column declares none.
+  const column = (advanced: string) =>
+    REPORT(`        column NAME (\n            type: plainText\n${advanced}        )`);
+  assert.equal(
+    compareApexlangSource(
+      column(''),
+      column('            advanced {\n                endUserAlias: E\n            }\n'),
+    ).equivalent,
+    true,
+  );
+  assert.equal(
+    compareApexlangSource(
+      column('            advanced {\n                endUserAlias: C\n            }\n'),
+      column('            advanced {\n                endUserAlias: E\n            }\n'),
+    ).equivalent,
+    false,
+  );
+  // Display order is the relative order of the shown columns.
+  const shown = (a: number, b: number) =>
+    REPORT(
+      `        savedReport 1 (\n            displayColumn A (\n                sequence: ${a}\n            )\n            displayColumn B (\n                sequence: ${b}\n            )\n        )`,
+    );
+  assert.equal(compareApexlangSource(shown(1, 4), shown(1, 2)).equivalent, true);
+  assert.equal(compareApexlangSource(shown(1, 4), shown(2, 1)).equivalent, false);
 });

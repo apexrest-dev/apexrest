@@ -30,6 +30,7 @@ test('a complete trace reports elapsed visible time separately from stage durati
   const report = operationReport(op, events);
   assert.equal(report.elapsedVisibleMs, 3133);
   assert.deepEqual(report.missing, []);
+  assert.equal(report.shownIn, null, 'no browser detail recorded');
   assert.deepEqual(report.gapsMs.slice(0, 2), [
     { after: 'prompt', before: 'model', ms: 300 },
     { after: 'model', before: 'tool', ms: 100 },
@@ -75,6 +76,7 @@ test('the browser check needs the marker, no running refresh and a rendered fram
   const saved = { document: globals.document, requestAnimationFrame: globals.requestAnimationFrame };
   globals.document = {
     body: page,
+    title: 'old title',
     querySelector: () => (busy ? {} : null),
   };
   globals.requestAnimationFrame = (callback: () => void) => frames.push(callback);
@@ -98,6 +100,34 @@ test('the browser check needs the marker, no running refresh and a rendered fram
     frames.shift()!();
     const result = await wait;
     assert.ok(result.frameAt >= result.domAt);
+    assert.equal((result as unknown as { where: string }).where, 'body');
+  } finally {
+    globals.document = saved.document;
+    globals.requestAnimationFrame = saved.requestAnimationFrame;
+  }
+});
+
+test('a marker shown only in the window title is reported as a title change, not body content', async () => {
+  const frames: (() => void)[] = [];
+  const doc = { body: { innerText: 'unchanged body' }, title: 'old', querySelector: () => null };
+  const globals = globalThis as unknown as Record<string, unknown>;
+  const saved = { document: globals.document, requestAnimationFrame: globals.requestAnimationFrame };
+  globals.document = doc;
+  globals.requestAnimationFrame = (callback: () => void) => frames.push(callback);
+  try {
+    const wait = (
+      new Function(`return ${BROWSER_WAIT}`)() as (
+        marker: string,
+        timeoutMs: number,
+      ) => Promise<{ domAt: number; frameAt: number; where: string }>
+    )('M2', 2000);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.equal(frames.length, 0, 'marker absent');
+    doc.title = 'M2';
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    frames.shift()!();
+    frames.shift()!();
+    assert.equal((await wait).where, 'document-title');
   } finally {
     globals.document = saved.document;
     globals.requestAnimationFrame = saved.requestAnimationFrame;

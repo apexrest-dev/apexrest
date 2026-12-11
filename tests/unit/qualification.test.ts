@@ -81,3 +81,42 @@ test('summaries keep every outcome, exclude cold runs of resident cohorts and ga
     1018,
   );
 });
+
+test('a candidate is decided per scenario: a gain in one scenario promotes only when the others are neutral', () => {
+  const scenario = (name: string, baseline: number, candidate: number, change: Partial<RunRecord> = {}) =>
+    pairs(baseline, candidate, 10, change).map((record) => ({ ...record, scenario: name }));
+  const promoted = decide('d05-resident', [
+    ...scenario('several-pages', 12500, 10500),
+    ...scenario('one-page', 9800, 9800),
+  ]);
+  assert.equal(promoted.decision, 'promote');
+  assert.deepEqual(
+    promoted.scenarios.map((entry) => [entry.scenario, entry.decision]),
+    [
+      ['several-pages', 'promote'],
+      ['one-page', 'retain-experimental'],
+    ],
+  );
+  // A scenario that never succeeded in either arm is not evidence: the candidate stays experimental.
+  const failingEverywhere = scenario('shared', 0, 0).map((record) => ({
+    ...record,
+    outcome: 'failed' as const,
+    totalMs: null,
+  }));
+  assert.equal(
+    decide('d05-resident', [...scenario('several-pages', 12500, 10500), ...failingEverywhere]).decision,
+    'retain-experimental',
+  );
+});
+
+test('equal failure counts do not reject a candidate whose arm excluded a cold run', () => {
+  const records = [
+    ...pairs(10000, 8000),
+    run('baseline', null),
+    run('candidate', 30000, { warm: false }),
+    run('candidate', null),
+  ];
+  const decision = decide('d05-resident', records);
+  assert.notEqual(decision.decision, 'reject');
+  assert.equal(decision.scenarios[0]!.decision, 'promote');
+});

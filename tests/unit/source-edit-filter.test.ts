@@ -199,3 +199,39 @@ insert into tasks values (2, 'Ship it', 'OPEN');
   assert.match(cleared, /Design review/u);
   assert.match(cleared, /Ship it/u);
 });
+
+test("a one-line query of Oracle's canonical export is read and rewritten as a fenced literal", () => {
+  const exported = PAGE.replace(
+    '            sqlQuery:\n                ```sql\n                select task_id, title from tasks order by task_id\n                ```\n',
+    '            sqlQuery: select task_id, title from tasks order by task_id\n',
+  );
+  assert.notEqual(exported, PAGE, 'the fixture holds a one-line query');
+  const result = apply(
+    [
+      {
+        op: 'addFilter',
+        region: { id: 'title-filter', type: 'staticContent', name: 'Title filter' },
+        item: { name: 'P3_TITLE', region: 'title-filter', type: 'textField', label: 'Title' },
+        targets: [
+          {
+            region: 'list',
+            sql: 'select task_id, title from tasks where (:P3_TITLE is null or title = :P3_TITLE) order by task_id',
+            columns: [{ name: 'TASK_ID' }, { name: 'TITLE' }],
+          },
+        ],
+      } as EditOperation,
+    ],
+    exported,
+  );
+  assert.ok(
+    result.includes(
+      '            sqlQuery:\n                ```sql\n                select task_id, title from tasks where (:P3_TITLE is null or title = :P3_TITLE) order by task_id\n                ```\n',
+    ),
+  );
+  const [page] = parseApexLang(result);
+  const list = page!.children.find((c) => c.type === 'region' && c.id === 'list')!;
+  assert.match(
+    String(list.props.source && (list.props.source as Record<string, unknown>).sqlQuery),
+    /:P3_TITLE/u,
+  );
+});

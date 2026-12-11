@@ -5,7 +5,7 @@ import { canonical, contained, hash, inventory, readJson } from './fs.ts';
 import { relativePath, type ProjectContext } from './config.ts';
 import { checkSnapshot, privateCopy, snapshotSchema, syncPath, type SourceSnapshot } from './sync.ts';
 import { Fault } from './result.ts';
-import { APEXLANG_EQUIVALENCE_POLICY } from './apexlang-equivalence.ts';
+import { APEXLANG_EQUIVALENCE_POLICIES } from './apexlang-equivalence.ts';
 
 export interface ImportOptions {
   /** `none` deploys only migrations and changed package scripts; the application is not imported. */
@@ -21,7 +21,7 @@ export const importSelectionSchema = z.strictObject({
   before: snapshotSchema.nullable(),
   effective: snapshotSchema.nullable(),
   capabilities: z.record(z.string(), z.unknown()),
-  readbackPolicy: z.literal(APEXLANG_EQUIVALENCE_POLICY).optional(),
+  readbackPolicy: z.enum(APEXLANG_EQUIVALENCE_POLICIES).optional(),
   exportScope: z.enum(['selected', 'full']).optional(),
   /** Why that observation was chosen and from which measurement (export-strategy.ts). */
   observation: z

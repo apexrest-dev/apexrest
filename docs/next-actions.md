@@ -23,12 +23,21 @@
 - **Largest measured native cost.** On the local target a small page ship spends about 4.8 s planning (export and compile) and 6.6 s importing, out of a 14.2 s median. P4 (warm worker) and P6 (export path) work should be measured against that split.
 - **Visual editor limits.** Template options and number/date format pickers are not in the patch service yet; the editor takes free-text formats. Edits of components declared on the global page are bound to page 0's file; that path has no test or browser check yet.
 - **Not yet covered by review mode.** Comments on interactive grid columns and on items inside dialogs are not covered. Screenshots of the selection are not stored.
-- **Resident CLI ship qualification (APE-437).** Measure cold against resident CLI ships on a native DEV target, using the `planning` span's `compilerReused` and the operation totals, before any speed claim.
-- **Shared ship read scope (APE-438, experimental).** Qualify `APEXREST_SHIP_SHARED_READS=1` on an authorized native DEV target (session reset between batches, measured read-server startup saved) before enabling it by default; otherwise keep the per-phase scopes.
-- **Export observation profile (APE-420).** Measure single-page and full APEXlang export times on an authorized native DEV target, write `.apexrest/export-profiles/<target digest>.json`, and qualify the full-export extraction choice before claiming a speedup.
-- **Visible-change qualification (APE-412).** When browser verification is requested, run `scripts/bench/visible-change.ts --browser-cdp <endpoint>` against a user-selected browser, and supply `--host-events` from a recorded agent session, to report a complete prompt-to-visible time.
-- **Scenario paint qualification (APE-436).** Combine `scripts/bench/scenarios.ts` with the browser mode of `scripts/bench/visible-change.ts` when browser verification is requested, so the ≤ 1 s and 1-3 s targets are assessed against painted results, and repeat on native APEX separately.
-- **Paired qualification (APE-421).** With explicit authorization for a DEV/QA/TEST target, run `scripts/bench/qualify.ts --env <env> --authorized-target <env>` (and `--export-profile` for D07), add a host MCP session for the warm MCP and D02 cohorts, and record the per-candidate decisions.
+- **Fast-development qualification follow-ups (local macOS run, 2026-11-25).** The [paired run](implementation-status.md#local-verification-on-macos-2026-11-25) qualified D05 (APE-437) and D07 for multi-page selections (APE-420) on one local DEV target. D06 (APE-438) and D02 (APE-419) remain experimental.
+  - Repeat the paired run (APE-421) on a second authorized DEV/QA/TEST target with `scripts/bench/qualify.ts --env <env> --authorized-target <env>` and the measured `--export-profile` for D07. Use a native Codex or Claude Code host session for the MCP comparison. The first run used the scripted stdio client.
+  - Collect at least 20 successful samples per arm and scenario before reporting p95.
+  - Keep `APEXREST_SHIP_SHARED_READS` off by default. Its 4–7 % gain was below the promotion threshold.
+  - Supply `--host-events` from a recorded agent session to complete the prompt, model and tool stages of V11 (APE-412). When browser verification is requested, repeat the V12 paint measurements (APE-436) on another host, then measure native APEX separately.
+  - Write a user-invoked command that measures and writes the D07 export profile; the local profile was assembled from `scripts/bench/export-direct.mjs` by hand.
+  - Observe natively what was not covered:
+    - A06/A07/A08/A14 on 26.1;
+    - item and region moves (A08);
+    - the filtered-dashboard recipe;
+    - the other five qualified 26.2 recipes;
+    - cascading LOVs;
+    - dragging in the visual editor (V05);
+    - an asset-only live update in a real browser (V10).
+  - Make the managed toolchain select SQLcl 26.3 for 26.2 projects. `project init` generated the `customer-crm` template with the managed SQLcl 26.1.2 and a 26.1 lock, so the local run needed `APEXREST_SQLCL`.
 
 ## Production qualification
 

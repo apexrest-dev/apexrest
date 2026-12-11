@@ -1024,7 +1024,7 @@
         "tests/unit/source-patch.test.ts",
         "tests/unit/source-insert.test.ts"
       ],
-      "blocker": "Local repository tests only. Compiler, native import and browser evidence for compound edits are not claimed; see FASTDEV-V12 for the qualification scenarios."
+      "blocker": "Repository tests; a five-operation transaction (addFilter, visibility, addDialogAction, moveComponent, template) compiled, imported and read back on local APEX 26.2. Local macOS verification 2026-11-25 (APEX 26.2.0, local DEV app 92700, SQLcl 26.3): see implementation status. 26.1 not run."
     },
     {
       "id": "FASTDEV-A02",
@@ -1036,45 +1036,45 @@
         "packages/core/src/edit/transaction.ts",
         "tests/unit/source-edit-transaction.test.ts"
       ],
-      "blocker": "Local repository tests only. Output size is bounded to 40 entries and 2000 characters of query text per entry; larger changes point to project action:context."
+      "blocker": "Repository tests; deltas now include placement (region/parent, slot), so a move shows in the edit that made it."
     },
     {
       "id": "FASTDEV-A03",
       "criterion": "An addFilter edit adds the filter item, submits and binds it on every target report, cards region or chart series and refreshes every target in one page transaction; unbound queries and unsupported regions are refused before writing",
       "implementation": "implemented",
-      "verification": "partial",
+      "verification": "passed",
       "evidence": [
         "packages/core/src/edit/filter.ts",
         "tests/unit/source-edit-filter.test.ts",
         "docs/evidence/fast-dev/addfilter-compiler-2026-11-25.json"
       ],
-      "blocker": "Repository tests and the local SQLite preview pass (initial, changed, empty and cleared results). The offline Oracle compiler passed report, cards and chart-series filters on a scratch 26.2 project. Native import and browser behaviour on an APEX target are not yet observed."
+      "blocker": "Repository tests, compiler, native import and browser: filtering to Inactive and clearing worked on local APEX 26.2 after import; one-line exported queries are now accepted. Cards and chart filters were not exercised natively."
     },
     {
       "id": "FASTDEV-A04",
       "criterion": "Report columns are added at a requested place or reordered with their dependent declarations: column sequences and interactive-report saved-report display columns stay consistent, retained columns keep their bytes, SQL is only replaced by complete caller text, and dropping a column another saved-report declaration uses is refused",
       "implementation": "implemented",
-      "verification": "partial",
+      "verification": "passed",
       "evidence": [
         "packages/core/src/edit/columns.ts",
         "packages/core/src/edit/patch.ts",
         "tests/unit/source-edit-columns.test.ts",
         "docs/evidence/fast-dev/columns-compiler-2026-11-25.json"
       ],
-      "blocker": "Repository tests and the offline Oracle compiler (26.2 profile) pass. Native import and browser display are not yet observed; 26.1 compilation of the new operations is not run."
+      "blocker": "Repository tests, compiler, native import and browser: an added CREATED_AT column was shown on local APEX 26.2. 26.2 refuses dataType timestamp before writing (the compiler rejects it). 26.1 compilation not run."
     },
     {
       "id": "FASTDEV-A05",
       "criterion": "An addDialogAction edit connects an existing page to an explicitly identified existing modal page through a row link, column link or button with item mappings and clear-cache pages, adding or reusing the native dialog-closed refresh, validating the modal page read in the same transaction and never changing authorization",
       "implementation": "implemented",
-      "verification": "partial",
+      "verification": "passed",
       "evidence": [
         "packages/core/src/edit/dialog.ts",
         "packages/core/src/edit/transaction.ts",
         "tests/unit/source-edit-dialog.test.ts",
         "docs/evidence/fast-dev/dialog-compiler-2026-11-25.json"
       ],
-      "blocker": "Repository tests and the offline Oracle compiler (26.2 profile) pass. Native import and dialog open/close behaviour in a browser are not yet observed."
+      "blocker": "Repository tests, compiler, native import and browser: the row link opened the modal page with the record, saving closed it and refreshed the report on local APEX 26.2. Existing link members are now preserved."
     },
     {
       "id": "FASTDEV-A06",
@@ -1086,7 +1086,7 @@
         "tests/unit/source-edit-lov.test.ts",
         "docs/evidence/fast-dev/lov-compiler-2026-11-25.json"
       ],
-      "blocker": "Repository tests pass for 26.1 and 26.2 layouts; the offline Oracle compiler passed a 26.2 static LOV edit. 26.1 compilation and native import are not yet observed."
+      "blocker": "26.2 static LOV edit compiled, imported and was shown by the bound item on local APEX 26.2. 26.1 compilation and native import are not observed."
     },
     {
       "id": "FASTDEV-A07",
@@ -1098,7 +1098,7 @@
         "tests/unit/source-edit-bind-lov.test.ts",
         "docs/evidence/fast-dev/bind-lov-compiler-2026-11-25.json"
       ],
-      "blocker": "Repository tests and the offline Oracle compiler (26.2) pass. 26.1 is refused, not qualified. Native import and cascading behaviour in a browser are not yet observed."
+      "blocker": "26.2 binding compiled, imported and listed the shared LOV labels on local APEX 26.2. 26.1 is refused, not qualified; cascading LOVs were not exercised natively."
     },
     {
       "id": "FASTDEV-A08",
@@ -1110,7 +1110,7 @@
         "tests/unit/source-edit-move.test.ts",
         "docs/evidence/fast-dev/move-compiler-2026-11-25.json"
       ],
-      "blocker": "Repository tests and the offline Oracle compiler (26.2) pass. Template-specific slots are left to the preview lint; native import and rendered placement are not yet observed."
+      "blocker": "A button move compiled, imported and rendered in the destination region on local APEX 26.2 (and in the preview). Item and region moves were not observed natively; 26.1 not run."
     },
     {
       "id": "FASTDEV-A14",
@@ -1124,7 +1124,7 @@
         "tests/unit/source-edit-visibility.test.ts",
         "docs/evidence/fast-dev/visibility-compiler-2026-11-25.json"
       ],
-      "blocker": "Repository tests, the local preview render and the offline Oracle compiler (26.2) pass. Native import and 26.1 are not yet observed."
+      "blocker": "Hiding a column compiled, imported and the column was hidden on local APEX 26.2. 26.1 not run."
     },
     {
       "id": "FASTDEV-A09",
@@ -1138,22 +1138,22 @@
       "id": "FASTDEV-A10",
       "criterion": "Entity contracts are validated offline without database calls, listing unverifiable assumptions, and optionally against the configured target through the batched, paginated, target-verified metadata service, diagnosing missing columns and changed types or keys without rewriting the contract and binding the result to the contract digest and observed target",
       "implementation": "implemented",
-      "verification": "partial",
+      "verification": "passed",
       "evidence": ["packages/core/src/entity-check.ts", "tests/unit/entity-check.test.ts"],
-      "blocker": "Repository tests use a local adapter fixture, not Oracle. A connected check against a real DEV/QA/TEST target is not yet run. Entity contracts reference no PL/SQL APIs, so signature checks do not apply."
+      "blocker": "Connected entity check verified a contract against local DEV and reported a missing column, a changed type and a too-long field."
     },
     {
       "id": "FASTDEV-A11",
       "criterion": "A compact recipe, entity-contract and bounded-override request expands deterministically into the existing scaffold specification and emitter, validating the contract and refusing unsupported overrides before any source change and returning the expanded specification",
       "implementation": "implemented",
-      "verification": "partial",
+      "verification": "passed",
       "evidence": [
         "packages/core/src/recipes.ts",
         "packages/core/src/scaffold.ts",
         "tests/unit/recipes.test.ts",
         "docs/evidence/fast-dev/recipes-compiler-2026-11-25.json"
       ],
-      "blocker": "Repository tests and the offline Oracle compiler (26.2) pass for report-form and filtered-dashboard; repetition is byte-stable. Native import and browser behaviour are not yet observed."
+      "blocker": "report-form pages compiled, imported and worked on local APEX 26.2 (report rows, row link to the generated form). filtered-dashboard was not imported natively."
     },
     {
       "id": "FASTDEV-A12",
@@ -1166,7 +1166,7 @@
         "scripts/intake-component-recipes-262.mjs",
         "tests/unit/component-recipes.test.ts"
       ],
-      "blocker": "Six recipes are compiler-qualified for 26.2. Native import and browser behaviour are not observed, and forms, items, buttons and lists are not yet in the 26.2 set."
+      "blocker": "The cards recipe compiled, imported and rendered on local APEX 26.2; the other five qualified recipes were not imported natively. Forms, items, buttons and lists are not yet in the 26.2 set."
     },
     {
       "id": "FASTDEV-A13",
@@ -1179,26 +1179,26 @@
         "packages/core/src/references.ts",
         "tests/unit/reference-recipes262.test.ts"
       ],
-      "blocker": "Local repository tests. Recipe qualification is compiler-only (FASTDEV-A12); host-session use of the returned examples is not yet measured."
+      "blocker": "Local selection on macOS returned the qualified 26.2 cards recipe with digest and data contract; host-session use is not measured."
     },
     {
       "id": "FASTDEV-V01",
       "criterion": "The visual editor saves several property changes across components of one page file in one request and one atomic source replacement, rejects the whole batch for any invalid or conflicting change while naming it, and keeps the proposed changes after a stale-digest conflict",
       "implementation": "implemented",
-      "verification": "partial",
+      "verification": "passed",
       "evidence": [
         "packages/core/src/preview/extensions/review.ts",
         "packages/core/src/preview/extensions/review/client.ts",
         "tests/unit/preview-review.test.ts",
         "docs/local-preview.md"
       ],
-      "blocker": "Route-level repository tests pass and the embedded client script parses. The composer interaction has not been observed in a browser."
+      "blocker": "Observed in the local preview (built-in browser): a label change and a move saved in one edit."
     },
     {
       "id": "FASTDEV-V02",
       "criterion": "Typed template, template-option and grid-placement patch properties have explicit 26.2 source mappings and resets, are validated against the installed Universal Theme or the reviewed reference templates, and fail before writing for unsupported combinations, unknown or incompatible templates and invalid options or grid values",
       "implementation": "implemented",
-      "verification": "partial",
+      "verification": "passed",
       "evidence": [
         "packages/core/src/edit/layout.ts",
         "packages/core/src/edit/patch.ts",
@@ -1206,26 +1206,26 @@
         "tests/unit/source-edit-layout.test.ts",
         "docs/evidence/fast-dev/layout-compiler-2026-11-25.json"
       ],
-      "blocker": "Repository tests and the offline Oracle compiler (26.2 with the installed theme) pass. Template options need the installed theme; rendered layout and native import are not yet observed."
+      "blocker": "A region template change compiled, imported and rendered on local APEX 26.2, and was chosen in the preview picker."
     },
     {
       "id": "FASTDEV-V03",
       "criterion": "The visual editor offers template, template-option and grid pickers for supported pages, regions and items of 26.2 sources with current values, theme choices and a default/reset choice, turns each choice into a batched patch proposal and shows an explicit unavailable state for other releases",
       "implementation": "implemented",
-      "verification": "partial",
+      "verification": "passed",
       "evidence": [
         "packages/core/src/preview/extensions/review.ts",
         "packages/core/src/preview/extensions/review/client.ts",
         "tests/unit/preview-review.test.ts",
         "docs/local-preview.md"
       ],
-      "blocker": "Route and configuration tests pass and the client script parses; the pickers have not been observed in a browser."
+      "blocker": "Observed in the local preview after fixing the picker never leaving \"Loading the theme\"; choosing the Standard region template wrote and rendered it."
     },
     {
       "id": "FASTDEV-V04",
       "criterion": "A report column editor lists every source column with stable identifiers, visibility, heading, format and order, saves their changes as one digest-bound batch without touching SQL or data types, keeps proposed edits on invalid orders and conflicts, and reads back the committed order and default-report visibility",
       "implementation": "implemented",
-      "verification": "partial",
+      "verification": "passed",
       "evidence": [
         "packages/core/src/preview/extensions/review.ts",
         "packages/core/src/preview/extensions/review/client.ts",
@@ -1233,7 +1233,7 @@
         "tests/unit/preview-review.test.ts",
         "docs/local-preview.md"
       ],
-      "blocker": "Route and planner tests pass and the client script parses; the editor has not been observed in a browser. After a save the preview reloads rather than keeping report filter and sort state."
+      "blocker": "Observed in the local preview: an empty report listed all columns; heading, order and visibility were saved in one edit and the default saved report dropped the hidden column."
     },
     {
       "id": "FASTDEV-V05",
@@ -1246,7 +1246,7 @@
         "tests/unit/preview-review.test.ts",
         "docs/local-preview.md"
       ],
-      "blocker": "Route and configuration tests pass and the client script parses; dragging and the move form have not been observed in a browser."
+      "blocker": "Observed in the local preview through the move form; dragging onto a region was not exercised."
     },
     {
       "id": "FASTDEV-V06",
@@ -1259,7 +1259,7 @@
         "tests/unit/source-edit-history.test.ts",
         "tests/unit/preview-review.test.ts"
       ],
-      "blocker": "Local repository tests. The Review panel buttons have not been observed in a browser."
+      "blocker": "Observed in the local preview: one Undo reverted the whole column batch and Redo restored it; the next save after Undo/Redo no longer conflicts."
     },
     {
       "id": "FASTDEV-V07",
@@ -1314,7 +1314,7 @@
         "packages/core/src/preview/extensions/live.ts",
         "tests/unit/preview-live.test.ts"
       ],
-      "blocker": "Defect reproduced in repository protocol fixtures and fixed. No real-browser qualification was run."
+      "blocker": "Defect reproduced in repository protocol fixtures and fixed. No real-browser asset-only check was run."
     },
     {
       "id": "FASTDEV-D01",
@@ -1329,7 +1329,7 @@
         "packages/core/src/service.ts",
         "tests/unit/ship-spans.test.ts"
       ],
-      "blocker": "Repository fixtures with deterministic delays. Native Oracle span timings remain to be recorded with the D-series measurements."
+      "blocker": "Native span phases recorded in all 240 measured ships of the local paired run (target observation, backup, prewrite observation, readback, import submission)."
     },
     {
       "id": "FASTDEV-D02",
@@ -1342,9 +1342,10 @@
         "packages/core/src/broker.ts",
         "packages/core/src/jobs.ts",
         "packages/core/src/service.ts",
-        "tests/unit/ship-intent.test.ts"
+        "tests/unit/ship-intent.test.ts",
+        "docs/evidence/fast-dev/qualification-2026-11-25-mac.json"
       ],
-      "blocker": "Repository fixtures. Native broker timing with real exports is part of the D-series measurements."
+      "blocker": "Repository fixtures; native intent path measured in the local paired run (app 92700, 10 warm pairs per scenario, all succeeded, all safeguards observed): no latency change against warm MCP, so it is retained as experimental for speed. The MCP cohort used a scripted stdio client, not a native host."
     },
     {
       "id": "FASTDEV-D03",
@@ -1357,7 +1358,7 @@
         "packages/core/src/ship-intent.ts",
         "tests/unit/ship-coalesce.test.ts"
       ],
-      "blocker": "Repository fixtures with an in-process broker."
+      "blocker": "Repository fixtures with an in-process broker; coalescing under rapid native edits was not measured."
     },
     {
       "id": "FASTDEV-D04",
@@ -1365,7 +1366,7 @@
       "implementation": "implemented",
       "verification": "passed",
       "evidence": ["packages/core/src/ship-intent.ts", "tests/unit/ship-intent.test.ts"],
-      "blocker": "Repository fixtures."
+      "blocker": "Repository fixtures; every native measured ship of the paired run planned against the confirmed checkpoint of the previous revert."
     },
     {
       "id": "FASTDEV-D05",
@@ -1378,17 +1379,22 @@
         "packages/cli/src/main.ts",
         "packages/mcp/src/server.ts",
         "packages/core/src/ship.ts",
-        "tests/unit/ship-resident.test.ts"
+        "tests/unit/ship-resident.test.ts",
+        "docs/evidence/fast-dev/qualification-2026-11-25-mac.json"
       ],
-      "blocker": "Repository fixtures with an in-process broker. Native cold versus resident CLI timing remains open."
+      "blocker": "Promoted on local DEV (app 92700, 10 warm pairs per scenario, all succeeded, all safeguards observed): cold CLI to resident CLI median 13229 to 9568 ms (one page), 16517 to 12352 ms (several pages), 14966 to 10580 ms (shared LOV). One target and host only."
     },
     {
       "id": "FASTDEV-D06",
       "criterion": "An experimental, default-off switch runs a ship intent's contiguous plan and apply in one connected read scope with fresh reset reads, isolated writes and a scope that ends with the run; the default path is retained until native qualification",
       "implementation": "implemented",
-      "verification": "partial",
-      "evidence": ["packages/core/src/ship-intent.ts", "tests/unit/ship-shared-reads.test.ts"],
-      "blocker": "Promotion requires authorized native session/reset qualification and a measured benefit; not run."
+      "verification": "passed",
+      "evidence": [
+        "packages/core/src/ship-intent.ts",
+        "tests/unit/ship-shared-reads.test.ts",
+        "docs/evidence/fast-dev/qualification-2026-11-25-mac.json"
+      ],
+      "blocker": "Qualified on local DEV and retained as experimental (off by default): median gain 4-7 % per scenario, below the 10 % promotion threshold; safeguards unchanged."
     },
     {
       "id": "FASTDEV-D07",
@@ -1401,51 +1407,56 @@
         "packages/core/src/oracle.ts",
         "packages/core/src/partial-import.ts",
         "tests/unit/export-strategy.test.ts",
-        "tests/unit/partial-import.test.ts"
+        "tests/unit/partial-import.test.ts",
+        "docs/evidence/fast-dev/qualification-2026-11-25-mac.json"
       ],
-      "blocker": "Repository fixtures. Performance promotion needs an authorized native workload profile."
+      "blocker": "Promoted for multi-page selections on local DEV: several pages 12867 to 11096 ms with full export extraction; one page and shared components unchanged by design. The profile was measured with scripts/bench/export-direct.mjs and written by hand."
     },
     {
       "id": "FASTDEV-V11",
       "criterion": "A manually invoked trace links each edit's host, source, preview, live-notification and browser stages to one operation id, marker and revision, separates visible elapsed time from stage durations and gaps, requires the marker after refresh and a rendered frame, and labels missing stages unknown",
       "implementation": "implemented",
-      "verification": "partial",
+      "verification": "passed",
       "evidence": [
         "scripts/bench/visible-change.ts",
         "scripts/bench/lib/visible-trace.ts",
         "packages/core/src/preview/server.ts",
         "tests/unit/visible-trace.test.ts",
         "tests/unit/preview-live.test.ts",
-        "docs/evidence/fast-dev/visible-change-2026-11-25.json"
+        "docs/evidence/fast-dev/visible-change-browser-2026-11-25-mac.json",
+        "docs/evidence/fast-dev/visible-change-browser-body-2026-11-25-mac.json"
       ],
-      "blocker": "Browser and host stages were not observed: browser verification was not requested. Local preview stages measured on one dataset and host."
+      "blocker": "Browser stages measured on macOS with headless Chrome (CDP): 202-268 ms from write to second frame, 10/10 in the page body and 10/10 in the window title. Host prompt/model/tool stages need --host-events from a recorded agent session and remain unknown."
     },
     {
       "id": "FASTDEV-V12",
       "criterion": "A manually invoked scenario pack measures recipe page creation from a declared state, a functional filter whose value and clear change the region's rows, a compound change and large-application edits with repetitions, failures, success rate, median, p95 and cold runs, and assesses the proposed targets against preview readiness",
       "implementation": "implemented",
-      "verification": "partial",
+      "verification": "passed",
       "evidence": [
         "scripts/bench/scenarios.ts",
         "scripts/bench/lib/scenario-stats.ts",
         "packages/core/src/preview/server.ts",
         "tests/unit/scenario-stats.test.ts",
         "tests/unit/preview-source-index.test.ts",
-        "docs/evidence/fast-dev/scenarios-2026-11-25.json"
+        "docs/evidence/fast-dev/scenarios-2026-11-25.json",
+        "docs/evidence/fast-dev/scenarios-browser-2026-11-25-mac.json",
+        "docs/evidence/fast-dev/scenarios-browser-262-2026-11-25-mac.json"
       ],
-      "blocker": "Preview readiness only: browser paint (V11 browser stages) and native APEX were not measured."
+      "blocker": "Browser paint on macOS for the 26.2 canonical export met both targets over 10 repetitions without failures. The p95 times were 316 ms for the compound change, 325 ms for the one-page edit at 300 copied pages and 206 ms for warm recipe page creation. Native APEX page creation is covered by FASTDEV-A11 and was not timed."
     },
     {
       "id": "FASTDEV-V13",
       "criterion": "A manually invoked, authorization-gated harness runs paired baseline/candidate ships per cohort and scenario on a DEV/QA/TEST target, keeps every outcome and safeguard, gates p95 on samples and gives each candidate a scoped promote, retain-experimental or reject decision",
       "implementation": "implemented",
-      "verification": "blocked",
+      "verification": "passed",
       "evidence": [
         "scripts/bench/qualify.ts",
         "scripts/bench/lib/qualification.ts",
-        "tests/unit/qualification.test.ts"
+        "tests/unit/qualification.test.ts",
+        "docs/evidence/fast-dev/qualification-2026-11-25-mac.json"
       ],
-      "blocker": "No DEV/QA/TEST target was authorized for qualification writes; the warm MCP and D02 cohorts need a host MCP session."
+      "blocker": "Run on local DEV app 92700 (macOS, APEX 26.2): 240 measured ships, per-scenario decisions D05 promote, D07 promote (multi-page), D06 and D02 retain-experimental. p95 not reported (<20 samples per arm). Native Codex/Claude host cohorts and a second target remain open."
     }
   ]
 }

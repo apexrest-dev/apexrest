@@ -197,3 +197,33 @@ test('non-modal targets, unknown items or columns, duplicates and a stale modal 
   ]);
   assert.equal(bound.written, true);
 });
+
+test('replacing an existing row link keeps the members it does not set, and #ID# stays unquoted', async (t) => {
+  const { ctx, file } = await project(t);
+  const withIcon = LIST.replace(
+    '        link {\n            linkColumn: exclude\n        }\n',
+    '        link {\n            linkColumn: customTarget\n            target: {\n                page: 30\n            }\n' +
+      '            linkIcon: <span class="fa fa-edit" title="Edit customer"></span>\n        }\n',
+  );
+  await writeFile(file, withIcon);
+  const result = await editPage(ctx, {
+    page: '10',
+    expectedDigest: digestOf(withIcon),
+    operations: [
+      {
+        op: 'addDialogAction',
+        link: { region: 'customers' },
+        target: { page: 20, items: { P20_ID: '#ID#' }, clearCache: [20] },
+      },
+    ],
+  });
+  assert.equal(result.written, true);
+  const text = await readFile(file, 'utf8');
+  assert.ok(text.includes('            linkIcon: <span class="fa fa-edit" title="Edit customer"></span>\n'));
+  assert.ok(
+    text.includes('                    P20_ID: #ID#\n'),
+    'the substitution is written as Oracle exports it',
+  );
+  assert.ok(!text.includes('page: 30'), 'the old target is replaced');
+  assert.equal((text.match(/^ {8}link \{/gmu) ?? []).length, 1);
+});

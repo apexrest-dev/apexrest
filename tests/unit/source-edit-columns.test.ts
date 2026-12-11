@@ -225,6 +225,11 @@ test('invalid additions and conflicting column edits are refused', () => {
   const refuse = (operations: EditOperation[], code: string) =>
     assert.throws(() => apply(operations), { code }, code);
   refuse([{ op: 'addColumn', region: 'orders', sql: SQL, column: { name: 'AMOUNT' } }], 'TARGET_EXISTS');
+  // APEX 26.2 rejects a timestamp report column type at compile time; it is refused before writing.
+  refuse(
+    [{ op: 'addColumn', region: 'orders', sql: SQL, column: { name: 'STATUS', dataType: 'timestamp' } }],
+    'INVALID_INPUT',
+  );
   refuse(
     [{ op: 'addColumn', region: 'orders', sql: 'select id, status from orders', column: { name: 'STATUS' } }],
     'COLUMN_NOT_IN_QUERY',

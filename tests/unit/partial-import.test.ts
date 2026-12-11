@@ -777,6 +777,10 @@ test('an export profile changes only the observation strategy; the reviewed plan
   assert.equal(selected(profiled).exportScope, 'full');
   assert.equal(selected(profiled).observation?.strategy, 'full-export-extraction');
   assert.equal(selected(profiled).observation?.provenance.kind, 'profile');
+  // The ship plan summary reports the same strategy and its provenance.
+  const { planPreview } = await import('../../packages/core/src/ship.ts');
+  const preview = planPreview(f.ctx, profiled) as { importSelection: { observation?: { strategy: string } } };
+  assert.equal(preview.importSelection.observation?.strategy, 'full-export-extraction');
   // The import file set is unchanged by the strategy.
   assert.deepEqual(selected(profiled).files, selected(plain).files);
   // Removing the profile after review cannot change the bound plan.

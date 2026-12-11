@@ -87,6 +87,14 @@ export function columnText(
   sequence: number,
   release: Release,
 ) {
+  // The APEX 26.2 compiler accepts boolean, clob, date, number, other and varchar2 report column
+  // types (LOV_NOT_FOUND otherwise); a TIMESTAMP column is declared as date there.
+  if (release !== '26.1' && column.dataType === 'timestamp')
+    throw new Fault(
+      'INVALID_INPUT',
+      `APEX ${release} report columns have no timestamp data type; declare ${column.name.toUpperCase()} as date.`,
+      2,
+    );
   const dataType =
     column.dataType && (release === '26.1' ? DATA_TYPES_261[column.dataType] : column.dataType);
   const lines = [

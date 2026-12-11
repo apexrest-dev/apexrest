@@ -213,6 +213,8 @@ export function planFilters(snapshot: PageSnapshot, operations: AddFilterOperati
 /** The current text of a component's `source.sqlQuery` literal. */
 function fenced(doc: ApexLangDocument, node: ComponentNode): string {
   const property = node.properties.get('source.sqlQuery');
+  // A one-line query of Oracle's canonical export.
+  if (property && !property.fence && !property.opaque && property.value !== '') return property.value;
   if (!property?.fence || property.fence.close < 0)
     throw new Fault(
       'OPERATION_UNSUPPORTED',

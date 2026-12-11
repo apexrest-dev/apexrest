@@ -1588,7 +1588,10 @@
             },
             "readbackPolicy": {
               "type": "string",
-              "const": "apex262-selected-source-v1"
+              "enum": [
+                "apex262-selected-source-v1",
+                "apex262-selected-source-v2"
+              ]
             },
             "exportScope": {
               "type": "string",
