@@ -4,7 +4,7 @@ This page explains how APEXREST is built: its packages, how a request runs, how 
 
 APEXREST is one policy-aware core behind three surfaces: a stdio MCP server for Codex and Claude Code, the `apexrest` CLI and six skills that tell the host agent how to use them. Twelve MCP tools expose bounded operations; the CLI keeps granular commands. Both surfaces validate inputs against the same strict Zod schemas in `packages/core/src/operations.ts`.
 
-![APEXREST architecture from the agent through source, deployment planning, Oracle and verification.](assets/overview.svg)
+![Codex or Claude Code writes APEXlang for local preview and an authorized Oracle APEX import.](assets/overview.svg)
 
 ## On this page
 

@@ -1,150 +1,26 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'"><meta name="description" content="APEXREST for Codex and Claude Code: Oracle APEX development, APEX 26.2 partial imports, and source-backed verification."><title>Overview · APEXREST</title><link rel="canonical" href="https://apexrest-dev.github.io/apexrest/"><link rel="alternate" hreflang="en" href="https://apexrest-dev.github.io/apexrest/"><link rel="icon" href="/apexrest/assets/apexrest-logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/apexrest/assets/styles.css"><script src="/apexrest/assets/search.js" defer></script></head><body data-base="/apexrest/" data-search-empty="No matching documentation." data-search-error="Search index unavailable. Use the navigation links."><a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="/apexrest/"><img src="/apexrest/assets/apexrest-logo.svg" width="40" height="40" alt=""><span>APEXREST<span class="brand-subtitle">Documentation</span></span></a><div class="top-links"><a href="https://github.com/apexrest-dev/apexrest">GitHub</a><span class="badge">2.9.0</span></div></header><div class="layout"><aside class="sidebar"><div class="search"><label class="search-label" for="search">Search documentation</label><input id="search" type="search" placeholder="Try “partial import”" autocomplete="off" aria-controls="search-results"><ul class="search-results" id="search-results" aria-live="polite"></ul></div><details open><summary>Documentation</summary><nav aria-label="Documentation"><ul><li class="nav-group"><span>Start here</span><ul><li><a href="/apexrest/" aria-current="page">Overview</a></li><li><a href="/apexrest/features/">Features</a></li><li><a href="/apexrest/install/">Install</a></li><li><a href="/apexrest/getting-started/">Getting started</a></li><li><a href="/apexrest/docs/">Documentation</a></li><li><a href="/apexrest/apex-design-race/">Field report: with and without the plugin</a></li></ul></li><li class="nav-group"><span>Build applications</span><ul><li><a href="/apexrest/chat-workflow/">Work in a conversation</a></li><li><a href="/apexrest/existing-app/">Existing applications</a></li><li><a href="/apexrest/local-preview/">Local preview</a></li><li><a href="/apexrest/component-catalog/">Component catalog</a></li><li><a href="/apexrest/pattern-catalog/">Pattern catalog</a></li><li><a href="/apexrest/internet-template-sources/">Public APEXlang templates</a></li><li><a href="/apexrest/testing/">Testing</a></li><li><a href="/apexrest/troubleshooting/">Troubleshooting</a></li></ul></li><li class="nav-group"><span>Run and deploy</span><ul><li><a href="/apexrest/apex-26.2/">APEX 26.2 partial imports</a></li><li><a href="/apexrest/deployment/">Deployment safety</a></li><li><a href="/apexrest/clean-apex-deployment/">Clean APEX deployment</a></li><li><a href="/apexrest/configuration/">Configuration</a></li><li><a href="/apexrest/ords/">SQL through ORDS</a></li><li><a href="/apexrest/codex-cloud/">Codex Cloud</a></li><li><a href="/apexrest/status/">Development status</a></li></ul></li><li class="nav-group"><span>Reference</span><ul><li><a href="/apexrest/versions/">Supported versions</a></li><li><a href="/apexrest/architecture/">Architecture</a></li><li><a href="/apexrest/oracle-apexlang-coverage/">Oracle APEXlang coverage</a></li><li><a href="/apexrest/composer/">Composer (experimental)</a></li><li><a href="/apexrest/codex-integration/">Host integration</a></li><li><a href="/apexrest/codex-automation/">Programmatic automation</a></li><li><a href="/apexrest/plugin-qualification-harness/">Plugin qualification harness</a></li></ul></li><li class="nav-group"><span>Project</span><ul><li><a href="/apexrest/releases/">Releases</a></li><li><a href="/apexrest/security/">Security and privacy</a></li><li><a href="/apexrest/contributing/">Contributing</a></li><li><a href="/apexrest/implementation-status/">Implementation status</a></li><li><a href="/apexrest/next-actions/">Next actions</a></li><li><a href="/apexrest/publishing/">Publishing policy</a></li><li><a href="/apexrest/release-notes/">Current release notes</a></li><li><a href="/apexrest/changelog/">Changelog</a></li></ul></li></ul></nav></details></aside><main id="main" tabindex="-1"><div class="eyebrow">Start here / Overview</div><h1 id="apexrest">APEXREST</h1><details class="on-this-page"><summary>On this page</summary><ul><li><a href="#what-it-is">What it is</a></li><li><a href="#what-you-can-do-with-it">What you can do with it</a></li><li><a href="#features">Features</a></li><li><a href="#requirements">Requirements</a></li><li><a href="#install">Install</a></li><li><a href="#quick-start">Quick start</a></li><li><a href="#documentation">Documentation</a></li><li><a href="#development">Development</a></li><li><a href="#support-and-license">Support and license</a></li></ul></details>
-<p><img src="/apexrest/assets/apexrest-logo.svg" alt="APEXREST pencil and ruler symbol" loading="lazy" decoding="async"></p>
-<p><a href="https://github.com/apexrest-dev/apexrest/actions/workflows/ci.yml"><img src="https://github.com/apexrest-dev/apexrest/actions/workflows/ci.yml/badge.svg" alt="Local quality gates" loading="lazy" decoding="async"></a></p>
-<p><strong>An Oracle APEX plugin for Codex and Claude Code. An agent writes APEXlang, previews it, runs it and ships it to a development or test application.</strong></p>
-<p><a href="/apexrest/features/">Features</a> · <a href="/apexrest/getting-started/">Get started</a> · <a href="/apexrest/docs/">Documentation</a> · <a href="/apexrest/deployment/">Deployment safety</a> · <a href="/apexrest/release-notes/">Release notes</a></p>
-<h2 id="what-it-is">What it is</h2>
-<p><a href="https://apex.oracle.com/">Oracle APEX</a> is a low-code platform for business web applications on Oracle Database. APEX 26.1 and 26.2 can express an application as <strong>APEXlang</strong>, a readable text source that a coding agent can edit like any other code.</p>
-<p>APEXREST gives that agent what it needs to do the work well. One plugin installs into <strong>Codex</strong> (desktop app and CLI) and <strong>Claude Code</strong>. Its six skills and twelve MCP tools share one runtime, which is also available as the <code>apexrest</code> CLI for scripts, CI and Codex Cloud.</p>
-<h2 id="what-you-can-do-with-it">What you can do with it</h2>
-<div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
-<thead>
-<tr>
-<th>Step</th>
-<th>What happens</th>
-<th>Read more</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><strong>Write</strong></td>
-<td>The agent reads Oracle definitions and compiler-checked recipes offline before it writes APEXlang.</td>
-<td><a href="/apexrest/features/#component-library-read-before-writing">Component library</a></td>
-</tr>
-<tr>
-<td><strong>See</strong></td>
-<td>Pages render locally with the genuine Universal Theme, without a database or against your own.</td>
-<td><a href="/apexrest/local-preview/">Local preview</a></td>
-</tr>
-<tr>
-<td><strong>Review</strong></td>
-<td>In the preview, you click a component and say what to change; the agent applies it to the exact source.</td>
-<td><a href="/apexrest/local-preview/#review-comments">Review comments</a></td>
-</tr>
-<tr>
-<td><strong>Check</strong></td>
-<td>The official Oracle compiler validates the sources and reports file, line, column and valid values.</td>
-<td><a href="/apexrest/testing/">Testing</a></td>
-</tr>
-<tr>
-<td><strong>Ship</strong></td>
-<td>Only the changed pages and components are imported into a DEV, QA or TEST application, after a plan and a backup.</td>
-<td><a href="/apexrest/deployment/">Deployment safety</a></td>
-</tr>
-</tbody></table>
-</div>
-<p><img src="/apexrest/assets/overview.svg" alt="APEXREST connects an agent request to APEXlang source, a verified deployment plan, Oracle APEX and runtime checks." loading="lazy" decoding="async"></p>
-<p>You ask for a change, such as &quot;add an order status report&quot;. The agent writes the APEXlang, renders the pages locally, validates them with the Oracle compiler, imports only what changed, and checks the result in a browser when you ask it to.</p>
-<h2 id="features">Features</h2>
-<p><strong>Writing</strong></p>
-<ul>
-<li><strong>Component library.</strong> 389 pinned Oracle 26.2 definitions, 269 compiler-checked component recipes, UX patterns and 1,350 public Oracle pages, searchable in English or Ukrainian.</li>
-<li><strong>Decisions API selection.</strong> Optional OpenAI ranking of catalog components before generation. A one-page pilot cut active time by 48%.</li>
-<li><strong>Real compiler validation.</strong> Structured diagnostics with file, line, column and valid values.</li>
-</ul>
-<p><strong>Reviewing and editing</strong></p>
-<ul>
-<li><strong>Review mode.</strong> In the local preview, press Alt+Shift+C, click a region, item, button or report column, and leave a comment for any agent, or edit its title, label, heading, format or sequence in place. Each comment carries the component&#39;s patch target and file digest.</li>
-<li><strong>Semantic page edits.</strong> <code>project context</code>, <code>project patch</code> and <code>project insert</code> change named properties, report SQL with its columns, or add regions, items and refreshes without rewriting the page file; a file that changed in the meantime is never overwritten.</li>
-<li><strong>CRUD recipes.</strong> <code>project scaffold</code> generates a report with a modal edit form, editable grids, master–detail pages and faceted search from one spec, with an explicit authorization, key and lost-update contract.</li>
-</ul>
-<p><strong>Seeing and running</strong></p>
-<ul>
-<li><strong>Local preview.</strong> Run APEXlang on Node.js and SQLite with the genuine Universal Theme 26.2: reports, grids, forms, items, charts, calendars, maps, dynamic actions and a PL/SQL interpreter.</li>
-<li><strong>Connected and live preview.</strong> Run the preview&#39;s backend in your own DEV, QA or TEST database, and watch open pages follow each source edit.</li>
-</ul>
-<p><strong>Shipping</strong></p>
-<ul>
-<li><strong>Partial imports on APEX 26.2.</strong> Import only the changed pages and shared components, with drift and conflict checks.</li>
-<li><strong>Safe deployment.</strong> Exact 30-minute plans, backups, drift detection and recovery from unknown outcomes. DEV, QA and TEST targets only.</li>
-<li><strong>Direct or ORDS access.</strong> Reach the database through the Oracle listener or REST-Enabled SQL over HTTPS.</li>
-</ul>
-<p><strong>Working together</strong></p>
-<ul>
-<li><strong>Two providers, one team.</strong> Work in Claude Code with Codex as the reviewer, or in Codex with Claude Code. The second agent reviews each deployment plan read-only under your own subscription or API key; set <code>peerReview.mode: required</code> to block deployment until it approves. See <a href="/apexrest/configuration/#cross-vendor-peer-review">peer review</a>.</li>
-</ul>
-<p>Details and measured results are on the <a href="/apexrest/features/">features page</a>.</p>
-<h2 id="requirements">Requirements</h2>
-<ul>
-<li><strong>Codex</strong> with native plugin support, or <strong>Claude Code</strong>.</li>
-<li><strong>Node.js 24 LTS</strong>; Node 24–26 is supported.</li>
-<li><strong>For Oracle work:</strong> Java 21 and SQLcl, which the setup skill can install for you. Use SQLcl 26.1.2 for APEX 26.1 and SQLcl 26.3 for APEX 26.2.</li>
-<li><strong>A development or test APEX application.</strong> APEXREST never deploys to production.</li>
-</ul>
-<p>The local preview needs neither Java nor SQLcl.</p>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'"><meta name="description" content="APEXREST for Codex and Claude Code: Oracle APEX development, APEX 26.2 partial imports, and source-backed verification."><title>Overview · APEXREST</title><link rel="canonical" href="https://apexrest-dev.github.io/apexrest/"><link rel="alternate" hreflang="en" href="https://apexrest-dev.github.io/apexrest/"><link rel="icon" href="/apexrest/assets/apexrest-logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/apexrest/assets/styles.css"><script src="/apexrest/assets/search.js" defer></script></head><body data-base="/apexrest/" data-search-empty="No matching documentation." data-search-error="Search index unavailable. Use the navigation links."><a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="/apexrest/"><img src="/apexrest/assets/apexrest-logo.svg" width="40" height="40" alt=""><span>APEXREST<span class="brand-subtitle">Documentation</span></span></a><div class="top-links"><a href="https://github.com/apexrest-dev/apexrest">GitHub</a><span class="badge">2.9.0</span></div></header><div class="layout"><aside class="sidebar"><div class="search"><label class="search-label" for="search">Search documentation</label><input id="search" type="search" placeholder="Try “partial import”" autocomplete="off" aria-controls="search-results"><ul class="search-results" id="search-results" aria-live="polite"></ul></div><details open><summary>Documentation</summary><nav aria-label="Documentation"><ul><li class="nav-group"><span>Start here</span><ul><li><a href="/apexrest/" aria-current="page">Overview</a></li><li><a href="/apexrest/features/">Features</a></li><li><a href="/apexrest/install/">Install</a></li><li><a href="/apexrest/getting-started/">Getting started</a></li><li><a href="/apexrest/docs/">Documentation</a></li><li><a href="/apexrest/apex-design-race/">Field report: with and without the plugin</a></li></ul></li><li class="nav-group"><span>Build applications</span><ul><li><a href="/apexrest/chat-workflow/">Work in a conversation</a></li><li><a href="/apexrest/existing-app/">Existing applications</a></li><li><a href="/apexrest/local-preview/">Local preview</a></li><li><a href="/apexrest/component-catalog/">Component catalog</a></li><li><a href="/apexrest/pattern-catalog/">Pattern catalog</a></li><li><a href="/apexrest/internet-template-sources/">Public APEXlang templates</a></li><li><a href="/apexrest/testing/">Testing</a></li><li><a href="/apexrest/troubleshooting/">Troubleshooting</a></li></ul></li><li class="nav-group"><span>Run and deploy</span><ul><li><a href="/apexrest/apex-26.2/">APEX 26.2 partial imports</a></li><li><a href="/apexrest/deployment/">Deployment safety</a></li><li><a href="/apexrest/clean-apex-deployment/">Clean APEX deployment</a></li><li><a href="/apexrest/configuration/">Configuration</a></li><li><a href="/apexrest/ords/">SQL through ORDS</a></li><li><a href="/apexrest/codex-cloud/">Codex Cloud</a></li><li><a href="/apexrest/status/">Development status</a></li></ul></li><li class="nav-group"><span>Reference</span><ul><li><a href="/apexrest/versions/">Supported versions</a></li><li><a href="/apexrest/architecture/">Architecture</a></li><li><a href="/apexrest/oracle-apexlang-coverage/">Oracle APEXlang coverage</a></li><li><a href="/apexrest/composer/">Composer (experimental)</a></li><li><a href="/apexrest/codex-integration/">Host integration</a></li><li><a href="/apexrest/codex-automation/">Programmatic automation</a></li><li><a href="/apexrest/plugin-qualification-harness/">Plugin qualification harness</a></li></ul></li><li class="nav-group"><span>Project</span><ul><li><a href="/apexrest/releases/">Releases</a></li><li><a href="/apexrest/security/">Security and privacy</a></li><li><a href="/apexrest/contributing/">Contributing</a></li><li><a href="/apexrest/implementation-status/">Implementation status</a></li><li><a href="/apexrest/next-actions/">Next actions</a></li><li><a href="/apexrest/publishing/">Publishing policy</a></li><li><a href="/apexrest/release-notes/">Current release notes</a></li><li><a href="/apexrest/changelog/">Changelog</a></li></ul></li></ul></nav></details></aside><main id="main" tabindex="-1"><div class="eyebrow">Start here / Overview</div><h1 id="apexrest">APEXREST</h1><details class="on-this-page"><summary>On this page</summary><ul><li><a href="#install">Install</a></li><li><a href="#quick-start">Quick start</a></li><li><a href="#deploy-to-oracle">Deploy to Oracle</a></li></ul></details>
+<p>Build Oracle APEX pages with <strong>Codex</strong> or <strong>Claude Code</strong>. Your agent uses the plugin’s component library to write APEXlang. Preview and edit the page locally without a database connection or repeated imports.</p>
+<p><a href="https://apex.rest/#overview">Watch demo (1:08)</a> · <a href="/apexrest/features/">Features</a> · <a href="/apexrest/docs/">Docs</a></p>
+<p><img src="/apexrest/assets/overview.svg" alt="The agent writes APEXlang. You preview and edit locally, then choose when to import into Oracle APEX." loading="lazy" decoding="async"></p>
 <h2 id="install">Install</h2>
-<p><strong>Codex:</strong></p>
+<p>Use <strong>Node.js 24–26</strong> (24 LTS recommended). Run the commands for your agent in a terminal.</p>
+<p><strong>Codex</strong></p>
 <pre><code class="language-sh">codex plugin marketplace add apexrest-dev/apexrest
 codex plugin add apexrest-apex@apexrest
 </code></pre>
-<p><strong>Claude Code:</strong></p>
+<p><strong>Claude Code</strong></p>
 <pre><code class="language-sh">claude plugin marketplace add apexrest-dev/apexrest
 claude plugin install apexrest@apexrest
 </code></pre>
-<p><strong>CLI only</strong> (optional; the same runtime without a host plugin):</p>
-<pre><code class="language-sh">npm install -g apexrest
-</code></pre>
-<p>The repository ships the built plugin under <code>plugins/apexrest-apex</code>, so you need no build step. To install from a local checkout, pass its path to <code>marketplace add</code>. Registry packages can lag the source; this README describes source version 2.9.0.</p>
 <h2 id="quick-start">Quick start</h2>
-<ol>
-<li><p>Start a new Codex or Claude Code session and check your setup:</p>
+<p>Open an existing APEXlang project and start a new session with your agent.</p>
 <blockquote>
-<p>Use APEXREST to check my setup. Report the compiler, connection and target checks that still need attention.</p>
+<p>Use APEXREST to set up a local preview of this app with sample data. Give me the URL and flag any unsupported components. Do not connect to Oracle or import anything.</p>
 </blockquote>
-<p>If Java or SQLcl is missing, the agent previews the bundled installer and runs it with your consent. Installation never creates a database or deploys an application.</p>
-</li>
-<li><p>Describe a change, or invoke the work skill: <code>$apexrest-work</code> in Codex, <code>/apexrest:apexrest-work</code> in Claude Code.</p>
-<blockquote>
-<p>Add an order status report to page 10 of the DEV application and show it to me in the browser.</p>
-</blockquote>
-</li>
-<li><p>The agent edits the APEXlang sources, previews the pages, validates and ships. It then reports the changed files, the validation result, the import status and what it checked in the browser.</p>
-</li>
-<li><p>To point at what should change, open the local preview, press <strong>Alt+Shift+C</strong>, click a component and write your comment. Then ask the agent to &quot;apply the preview review comments&quot;.</p>
-</li>
-</ol>
-<p>An explicit request to change an identified DEV/QA/TEST application authorizes that import. The <a href="/apexrest/getting-started/">getting started guide</a> covers connections, new and existing applications, and removal.</p>
-<h2 id="documentation">Documentation</h2>
-<p><strong>Start</strong></p>
-<ul>
-<li><a href="/apexrest/getting-started/">Getting started</a>: install, connect, create or adopt an application, ship and verify.</li>
-<li><a href="/apexrest/features/">Features</a>: every capability, the command behind it and its limits.</li>
-<li><a href="/apexrest/apex-design-race/">Field report: developing with the plugin is 2 times faster</a>: the same APEX app built with and without the plugin: 2 imports instead of 8, 2.2 times faster and 38% lower model cost.</li>
-</ul>
-<p><strong>Build applications</strong></p>
-<ul>
-<li><a href="/apexrest/local-preview/">Local preview</a>: run APEXlang without a database, or against your own, and <a href="/apexrest/local-preview/#review-comments">leave review comments</a> for the agent.</li>
-<li><a href="/apexrest/component-catalog/">Component catalog</a> and <a href="/apexrest/pattern-catalog/">pattern catalog</a>: what the agent reads before it writes.</li>
-<li><a href="/apexrest/troubleshooting/">Troubleshooting</a>: setup, compiler, authorization and recovery diagnostics.</li>
-</ul>
-<p><strong>Run and deploy</strong></p>
-<ul>
-<li><a href="/apexrest/deployment/">Deployment safety</a>: plans, backups, drift and authorization rules.</li>
-<li><a href="/apexrest/configuration/">Configuration</a>: environments, connection references, trust policy and deployment coordination.</li>
-<li><a href="/apexrest/codex-cloud/">Codex Cloud</a>: run the CLI in a Cloud container over ORDS.</li>
-</ul>
-<p><strong>Project</strong></p>
-<ul>
-<li><a href="/apexrest/implementation-status/">Verification status</a>: what has been checked, and how.</li>
-<li><a href="/apexrest/docs/">All documentation</a></li>
-</ul>
-<h2 id="development">Development</h2>
-<p>Use Node 24 LTS and the committed lockfile:</p>
-<pre><code class="language-sh">npm ci --ignore-scripts
-npm run build
-npm run test:unit
-</code></pre>
-<p>Run <code>npm run plugin:sync</code> after source, skill or resource changes to refresh the checked-in bundle. See <a href="/apexrest/contributing/">contributing</a> and <a href="/apexrest/testing/">testing</a> for the full set of checks.</p>
-<h2 id="support-and-license">Support and license</h2>
-<p>Report reproducible bugs through <a href="https://github.com/apexrest-dev/apexrest/issues">GitHub issues</a> with sanitized diagnostics, and follow <a href="/apexrest/security/">SECURITY.md</a> for sensitive reports. Licensed under <a href="https://github.com/apexrest-dev/apexrest/blob/main/LICENSE">Apache-2.0</a>.</p>
-<p>APEXREST is independent tooling, not an official Oracle, OpenAI or Anthropic product.</p>
+<p>The <a href="/apexrest/local-preview/">local preview</a> simulates APEX and requires a one-time download of the browser runtime. Choose <strong>Review</strong> → <strong>Select on page</strong>, then click a component to edit a label or leave a comment for your agent.</p>
+<p>Starting from scratch? Follow the <a href="/apexrest/getting-started/#create-or-adopt-a-project">project setup guide</a>.</p>
+<h2 id="deploy-to-oracle">Deploy to Oracle</h2>
+<p>APEXREST deploys only to <strong>DEV, QA and TEST</strong>. Asking the agent to change a specific app in one of these environments <a href="/apexrest/deployment/">authorizes the import</a>. The plugin uses Java 21 and SQLcl to validate the source, checks for conflicts and backs up the app before import.</p>
+<hr>
+<p><a href="/apexrest/implementation-status/">Verification status</a> · <a href="/apexrest/contributing/">Contributing</a> · <a href="https://github.com/apexrest-dev/apexrest/issues">Issues</a> · <a href="/apexrest/security/">Security</a> · <a href="https://github.com/apexrest-dev/apexrest/blob/main/LICENSE">Apache 2.0</a></p>
 <p class="source-link"><a href="https://github.com/apexrest-dev/apexrest/blob/main/README.md">View this page source</a></p></main></div><footer>APEXREST · Apache-2.0 · Source build 2.9.0 · Not an official Oracle or OpenAI product</footer></body></html>

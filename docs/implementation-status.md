@@ -1108,4 +1108,6 @@ Open checks are listed in [next actions](next-actions.md). Publication, tagging 
 
 ## Documentation website
 
+The [README](../README.md) and Pages overview share the Codex and Claude Code install commands and a local preview example for an existing APEXlang project. The documentation checks cover links, anchors and generated pages. Native host installation and Oracle imports require separate verification.
+
 The Markdown pipeline generates tracked GitHub Pages output under `docs/`, with `/apexrest/` routes, responsive grouped navigation, search, section links and previous flat `.html` guide URLs. `site:check` verifies generated freshness. The safety source is integrated before generation; The local browser verified current safety rules and the coverage route, navigation/search/anchors and a 390-pixel layout with contained table scrolling. The final generated site and packaging checks passed separately from these browser observations. This local work does not publish or verify revised live Pages output.

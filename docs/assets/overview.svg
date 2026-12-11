@@ -1,69 +1,76 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" fill="none" role="img" aria-labelledby="title desc">
-  <title id="title">APEXREST for Codex: from a development request to native Oracle APEX</title>
-  <desc id="desc">Codex skills use one shared MCP and CLI runtime, which runs real SQLcl commands against Oracle APEX. The workflow combines source-controlled application changes, fewer repeated runtime probes, and recorded delivery evidence. Clean APEX installations do not require APEXREST control tables.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="218" viewBox="0 0 1080 218" role="img" aria-labelledby="title desc">
+  <title id="title">Build, preview and import an Oracle APEX page</title>
+  <desc id="desc">Codex or Claude Code writes APEXlang. Review and edit the page locally. When you request an import, APEXREST validates the source and checks the target before deployment to DEV, QA or TEST.</desc>
   <defs>
-    <linearGradient id="background" x1="0" y1="0" x2="1200" y2="720" gradientUnits="userSpaceOnUse"><stop stop-color="#10263A"/><stop offset="1" stop-color="#071522"/></linearGradient>
-    <linearGradient id="accent" x1="54" y1="0" x2="1146" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#5DE4CC"/><stop offset="1" stop-color="#81B7FF"/></linearGradient>
-    <marker id="arrow" markerWidth="6" markerHeight="8" refX="5" refY="4" orient="auto"><path d="M0 1L5 4L0 7" stroke="#70CECD" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
-    <style>text{font-family:Arial,Helvetica,sans-serif}.eyebrow{font-size:14px;font-weight:700;letter-spacing:2px;fill:#79DFD4}.heading{font-size:44px;font-weight:700;fill:#F5FAFF}.body{font-size:18px;fill:#B8C9D9}.card-title{font-size:23px;font-weight:700;fill:#F5FAFF}.card-body{font-size:17px;fill:#BDD0DE}.caption{font-size:15px;fill:#A8BFCE}.line{stroke:#73DCD0;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}</style>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#a9becd" stroke-width="1.2" opacity=".56"/>
+    </pattern>
+    <g id="arrow" fill="none" stroke="#4764a3" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 3Q44 -21 105 0M87 -17L107 0L82 8"/>
+      <path d="M11 1Q38 -13 91 -5" stroke-width="1.7" opacity=".65"/>
+    </g>
+    <path id="spark" d="M0 -13Q1 -2 10 0Q1 2 0 13Q-1 2 -10 0Q-1 -2 0 -13Z"/>
   </defs>
-  <rect x="1" y="1" width="1198" height="718" rx="24" fill="url(#background)" stroke="#294153" stroke-width="2"/>
-  <path d="M56 1H1144" stroke="url(#accent)" stroke-width="3"/>
-  <circle cx="1104" cy="114" r="80" stroke="#22465A" stroke-width="1"/>
-  <circle cx="1104" cy="114" r="50" stroke="#22465A" stroke-width="1"/>
-  <path d="M1065 131L1086 84H1122L1143 131M1073 114H1135" stroke="#63DCCB" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text class="eyebrow" x="54" y="57">APEXREST FOR CODEX</text>
-  <text class="heading" x="54" y="115">Build and change Oracle APEX.</text>
-  <text class="body" x="54" y="154">Native skills. One runtime. Real Oracle execution.</text>
-  <rect x="54" y="194" width="167" height="30" rx="15" fill="#173B42" stroke="#33655F"/>
-  <text x="137.5" y="214" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" fill="#96EFDC">CONTROLLED DELIVERY</text>
 
-  <rect x="54" y="260" width="250" height="230" rx="16" fill="#122D42" stroke="#355366"/>
-  <rect x="330" y="260" width="250" height="230" rx="16" fill="#123442" stroke="#3B6B70"/>
-  <rect x="606" y="260" width="250" height="230" rx="16" fill="#122D42" stroke="#355366"/>
-  <rect x="882" y="260" width="264" height="230" rx="16" fill="#122D42" stroke="#355366"/>
-  <path d="M310 371H324" stroke="#70CECD" stroke-width="2" marker-end="url(#arrow)"/>
-  <path d="M586 371H600" stroke="#70CECD" stroke-width="2" marker-end="url(#arrow)"/>
-  <path d="M862 371H876" stroke="#70CECD" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect width="1080" height="218" rx="14" fill="#fbfaf4"/>
+  <rect width="1080" height="218" rx="14" fill="url(#grid)"/>
+  <path d="M32 0V218" stroke="#df887a" stroke-width="1.5" opacity=".65"/>
+  <use href="#arrow" transform="translate(308 89) rotate(-3)"/>
+  <use href="#arrow" transform="translate(670 86) rotate(3)"/>
 
-  <g class="line"><path d="M79 308H117V332H94L84 340V332H79Z"/><path d="M86 316H109M86 324H103"/></g>
-  <text class="caption" x="131" y="319">01 / INTENT</text>
-  <text class="card-title" x="78" y="374">Codex skills</text>
-  <text class="card-body" x="78" y="410">Describe the next change.</text>
-  <text class="card-body" x="78" y="436">Use focused APEX skills.</text>
-  <text class="caption" x="78" y="469">Develop · inspect · deploy · test</text>
+  <!-- Source file and the APEXREST pencil-and-ruler mark. -->
+  <g transform="rotate(-5 177 89)" stroke="#212e46" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.6">
+    <path d="M140 34H210L234 58V148H140Z" fill="#293d5d" opacity=".13"/>
+    <path d="M134 27H204L228 51V141H134Z" fill="#fffefb"/>
+    <path d="M204 27V51H228" fill="#cfe2fc"/>
+    <path d="M160 53L147 64L160 74M179 53L192 64L179 74M174 50L165 77" fill="none" stroke="#4463a7" stroke-width="4.3"/>
+    <path d="M148 91H197M148 105H180M148 119H165" fill="none"/>
+  </g>
+  <g transform="translate(177 61) scale(.99) translate(-100 -66)">
+    <polygon fill="#31BEF9" points="133,149 177,106 160,89 116,132"/>
+    <polygon fill="#FFD541" points="128,114 147,95 128,76 126,75 123,76 108,91 107,93 110,97 127,114"/>
+    <polygon fill="#FFD541" points="151,137 170,118 189,137 190,140 189,142 186,146 173,157 170,157"/>
+    <path fill="#FF4141" d="M166,83l16,16l4-3l2-5v-4c0,0-1-2-1-3s-3-4-3-4l-5-3h-3h-3l-3,2l-2,2L166,83L166,83z"/>
+    <path fill="#1E1E1E" d="M126.7,115.5l1.7-1.7l-2.2-2.2l4.3-4.3c0.5-0.5,0.4-1.3-0.1-1.7c-0.5-0.4-1.2-0.4-1.7,0l-4.3,4.3l-4.1-4.1 l4.3-4.3c0.5-0.5,0.4-1.3-0.1-1.7c-0.5-0.4-1.2-0.4-1.7,0l-4.3,4.3l-4.1-4.1l9.4-9.5c0.5-0.5,0.4-1.3-0.1-1.7 c-0.5-0.4-1.2-0.4-1.7,0l-9.5,9.5l-3.6-3.6c-0.8-0.8-0.8-2,0-2.8L123.9,77c0.8-0.8,2-0.8,2.8,0L146,96.2l1.7-1.7l-19.2-19.2 c-1.7-1.7-4.6-1.7-6.3,0L107.5,90c-1.7,1.7-1.7,4.6,0,6.3L126.7,115.5z"/>
+    <path fill="#1E1E1E" d="M182.7,100.8l3-3c5-5.1,4.9-13.3-0.2-18.3c-5-5-13.1-5-18.2,0l-51.9,51.9c-0.1,0.1-0.2,0.2-0.2,0.4v0.1 l-7.2,23.8c-0.2,0.6,0.2,1.3,0.8,1.5c0.2,0.1,0.5,0.1,0.7,0l23.8-7.2h0.1c0.1-0.1,0.2-0.1,0.4-0.2L182.7,100.8L182.7,100.8z M159.3,91l6.6,6.6l-41.3,41.3l-6.6-6.6L159.3,91z M110.9,154.2l1-3.5c1.1,0.5,2,1.3,2.5,2.4L110.9,154.2z M116.9,152.4 c-0.8-1.8-2.4-3.2-4.2-4l4.2-13.9l13.7,13.7L116.9,152.4z M132.9,147.1l-6.6-6.6l41.3-41.3l6.6,6.6L132.9,147.1z M175.9,104.1 l-7.4-7.4l-7.4-7.4l4.2-4.2l14.9,14.9L175.9,104.1z M167,83.3l2.1-2.1c4.3-4,10.9-3.7,14.9,0.6c3.7,4,3.7,10.3,0,14.3l-2.1,2.1 L167,83.3z"/>
+    <path fill="#1E1E1E" d="M189.9,136.7l-19.2-19.2l-1.7,1.7l19.2,19.2c0.8,0.8,0.8,2,0,2.8l-14.7,14.7c-0.8,0.8-2.1,0.8-2.8,0l-3.6-3.6 l9.5-9.5c0.5-0.4,0.6-1.2,0.2-1.7c-0.4-0.5-1.2-0.6-1.7-0.2c-0.1,0.1-0.1,0.1-0.2,0.2l-9.5,9.5l-4.1-4.1l4.3-4.3 c0.5-0.5,0.5-1.2,0.1-1.7c-0.5-0.5-1.2-0.5-1.7-0.1c0,0,0,0-0.1,0.1l-4.3,4.3l-4.1-4.1l4.3-4.3c0.5-0.5,0.4-1.3-0.1-1.7 c-0.5-0.4-1.2-0.4-1.7,0l-4.3,4.3l-2.2-2.2l-1.8,1.7l19.2,19.2c1.7,1.7,4.6,1.7,6.3,0l14.7-14.7 C191.6,141.3,191.6,138.4,189.9,136.7C189.9,136.7,189.9,136.7,189.9,136.7z"/>
+  </g>
+  <use href="#spark" transform="translate(107 62)" fill="#e1af32"/>
+  <use href="#spark" transform="translate(255 42) scale(.74)" fill="#4966a3"/>
 
-  <g class="line"><rect x="355" y="302" width="38" height="38" rx="7"/><path d="M365 315L361 320L365 325M383 315L387 320L383 325M377 312L371 328"/></g>
-  <text class="caption" x="407" y="319">02 / EXECUTION</text>
-  <text class="card-title" x="354" y="374">Shared MCP + CLI</text>
-  <text class="card-body" x="354" y="410">Shared tools, commands</text>
-  <text class="card-body" x="354" y="436">and durable job execution.</text>
-  <text class="caption" x="354" y="469">Consistent policy and results</text>
+  <!-- Local preview with a selectable chart. -->
+  <g transform="rotate(2 540 88)" stroke="#212e46" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.6">
+    <rect x="464" y="39" width="158" height="105" rx="8" fill="#293d5d" opacity=".13"/>
+    <rect x="458" y="32" width="158" height="105" rx="8" fill="#fffefb"/>
+    <path d="M458 54V40Q458 32 466 32H608Q616 32 616 40V54Z" fill="#d2e6fc"/>
+    <g stroke="none"><circle cx="472" cy="43" r="3.3" fill="#d56552"/><circle cx="483" cy="43" r="3.3" fill="#eab737"/><circle cx="494" cy="43" r="3.3" fill="#4a759d"/></g>
+    <g stroke-width="2.7">
+      <path d="M478 119V91H490V119" fill="#f3c551"/>
+      <path d="M499 119V71H511V119" fill="#83ade8"/>
+      <path d="M520 119V83H532V119" fill="#e88a72"/>
+      <path d="M472 119H540" fill="none"/>
+      <circle cx="575" cy="90" r="22" fill="#ffd960"/>
+      <path d="M575 90V68A22 22 0 0 1 596 97Z" fill="#86abe0"/>
+    </g>
+    <path d="M577 94L616 115L600 119L611 139L600 145L589 124L578 137Z" fill="#fffefb"/>
+  </g>
+  <path d="M584 82L590 74M593 88L605 85M572 80L570 71" stroke="#cb5943" stroke-width="3.6" stroke-linecap="round"/>
 
-  <g class="line"><rect x="631" y="302" width="38" height="38" rx="5"/><path d="M638 313L645 320L638 327M651 327H662"/></g>
-  <text class="caption" x="683" y="319">03 / ORACLE TOOLING</text>
-  <text class="card-title" x="630" y="374">Real SQLcl</text>
-  <text class="card-body" x="630" y="410">Compile, export and import</text>
-  <text class="card-body" x="630" y="436">with Oracle's native tools.</text>
-  <text class="caption" x="630" y="469">Live target checks before writes</text>
+  <!-- Oracle target and a checked deployment plan. -->
+  <g transform="rotate(-3 895 86)" stroke="#212e46" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M840 54V121C840 152 942 152 942 121V54Z" fill="#293d5d" opacity=".13"/>
+    <path d="M834 47V115C834 146 936 146 936 115V47Z" fill="#d8e9fc"/>
+    <path d="M834 82C834 111 936 111 936 82" fill="none"/>
+    <ellipse cx="885" cy="47" rx="51" ry="20" fill="#fffefb"/>
+    <path d="M850 75L853 76M850 110L853 111" stroke-width="6" stroke="#4868a5"/>
+    <circle cx="936" cy="117" r="31" fill="#ffda59"/>
+    <path d="M921 117L932 128L952 105" fill="none" stroke-width="6"/>
+  </g>
+  <path d="M950 63L961 49M961 74L980 67M967 88L981 91" stroke="#cb5943" stroke-width="4" stroke-linecap="round"/>
 
-  <g class="line"><rect x="907" y="302" width="38" height="38" rx="5"/><path d="M907 312H945M916 307H917M923 307H924M915 320H926V332H915ZM933 320H938M933 326H938"/></g>
-  <text class="caption" x="959" y="319">04 / APPLICATION</text>
-  <text class="card-title" x="906" y="374">Oracle APEX</text>
-  <text class="card-body" x="906" y="410">Native pages and components</text>
-  <text class="card-body" x="906" y="436">connected to real data.</text>
-  <text class="caption" x="906" y="469">Verify the delivered behavior</text>
-
-  <path d="M54 535H1146" stroke="#2E4659"/>
-  <circle cx="66" cy="569" r="6" fill="#64DEC9"/>
-  <text x="86" y="576" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#F5FAFF">Source first</text>
-  <text class="caption" x="54" y="606">Versioned APEXlang and migrations.</text>
-  <circle cx="442" cy="569" r="6" fill="#64DEC9"/>
-  <text x="462" y="576" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#F5FAFF">Less repeated work</text>
-  <text class="caption" x="430" y="606">Batch reads and reuse safe probes.</text>
-  <circle cx="818" cy="569" r="6" fill="#64DEC9"/>
-  <text x="838" y="576" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#F5FAFF">Evidence included</text>
-  <text class="caption" x="806" y="606">Plans, backups, journals and checks.</text>
-  <rect x="54" y="642" width="1092" height="38" rx="9" fill="#102936"/>
-  <text x="600" y="666" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="15" fill="#BFE5DE">Clean APEX default: local migration history and coordination. No required APEXREST control tables.</text>
+  <g fill="#202c43" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="33" text-anchor="middle">
+    <text x="190" y="190">Write APEXlang</text>
+    <text x="540" y="190">Preview locally</text>
+    <text x="890" y="190">Import to APEX</text>
+  </g>
 </svg>
