@@ -7,7 +7,7 @@ import { hash } from '../../packages/core/src/fs.ts';
 import { publicTemplateRead, publicTemplateSearch } from '../../packages/core/src/public-templates.ts';
 import type { CatalogReference } from '../../packages/core/src/reference-catalog.ts';
 import { referenceRead, referenceSearch } from '../../packages/core/src/references.ts';
-import { redact } from '../../packages/core/src/result.ts';
+import { redact, success } from '../../packages/core/src/result.ts';
 
 const resources = path.resolve('resources');
 const prefix = 'oracle:26.2:public-template/';
@@ -21,6 +21,33 @@ function useResources(t: TestContext, root: string) {
     else process.env.APEXREST_RESOURCES = previous;
   });
 }
+
+test('26.2 parity search fits the wire budget and shortened document excerpts have no gaps', async (t) => {
+  useResources(t, resources);
+  for (const [query, kind] of [
+    ['interactive report', 'contract'],
+    ['dashboard', 'template'],
+    ['interactive grid', 'template'],
+  ] as const) {
+    const hits = await referenceSearch(query, '26.2', { corpus: 'components', kind, limit: 3 });
+    assert.equal(hits.length, 3);
+    const bytes = Buffer.byteLength(JSON.stringify(success('docs.search', hits)));
+    assert.ok(bytes <= 6144, query + ' response was ' + bytes + ' bytes');
+    for (const hit of hits) {
+      assert.ok(hit.id.startsWith('oracle:26.2:'));
+      assert.equal(Buffer.from(hit.text).toString('utf8'), hit.text);
+      if ('snippetSource' in hit) {
+        assert.equal(hit.readOffset, 0);
+        assert.equal(hit.nextOffset, null);
+      } else {
+        const offset = hit.offset + hit.text.length;
+        assert.equal(hit.nextOffset, offset < hit.length ? offset : null);
+        const exact = await referenceRead(hit.id, hit.offset, hit.text.length, undefined, '26.2');
+        assert.equal(exact.content, hit.text);
+      }
+    }
+  }
+});
 
 test('public source templates are naturally discoverable with bounded code and dependency navigation', async (t) => {
   useResources(t, resources);

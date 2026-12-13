@@ -227,7 +227,9 @@ export function primaryCodeBlock(text: string, limit = 2500): CodeBlock | null {
 export function boundCode(code: CodeBlock, limit: number): CodeBlock {
   if (code.text.length <= limit) return code;
   const cut = code.text.lastIndexOf('\n', limit);
-  return { ...code, text: code.text.slice(0, cut > limit / 2 ? cut : limit), truncated: true };
+  let end = cut > limit / 2 ? cut : limit;
+  if (/[\uD800-\uDBFF]/u.test(code.text[end - 1] ?? '')) end--;
+  return { ...code, text: code.text.slice(0, end), truncated: true };
 }
 
 /** Code is attached to every hit, to the first hit of the first page, or to none. */
@@ -236,6 +238,8 @@ export function codeWanted(include: 'code' | 'metadata' | undefined, offset: num
 }
 export const CODE_LIMIT = 2500;
 export const SEARCH_LINKS = 3;
+// The normal three-result wire response reserves room for the domain envelope.
+export const SEARCH_PAGE_BYTES = 6144 - 320;
 // Selection results that carry a working example drop their summary text.
 type Shrinkable = { text?: string; code?: CodeBlock | null; [key: string]: unknown };
 /**
@@ -246,7 +250,18 @@ export function fitResults<T extends Shrinkable>(results: T[], budget: number, s
   const halve = (hit: Shrinkable, floor: number) => {
     if (typeof hit.text !== 'string' || hit.text.length <= floor) return false;
     const next = Math.floor(hit.text.length / 2);
-    hit.text = hit.text.slice(0, Math.max(floor, next));
+    const length = Math.max(floor, next);
+    const offset = typeof hit.offset === 'number' ? hit.offset : 0;
+    const match = typeof hit.matchOffset === 'number' ? hit.matchOffset - offset : 0;
+    // Keep a match in view even after shortening a window that began far earlier.
+    let start = Math.max(0, Math.min(hit.text.length - length, match - Math.floor(length / 2)));
+    if (start && /[\uDC00-\uDFFF]/u.test(hit.text[start]!)) start--;
+    let end = start + length;
+    if (/[\uD800-\uDBFF]/u.test(hit.text[end - 1]!)) end--;
+    hit.text = hit.text.slice(start, end);
+    if (typeof hit.offset === 'number') hit.offset = offset + start;
+    if ('nextOffset' in hit && typeof hit.length === 'number' && hit.snippetSource !== 'index')
+      hit.nextOffset = offset + end < hit.length ? offset + end : null;
     return true;
   };
   const shrinkCode = (hit: Shrinkable, floor: number) => {

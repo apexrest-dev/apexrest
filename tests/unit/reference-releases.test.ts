@@ -15,6 +15,37 @@ import { fixture } from '../fixtures/project.ts';
 
 const resources = path.resolve('resources');
 const newRoot = path.join(resources, 'references/26.2');
+test('26.2 inventory search keeps the owning declarations in the first three within the wire budget', async (t) => {
+  const prior = process.env.APEXREST_RESOURCES;
+  process.env.APEXREST_RESOURCES = resources;
+  t.after(() => {
+    if (prior === undefined) delete process.env.APEXREST_RESOURCES;
+    else process.env.APEXREST_RESOURCES = prior;
+  });
+  const fixtures = (await readJson('tests/plugin-server/reference-golden-26.2.json')) as {
+    queries: { query: string; expectedIds: string[] }[];
+  };
+  const quality = (await readJson('tests/plugin-server/quality-performance.json')) as {
+    responseByteBudgets: { referenceSearchLimit3: number };
+  };
+  const misses: string[] = [];
+  for (const { query, expectedIds } of fixtures.queries) {
+    const hits = await referenceSearch(query, '26.2', { limit: 3 });
+    assert.ok(
+      hits.every((hit) => hit.id.startsWith('oracle:26.2:')),
+      query,
+    );
+    assert.ok(
+      Buffer.byteLength(JSON.stringify(success('docs.search', hits))) <=
+        quality.responseByteBudgets.referenceSearchLimit3,
+      query,
+    );
+    if (!hits.some((hit) => expectedIds.includes(hit.id))) misses.push(query);
+  }
+  assert.ok(misses.length <= fixtures.queries.length * 0.1, JSON.stringify(misses));
+  assert.deepEqual(await referenceSearch('dashboard', '26.2', { corpus: 'patterns' }), []);
+});
+
 test('release lookup defaults to immutable 26.1 and keeps 26.2 links and snapshots isolated', async (t) => {
   const old = process.env.APEXREST_RESOURCES;
   process.env.APEXREST_RESOURCES = resources;

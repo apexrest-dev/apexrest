@@ -849,9 +849,12 @@
         "toolchains/compatibility.json",
         "toolchains/toolchain-26.2.lock.json",
         "tests/unit/reference-releases.test.ts",
+        "tests/unit/target-observation.test.ts",
+        "tests/unit/partial-import.test.ts",
+        "scripts/test-plugin-262.mjs",
         "tests/unit/apex-capabilities.test.ts"
       ],
-      "blocker": "Release/profile fixtures do not establish connected behavior on every compiler build or operating system."
+      "blocker": "A real 26.1 source and compiler were refused on Cloud TEST 26.2.1 by CLI and stdio MCP. The reverse pairing, other builds and other operating systems require separate checks."
     },
     {
       "id": "APEX262-02",
@@ -1420,10 +1423,13 @@
         "packages/core/src/oracle.ts",
         "packages/core/src/partial-import.ts",
         "tests/unit/export-strategy.test.ts",
+        "tests/unit/export-calibration.test.ts",
+        "packages/core/src/export-calibration.ts",
+        "packages/core/src/export-observations.ts",
         "tests/unit/partial-import.test.ts",
         "docs/evidence/fast-dev/qualification-2026-11-25-mac.json"
       ],
-      "blocker": "Promoted for multi-page selections on local DEV: several pages 12867 to 11096 ms with full export extraction; one page and shared components unchanged by design. The profile was measured with scripts/bench/export-direct.mjs and written by hand."
+      "blocker": "Promoted for multi-page selections on local DEV: several pages 12867 to 11096 ms with full export extraction; one page and shared components unchanged by design. The original profile was measured with scripts/bench/export-direct.mjs and written by hand. Direct calibration on Cloud TEST selected extraction for two pages and native page export for one page. Independent full exports verified exact file scope. Automatic replay remains disabled without measured drift."
     },
     {
       "id": "FASTDEV-V11",

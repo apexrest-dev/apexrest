@@ -186,13 +186,40 @@ test('26.1 remains full and automatic ineligible changes expose reasons while ex
     code: 'PARTIAL_IMPORT_UNSUPPORTED',
   });
   await writeJson(path.join(f.local, '.apex/apexlang.json'), { mmdVersion: '26.1.0+3102' });
+  await assert.rejects(f.service.plan(f.ctx, 'dev'), { code: 'APEX_PROFILE_MISMATCH' });
+  f.ctx.config.toolchain.profile = '26.1';
+  await assert.rejects(f.service.plan(f.ctx, 'dev', { importMode: 'full' }), {
+    code: 'APEX_VERSION_MISMATCH',
+    message: /26\.1.*26\.2\.0/,
+  });
+  f.oracle.targetVersions = async () => ({ apexVersion: '26.1.4', databaseVersion: '23.26.0' });
   const legacy = await f.service.plan(f.ctx, 'dev');
   assert.equal(legacy.scope, 'full-application-import');
   assert.ok(legacy.schemaVersion === 2 || legacy.schemaVersion === 3);
+  f.oracle.targetVersions = async () => ({ apexVersion: '26.2.1', databaseVersion: '23.26.0' });
+  await assert.rejects(f.apply(legacy), { code: 'APEX_VERSION_MISMATCH' });
   await assert.rejects(f.service.plan(f.ctx, 'dev', { importMode: 'files', files: [page] }), {
     code: 'PARTIAL_IMPORT_UNSUPPORTED',
   });
   assert.deepEqual(f.imports, []);
+});
+
+test('a late upgrade blocks a 26.1 working copy at the final prewrite barrier', async (t) => {
+  const f = await initialized(t);
+  await writeJson(path.join(f.local, '.apex/apexlang.json'), { mmdVersion: '26.1.0+3102' });
+  f.ctx.config.toolchain.profile = '26.1';
+  let release = '26.1.4';
+  f.oracle.targetVersions = async () => ({ apexVersion: release, databaseVersion: '23.26.0' });
+  const plan = await f.service.plan(f.ctx, 'dev');
+  await f.grant(plan);
+  await assert.rejects(
+    f.service.apply(f.ctx, plan, undefined, (phase) => {
+      if (phase === 'backing_up') release = '26.2.1';
+    }),
+    { code: 'APEX_VERSION_MISMATCH' },
+  );
+  assert.deepEqual(f.imports, []);
+  assert.equal((await f.store.read())!.status, 'ready');
 });
 
 test('package scripts unchanged since their last run do not force a full import; changed ones do', async (t) => {

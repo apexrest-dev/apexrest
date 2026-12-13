@@ -2,6 +2,12 @@
 
 The current source and bundled plugin version is **2.9.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
 
+## Release boundary and reference search
+
+The Cloud TEST target exposed an asymmetric release check. With a genuine 26.1 project and compiler, the older full-import path produced a plan against 26.2.1. That plan was never applied. The corrected CLI and stdio MCP now return `APEX_VERSION_MISMATCH` after the control compiles successfully. Matching 26.2 full planning succeeded. Local tests also check an upgrade after review and another just before submission.
+
+The 26.2 stdio parity harness now uses the requested toolchain, the Oracle page inventory and public dashboard templates. On Cloud TEST all 21 exercised read-only subchecks passed across 38 MCP calls. Reported response budget overruns fell from six to zero. The three-hit interactive-report response fell from 7,372 to 5,659 bytes, and the dashboard response from 6,724 to 5,414 bytes. Shortened excerpts maintain their continuation positions. On the existing 21-query reference set, 17 expected documents originally appeared in the first three results. Accounting for the owning component and Oracle file path raised that to 21. The sample is a regression set used during tuning. Both the blank and CRM starter with the bundled 26.2 reference recipes compiled. Neither is a native host or business-runtime qualification.
+
 ## Preview and local recovery
 
 Preview now resolves both the selected application and the configured directory using the native path resolver used by project loading. Local regression tests exercise an alias with a different spelling, a separate directory and an interrupted source journal accessed through an external directory alias. A native Windows run of the updated checkout is still required.
@@ -24,9 +30,13 @@ Two local SQLcl experiments used independent copies of the 19-page TEST export. 
 
 Two separate project copies on the same machine rendered two other page titles through the CLI exchange. Reverse-order submission produced the serial revision, one aggregate validation and one journal commit. Repeating finish reused the completed session. Repository tests cover late owners, capacity, overlapping writes, cancellation, input drift, post-compile mutation, repairs and recovery. No cross-machine transport or native agent run is claimed.
 
-## Selected plan timing
+## Selected plan timing and native import
 
 The selected planning comparison used two independent copies with the same two title changes and the same verified compiler input. Three alternating cold CLI pairs completed with the same selected scope and no database operations. Per-page exports took a median 11.114 s to return a reviewed plan. With a profile calibrated on the same TEST application, full-export extraction took 9.118 s. Corresponding export medians were 7.997 s and 6.049 s. The eight calibration exports were a separate setup cost. This comparison covers planning only.
+
+On the same Cloud TEST application, a new exact two-page plan used full-export extraction and a single selected import. Apply took 20.784 s, including 5.328 s for submission. Freezing the effective tree copied all 40 files once (140,614 bytes). An independent full export matched the expected revision and showed equal hashes on the other 38 files. A clean repeat reported `NO_LOCAL_CHANGES`. A separate fresh comparison found no server changes, while an overlapping edit from the old working copy was blocked with `IMPORT_CONFLICT`.
+
+Two automatic single-page imports restored the original titles using native page exports. Both retained a backup, rechecked before submission, verified their single selected page and revoked the grant. At each step a full independent export distinguished the intended change from 39 unchanged files. The final 40 hashes were identical to the initial server export. This checks file scope, not mixed SQL recovery or row behavior.
 
 ## Exact offline validation (FAST-029–030, 047)
 
@@ -78,6 +88,8 @@ Starter generation binds the selected build and Oracle MMD before publication. L
 
 The initial local CRM 26.2 pilot and three alternating cold pairs completed with matching application revisions. The scripted CLI plus stdio control took a median 4,526 ms and the composite call 4,486 ms. The paired median gain was zero, with individual gains between −3.8% and +3.6%. All six measured attempts succeeded without retries. Retain the experimental route. This sample measures the local protocol with prewarm disabled, without a model, native discovery, import or browser observation. See the [qualification procedure](testing.md#local-generation-qualification).
 
+A repeat after the preview resolver change produced paired gains of −0.52%, +0.31% and −1.71% under the same scripted protocol. All six measured attempts succeeded on the same final revision. The decision remains unchanged.
+
 ## Experiment 1 fixes: package compile failures and validation defaults (2026-11-28, local)
 
 **[APE-452](https://linear.app/apexrest/issue/APE-452).** A package script that SQLcl ran to its end (the run's completion marker is in the reported output) and that Oracle answered with errors, such as a compilation failure, now fails with `PACKAGE_SCRIPT_FAILED` instead of `outcome_unknown`. The script is not recorded as applied, ownership is released, the working copy stays ready (no import started) and the next plan runs the script again. A migration that ran every statement (marker present, so `WHENEVER SQLERROR EXIT` never fired) but compiled objects with errors fails with `MIGRATION_COMPILED_WITH_ERRORS`: it is recorded as applied, never runs again, and the run is released so the author fixes forward with a new migration. A missing marker, a lost connection and cancellation stay unknown. Verified by `tests/unit/deployment.test.ts`. Not yet observed against a real SQLcl compile failure.
@@ -94,7 +106,7 @@ The initial local CRM 26.2 pilot and three alternating cold pairs completed with
 
 Selected freeze fills the prepared application directory once using the effective snapshot, hashes the complete destination and counts copied files and bytes. Version 5 plans require an explicit declaration for one existing package and one page. Table and column migrations require prior package-page qualification and the independent audit described in [deployment safety](deployment-safety.md). The run distinguishes script completion, post-DDL checks and APEX submission. Recovery records exact decisions for ambiguous SQL and server execution, reacquires ownership and compares the entire reviewed scope before releasing a checkpoint or preparing a residual plan.
 
-Repository fixtures cover lost responses, unresolved markers, foreign changes, damaged journals, repeated and concurrent recovery, failed checkpoint writes and dependency refusals. Real Oracle connection loss, DDL and unselected-file audits are pending. No timing improvement is inferred from copy counts.
+Repository fixtures cover lost responses, unresolved markers, foreign changes, damaged journals, repeated and concurrent recovery, failed checkpoint writes and dependency refusals. Real mixed package and page execution, loss of a live Oracle SQL response and an unselected-file audit of that mixed operation are pending. No timing improvement is inferred from copy counts.
 
 ## Omarchy bar widget (2026-11-26, local)
 

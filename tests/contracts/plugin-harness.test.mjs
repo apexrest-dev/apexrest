@@ -5,6 +5,8 @@ import { readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   defaultCatalog,
+  harnessEnvironment,
+  parityReferences,
   loadHarness,
   budgetKey,
   inspectResponse,
@@ -12,6 +14,23 @@ import {
   prerequisite,
   readQualificationEnv,
 } from '../../scripts/lib/plugin-harness.mjs';
+
+test('parity retains explicit tools and uses only the requested release references', () => {
+  const values = {
+    APEXREST_SQLCL: '/compiler/bin/sql',
+    APEXREST_HOME: '/home',
+    APEXREST_JAVA_HOME: '/jdk',
+    APEXREST_PREWARM: '0',
+    APEXREST_USAGE: '0',
+  };
+  assert.deepEqual(harnessEnvironment({ ...values, DB_PASSWORD: 'dummy', APEXREST_TOKEN: 'dummy' }), values);
+  assert.deepEqual(parityReferences('26.1'), { dashboard: { corpus: 'patterns' }, page: 'grammar:page' });
+  assert.deepEqual(parityReferences('26.2'), {
+    dashboard: { corpus: 'components', kind: 'template' },
+    page: 'oracle:26.2:inventory/app/page/page',
+  });
+  assert.throws(() => parityReferences('missing'));
+});
 
 test('default harness selects the existing 26.1 catalog and refuses mismatches', async () => {
   const h = await loadHarness({});

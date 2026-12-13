@@ -16,6 +16,20 @@ test('workingFingerprint observes identity and metadata in one connected fake-ru
   assert.equal(f.connections.length, 1);
 });
 
+test('a release check shares the working fingerprint batch and refuses an incomplete response', async () => {
+  const f = await observedWorkingCopy();
+  const result = await f.service.workingFingerprint(f.ctx, 'dev', f.state, f.connection, true);
+  assert.deepEqual(result.metadata, f.state.observedMetadata);
+  assert.deepEqual(result.versions, { apexVersion: '26.1.4', databaseVersion: '23.26.4.0' });
+  assert.equal(f.connections.length, 1);
+  const batch = f.oracle.jsonQueryBatch.bind(f.oracle);
+  f.oracle.jsonQueryBatch = async (...input) => (await batch(...input)).slice(0, 2);
+  await assert.rejects(f.service.workingFingerprint(f.ctx, 'dev', f.state, f.connection, true), {
+    code: 'EMPTY_QUERY_RESULT',
+  });
+  assert.equal(f.connections.length, 2);
+});
+
 test('combined target observations reject mismatched identity before returning metadata', async () => {
   const f = await observedWorkingCopy();
   let returned: unknown;

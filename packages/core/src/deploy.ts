@@ -57,7 +57,7 @@ import {
   APEXLANG_EQUIVALENCE_POLICY,
   compareApplicationExports,
 } from './apexlang-equivalence.ts';
-import { databaseMeetsApex262Minimum } from './compatibility.ts';
+import { databaseMeetsApex262Minimum, type TargetVersions } from './compatibility.ts';
 import {
   generatedSourceNormalizations,
   lastImportRewrites,
@@ -83,6 +83,33 @@ import {
 export type { ImportOptions } from './partial-import.ts';
 export type DeploymentPlanOptions = ImportOptions;
 export { targetDigest } from './sync.ts';
+// The full-import path predates the 26.2 selector. Bind both paths to the
+// actual Oracle-generated source stream, including plans saved by older builds.
+async function importRelease(ctx: ProjectContext, directory: string) {
+  const release = await sourceRelease(directory);
+  const profile = ctx.config.toolchain.profile;
+  if (release && profile && release !== profile)
+    throw new Fault(
+      'APEX_PROFILE_MISMATCH',
+      `Oracle source metadata identifies APEX ${release} but the project selects ${profile}. Use a matching project and export.`,
+      3,
+      'blocked',
+    );
+  return release;
+}
+function assertImportRelease(release: string, versions: TargetVersions) {
+  if (
+    versions.apexVersion.split('.').slice(0, 2).join('.') !== release ||
+    (release === '26.2' && !databaseMeetsApex262Minimum(versions.databaseVersion))
+  )
+    throw new Fault(
+      'APEX_VERSION_MISMATCH',
+      `APEX ${release} sources cannot be imported on APEX ${versions.apexVersion} and database ${versions.databaseVersion}. Use a matching release and supported database.`,
+      3,
+      'blocked',
+    );
+}
+
 /** The export a plan observed, kept in private project storage for its apply. */
 const planObservationDirectory = (planId: string) => '.apexrest/plans/' + planId + '/live-before';
 /**
@@ -896,7 +923,7 @@ export class DeploymentService {
     plan: DeployPlan,
     env: Environment,
     connection: Connection,
-    selected: boolean,
+    includeVersions: boolean,
   ) {
     try {
       const directory = await syncPath(ctx, planObservationDirectory(plan.id));
@@ -904,7 +931,9 @@ export class DeploymentService {
       const files = await inventory(directory);
       const digest = hash(canonical(files));
       const inspection =
-        selected && this.oracle.versionedTarget ? await this.oracle.versionedTarget(env, connection) : null;
+        includeVersions && this.oracle.versionedTarget
+          ? await this.oracle.versionedTarget(env, connection)
+          : null;
       const target = inspection?.target ?? (await this.oracle.verifyTarget(env, connection));
       if (!target.application) return null;
       const history = await this.history(env, connection);
@@ -936,10 +965,13 @@ export class DeploymentService {
       target: Awaited<ReturnType<OracleAdapter['verifyTarget']>>;
       versions: Awaited<ReturnType<OracleAdapter['targetVersions']>>;
     },
+    includeVersions = false,
   ) {
     const inspection =
       observed ??
-      (selection && this.oracle.versionedTarget ? await this.oracle.versionedTarget(env, connection) : null);
+      ((selection || includeVersions) && this.oracle.versionedTarget
+        ? await this.oracle.versionedTarget(env, connection)
+        : null);
     const target = inspection?.target ?? (await this.oracle.verifyTarget(env, connection));
     const history = await this.history(env, connection);
     const selectedExport = async (scope: NonNullable<typeof selection>) => {
@@ -985,10 +1017,15 @@ export class DeploymentService {
     name: string,
     state: SyncState,
     observedConnection?: Connection,
+    includeVersions = false,
   ) {
     const env = environment(ctx, name),
       connection = observedConnection ?? (await resolveConnection(env.readConnectionRef));
-    const { target, metadata } = await this.oracle.targetWithMetadata(env, connection);
+    const { target, metadata, versions } = await this.oracle.targetWithMetadata(
+      env,
+      connection,
+      includeVersions,
+    );
     if (
       !target.application ||
       canonical(target) !== canonical(state.target) ||
@@ -1005,7 +1042,7 @@ export class DeploymentService {
       history,
       metadata,
       exported: checkpoint(state),
-      versions: null,
+      versions: versions ?? null,
       fingerprint: hash(canonical({ target, history, metadata })),
     };
   }
@@ -1338,7 +1375,7 @@ export class DeploymentService {
     const requested = importOptions(options);
     if (requested.importMode === 'none') return this.databasePlan(ctx, name);
     const source = await contained(ctx.root, ctx.config.application.sourceDir);
-    const release = await sourceRelease(source);
+    const release = await importRelease(ctx, source);
     if (release !== '26.2') {
       if (requested.importMode === 'files')
         throw new Fault(
@@ -1399,16 +1436,7 @@ export class DeploymentService {
       ? await this.oracle.versionedTarget(env, connection)
       : undefined;
     const versions = observed?.versions ?? (await this.oracle.targetVersions(connection));
-    if (
-      !/^26\.2(?:\.|$)/.test(versions.apexVersion) ||
-      !databaseMeetsApex262Minimum(versions.databaseVersion)
-    )
-      throw new Fault(
-        'APEX_VERSION_MISMATCH',
-        'APEX 26.2 sources require a qualified 26.2 target and supported database release.',
-        3,
-        'blocked',
-      );
+    assertImportRelease(release, versions);
     const partial =
       requested.importMode === 'full'
         ? { reasons: ['full-import-requested'] }
@@ -1737,6 +1765,7 @@ export class DeploymentService {
     observed?: Parameters<DeploymentService['fingerprint']>[3],
     backupAlias?: string,
     applicationImport = true,
+    restoreSource?: string,
   ): Promise<DeployPlan> {
     const env = environment(ctx, name);
     await refuseProductionDeployment(env, name);
@@ -1745,6 +1774,13 @@ export class DeploymentService {
       stored = await syncStore.read();
     const working = !restore && stored?.status !== 'invalidated' ? stored : null;
     const alias = restore ? backupAlias : ctx.config.application.alias;
+    const release =
+      applicationImport && (!restore || restoreSource)
+        ? await importRelease(
+            ctx,
+            restoreSource ?? (await contained(ctx.root, ctx.config.application.sourceDir)),
+          )
+        : null;
     if (working) await syncStore.validate(working);
     if (restore && stored && ['importing', 'outcome_unknown'].includes(stored.status))
       throw new Fault('SYNC_BLOCKED', 'Reconcile interrupted writes before restore planning.', 5);
@@ -1752,8 +1788,8 @@ export class DeploymentService {
     // returning an error so a failed preflight leaves no Oracle work running.
     const [targetCheck, sourceCheck, aliasCheck] = await Promise.allSettled([
       working && !fresh
-        ? this.workingFingerprint(ctx, name, working)
-        : this.fingerprint(env, connection, undefined, observed),
+        ? this.workingFingerprint(ctx, name, working, connection, !!release)
+        : this.fingerprint(env, connection, undefined, observed, !!release),
       (async () => {
         const sources = await sourceInventory(ctx);
         const startedAt = new Date().toISOString();
@@ -1785,6 +1821,11 @@ export class DeploymentService {
         : Promise.resolve([] as number[]),
     ]);
     if (targetCheck.status === 'rejected') throw targetCheck.reason;
+    if (release)
+      assertImportRelease(
+        release,
+        targetCheck.value.versions ?? observed?.versions ?? (await this.oracle.targetVersions(connection)),
+      );
     if (sourceCheck.status === 'rejected') throw sourceCheck.reason;
     if (aliasCheck.status === 'rejected') throw aliasCheck.reason;
     if (aliasCheck.value.length)
@@ -2322,10 +2363,26 @@ export class DeploymentService {
       | Awaited<ReturnType<DeploymentService['fingerprint']>>
       | Awaited<ReturnType<DeploymentService['workingFingerprint']>>
       | NonNullable<Awaited<ReturnType<DeploymentService['planObservation']>>>;
+    const release =
+      plan.scope === 'database-only' || (plan.restore && plan.restore.format !== 'APEXLANG')
+        ? null
+        : await importRelease(
+            ctx,
+            await syncPath(
+              ctx,
+              selection?.effective?.directory ??
+                (plan.restore
+                  ? '.apexrest/backups/' + plan.restore.backupId + '/application'
+                  : ctx.config.application.sourceDir),
+            ),
+          );
     const freshTarget = (async (): Promise<Observation> => {
-      if (working && !selection && !fresh) return this.workingFingerprint(ctx, plan.environment, working);
-      const kept = fresh ? await this.planObservation(ctx, plan, env, readConnection, !!selection) : null;
-      return kept ?? this.fingerprint(env, readConnection, scoped);
+      if (working && !selection && !fresh)
+        return this.workingFingerprint(ctx, plan.environment, working, readConnection, !!release);
+      const kept = fresh
+        ? await this.planObservation(ctx, plan, env, readConnection, !!selection || !!release)
+        : null;
+      return kept ?? this.fingerprint(env, readConnection, scoped, undefined, !!release);
     })();
     const observing = openSpan('targetObservation');
     const [deployTargetCheck, fingerprintCheck, capabilityCheck] = await Promise.allSettled([
@@ -2407,19 +2464,22 @@ export class DeploymentService {
     const capability = capabilityCheck.value;
     if (capability.version !== plan.compiler)
       throw new Fault('COMPILER_DRIFT', 'SQLcl version changed after plan.', 5);
-    if (
+    const expectedVersions =
       (plan.schemaVersion === 4 || plan.schemaVersion === 5) &&
       !selection &&
       plan.importSelection.capabilities.apexVersion
-    ) {
-      const versions = await this.oracle.targetVersions(readConnection);
-      if (canonical(versions) !== canonical(plan.importSelection.capabilities))
-        throw new Fault('TARGET_DRIFT', 'Target release changed after the full-import plan.', 5);
-    }
+        ? plan.importSelection.capabilities
+        : undefined;
+    const versions =
+      fingerprintCheck.value.versions ??
+      (release || expectedVersions || selection ? await this.oracle.targetVersions(readConnection) : null);
+    if (expectedVersions && canonical(versions) !== canonical(expectedVersions))
+      throw new Fault('TARGET_DRIFT', 'Target release changed after the full-import plan.', 5);
+    if (release) assertImportRelease(release, versions!);
     if (selection) {
       const observed = await this.oracle.partialImportCapabilities(
         await syncPath(ctx, selection.effective!.directory),
-        fingerprintCheck.value.versions ?? (await this.oracle.targetVersions(readConnection)),
+        versions!,
       );
       if (!observed.supported || canonical(observed) !== canonical(selection.capabilities))
         throw new Fault('COMPILER_DRIFT', 'Selected-import capabilities changed after planning.', 5);
@@ -2684,9 +2744,17 @@ export class DeploymentService {
                 plan.environment,
                 working,
                 sameConnection ? deployConnection : readConnection,
+                !!release,
               )
-            : await this.fingerprint(env, readConnection, scoped);
+            : await this.fingerprint(env, readConnection, scoped, undefined, !!release);
         try {
+          if (release) {
+            const currentVersions =
+              observation.versions ?? (await this.oracle.targetVersions(readConnection));
+            assertImportRelease(release, currentVersions);
+            if (versions && canonical(versions) !== canonical(currentVersions))
+              throw new Fault('TARGET_DRIFT', 'Target release changed before submission.', 5);
+          }
           const expectedHistory = [...plan.migrationHistory, ...completedMigrations].sort((a, b) =>
             String(a.version).localeCompare(String(b.version)),
           );
@@ -3910,7 +3978,16 @@ export class DeploymentService {
     } else {
       if (backup.format === 'APEXLANG') await this.oracle.validate(path.join(directory, 'application'));
       plan = await withConnectedReads(() =>
-        this.legacyPlan(ctx, backup.environment, true, false, undefined, backupAlias),
+        this.legacyPlan(
+          ctx,
+          backup.environment,
+          true,
+          false,
+          undefined,
+          backupAlias,
+          true,
+          legacy ? undefined : application,
+        ),
       );
     }
     if (plan.targetDigest !== backup.targetDigest)

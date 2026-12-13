@@ -20,13 +20,14 @@ import {
   codeWanted,
   CODE_LIMIT,
   SEARCH_LINKS,
+  SEARCH_PAGE_BYTES,
   type CodeBlock,
 } from './reference-index.ts';
 import { resourceRoot } from './project.ts';
 import { loadProject, managedHome } from './config.ts';
 import { readJson, exists, writeJson, canonical, hash } from './fs.ts';
 import { composerProfiles } from './composer/profiles.ts';
-import { exactReadMetadata, Fault, verifiedVendorReferencePage } from './result.ts';
+import { exactReadMetadata, Fault, sanitized, verifiedVendorReferencePage } from './result.ts';
 import { qualifiedRecipes262, recipe262Read } from './reference-recipes262.ts';
 import { catalogSearch, catalogRead } from './composer/catalog.ts';
 import { componentSearch, componentRead, componentCandidates } from './components.ts';
@@ -129,6 +130,58 @@ function grammarSymbols(text: string) {
   }
   return quote || comment ? [] : [...symbols];
 }
+// A 26.2 inventory heading can be as short as "tool" or "version".
+// Score the owner path only when the query names the declaration itself.
+// A workspace component can also have a natural name in its vendor file path.
+function inventoryNames(reference: Reference) {
+  if (reference.kind !== 'contract' || !reference.family?.startsWith('inventory/')) return;
+  const path = reference.family.slice('inventory/'.length).split('/');
+  const leaf = path.pop();
+  if (!leaf) return;
+  const names = [referenceStems(leaf)];
+  const directory = /^- filePath: `[^`\n]*\/([^/`]+)\/<filename>\.apx`/m.exec(
+    reference.text.slice(0, 512),
+  )?.[1];
+  if (directory) names.push(referenceStems(directory));
+  return { names, owners: new Set(referenceStems(path.join(' '))) };
+}
+// Action variants in the Oracle catalog use verbs. Task descriptions often
+// use the corresponding noun and put the object first.
+const actionNames = new Map([
+  ['invocation', 'invoke'],
+  ['execution', 'execute'],
+  ['creation', 'create'],
+  ['deletion', 'delete'],
+  ['submission', 'submit'],
+  ['refreshing', 'refresh'],
+]);
+function inventoryMatch(
+  declaration: ReturnType<typeof inventoryNames>,
+  phrase: string,
+  terms: ReturnType<typeof referenceQueryTerms>,
+) {
+  if (!declaration) return 0;
+  let score = 0;
+  for (const name of declaration.names) {
+    if (!name.length) continue;
+    const at = phrase.indexOf(' ' + name.join(' ') + ' ');
+    const owners = terms.filter(({ stem }) => declaration.owners.has(stem) && !name.includes(stem)).length;
+    // A qualified variant can appear in a different word order. Require its
+    // parent and all parts of the variant name before using context.
+    if (at < 0) {
+      if (
+        owners &&
+        name.length > 1 &&
+        name.every((word) => terms.some(({ stem }) => word === stem || actionNames.get(stem) === word))
+      )
+        score = Math.max(score, name.length * 60 + owners * 90);
+      continue;
+    }
+    score = Math.max(score, name.length * 70 + owners * 110 + (at === 0 ? 80 : 0));
+  }
+  return score;
+}
+
 function indexReferences(
   upstream: Reference[],
   file?: string,
@@ -155,6 +208,7 @@ function indexReferences(
       reference,
       title,
       // Title stems, routing/canonical flags and normalized bodies are derived on first use.
+      declaration: undefined as ReturnType<typeof inventoryNames>,
       titleText: undefined as string | undefined,
       titleStems: undefined as Set<string> | undefined,
       routing: undefined as boolean | undefined,
@@ -539,6 +593,7 @@ export async function referenceSearch(query: string, version?: string, options: 
       const { reference } = entry;
       const kind = reference.kind;
       if (!entry.titleStems) {
+        entry.declaration = inventoryNames(reference);
         const titleStems = referenceStems(entry.title);
         entry.titleText = ' ' + titleStems.join(' ') + ' ';
         entry.titleStems = new Set(titleStems);
@@ -561,7 +616,7 @@ export async function referenceSearch(query: string, version?: string, options: 
           kind === 'template'
             ? 100
             : kind === 'contract'
-              ? 5 + (identifier ? 100 : 0)
+              ? 5 + (identifier ? 100 : inventoryMatch(entry.declaration, phrase, terms))
               : kind === 'grammar'
                 ? (identifier || options.kind === 'grammar' ? 0 : -40) +
                   (entry.title.endsWith('-line') ? -20 : 0)
@@ -647,7 +702,8 @@ export async function referenceSearch(query: string, version?: string, options: 
       };
     }),
   );
-  return fitResults(results, Math.min(16000, 2500 * limit), (page) => JSON.stringify(page).length);
+  const budget = limit === 3 ? SEARCH_PAGE_BYTES : Math.min(16000, 2500 * limit);
+  return fitResults(results, budget, (page) => Buffer.byteLength(JSON.stringify(sanitized(page))));
 }
 /** Only verified bundled metadata participates in the optional Decisions shortlist. */
 export async function referenceCandidates(request: string, version: string) {

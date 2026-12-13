@@ -1652,18 +1652,31 @@ function primaryCodeBlock(text, limit2 = 2500) {
 function boundCode(code, limit2) {
   if (code.text.length <= limit2) return code;
   const cut = code.text.lastIndexOf("\n", limit2);
-  return { ...code, text: code.text.slice(0, cut > limit2 / 2 ? cut : limit2), truncated: true };
+  let end = cut > limit2 / 2 ? cut : limit2;
+  if (/[\uD800-\uDBFF]/u.test(code.text[end - 1] ?? "")) end--;
+  return { ...code, text: code.text.slice(0, end), truncated: true };
 }
 function codeWanted(include, offset, position) {
   return include === "code" || include !== "metadata" && offset === 0 && position === 0;
 }
 var CODE_LIMIT = 2500;
 var SEARCH_LINKS = 3;
+var SEARCH_PAGE_BYTES = 6144 - 320;
 function fitResults(results, budget, size) {
   const halve = (hit, floor) => {
     if (typeof hit.text !== "string" || hit.text.length <= floor) return false;
     const next = Math.floor(hit.text.length / 2);
-    hit.text = hit.text.slice(0, Math.max(floor, next));
+    const length = Math.max(floor, next);
+    const offset = typeof hit.offset === "number" ? hit.offset : 0;
+    const match = typeof hit.matchOffset === "number" ? hit.matchOffset - offset : 0;
+    let start = Math.max(0, Math.min(hit.text.length - length, match - Math.floor(length / 2)));
+    if (start && /[\uDC00-\uDFFF]/u.test(hit.text[start])) start--;
+    let end = start + length;
+    if (/[\uD800-\uDBFF]/u.test(hit.text[end - 1])) end--;
+    hit.text = hit.text.slice(start, end);
+    if (typeof hit.offset === "number") hit.offset = offset + start;
+    if ("nextOffset" in hit && typeof hit.length === "number" && hit.snippetSource !== "index")
+      hit.nextOffset = offset + end < hit.length ? offset + end : null;
     return true;
   };
   const shrinkCode = (hit, floor) => {
@@ -5995,23 +6008,28 @@ ${debugTimings ? "set timing off\n" : ""}prompt ${token}_${index}`
     );
     return parseApplicationMetadata(rows);
   }
-  async targetWithMetadata(env, connection) {
+  async targetWithMetadata(env, connection, includeVersions = false) {
     const rows = await this.jsonQueryBatch(
       [
         { sql: targetIdentitySql, bindings: { p_workspace: env.workspace, p_app_id: env.applicationId } },
         {
           sql: applicationMetadataSql,
           bindings: { p_app_id: env.applicationId, p_workspace: env.workspace, p_owner: env.parsingSchema }
-        }
+        },
+        ...includeVersions ? [{ sql: targetVersionSql }] : []
       ],
       connection,
       void 0,
       "targetWithMetadata"
     );
-    if (rows.length !== 2)
+    if (rows.length !== (includeVersions ? 3 : 2))
       throw new Fault("EMPTY_QUERY_RESULT", "SQLcl did not answer the complete target observation.", 1);
     const target = await this.verifyTarget(env, connection, rows[0]);
-    return { target, metadata: parseApplicationMetadata(rows[1]) };
+    return {
+      target,
+      metadata: parseApplicationMetadata(rows[1]),
+      ...includeVersions ? { versions: this.parseTargetVersions(rows[2]) } : {}
+    };
   }
   async nativeDeployment(ctx, env, source) {
     const output = path13.join(await this.stage(), "deployment.json");
@@ -10597,6 +10615,7 @@ export {
   codeWanted,
   CODE_LIMIT,
   SEARCH_LINKS,
+  SEARCH_PAGE_BYTES,
   fitResults,
   identifierQuery,
   canonicalReference,

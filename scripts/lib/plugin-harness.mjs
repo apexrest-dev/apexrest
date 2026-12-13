@@ -142,17 +142,30 @@ export function runProcess(command, args, { input = '', cwd, timeoutMs = 600000,
     child.stdin.end(input);
   });
 }
-export async function connectHarness() {
+/** Pass only the reviewed toolchain and local runtime options to stdio. */
+export function harnessEnvironment(env = process.env) {
+  return Object.fromEntries(
+    ['APEXREST_HOME', 'APEXREST_SQLCL', 'APEXREST_JAVA_HOME', 'APEXREST_USAGE', 'APEXREST_PREWARM']
+      .filter((key) => env[key])
+      .map((key) => [key, env[key]]),
+  );
+}
+export function parityReferences(profile) {
+  if (profile === '26.1') return { dashboard: { corpus: 'patterns' }, page: 'grammar:page' };
+  if (profile === '26.2')
+    return {
+      dashboard: { corpus: 'components', kind: 'template' },
+      page: 'oracle:26.2:inventory/app/page/page',
+    };
+  throw new Error('Unsupported parity profile.');
+}
+export async function connectHarness(env = process.env) {
   const client = new Client({ name: 'apexrest-quality-performance', version: '1.0.0' });
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [path.resolve('dist/runtime/mcp.mjs')],
     stderr: 'pipe',
-    env: Object.fromEntries(
-      ['APEXREST_HOME', 'APEXREST_SQLCL', 'APEXREST_JAVA_HOME']
-        .filter((key) => process.env[key])
-        .map((key) => [key, process.env[key]]),
-    ),
+    env: harnessEnvironment(env),
   });
   await client.connect(transport);
   return {

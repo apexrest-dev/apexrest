@@ -1,4 +1,4 @@
-import { loadHarness, inspectResponse } from './lib/plugin-harness.mjs';
+import { loadHarness, inspectResponse, harnessEnvironment, parityReferences } from './lib/plugin-harness.mjs';
 import { parseArgs } from 'node:util';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -49,6 +49,9 @@ const selection = await loadHarness(values);
 assert.equal(config.toolchain.profile, selection.profile, 'Project/profile mismatch.');
 assert.ok(!values['allow-app-writes'] || values['user-request'], 'Writes require the literal human request.');
 const { catalog, quality } = selection;
+const references = parityReferences(selection.profile);
+const extension = selection.profile === '26.2';
+const parityDefinitions = extension ? (await loadHarness({})).catalog : catalog;
 const output = values.output ?? 'docs/evidence/plugin-server/latest.json';
 assert.ok(
   path.resolve(output).startsWith(path.resolve('docs/evidence') + path.sep),
@@ -60,6 +63,7 @@ const evidence = {
   schemaVersion: 1,
   suite: catalog.suite,
   apexProfile: selection.profile,
+  ...(extension ? { parityCase: 'A262-002', parityReferences: references } : {}),
   startedAt: new Date().toISOString(),
   sourceDigest: await sourceDigest(),
   catalogDigest: selection.catalogDigest,
@@ -106,7 +110,8 @@ async function measure(id, invoke, verify, repeat = 1) {
       break;
     }
   }
-  const definition = catalog.cases.find((c) => c.id === id);
+  const definition = parityDefinitions.cases.find((c) => c.id === id);
+  if (extension) id = 'A262-002/' + id;
   const latency = statistics(elapsed);
   const budgetMs = definition?.budgetMs ?? null;
   const measurement = {
@@ -170,7 +175,12 @@ try {
     'A261-001',
     async () => {
       await client.connect(
-        new StdioClientTransport({ command: process.execPath, args: [runtime], stderr: 'pipe' }),
+        new StdioClientTransport({
+          command: process.execPath,
+          args: [runtime],
+          env: harnessEnvironment(),
+          stderr: 'pipe',
+        }),
       );
       return client.listTools();
     },
@@ -259,7 +269,7 @@ try {
   for (const [id, corpus, query] of [
     ['A261-009', 'apexlang', 'page'],
     ['A261-010', 'components', 'interactive report'],
-    ['A261-011', 'patterns', 'dashboard'],
+    ['A261-011', references.dashboard.corpus, 'dashboard'],
     ['A261-012', 'blocks', 'list'],
     ['A261-013', 'blueprints', 'crm'],
   ])
@@ -270,6 +280,7 @@ try {
           mode: 'search',
           query,
           corpus,
+          ...(id === 'A261-011' ? references.dashboard : {}),
           limit: 3,
           project,
           ...(['blocks', 'blueprints'].includes(corpus)
@@ -285,6 +296,8 @@ try {
         success(r);
         assert.ok(Array.isArray(r.data) && r.data.length > 0);
         assert.ok(r.data.length <= 3);
+        if (extension && id === 'A261-011')
+          assert.ok(r.data.every((row) => row.id.startsWith('oracle:26.2:public-template/')));
       },
       samples,
     );
@@ -293,12 +306,17 @@ try {
     () =>
       call('apexrest_reference', {
         mode: 'read',
-        id: 'grammar:page',
+        id: references.page,
         version: selection.profile,
         limit: 512,
         project,
       }),
-    success,
+    (r) => {
+      success(r);
+      assert.equal(r.data.id, references.page);
+      assert.ok(r.data.content.length > 0 && r.data.content.length <= 512);
+      assert.equal(r.data.nextOffset, r.data.length > 512 ? 512 : null);
+    },
     samples,
   );
   await measure('A261-015', () => call('apexrest_apex_sync', { action: 'status', project, env }), success);
@@ -318,7 +336,8 @@ try {
     },
   );
   const requestText =
-    values['user-request'] ?? 'Read-only APEX 26.1 plugin qualification: compile and plan only; no apply.';
+    values['user-request'] ??
+    'Read-only APEX ' + selection.profile + ' plugin qualification. Compile and plan only.';
   await measure(
     'A261-018',
     async () =>
@@ -385,9 +404,11 @@ try {
     .map((c) => ({
       id: c.id,
       reason:
-        c.execution === 'manual'
-          ? 'Requires agent-led scenario and applicable authorization.'
-          : 'Not reached or option not enabled.',
+        extension && c.id === 'A262-002'
+          ? 'Read-only parity subchecks are recorded individually. Session budgets and remaining cases need separate qualification.'
+          : c.execution === 'manual'
+            ? 'Requires agent-led scenario and applicable authorization.'
+            : 'Not reached or option not enabled.',
     }));
   evidence.finishedAt = new Date().toISOString();
   evidence.wallTimeMs = performance.now() - start;

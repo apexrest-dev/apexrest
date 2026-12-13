@@ -2,6 +2,8 @@
 
 ## Local generation qualification
 
+- Exercise supported 26.1 full imports on a matching target, and check a 26.2 mismatch in the opposite direction. Keep the two release reports separate. Compare inventory search with independent author queries outside the regression set.
+
 - Run the updated preview revision and journal tests on Windows, including a project under a temporary path with a short directory name. The local alias regression covers the resolver mismatch but does not establish a Windows result.
 
 - Compare total authoring time including planning, handoff and retries before enabling concurrency by default. Keep the exchange opt-in until an approved multi-host workload and authenticated transport justify testing it across machines. Retain one coordinator and verify lost-owner rejection and the final committed inventory.
@@ -15,6 +17,8 @@
 - On the test instance, check map features with duplicate keys across layers, permission changes, invalid geometry and reset. Verify both queue adapters against actual signatures, unrecognized outcomes, concurrent transitions and server rejections.
 
 - On the test instance, use distinct read and write users for both grids, check the saved-parent restriction and concurrent versions, open two records with the same first key part, test DATE end handling and clear each facet.
+
+- Check mixed package, page and migration recovery under an approved exact remote plan. Keep an independent unselected-file audit for that operation. The application-only round trip cannot qualify the mixed route.
 
 - Repeat the local journal crash test on the other supported operating systems and filesystems. Check the new multi-page LOV and refresh actions after an authorized import.
 

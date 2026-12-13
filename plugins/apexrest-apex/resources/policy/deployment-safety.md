@@ -127,6 +127,10 @@ The runtime checks the exact digest; confirmation cannot authorize another plan,
 
 ## Backups and coordination
 
+### Source and target releases
+
+Full application plans compare the APEX release in Oracle source metadata with the configured project profile and the observed server release. A valid 26.1 compiler result cannot authorize importing those sources on 26.2. The same check applies to a saved plan at apply and again before submission. Working copies read the release in the identity and metadata batch. Database-only execution has no APEX import.
+
 ### Backups
 
 - Ordinary imports use checksummed, target-bound, private APEXlang snapshots.
@@ -152,7 +156,7 @@ The runtime checks the exact digest; confirmation cannot authorize another plan,
 ### Plan and import
 
 - Eligible partial plans bind an exact page/shared-component file list, baseline, fresh server snapshot and validated effective tree.
-- Pages use native selected export.
+- Pages use native selected export unless the reviewed cost profile selects extraction from a full export. Only the selected files count as verified in either case.
 - Oracle 26.2 rejects native APEXlang LOV/list export selectors, so shared-component imports explicitly bind a full APEXlang source observation while retaining backups and readback comparisons only for the selected files.
 - The runtime reuses the plan's kept observation as the backup source, freezes sources and executes one SQLcl `apex import -files` call.
 - It never silently expands an explicit file import to a full import.

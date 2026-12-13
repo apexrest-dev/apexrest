@@ -32,6 +32,8 @@ export async function observedWorkingCopy() {
       const metadata = await f.oracle.applicationMetadata();
       rows.push([{ last_updated_on: metadata.lastUpdatedOn, last_updated_by: metadata.lastUpdatedBy }]);
     }
+    if (input.includes('version_no from apex_release'))
+      rows.push([{ apex_version: '26.1.4', database_version: '23.26.4.0' }]);
     const envelope = (items: unknown[]) => JSON.stringify({ results: [{ items }] });
     return {
       code: 0,

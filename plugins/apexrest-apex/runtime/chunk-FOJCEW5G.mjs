@@ -3,7 +3,7 @@ import {
   prepareScaffold,
   scaffoldSpec,
   standalonePage
-} from "./chunk-E4XZXEGD.mjs";
+} from "./chunk-O4BXM4D6.mjs";
 import {
   authorSnapshot,
   bindCompiler,
@@ -16,7 +16,7 @@ import {
   planRepairEdit,
   ruleId,
   storeReport
-} from "./chunk-RTMOIOQV.mjs";
+} from "./chunk-GPVJSYFW.mjs";
 import {
   checkReadSet,
   commitWrites,
@@ -32,11 +32,11 @@ import {
   recoveryRequest,
   resolveScaffoldLovs,
   sha
-} from "./chunk-BXV7GHTO.mjs";
+} from "./chunk-6KQ4WVX2.mjs";
 import {
   composeWorkflow,
   schemas
-} from "./chunk-L5KORWKU.mjs";
+} from "./chunk-5JYHQTOE.mjs";
 import {
   browserPreferences
 } from "./chunk-VMU4C57R.mjs";
@@ -44,23 +44,23 @@ import {
   lovContext,
   lovEdit,
   lovFile
-} from "./chunk-U2KPMGGL.mjs";
+} from "./chunk-HI5SSJDJ.mjs";
 import {
   editPage,
   insertComponents,
   pageContext,
   patchPage
-} from "./chunk-AXDHFFD7.mjs";
+} from "./chunk-3LMGPWGQ.mjs";
 import {
   renderPageBody,
   scaffoldSchema,
   validateSpec
-} from "./chunk-YZ5KQ64N.mjs";
+} from "./chunk-P7YA4M62.mjs";
 import {
   editHistory,
   redoEdit,
   undoEdit
-} from "./chunk-YSJRPWYB.mjs";
+} from "./chunk-CMRSXA4K.mjs";
 import {
   address,
   addressSchema,
@@ -76,7 +76,7 @@ import {
   shipPlan,
   validateApplication,
   validationSource
-} from "./chunk-GHXQWQND.mjs";
+} from "./chunk-EP2SMM6C.mjs";
 import {
   ArtifactService,
   DeploymentService,
@@ -107,7 +107,7 @@ import {
   scriptEvidence,
   sourceInventory,
   validateEffective
-} from "./chunk-5TIVM6KR.mjs";
+} from "./chunk-XJKKXURZ.mjs";
 import {
   ApexLangDocument,
   COMPOSER_262_PROFILE,
@@ -122,11 +122,11 @@ import {
   brokerStatus,
   startBroker,
   stopBroker
-} from "./chunk-B53RTEBX.mjs";
+} from "./chunk-6MS73CJH.mjs";
 import {
   JobService,
   jobToolResult
-} from "./chunk-C73S5WMQ.mjs";
+} from "./chunk-B5KZDALK.mjs";
 import {
   recordRevision,
   revisionOf,
@@ -139,6 +139,7 @@ import {
   OracleAdapter,
   PROFILE_MAX_AGE_DAYS,
   SEARCH_LINKS,
+  SEARCH_PAGE_BYTES,
   SyncStore,
   batchCommand,
   boundCode,
@@ -188,7 +189,7 @@ import {
   sourceOf,
   stemmedReference,
   syncPath
-} from "./chunk-LQR6YLTV.mjs";
+} from "./chunk-GVRNECLM.mjs";
 import {
   configureSqlcl,
   sqlclConfig
@@ -903,14 +904,15 @@ function createReferenceCatalog(definition) {
         nextResultOffset: null
       });
     }
-    fitResults(candidates2, 7e3, bytes2);
+    const budget = limit === 3 ? SEARCH_PAGE_BYTES : 7e3;
+    fitResults(candidates2, budget, bytes2);
     const results = [];
     for (const hit of candidates2) {
-      while (bytes2([...results, hit]) > 7e3 && hit.text.length) {
+      while (bytes2([...results, hit]) > budget && hit.text.length) {
         const remaining = Math.floor(hit.text.length / 2);
         hit.text = remaining < 2 ? "" : window(hit.text, 0, remaining);
       }
-      if (bytes2([...results, hit]) > 7e3) break;
+      if (bytes2([...results, hit]) > budget) break;
       results.push(hit);
     }
     if (!results.length && candidates2.length)
@@ -1121,6 +1123,42 @@ function grammarSymbols(text3) {
   }
   return quote2 || comment ? [] : [...symbols];
 }
+function inventoryNames(reference) {
+  if (reference.kind !== "contract" || !reference.family?.startsWith("inventory/")) return;
+  const path16 = reference.family.slice("inventory/".length).split("/");
+  const leaf = path16.pop();
+  if (!leaf) return;
+  const names = [referenceStems(leaf)];
+  const directory2 = /^- filePath: `[^`\n]*\/([^/`]+)\/<filename>\.apx`/m.exec(
+    reference.text.slice(0, 512)
+  )?.[1];
+  if (directory2) names.push(referenceStems(directory2));
+  return { names, owners: new Set(referenceStems(path16.join(" "))) };
+}
+var actionNames = /* @__PURE__ */ new Map([
+  ["invocation", "invoke"],
+  ["execution", "execute"],
+  ["creation", "create"],
+  ["deletion", "delete"],
+  ["submission", "submit"],
+  ["refreshing", "refresh"]
+]);
+function inventoryMatch(declaration, phrase, terms) {
+  if (!declaration) return 0;
+  let score = 0;
+  for (const name of declaration.names) {
+    if (!name.length) continue;
+    const at = phrase.indexOf(" " + name.join(" ") + " ");
+    const owners = terms.filter(({ stem }) => declaration.owners.has(stem) && !name.includes(stem)).length;
+    if (at < 0) {
+      if (owners && name.length > 1 && name.every((word) => terms.some(({ stem }) => word === stem || actionNames.get(stem) === word)))
+        score = Math.max(score, name.length * 60 + owners * 90);
+      continue;
+    }
+    score = Math.max(score, name.length * 70 + owners * 110 + (at === 0 ? 80 : 0));
+  }
+  return score;
+}
 function indexReferences(upstream, file3, digest3, release2 = "26.1", searchDigest) {
   const builtins = references.filter(
     (entry) => entry.version === release2 || entry.id === "deployment-safety"
@@ -1141,6 +1179,7 @@ function indexReferences(upstream, file3, digest3, release2 = "26.1", searchDige
       reference,
       title: title2,
       // Title stems, routing/canonical flags and normalized bodies are derived on first use.
+      declaration: void 0,
       titleText: void 0,
       titleStems: void 0,
       routing: void 0,
@@ -1428,6 +1467,7 @@ async function referenceSearch(query, version, options = {}) {
       const { reference } = entry;
       const kind = reference.kind;
       if (!entry.titleStems) {
+        entry.declaration = inventoryNames(reference);
         const titleStems = referenceStems(entry.title);
         entry.titleText = " " + titleStems.join(" ") + " ";
         entry.titleStems = new Set(titleStems);
@@ -1446,7 +1486,7 @@ async function referenceSearch(query, version, options = {}) {
         titleWeight: kind === "grammar" && !identifier3 && options.kind !== "grammar" ? 150 : 2e3,
         // Prefer concrete templates, then the owning contract; grammar wrappers and incidental
         // productions rank below unless a production or property name is being looked up.
-        prior: kind === "template" ? 100 : kind === "contract" ? 5 + (identifier3 ? 100 : 0) : kind === "grammar" ? (identifier3 || options.kind === "grammar" ? 0 : -40) + (entry.title.endsWith("-line") ? -20 : 0) : 0,
+        prior: kind === "template" ? 100 : kind === "contract" ? 5 + (identifier3 ? 100 : inventoryMatch(entry.declaration, phrase, terms)) : kind === "grammar" ? (identifier3 || options.kind === "grammar" ? 0 : -40) + (entry.title.endsWith("-line") ? -20 : 0) : 0,
         routing: entry.routing,
         canonical: entry.canonical,
         length: reference.text.length,
@@ -1470,11 +1510,11 @@ async function referenceSearch(query, version, options = {}) {
     first.sort((a, b) => b.score - a.score || a.position - b.position);
     let pool = 0;
     if (terms.length > 1) {
-      let budget = 8e5;
+      let budget2 = 8e5;
       for (const { position: position2 } of first) {
         const full = counts[position2] === terms.length;
-        budget -= index.searchable[position2].reference.text.length;
-        if (pool >= 400 || budget < 0 && pool >= 60 || !full && pool >= 120) break;
+        budget2 -= index.searchable[position2].reference.text.length;
+        if (pool >= 400 || budget2 < 0 && pool >= 60 || !full && pool >= 120) break;
         pool++;
       }
     }
@@ -1515,7 +1555,8 @@ async function referenceSearch(query, version, options = {}) {
       };
     })
   );
-  return fitResults(results, Math.min(16e3, 2500 * limit), (page3) => JSON.stringify(page3).length);
+  const budget = limit === 3 ? SEARCH_PAGE_BYTES : Math.min(16e3, 2500 * limit);
+  return fitResults(results, budget, (page3) => Buffer.byteLength(JSON.stringify(sanitized(page3))));
 }
 async function referenceCandidates(request, version) {
   if (version.split("@")[0] === "26.2") {
@@ -8138,7 +8179,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       return { ...result, operation };
     }
     if (operation === "preview" || operation.startsWith("preview.")) {
-      const { previewDispatch } = await import("./chunk-D6YTRT7Y.mjs");
+      const { previewDispatch } = await import("./chunk-7WQZR52X.mjs");
       return success(operation, await previewDispatch(operation, parsed, root, signal));
     }
     const oracle = await sharedOracle();
@@ -8168,29 +8209,29 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         );
         break;
       case "dependencies.install": {
-        const { ToolchainService } = await import("./chunk-VHITXLFN.mjs");
+        const { ToolchainService } = await import("./chunk-SWBENTLO.mjs");
         data = await new ToolchainService().apply(parsed);
         break;
       }
       case "dependencies.uninstall": {
-        const { uninstallTools } = await import("./chunk-CRDOMVFW.mjs");
+        const { uninstallTools } = await import("./chunk-3JTEXUEG.mjs");
         data = await uninstallTools(parsed);
         break;
       }
       case "setup":
       case "plugin.install":
       case "plugin.update": {
-        const { setup } = await import("./chunk-TQYGFAJ7.mjs");
+        const { setup } = await import("./chunk-W6BM7HEK.mjs");
         data = await setup(parsed);
         break;
       }
       case "plugin.validate": {
-        const { validateNative } = await import("./chunk-TQYGFAJ7.mjs");
+        const { validateNative } = await import("./chunk-W6BM7HEK.mjs");
         data = await validateNative(text3("from"));
         break;
       }
       case "plugin.uninstall": {
-        const { uninstallNative } = await import("./chunk-TQYGFAJ7.mjs");
+        const { uninstallNative } = await import("./chunk-W6BM7HEK.mjs");
         data = await uninstallNative(text3("home") ?? managedHome(), Boolean(parsed.keepRuntime), {
           ...text3("codex") ? { codex: text3("codex") } : {}
         });
@@ -8207,7 +8248,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         );
         break;
       case "project.scaffold": {
-        const { scaffold } = await import("./chunk-AKRXAUQR.mjs");
+        const { scaffold } = await import("./chunk-QNCVKMVW.mjs");
         data = await scaffold(await loadProject(root), text3("specFile"), text3("env"));
         break;
       }
@@ -8302,7 +8343,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         } catch (error) {
           if (bound && error instanceof Fault && error.code === "VALIDATION_FAILED") {
             try {
-              await (await import("./chunk-ZQKDUIRO.mjs")).annotateCompilerFault(await loadProject(bound.root), error);
+              await (await import("./chunk-3QNZLMPI.mjs")).annotateCompilerFault(await loadProject(bound.root), error);
             } catch {
               error.details = { ...error.details, repairReport: "unavailable" };
             }
@@ -8565,7 +8606,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           }
           case "ship.intent": {
-            const { runShipIntent } = await import("./chunk-4ZANO5V2.mjs");
+            const { runShipIntent } = await import("./chunk-GCF36GZ4.mjs");
             data = await runShipIntent(ctx, text3("intent"), deployment, parseDiagnostics, signal, progress);
             break;
           }

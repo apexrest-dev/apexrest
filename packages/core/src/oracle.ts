@@ -1588,7 +1588,7 @@ export class OracleAdapter {
     );
     return parseApplicationMetadata(rows);
   }
-  async targetWithMetadata(env: Environment, connection: Connection) {
+  async targetWithMetadata(env: Environment, connection: Connection, includeVersions = false) {
     const rows = await this.jsonQueryBatch(
       [
         { sql: targetIdentitySql, bindings: { p_workspace: env.workspace, p_app_id: env.applicationId } },
@@ -1596,15 +1596,20 @@ export class OracleAdapter {
           sql: applicationMetadataSql,
           bindings: { p_app_id: env.applicationId, p_workspace: env.workspace, p_owner: env.parsingSchema },
         },
+        ...(includeVersions ? [{ sql: targetVersionSql }] : []),
       ],
       connection,
       undefined,
       'targetWithMetadata',
     );
-    if (rows.length !== 2)
+    if (rows.length !== (includeVersions ? 3 : 2))
       throw new Fault('EMPTY_QUERY_RESULT', 'SQLcl did not answer the complete target observation.', 1);
     const target = await this.verifyTarget(env, connection, rows[0]!);
-    return { target, metadata: parseApplicationMetadata(rows[1]!) };
+    return {
+      target,
+      metadata: parseApplicationMetadata(rows[1]!),
+      ...(includeVersions ? { versions: this.parseTargetVersions(rows[2]!) } : {}),
+    };
   }
 
   async nativeDeployment(ctx: ProjectContext, env: Environment, source: string) {

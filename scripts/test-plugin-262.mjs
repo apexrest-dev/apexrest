@@ -22,6 +22,7 @@ const { values } = parseArgs({
     'allow-app-writes': { type: 'boolean', default: false },
     'user-request': { type: 'string' },
     'mismatch-source-project': { type: 'string' },
+    'mismatch-sqlcl': { type: 'string' },
   },
 });
 assert.ok(values.project);
@@ -110,27 +111,41 @@ try {
       c.toolchain.profile = '26.1';
       c.application.sourceDir = sourceConfig.application.sourceDir;
       await writeFile(path.join(copy, 'apexrest.json'), JSON.stringify(c));
-      const validation = await call('apexrest_apex_validate', { project: copy });
-      assert.equal(validation.ok, true);
-      const identity = await call('apexrest_metadata_read', {
-        project,
-        env: values.env,
-        kind: 'apex-capabilities',
-        schema: config.environments[values.env].parsingSchema,
-      });
-      assert.equal(identity.ok, true);
-      assert.match(JSON.stringify(identity.data.rows), /26\.2/);
-      const r = await call('apexrest_ship', {
-        project: copy,
-        env: values.env,
-        mode: 'plan',
-        importMode: 'full',
-        userRequest: 'Read-only release mismatch qualification; no apply.',
-      });
-      report.mismatchCode = r.diagnostics?.[0]?.code;
-      report.mismatchExitClass = r.exitCode;
-      assert.equal(r.ok, false);
-      assert.match(report.mismatchCode, /RELEASE|PROFILE|MMD|VERSION/);
+      const mismatch = values['mismatch-sqlcl']
+        ? await connectHarness({ ...process.env, APEXREST_SQLCL: path.resolve(values['mismatch-sqlcl']) })
+        : h;
+      async function sourceCall(name, args) {
+        const response = await mismatch.call(name, args);
+        report.responseChecks.push(inspectResponse(selection.quality, name, args, response));
+        return response;
+      }
+      try {
+        const validation = await sourceCall('apexrest_apex_validate', { project: copy });
+        assert.equal(validation.ok, true);
+        report.mismatchPrerequisite.validatedSource = true;
+        report.mismatchPrerequisite.dedicatedCompiler = mismatch !== h;
+        const identity = await call('apexrest_metadata_read', {
+          project,
+          env: values.env,
+          kind: 'apex-capabilities',
+          schema: config.environments[values.env].parsingSchema,
+        });
+        assert.equal(identity.ok, true);
+        assert.match(JSON.stringify(identity.data.rows), /26\.2/);
+        const r = await sourceCall('apexrest_ship', {
+          project: copy,
+          env: values.env,
+          mode: 'plan',
+          importMode: 'full',
+          userRequest: 'Read-only release mismatch qualification; no apply.',
+        });
+        report.mismatchCode = r.diagnostics?.[0]?.code;
+        report.mismatchExitClass = r.exitCode;
+        assert.equal(r.ok, false);
+        assert.match(report.mismatchCode, /RELEASE|PROFILE|MMD|VERSION/);
+      } finally {
+        if (mismatch !== h) await mismatch.client.close();
+      }
     });
   await check('A262-003', 'golden-search', async () => {
     const golden = JSON.parse(await readFile('tests/plugin-server/reference-golden-26.2.json', 'utf8'));
