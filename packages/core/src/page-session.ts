@@ -6,7 +6,7 @@ import type { ProjectContext } from './config.ts';
 import { syncPath } from './sync.ts';
 import { pageRoot } from './page-imports.ts';
 import type { WarmImportServer } from './sqlcl-warm.ts';
-import { closeSqlclReadScope, IDLE_MS } from './sqlcl-session.ts';
+import { closeSqlclReadScope, IDLE_MS, PROBE_AFTER_MS } from './sqlcl-session.ts';
 import { currentReadScope, withConnectedReads } from './sqlcl-read-scope.ts';
 
 type Factory = (directory: string) => Promise<WarmImportServer | undefined>;
@@ -44,6 +44,14 @@ export class PageSession {
   readonly reader = randomUUID();
   qualified?: { target: string; workspace: string; alias: string };
   private primed = false;
+  private continuous = false;
+  // A pair of new compiler JVMs takes CPU away from the import in progress.
+  // Start after success for interactive work. An immediate follow-up predicts
+  // a burst, where that would put cold startup on the next critical path.
+  resume(idleMs: number) {
+    if (idleMs > PROBE_AFTER_MS) this.continuous = false;
+    else if (idleMs < 2_000) this.continuous = true;
+  }
   connectReader(name: string) {
     this.primed = false;
     for (const { server } of this.next?.slots.values() ?? []) server.connectForApply(name);
@@ -119,15 +127,17 @@ export class PageSession {
    * sharing of working directories, or promotion before success. */
   startReplacement(runId: string) {
     if (
+      !this.continuous ||
       !this.qualified ||
       !this.refill ||
       this.replacement ||
       this.next?.id !== runId ||
       this.next.slots.size
     )
-      return;
+      return false;
     this.replacement = this.refill().catch(() => undefined);
     this.refill = undefined;
+    return true;
   }
   private async drop() {
     const current = this.next;
@@ -166,7 +176,7 @@ export function currentPageSession() {
 }
 
 export class BrokerPages {
-  private idle: { key: string; session: PageSession; timer: NodeJS.Timeout } | undefined;
+  private idle: { key: string; session: PageSession; timer: NodeJS.Timeout; released: number } | undefined;
   run<T>(job: () => Promise<T>) {
     return pools.run(this, job);
   }
@@ -184,6 +194,7 @@ export class BrokerPages {
     const idle = this.detach();
     if (idle && idle.key !== key) await idle.session.close();
     const session = idle?.key === key ? idle.session : new PageSession();
+    if (idle?.key === key) session.resume(performance.now() - idle.released);
     const previousQualification = session.qualified;
     let retain = false;
     try {
@@ -200,7 +211,7 @@ export class BrokerPages {
           if (this.idle?.session === session) void this.close();
         }, IDLE_MS);
         timer.unref();
-        this.idle = { key, session, timer };
+        this.idle = { key, session, timer, released: performance.now() };
         retain = true;
         await replaced?.session.close();
       }

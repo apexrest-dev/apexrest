@@ -8,6 +8,7 @@ import {
 } from "./chunk-L5A2YFTA.mjs";
 import {
   IDLE_MS,
+  PROBE_AFTER_MS,
   closeSqlclReadScope
 } from "./chunk-ZMXOEL7W.mjs";
 import {
@@ -107,6 +108,14 @@ var PageSession = class {
   reader = randomUUID();
   qualified;
   primed = false;
+  continuous = false;
+  // A pair of new compiler JVMs takes CPU away from the import in progress.
+  // Start after success for interactive work. An immediate follow-up predicts
+  // a burst, where that would put cold startup on the next critical path.
+  resume(idleMs) {
+    if (idleMs > PROBE_AFTER_MS) this.continuous = false;
+    else if (idleMs < 2e3) this.continuous = true;
+  }
   connectReader(name) {
     this.primed = false;
     for (const { server } of this.next?.slots.values() ?? []) server.connectForApply(name);
@@ -174,10 +183,11 @@ var PageSession = class {
    * directories and offline JVMs alongside the current operation. No login,
    * sharing of working directories, or promotion before success. */
   startReplacement(runId) {
-    if (!this.qualified || !this.refill || this.replacement || this.next?.id !== runId || this.next.slots.size)
-      return;
+    if (!this.continuous || !this.qualified || !this.refill || this.replacement || this.next?.id !== runId || this.next.slots.size)
+      return false;
     this.replacement = this.refill().catch(() => void 0);
     this.refill = void 0;
+    return true;
   }
   async drop() {
     const current = this.next;
@@ -232,6 +242,7 @@ var BrokerPages = class {
     const idle = this.detach();
     if (idle && idle.key !== key) await idle.session.close();
     const session = idle?.key === key ? idle.session : new PageSession();
+    if (idle?.key === key) session.resume(performance.now() - idle.released);
     const previousQualification = session.qualified;
     let retain = false;
     try {
@@ -242,7 +253,7 @@ var BrokerPages = class {
           if (this.idle?.session === session) void this.close();
         }, IDLE_MS);
         timer.unref();
-        this.idle = { key, session, timer };
+        this.idle = { key, session, timer, released: performance.now() };
         retain = true;
         await replaced?.session.close();
       }

@@ -187,6 +187,7 @@ test('a pending replacement is offline, single-use and discarded when an in-flig
   const request = pool.use('a', async () => {
     const session = currentPageSession()!;
     session.qualified = { target: 'a', workspace: '123', alias: 'TEST' };
+    session.resume(100);
     await session.prepare(ctx, 2, async (cwd) => {
       const writer = await factory(cwd);
       if (servers.length === 4) launch();
@@ -199,9 +200,9 @@ test('a pending replacement is offline, single-use and discarded when an in-flig
       assert.ok(active);
       await active.close();
     }
-    session.startReplacement('unrelated');
-    session.startReplacement(id);
-    session.startReplacement(id);
+    assert.equal(session.startReplacement('unrelated'), false);
+    assert.equal(session.startReplacement(id), true);
+    assert.equal(session.startReplacement(id), false);
     await launched;
     assert.equal(session.runId, id);
     session.connectReader('test');
@@ -212,4 +213,28 @@ test('a pending replacement is offline, single-use and discarded when an in-flig
   await assert.rejects(request, /drift/u);
   assert.ok(servers.every((w) => w.closed === 1));
   assert.equal(await exists(servers[2]!.cwd), false);
+});
+
+test('interactive and long-idle deliveries defer replacement until success', async (t) => {
+  const { ctx, factory, servers } = await setup(t);
+  const session = new PageSession();
+  t.after(() => session.close());
+  session.qualified = { target: 'a', workspace: '123', alias: 'TEST' };
+  for (const gap of [undefined, 5000, 35000]) {
+    if (gap === 35000) session.resume(100);
+    if (gap !== undefined) session.resume(gap);
+    await session.prepare(ctx, 2, factory);
+    const id = session.runId!;
+    const size = servers.length;
+    for (const writer of servers.slice(-2)) {
+      const handle = await session.take(id, writer.cwd);
+      assert.ok(handle);
+      await handle.close();
+    }
+    assert.equal(session.startReplacement(id), false);
+    assert.ok(await session.advance());
+    assert.notEqual(session.runId, id);
+    assert.equal(servers.length, size + 2);
+    assert.ok(servers.slice(-2).every((w) => !w.user && !w.closed));
+  }
 });

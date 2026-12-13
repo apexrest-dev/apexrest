@@ -166,6 +166,17 @@ Full application plans compare the APEX release in Oracle source metadata with t
 - It never silently expands an explicit file import to a full import.
 - A page file is the import unit; this does not claim child-region granularity.
 
+### Fresh comparisons for multi-page changes
+
+An explicit 26.2.1 sync or a reviewed page change can pair the real Oracle APEXlang tree with a complete split SQL export. Qualification checks the SQL bytes against an independent live export for the same target. Treat the temporary SQL as private comparison data. Never run it, use it for restore or put it in a deployment package. Source, backups and import input stay in APEXlang.
+
+- Only the existing-page route on the qualified direct SQLcl and database versions can project this comparison onto a reviewed selection. Bind every comparison to the exact project, connection, target, compiler installation and release. A local signature authorizes no operation.
+- On the paired path, obtain fresh live exports during planning, immediately before writing and after all groups finish. Match both file sets, all unchanged text, each supported caption at its component and the ownership of generated grid display identifiers. The prewrite raw SQL digest must match the plan when both proofs qualify.
+- If the representations cannot be matched, use a real APEXlang export and the ordinary conflict and verification checks. Refuse identity drift and unconfirmed Oracle results. Store the observation method alongside the plan and final comparison. Neither SQLcl success nor local source bytes alone prove an import.
+- The broker can retain one resettable read-only session after a qualified operation. Before each batch roll back, reset package state and restore the session user's schema. Run recovery in fresh scopes. Isolate each writer, verify its target, use it once and close it. Standby compilers do no database work. The next explicit apply must meet every grant, lease, backup and drift requirement.
+
+See [comparison coverage](apex-26.2.md#paired-page-comparison) and [host controls](configuration.md#deployment-speed-up-switches).
+
 ### Independent page groups
 
 A supported version 4 file plan can partition existing pages of one 26.2 application. The plan digest includes the exact partition. The default allows two concurrent SQLcl sessions. Set `pageConcurrency` to 1 for a single native batch or up to 4 for independent groups. A saved plan fixes the choice. Plans without a partition retain a single import.
