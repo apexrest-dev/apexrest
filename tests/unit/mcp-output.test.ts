@@ -360,3 +360,99 @@ test('same id and similar bytes never attest changed pagination content', () => 
     assert.equal(artifactPage(changed, 'json', id, 0, 50).content, clean.slice(0, 50));
   assert.throws(() => artifactPage(clean.slice(0, -1), 'json', id, 0, 50));
 });
+
+function pageChanges() {
+  const diff = [11, 12, 16].map((page) => {
+    const file = 'src/apex/APP/pages/p000' + page + '-orders.apx';
+    const removed =
+      'page ' +
+      page +
+      ' (\r\n    title: Orders\r\n    label: Open\r\n' +
+      '    unchanged: hello\r\n'.repeat(140) +
+      ')\r\n';
+    const added = removed.replace('Orders', 'Замовлення').replace('Open', 'Відкрити');
+    return { file, removed, added, before: hash(removed), after: hash(added) };
+  });
+  const readSet: Record<string, string | null> = Object.fromEntries(diff.map((d) => [d.file, d.before]));
+  readSet['apexrest.json'] = hash('config');
+  readSet['optional.apx'] = null;
+  return {
+    kind: 'changeSet',
+    noOp: false,
+    sourceRevision: hash('source'),
+    plannedRevision: hash('expected'),
+    planDigest: hash('frozen'),
+    manifest: { readSet },
+    diff,
+    writeSet: diff.map(({ file, before, after }) => ({ path: file, before, after })),
+  };
+}
+
+test('a compact page review reconstructs every edit, preimage and dependency and keeps the full artifact', async (t) => {
+  const { ctx } = await isolated(t);
+  const payload = pageChanges();
+  for (const name of ['project', 'project.author']) {
+    const original = success(name, payload);
+    const output = await toolOutput(original, ctx.root);
+    const serialized = output.content[0]!.text;
+    assert.ok(serialized.length <= inlineBudget);
+    const data = JSON.parse(serialized).data;
+    assert.equal(data.planDigest, payload.planDigest);
+    assert.equal(data.sourceRevision, payload.sourceRevision);
+    assert.equal(data.plannedRevision, payload.plannedRevision);
+    const review = data.lineReview;
+    assert.equal(review.dataClassification, 'untrusted_operation_output');
+    assert.deepEqual(review.fileColumns, ['file', 'before', 'after', 'lines']);
+    assert.deepEqual(review.lineColumns, ['line', 'removed', 'added']);
+    assert.equal(review.files.length, payload.diff.length);
+    const inputs = { ...review.otherReads };
+    for (const [file, before, after, lines] of review.files) {
+      const expected = payload.diff.find((x) => x.file === file)!;
+      const text = expected.removed.split('\n');
+      assert.equal(hash(expected.removed), before);
+      inputs[file] = before;
+      assert.deepEqual(
+        lines.map((x: unknown[]) => x[0]),
+        [2, 3],
+      );
+      for (const [line, old, edit] of lines) {
+        assert.equal(text[line - 1], old);
+        text[line - 1] = edit;
+      }
+      assert.equal(text.join('\n'), expected.added);
+      assert.equal(hash(text.join('\n')), after);
+    }
+    assert.deepEqual(inputs, payload.manifest.readSet);
+    await new ArtifactService(ctx).verifyJson(data.output.artifactId, 'mcp-result', original);
+  }
+});
+test('page reviews never expose a partial, redacted, unbound or oversized change as a whole diff', async (t) => {
+  const { ctx } = await isolated(t);
+  async function check(payload: ReturnType<typeof pageChanges>, op = 'project') {
+    const out = await toolOutput(success(op, payload), ctx.root);
+    const raw = out.content[0]!.text;
+    assert.ok(raw.length <= inlineBudget);
+    const d = JSON.parse(raw).data;
+    assert.equal(d.lineReview, undefined);
+    assert.ok(d.output.artifactId);
+    assert.doesNotMatch(raw, /must_remain_private/);
+  }
+  for (const replacement of ['first\nsecond', 'x'.repeat(8200), 'password=must_remain_private']) {
+    const payload = pageChanges(),
+      d = payload.diff[1]!;
+    d.added = d.added.replace('Відкрити', replacement);
+    d.after = hash(d.added);
+    payload.writeSet[1]!.after = d.after;
+    await check(payload);
+  }
+  const missed = pageChanges();
+  missed.writeSet.pop();
+  await check(missed);
+  const invalid = pageChanges();
+  invalid.manifest.readSet[invalid.diff[0]!.file] = hash('wrong');
+  await check(invalid);
+  const stale = pageChanges();
+  stale.diff[1]!.removed += 'changed';
+  await check(stale);
+  await check(pageChanges(), 'jobs.status');
+});

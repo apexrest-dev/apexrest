@@ -250,6 +250,77 @@ function preview(value: unknown, depth = 0): unknown {
   return result;
 }
 
+// An existing-page edit can be a few changed lines in hundreds of KB of
+// otherwise identical page text. Only summarize when those lines describe the
+// entire transformation. If sanitization changed either image, the original
+// hashes no longer match and we leave the ordinary artifact workflow alone.
+function pageLineReview(full: Result) {
+  if (!full.ok || !['project', 'project.author'].includes(full.operation)) return;
+  const object = (v: unknown): v is Record<string, unknown> =>
+    v !== null && typeof v === 'object' && !Array.isArray(v);
+  const digest = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{64}$/u.test(v);
+  const data = full.data;
+  if (
+    !object(data) ||
+    data.kind !== 'changeSet' ||
+    data.noOp !== false ||
+    !digest(data.planDigest) ||
+    !digest(data.sourceRevision) ||
+    !digest(data.plannedRevision) ||
+    !object(data.manifest) ||
+    !object(data.manifest.readSet) ||
+    !Array.isArray(data.diff) ||
+    !Array.isArray(data.writeSet) ||
+    data.diff.length < 2 ||
+    data.diff.length > 50 ||
+    data.diff.length !== data.writeSet.length
+  )
+    return;
+  const otherReads = { ...data.manifest.readSet };
+  const files: [string, string, string, [number, string, string][]][] = [];
+  let changes = 0;
+  for (const [i, entry] of data.diff.entries()) {
+    const write = data.writeSet[i];
+    if (!object(entry) || !object(write)) return;
+    const { file, before, after, removed, added } = entry;
+    if (
+      typeof file !== 'string' ||
+      !/\/pages\/p\d{5}[-\w]*\.apx$/u.test(file) ||
+      !digest(before) ||
+      !digest(after) ||
+      before === after ||
+      file !== write.path ||
+      before !== write.before ||
+      after !== write.after ||
+      otherReads[file] !== before ||
+      typeof removed !== 'string' ||
+      typeof added !== 'string' ||
+      hash(removed) !== before ||
+      hash(added) !== after
+    )
+      return;
+    delete otherReads[file];
+    const left = removed.split('\n'),
+      right = added.split('\n');
+    if (left.length !== right.length) return;
+    const lines: [number, string, string][] = [];
+    for (let j = 0; j < left.length; j++) {
+      if (left[j] === right[j]) continue;
+      if (++changes > 100) return;
+      lines.push([j + 1, left[j]!, right[j]!]);
+    }
+    files.push([file, before, after, lines]);
+  }
+  if (!Object.values(otherReads).every((v) => v === null || digest(v))) return;
+  return {
+    fileColumns: ['file', 'before', 'after', 'lines'],
+    lineColumns: ['line', 'removed', 'added'],
+    files,
+    otherReads,
+    dataClassification: 'untrusted_operation_output',
+  };
+}
+
 // Keep operation outcome separate from transport size. A large successful
 // operation must never become a failure that invites replaying a write.
 export async function toolOutput(original: Result, project?: string) {
@@ -387,6 +458,14 @@ export async function toolOutput(original: Result, project?: string) {
             Array.isArray(value) ? value.slice(0, 5) : value,
           ]),
         );
+    }
+    if (artifactId) {
+      const review = pageLineReview(full);
+      const data = result.data as Record<string, unknown>;
+      if (review && data.sourceRevision && data.plannedRevision && data.planDigest) {
+        const expanded = { ...result, data: { ...data, lineReview: review } };
+        if (JSON.stringify(expanded).length <= inlineLimit) result = expanded;
+      }
     }
   }
   return {
