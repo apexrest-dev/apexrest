@@ -26,6 +26,8 @@ export type SpanName =
   | 'sourceFreeze'
   | 'prewriteObservation'
   | 'scripts'
+  | 'databaseStep'
+  | 'dependencyCheck'
   | 'importSubmission'
   | 'readback';
 export type SpanStatus = 'ok' | 'failed' | 'cancelled' | 'unknown' | 'unfinished';

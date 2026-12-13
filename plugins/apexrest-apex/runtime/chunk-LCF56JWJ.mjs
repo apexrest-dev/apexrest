@@ -18,7 +18,7 @@ import {
   safePath,
   semanticDigest,
   sourceInventory
-} from "./chunk-G4MS7VVB.mjs";
+} from "./chunk-NHDCUX6X.mjs";
 import {
   applicationManifest,
   previewPages
@@ -29,7 +29,7 @@ import {
 } from "./chunk-SOXVSIMX.mjs";
 import {
   JOB_WAIT_MAX_SECONDS
-} from "./chunk-YX324JPS.mjs";
+} from "./chunk-GA6D4QJV.mjs";
 import {
   correlationId,
   spanned
@@ -38,7 +38,7 @@ import {
   ordsUrl,
   ordsUsername,
   savedConnectionName
-} from "./chunk-IWISFPX6.mjs";
+} from "./chunk-HTNHLRBQ.mjs";
 import {
   databaseTransport,
   sqlclMode,
@@ -125,7 +125,7 @@ async function checkFinal(ctx, plan, operation) {
   return revision;
 }
 async function startLocal(ctx, pages, signal) {
-  const { previewCheck, previewStart } = await import("./chunk-N5AEZRG4.mjs");
+  const { previewCheck, previewStart } = await import("./chunk-XD3HI2LF.mjs");
   const check = await previewCheck(ctx.root, pages ? { pages } : {}, signal);
   if (check.counts.error || check.pages.length === 0 || check.pages.some((page) => page.error || !page.bytes))
     throw new Fault("PREVIEW_RENDER_FAILED", "The local preview did not render the requested pages.", 1);
@@ -308,10 +308,17 @@ var selectedImportPath = relativePath.refine(
   "Use normalized application-relative paths without globs or command flags"
 );
 var importOptions = {
+  mixedFile: relativePath.optional(),
   importMode: external_exports.enum(["auto", "full", "files", "none"]).default("auto"),
   files: external_exports.array(selectedImportPath).min(1).max(1e3).optional().describe("files mode: explicit file paths relative to the application source directory")
 };
 function checkImportOptions(value, ctx) {
+  if (value.mixedFile && (value.importMode !== "files" || value.files?.length !== 1 || value.mode && value.mode !== "plan"))
+    ctx.addIssue({
+      code: "custom",
+      path: ["mixedFile"],
+      message: "Use mixedFile with an explicit one-page plan. Apply the saved plan."
+    });
   if (value.importMode === "files" !== (value.files !== void 0))
     ctx.addIssue({
       code: "custom",
@@ -707,7 +714,14 @@ var schemas = {
     ...base,
     env,
     run: external_exports.uuid(),
-    statements: external_exports.array(external_exports.strictObject({ file: relativePath, outcome: external_exports.enum(["applied", "not_applied"]) })).max(1e3).describe("JSON: [{file, outcome: applied|not_applied}] for every script of the run"),
+    statements: external_exports.array(
+      external_exports.strictObject({
+        file: relativePath,
+        checksum: external_exports.string().regex(/^[0-9a-f]{64}$/u).optional(),
+        outcome: external_exports.enum(["applied", "not_applied"])
+      })
+    ).max(1e3).describe("JSON: [{file, outcome: applied|not_applied}] for every script of the run"),
+    executionSettled: external_exports.boolean().optional().describe("A person verified on the target that the original server execution has stopped"),
     confirm: external_exports.string().max(200).optional().describe("<run id>:<plan digest prefix>, typed by the person"),
     userRequest: external_exports.string().min(1).max(4e3).describe("Literal instruction of the person who inspected the database")
   }),

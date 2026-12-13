@@ -180,6 +180,8 @@
         "packages/core/src/deploy.ts",
         "tests/unit/deployment.test.ts",
         "tests/unit/process-tree.test.ts",
+        "tests/unit/mixed-recovery.test.ts",
+        "tests/unit/deploy-reconcile.test.ts",
         "tests/unit/partial-import.test.ts"
       ],
       "blocker": "Migration history and coordination are local only. Local fixtures cover automatic database-only planning and POSIX drain-expiry unknown outcomes. Real Oracle DDL interruption/reconciliation and Windows process qualification require separate evidence."
@@ -208,6 +210,7 @@
         "tests/unit/core.test.ts",
         "tests/unit/safety-policy.test.ts",
         "tests/unit/working-copy.test.ts",
+        "tests/unit/mixed-recovery.test.ts",
         "docs/deployment-safety.md",
         "tests/unit/process-tree.test.ts",
         "docs/evidence/production-qualification-20261117/oracle/qualification-2e26960f-01/fault/live-03/controlled-outcome-proof.json"

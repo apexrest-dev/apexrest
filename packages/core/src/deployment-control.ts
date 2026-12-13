@@ -313,6 +313,7 @@ export class LocalDeploymentControl {
       checksum: string;
       applied: boolean;
     }[],
+    persist?: (owner: z.infer<typeof ownerSchema>) => Promise<void>,
   ) {
     await this.checkService();
     return withLock(this.file('control.lock'), async () => {
@@ -352,6 +353,13 @@ export class LocalDeploymentControl {
         : {};
       for (const statement of statements) {
         if (statement.kind === 'migration') {
+          const succeeded = history.find((row) => row.version === statement.version && row.run_id === runId);
+          if (
+            succeeded &&
+            (succeeded.checksum !== statement.checksum ||
+              (succeeded.status === 'succeeded' && !statement.applied))
+          )
+            throw new Fault('MIGRATION_HISTORY_CONFLICT', 'Known completion cannot be reversed.', 5);
           const other = history.find((row) => row.version === statement.version && row.run_id !== runId);
           if (other)
             throw new Fault(
@@ -369,6 +377,7 @@ export class LocalDeploymentControl {
             });
         } else if (statement.applied) packages[projectId + ':' + statement.file] = statement.checksum;
       }
+      await persist?.(owner);
       await writeJson(
         historyFile,
         history.sort((a, b) => a.version.localeCompare(b.version)),
@@ -377,12 +386,12 @@ export class LocalDeploymentControl {
         packagesFile,
         Object.fromEntries(Object.entries(packages).sort(([a], [b]) => a.localeCompare(b))),
       );
-      await rm(this.file('active.json'));
+      if (!persist) await rm(this.file('active.json'));
       return owner;
     });
   }
   /** Release only the reconciled run after its worker has stopped. Keep history. */
-  async claimReconciled(runId: string) {
+  async claimReconciled(runId: string, hold = false) {
     await this.checkService(true);
     await withLock(this.file('control.lock'), async () => {
       const owner = await this.owner();
@@ -391,7 +400,7 @@ export class LocalDeploymentControl {
           runId,
           pid: process.pid,
           hostname: hostname(),
-          phase: 'preparing',
+          phase: hold ? 'writing' : 'preparing',
           createdAt: new Date().toISOString(),
         });
         return;
@@ -416,7 +425,11 @@ export class LocalDeploymentControl {
             5,
           );
       }
-      await writeJson(this.file('active.json'), { ...owner, pid: process.pid, phase: 'preparing' });
+      await writeJson(this.file('active.json'), {
+        ...owner,
+        pid: process.pid,
+        phase: hold ? 'writing' : 'preparing',
+      });
     });
   }
 }

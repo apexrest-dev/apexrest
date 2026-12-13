@@ -19,6 +19,7 @@ const selectedImportPath = relativePath.refine(
   'Use normalized application-relative paths without globs or command flags',
 );
 const importOptions = {
+  mixedFile: relativePath.optional(),
   importMode: z.enum(['auto', 'full', 'files', 'none']).default('auto'),
   files: z
     .array(selectedImportPath)
@@ -28,9 +29,23 @@ const importOptions = {
     .describe('files mode: explicit file paths relative to the application source directory'),
 };
 function checkImportOptions(
-  value: { importMode: string; files?: string[] | undefined },
+  value: {
+    importMode: string;
+    files?: string[] | undefined;
+    mixedFile?: string | undefined;
+    mode?: string | undefined;
+  },
   ctx: z.RefinementCtx,
 ) {
+  if (
+    value.mixedFile &&
+    (value.importMode !== 'files' || value.files?.length !== 1 || (value.mode && value.mode !== 'plan'))
+  )
+    ctx.addIssue({
+      code: 'custom',
+      path: ['mixedFile'],
+      message: 'Use mixedFile with an explicit one-page plan. Apply the saved plan.',
+    });
   if ((value.importMode === 'files') !== (value.files !== undefined))
     ctx.addIssue({
       code: 'custom',
@@ -594,9 +609,22 @@ export const schemas = {
     env,
     run: z.uuid(),
     statements: z
-      .array(z.strictObject({ file: relativePath, outcome: z.enum(['applied', 'not_applied']) }))
+      .array(
+        z.strictObject({
+          file: relativePath,
+          checksum: z
+            .string()
+            .regex(/^[0-9a-f]{64}$/u)
+            .optional(),
+          outcome: z.enum(['applied', 'not_applied']),
+        }),
+      )
       .max(1000)
       .describe('JSON: [{file, outcome: applied|not_applied}] for every script of the run'),
+    executionSettled: z
+      .boolean()
+      .optional()
+      .describe('A person verified on the target that the original server execution has stopped'),
     confirm: z.string().max(200).optional().describe('<run id>:<plan digest prefix>, typed by the person'),
     userRequest: z
       .string()

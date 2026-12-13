@@ -20,7 +20,11 @@ The initial local CRM 26.2 pilot and three alternating cold pairs completed with
 
 - Repository tests: `tests/unit/deploy-reconcile.test.ts` (released before import, held after import started).
 - Local APEX 26.2 (`apexrest-test`, run `696df6b5`, stopped during migrations): the person's reconciliation released the run and the working copy; `apex sync` invalidate and init then passed, and a full baseline import succeeded.
-- Not covered: a run that reached the import and also ran database scripts still has no recovery path (`mode:recover` refuses with `DATABASE_RECOVERY_REQUIRED`).
+## Bounded deployment and recovery (FAST-031–034, 049)
+
+Selected freeze fills the prepared application directory once using the effective snapshot, hashes the complete destination and counts copied files and bytes. Version 5 plans require an explicit declaration for one existing package and one page. Table and column migrations require prior package-page qualification and the independent audit described in [deployment safety](deployment-safety.md). The run distinguishes script completion, post-DDL checks and APEX submission. Recovery records exact decisions for ambiguous SQL and server execution, reacquires ownership and compares the entire reviewed scope before releasing a checkpoint or preparing a residual plan.
+
+Repository fixtures cover lost responses, unresolved markers, foreign changes, damaged journals, repeated and concurrent recovery, failed checkpoint writes and dependency refusals. Real Oracle connection loss, DDL and unselected-file audits are pending. No timing improvement is inferred from copy counts.
 
 ## Omarchy bar widget (2026-11-26, local)
 

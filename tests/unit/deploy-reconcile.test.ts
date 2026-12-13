@@ -4,6 +4,10 @@ import { mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fixture } from '../fixtures/project.ts';
+import { planDigest, type DeployPlan } from '../../packages/core/src/deploy.ts';
+import { coordination } from '../../packages/core/src/deployment-control.ts';
+import { journalBinding } from '../../packages/core/src/deployment-journal.ts';
+import { canonical, hash } from '../../packages/core/src/fs.ts';
 import { reconcileRun } from '../../packages/core/src/deploy-reconcile.ts';
 import { LocalDeploymentControl } from '../../packages/core/src/deployment-control.ts';
 import { targetDigest } from '../../packages/core/src/config.ts';
@@ -24,7 +28,30 @@ async function held(t: import('node:test').TestContext, options: { pid?: number;
   const env = ctx.config.environments.dev!;
   const runDir = path.join(ctx.root, '.apexrest/deployments', RUN);
   await mkdir(runDir, { recursive: true });
-  const plan = {
+  const sources = {
+    'src/db/migrations/0001__customers.sql': SHA('1'),
+    'src/db/packages/0010__api.sql': SHA('2'),
+  };
+  const plan: DeployPlan = {
+    schemaVersion: 1,
+    id: '4989b16d-445e-4e15-8ce7-e5aa06663d2b',
+    projectRoot: ctx.root,
+    projectId: ctx.config.projectId,
+    createdAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 1_800_000).toISOString(),
+    configurationDigest: SHA('3'),
+    sourceDigest: hash(canonical(sources)),
+    sources,
+    toolchainDigest: SHA('4'),
+    compiler: 'fixture',
+    target: {},
+    fingerprint: SHA('5'),
+    migrationHistory: [],
+    coordination: coordination(env),
+    scope: 'full-application-import',
+    risks: [],
+    approval: 'task-authorized',
+    backupRequired: true,
     digest: SHA('d'),
     environment: 'dev',
     targetDigest: targetDigest(env),
@@ -32,8 +59,12 @@ async function held(t: import('node:test').TestContext, options: { pid?: number;
       { kind: 'migration', file: 'src/db/migrations/0001__customers.sql', sha256: SHA('1') },
       { kind: 'package', file: 'src/db/packages/0010__api.sql', sha256: SHA('2') },
       { kind: 'import' },
+      { kind: 'verify' },
     ],
   };
+  plan.digest = planDigest(plan);
+  const confirm = RUN + ':' + plan.digest.slice(0, 12);
+  const event = (state: string) => JSON.stringify({ ...journalBinding(RUN, plan), state });
   await writeFile(path.join(runDir, 'plan.json'), JSON.stringify(plan));
   await writeFile(
     path.join(runDir, 'state.json'),
@@ -41,7 +72,7 @@ async function held(t: import('node:test').TestContext, options: { pid?: number;
   );
   await writeFile(
     path.join(runDir, 'journal.jsonl'),
-    JSON.stringify({ runId: RUN, state: 'outcome_unknown' }) + '\n',
+    ['approved', 'backing_up', 'migrating', options.state ?? 'outcome_unknown'].map(event).join('\n') + '\n',
   );
   const control = new LocalDeploymentControl(env);
   await mkdir(control.directory, { recursive: true });
@@ -59,7 +90,7 @@ async function held(t: import('node:test').TestContext, options: { pid?: number;
     control.file('history.json'),
     JSON.stringify([{ version: '0001__customers.sql', checksum: SHA('1'), status: 'started', run_id: RUN }]),
   );
-  return { ctx, control, runDir };
+  return { ctx, control, runDir, confirm, event };
 }
 
 const statements = [
@@ -70,11 +101,12 @@ const base = {
   env: 'dev',
   run: RUN,
   statements,
+  executionSettled: true,
   userRequest: 'I dropped the partial package and checked the table is absent.',
 };
 
 test('reconciliation needs every script stated and the exact typed confirmation', async (t) => {
-  const { ctx, control } = await held(t);
+  const { ctx, control, confirm } = await held(t);
   await assert.rejects(reconcileRun(ctx, { ...base, statements: statements.slice(0, 1) }), {
     code: 'RECONCILIATION_INCOMPLETE',
   });
@@ -89,25 +121,22 @@ test('reconciliation needs every script stated and the exact typed confirmation'
     reconcileRun(ctx, base),
     (error: { code: string; details?: { expected?: string } }) => {
       assert.equal(error.code, 'RECONCILIATION_CONFIRMATION_REQUIRED');
-      assert.equal(error.details?.expected, `${RUN}:${SHA('d').slice(0, 12)}`);
+      assert.equal(error.details?.expected, confirm);
       return true;
     },
   );
   await assert.rejects(reconcileRun(ctx, { ...base, confirm: `${RUN}:wrong` }), {
     code: 'RECONCILIATION_CONFIRMATION_REQUIRED',
   });
-  await assert.rejects(
-    reconcileRun(ctx, { ...base, env: 'qa', confirm: `${RUN}:${SHA('d').slice(0, 12)}` }),
-    {
-      code: 'PLAN_TARGET_MISMATCH',
-    },
-  );
+  await assert.rejects(reconcileRun(ctx, { ...base, env: 'qa', confirm }), {
+    code: 'PLAN_TARGET_MISMATCH',
+  });
   assert.equal((await control.owner())?.runId, RUN, 'nothing was released');
 });
 
 test('a confirmed statement updates the history as stated, keeps evidence and releases the run', async (t) => {
-  const { ctx, control, runDir } = await held(t);
-  const result = await reconcileRun(ctx, { ...base, confirm: `${RUN}:${SHA('d').slice(0, 12)}` });
+  const { ctx, control, runDir, confirm } = await held(t);
+  const result = await reconcileRun(ctx, { ...base, confirm });
   assert.equal(result.released, true);
   assert.equal(await control.owner(), undefined);
   assert.deepEqual(await control.history(), [], 'the migration stated not applied runs again');
@@ -119,31 +148,29 @@ test('a confirmed statement updates the history as stated, keeps evidence and re
   assert.equal(evidence.releasedOwner.runId, RUN);
   assert.equal(JSON.parse(await readFile(path.join(runDir, 'state.json'), 'utf8')).state, 'outcome_unknown');
   assert.match(await readFile(path.join(runDir, 'journal.jsonl'), 'utf8'), /"state":"reconciled"/u);
-  // A second attempt finds no held ownership.
-  await assert.rejects(reconcileRun(ctx, { ...base, confirm: `${RUN}:${SHA('d').slice(0, 12)}` }), {
-    code: 'RUN_NOT_OWNER',
-  });
+  assert.deepEqual(await reconcileRun(ctx, { ...base, confirm }), result);
+  assert.equal(
+    (await readFile(path.join(runDir, 'journal.jsonl'), 'utf8')).match(/"state":"reconciled"/gu)?.length,
+    1,
+  );
 });
 
 test('a live run process and a production target are refused', async (t) => {
   const alive = await held(t, { pid: process.ppid });
-  await assert.rejects(reconcileRun(alive.ctx, { ...base, confirm: `${RUN}:${SHA('d').slice(0, 12)}` }), {
+  await assert.rejects(reconcileRun(alive.ctx, { ...base, confirm: alive.confirm }), {
     code: 'RUN_STILL_ALIVE',
   });
   const production = await held(t);
   production.ctx.config.environments.dev!.kind = 'production';
-  await assert.rejects(
-    reconcileRun(production.ctx, { ...base, confirm: `${RUN}:${SHA('d').slice(0, 12)}` }),
-    {
-      code: 'PRODUCTION_DEPLOY_DENIED',
-    },
-  );
+  await assert.rejects(reconcileRun(production.ctx, { ...base, confirm: production.confirm }), {
+    code: 'PRODUCTION_DEPLOY_DENIED',
+  });
   assert.equal((await production.control.owner())?.runId, RUN);
 });
 
 test('succeeded runs are not reconciled', async (t) => {
   const done = await held(t, { state: 'succeeded' });
-  await assert.rejects(reconcileRun(done.ctx, { ...base, confirm: `${RUN}:${SHA('d').slice(0, 12)}` }), {
+  await assert.rejects(reconcileRun(done.ctx, { ...base, confirm: done.confirm }), {
     code: 'RUN_NOT_HELD',
   });
 });
@@ -177,9 +204,9 @@ async function holdWorkingCopy(ctx: Awaited<ReturnType<typeof held>>['ctx']) {
 }
 
 test('a run stopped before its import also releases the working copy it held', async (t) => {
-  const { ctx } = await held(t);
+  const { ctx, confirm } = await held(t);
   const store = await holdWorkingCopy(ctx);
-  const result = await reconcileRun(ctx, { ...base, confirm: `${RUN}:${SHA('d').slice(0, 12)}` });
+  const result = await reconcileRun(ctx, { ...base, confirm });
   assert.equal(result.workingCopy, 'released');
   const working = await store.read(true);
   assert.equal(working?.status, 'ready');
@@ -188,19 +215,36 @@ test('a run stopped before its import also releases the working copy it held', a
 });
 
 test('a run that reached its import keeps the working copy held for import recovery', async (t) => {
-  const { ctx, control, runDir } = await held(t);
+  const { ctx, control, runDir, confirm, event } = await held(t);
   await writeFile(
     path.join(runDir, 'journal.jsonl'),
-    ['migrating', 'importing', 'outcome_unknown']
-      .map((state) => JSON.stringify({ runId: RUN, state }))
-      .join('\n') + '\n',
+    ['approved', 'backing_up', 'migrating', 'importing', 'outcome_unknown'].map(event).join('\n') + '\n',
   );
   const store = await holdWorkingCopy(ctx);
-  const result = await reconcileRun(ctx, { ...base, confirm: `${RUN}:${SHA('d').slice(0, 12)}` });
+  const result = await reconcileRun(ctx, { ...base, confirm });
   assert.equal(result.workingCopy, 'held-import-started');
   assert.match(result.nextAction, /mode:recover/u);
-  assert.equal(await control.owner(), undefined, 'database ownership is still released as stated');
+  assert.equal((await control.owner())?.runId, RUN, 'mixed lease is retained until terminal recovery');
+  assert.equal(result.released, false);
   const working = await store.read(true);
   assert.equal(working?.status, 'outcome_unknown');
   assert.equal(working?.importingRunId, RUN);
+});
+
+test('unsettled legacy execution and malformed evidence cannot clear a held run', async (t) => {
+  const { ctx, control, runDir, confirm } = await held(t);
+  await assert.rejects(reconcileRun(ctx, { ...base, executionSettled: false, confirm }), {
+    code: 'ORIGINAL_EXECUTION_UNSETTLED',
+  });
+  await assert.rejects(
+    reconcileRun(ctx, {
+      ...base,
+      statements: [{ ...base.statements[0]!, checksum: SHA('3') }, base.statements[1]!],
+      confirm,
+    }),
+    { code: 'RECONCILIATION_CHECKSUM_MISMATCH' },
+  );
+  await writeFile(path.join(runDir, 'journal.jsonl'), '{"runId":');
+  await assert.rejects(reconcileRun(ctx, { ...base, confirm }), { code: 'RECOVERY_JOURNAL_INVALID' });
+  assert.equal((await control.owner())?.runId, RUN);
 });

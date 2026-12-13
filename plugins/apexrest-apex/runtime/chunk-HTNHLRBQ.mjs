@@ -14,6 +14,9 @@ import {
   toolchainProfile
 } from "./chunk-DGLQUIDP.mjs";
 import {
+  VERSION
+} from "./chunk-4GRGGAQV.mjs";
+import {
   currentReadScope
 } from "./chunk-QFGYYOGM.mjs";
 import {
@@ -50,9 +53,6 @@ import {
   Fault,
   external_exports
 } from "./chunk-HQWBYXA6.mjs";
-import {
-  VERSION
-} from "./chunk-4GRGGAQV.mjs";
 import {
   __commonJS,
   __export,
@@ -2562,6 +2562,7 @@ import { cp as cp2, mkdir as mkdir4, rename as rename2, rm as rm3 } from "node:f
 
 // packages/core/src/sync.ts
 import path6 from "node:path";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { lstat as lstat2, mkdir as mkdir3, readdir as readdir4, realpath as realpath3, open as open3, cp, chmod as chmod2 } from "node:fs/promises";
 
 // packages/core/src/deployment-control.ts
@@ -2834,7 +2835,7 @@ var LocalDeploymentControl = class {
    * records what the person stated about each of the run's scripts, then releases the run's
    * ownership. Only the run that owns the store, on this host, with its process gone.
    */
-  async reconcileRun(runId, projectId, statements) {
+  async reconcileRun(runId, projectId, statements, persist) {
     await this.checkService();
     return withLock(this.file("control.lock"), async () => {
       const owner = await this.owner();
@@ -2871,6 +2872,9 @@ var LocalDeploymentControl = class {
       const packages = await exists(packagesFile) ? parse(packagesSchema, await readJson(packagesFile)) : {};
       for (const statement of statements) {
         if (statement.kind === "migration") {
+          const succeeded = history.find((row) => row.version === statement.version && row.run_id === runId);
+          if (succeeded && (succeeded.checksum !== statement.checksum || succeeded.status === "succeeded" && !statement.applied))
+            throw new Fault("MIGRATION_HISTORY_CONFLICT", "Known completion cannot be reversed.", 5);
           const other = history.find((row) => row.version === statement.version && row.run_id !== runId);
           if (other)
             throw new Fault(
@@ -2888,6 +2892,7 @@ var LocalDeploymentControl = class {
             });
         } else if (statement.applied) packages[projectId + ":" + statement.file] = statement.checksum;
       }
+      await persist?.(owner);
       await writeJson(
         historyFile,
         history.sort((a, b2) => a.version.localeCompare(b2.version))
@@ -2896,12 +2901,12 @@ var LocalDeploymentControl = class {
         packagesFile,
         Object.fromEntries(Object.entries(packages).sort(([a], [b2]) => a.localeCompare(b2)))
       );
-      await rm2(this.file("active.json"));
+      if (!persist) await rm2(this.file("active.json"));
       return owner;
     });
   }
   /** Release only the reconciled run after its worker has stopped. Keep history. */
-  async claimReconciled(runId) {
+  async claimReconciled(runId, hold = false) {
     await this.checkService(true);
     await withLock(this.file("control.lock"), async () => {
       const owner = await this.owner();
@@ -2910,7 +2915,7 @@ var LocalDeploymentControl = class {
           runId,
           pid: process.pid,
           hostname: hostname(),
-          phase: "preparing",
+          phase: hold ? "writing" : "preparing",
           createdAt: (/* @__PURE__ */ new Date()).toISOString()
         });
         return;
@@ -2935,7 +2940,11 @@ var LocalDeploymentControl = class {
             5
           );
       }
-      await writeJson(this.file("active.json"), { ...owner, pid: process.pid, phase: "preparing" });
+      await writeJson(this.file("active.json"), {
+        ...owner,
+        pid: process.pid,
+        phase: hold ? "writing" : "preparing"
+      });
     });
   }
 };
@@ -3023,6 +3032,11 @@ async function checkSyncBackup(ctx, backup, envDigest, environmentName) {
 }
 function checkpoint(state) {
   return state.recoveryCheckpoint?.snapshot ?? state.lastSuccessfulImport?.snapshot ?? state.baseline;
+}
+var recoveryReader = new AsyncLocalStorage();
+async function withRecoveryRead(ctx, env, runId, action) {
+  await new LocalDeploymentControl(env).assertOwner(runId);
+  return recoveryReader.run({ runId, root: ctx.root, digest: targetDigest(env) }, action);
 }
 var SyncStore = class {
   constructor(ctx, env, name) {
@@ -3117,8 +3131,16 @@ var SyncStore = class {
         "Snapshot reference does not match its sync or deployment owner.",
         5
       );
-    if (state.status === "ready" && (await new LocalDeploymentControl(this.env).owner())?.phase === "writing")
-      throw new Fault("SYNC_BLOCKED", "A writing owner must complete or be reconciled before reuse.", 5);
+    if (state.status === "ready") {
+      const control = new LocalDeploymentControl(this.env);
+      const owner = await control.owner();
+      if (owner?.phase === "writing") {
+        const reader = recoveryReader.getStore();
+        if (reader?.runId !== owner.runId || reader.root !== this.ctx.root || reader.digest !== targetDigest(this.env))
+          throw new Fault("SYNC_BLOCKED", "A writing owner must complete or be reconciled before reuse.", 5);
+        await control.assertOwner(owner.runId);
+      }
+    }
     await checkSnapshot(this.ctx, state.baseline);
     if (state.lastSuccessfulImport) await checkSnapshot(this.ctx, state.lastSuccessfulImport.snapshot);
     if (state.recoveryCheckpoint) await checkSnapshot(this.ctx, state.recoveryCheckpoint.snapshot);
@@ -3914,7 +3936,13 @@ function importOptions(value = {}) {
   });
   if (new Set(files).size !== files.length)
     throw new Fault("IMPORT_FILE_UNSAFE", "Duplicate import files are not allowed.", 2);
-  return { importMode: mode, files: files.sort() };
+  if (value.mixedFile !== void 0 && (!value.mixedFile || mode !== "files" || files.length !== 1))
+    throw new Fault("INVALID_INPUT", "Mixed deployment requires exactly one explicit file.", 2);
+  return {
+    importMode: mode,
+    files: files.sort(),
+    ...value.mixedFile ? { mixedFile: value.mixedFile } : {}
+  };
 }
 async function sourceRelease(root) {
   try {
@@ -10474,6 +10502,7 @@ export {
   checkSnapshot,
   checkSyncBackup,
   checkpoint,
+  withRecoveryRead,
   SyncStore,
   APEXLANG_EQUIVALENCE_POLICY,
   APEXLANG_EQUIVALENCE_POLICIES,
@@ -10482,6 +10511,7 @@ export {
   importOptions,
   sourceRelease,
   supportedFile,
+  scopedExportFile,
   pickFiles,
   overlaySelection,
   changedFiles,

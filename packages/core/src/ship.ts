@@ -212,7 +212,7 @@ function sourceCounts(ctx: ProjectContext, plan: DeployPlan) {
 /** Bounded plan preview for review; the full plan is the written file. */
 export function planPreview(ctx: ProjectContext, plan: DeployPlan, options?: DeploymentPlanOptions) {
   const selection =
-    plan.schemaVersion === 4
+    plan.schemaVersion === 4 || plan.schemaVersion === 5
       ? plan.importSelection
       : {
           requestedMode: options?.importMode ?? 'full',
@@ -240,11 +240,11 @@ export function planPreview(ctx: ProjectContext, plan: DeployPlan, options?: Dep
       dependencies: selection.dependencies.slice(0, 50),
       dependencyCount: selection.dependencies.length,
       reasons: selection.reasons,
-      ...(plan.schemaVersion === 4 && plan.importSelection.readbackPolicy
+      ...((plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.readbackPolicy
         ? { readbackPolicy: plan.importSelection.readbackPolicy }
         : {}),
       // How the plan observes the server (D07): strategy, reason and the profile or fallback used.
-      ...(plan.schemaVersion === 4 && plan.importSelection.observation
+      ...((plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.observation
         ? { observation: plan.importSelection.observation }
         : {}),
     },
@@ -254,6 +254,13 @@ export function planPreview(ctx: ProjectContext, plan: DeployPlan, options?: Dep
     expiresAt: plan.expiresAt,
     risks: plan.risks,
     databaseReview: plan.databaseReview,
+    ...(plan.schemaVersion === 5
+      ? {
+          mixed: plan.mixed,
+          limits:
+            'Only selected APEX metadata is backed up. Oracle DDL commits and business data require separate recovery. Server checks are pending.',
+        }
+      : {}),
     approval: plan.approval,
     sources: sourceCounts(ctx, plan),
     target: JSON.stringify(plan.target).length <= 1200 ? plan.target : { omitted: true },
@@ -525,6 +532,14 @@ async function shipApplyTraced(
         throw recoveryError;
       }
       if (recovered.status === 'succeeded') applied = recovered;
+      else if (recovered.reconciliation.databaseOperations)
+        throw new Fault(
+          'RESIDUAL_PLAN_REQUIRED',
+          'Inspect the saved plan for remaining operations. No SQL was retried.',
+          5,
+          'blocked',
+          { deploymentRunId: runId, planPath: recovered.planPath },
+        );
       else
         return await shipApplyTraced(
           ctx,

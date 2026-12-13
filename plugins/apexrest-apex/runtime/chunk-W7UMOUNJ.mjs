@@ -5,20 +5,20 @@ import {
   prewarmCompiler,
   shutdownOracle,
   waitsForCompilerPrewarm
-} from "./chunk-ELFYCVXA.mjs";
-import "./chunk-DKGEG6WA.mjs";
-import "./chunk-66YQ5KFC.mjs";
-import "./chunk-P2UM2HMR.mjs";
+} from "./chunk-53IPBF26.mjs";
+import "./chunk-HV6INOBH.mjs";
+import "./chunk-ZVS7RQOI.mjs";
+import "./chunk-J7CDNMYF.mjs";
 import "./chunk-QKUEUSYS.mjs";
-import "./chunk-JQMDQA74.mjs";
-import "./chunk-7TAZMIV3.mjs";
-import "./chunk-SKQBPYNJ.mjs";
+import "./chunk-ZJ5HX2TF.mjs";
+import "./chunk-QPDAGNVD.mjs";
+import "./chunk-L5OCTNGO.mjs";
 import {
   schemas,
   toolCatalog
-} from "./chunk-HAIV35IG.mjs";
+} from "./chunk-LCF56JWJ.mjs";
 import "./chunk-CUAFZBOC.mjs";
-import "./chunk-G4MS7VVB.mjs";
+import "./chunk-NHDCUX6X.mjs";
 import {
   ArtifactService
 } from "./chunk-SFTJ4UFS.mjs";
@@ -27,14 +27,17 @@ import {
   JobService,
   jobToolResult,
   settleInlineJobs
-} from "./chunk-YX324JPS.mjs";
+} from "./chunk-GA6D4QJV.mjs";
 import "./chunk-7IQFGG2Q.mjs";
-import "./chunk-IWISFPX6.mjs";
+import "./chunk-HTNHLRBQ.mjs";
 import "./chunk-34XQXKPM.mjs";
 import {
   loadProject,
   parse
 } from "./chunk-DGLQUIDP.mjs";
+import {
+  VERSION
+} from "./chunk-4GRGGAQV.mjs";
 import "./chunk-QFGYYOGM.mjs";
 import "./chunk-TFWCGZ7D.mjs";
 import {
@@ -76,9 +79,6 @@ import {
   sanitized,
   success
 } from "./chunk-HQWBYXA6.mjs";
-import {
-  VERSION
-} from "./chunk-4GRGGAQV.mjs";
 import "./chunk-NNKK245H.mjs";
 
 // node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
@@ -1137,11 +1137,11 @@ async function startMcp() {
       if (project && waitsForCompilerPrewarm(tool.operation, input)) await compilerPrewarmed(project);
       if (tool.long && !inProcess) {
         const jobs = new JobService(await loadProject(String(input.project)));
-        const { liveBroker } = await import("./chunk-PHFZDZTM.mjs");
+        const { liveBroker } = await import("./chunk-WNI662EB.mjs");
         const resident = tool.operation === "ship" && input.mode === "apply" && typeof input.plan !== "string" && !!await liveBroker((await loadProject(String(input.project))).root);
         if (resident) {
           const { waitSeconds } = input;
-          const { captureShipIntent } = await import("./chunk-BL64L47W.mjs");
+          const { captureShipIntent } = await import("./chunk-6NOX3OBW.mjs");
           const ctx = await loadProject(String(input.project));
           const intent = await captureShipIntent(ctx, {
             env: String(input.env),

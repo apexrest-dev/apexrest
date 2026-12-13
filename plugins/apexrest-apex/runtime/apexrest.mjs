@@ -2,36 +2,37 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   dispatch
-} from "./chunk-ELFYCVXA.mjs";
-import "./chunk-DKGEG6WA.mjs";
-import "./chunk-66YQ5KFC.mjs";
+} from "./chunk-53IPBF26.mjs";
+import "./chunk-HV6INOBH.mjs";
+import "./chunk-ZVS7RQOI.mjs";
 import {
   setPreviewOwner
 } from "./chunk-SC3MDPKZ.mjs";
-import "./chunk-P2UM2HMR.mjs";
+import "./chunk-J7CDNMYF.mjs";
 import "./chunk-QKUEUSYS.mjs";
-import "./chunk-JQMDQA74.mjs";
-import "./chunk-7TAZMIV3.mjs";
-import "./chunk-SKQBPYNJ.mjs";
+import "./chunk-ZJ5HX2TF.mjs";
+import "./chunk-QPDAGNVD.mjs";
+import "./chunk-L5OCTNGO.mjs";
 import {
   internalOperations,
   schemas,
   toolCatalog
-} from "./chunk-HAIV35IG.mjs";
+} from "./chunk-LCF56JWJ.mjs";
 import "./chunk-CUAFZBOC.mjs";
-import "./chunk-G4MS7VVB.mjs";
+import "./chunk-NHDCUX6X.mjs";
 import "./chunk-SFTJ4UFS.mjs";
 import "./chunk-SOXVSIMX.mjs";
 import {
   executeJob,
   failQueuedJob
-} from "./chunk-YX324JPS.mjs";
+} from "./chunk-GA6D4QJV.mjs";
 import "./chunk-7IQFGG2Q.mjs";
-import "./chunk-IWISFPX6.mjs";
+import "./chunk-HTNHLRBQ.mjs";
 import "./chunk-34XQXKPM.mjs";
 import {
   loadProject
 } from "./chunk-DGLQUIDP.mjs";
+import "./chunk-4GRGGAQV.mjs";
 import "./chunk-QFGYYOGM.mjs";
 import "./chunk-TFWCGZ7D.mjs";
 import "./chunk-RMC43QZ6.mjs";
@@ -40,7 +41,6 @@ import {
   Fault,
   failure
 } from "./chunk-HQWBYXA6.mjs";
-import "./chunk-4GRGGAQV.mjs";
 import "./chunk-NNKK245H.mjs";
 
 // packages/cli/src/main.ts
@@ -323,12 +323,12 @@ try {
     }
   } else if (argv[0] === "--broker") {
     if (argv.length !== 2) throw new Fault("INVALID_INPUT", "Invalid internal broker request.", 2);
-    const { runBroker } = await import("./chunk-PHFZDZTM.mjs");
+    const { runBroker } = await import("./chunk-WNI662EB.mjs");
     await runBroker(await loadProject(argv[1]), dispatch);
     await new Promise(() => void 0);
   } else if (argv[0] === "mcp") {
     if (argv.length !== 1) throw new Fault("INVALID_INPUT", "mcp accepts no arguments.", 2);
-    const { startMcp } = await import("./chunk-YVOINB5J.mjs");
+    const { startMcp } = await import("./chunk-W7UMOUNJ.mjs");
     await startMcp();
   } else {
     const selectedOp = argv[0] === "--version" ? { op: "version", start: 1 } : selected;
@@ -376,7 +376,7 @@ try {
     }
     const servesPreview = ["preview.start", "compose.workflow", "compose.resume"].includes(selectedOp.op);
     if (servesPreview) setPreviewOwner("cli");
-    let result = selectedOp.op === "ship" ? await (await import("./chunk-BL64L47W.mjs")).shipThroughBroker(input, dispatch) : void 0;
+    let result = selectedOp.op === "ship" ? await (await import("./chunk-6NOX3OBW.mjs")).shipThroughBroker(input, dispatch) : void 0;
     if (!result) {
       result = await dispatch(selectedOp.op, input);
       if (selectedOp.op === "ship" && input.mode === "apply" && result.data && typeof result.data === "object")

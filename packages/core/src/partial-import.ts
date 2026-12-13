@@ -11,6 +11,7 @@ export interface ImportOptions {
   /** `none` deploys only migrations and changed package scripts; the application is not imported. */
   importMode?: 'auto' | 'full' | 'files' | 'none';
   files?: string[];
+  mixedFile?: string;
 }
 export const importSelectionSchema = z.strictObject({
   requestedMode: z.enum(['auto', 'full', 'files']),
@@ -33,7 +34,9 @@ export const importSelectionSchema = z.strictObject({
     .optional(),
 });
 export type ImportSelection = z.infer<typeof importSelectionSchema>;
-export function importOptions(value: ImportOptions = {}): Required<ImportOptions> {
+export function importOptions(
+  value: ImportOptions = {},
+): Required<Omit<ImportOptions, 'mixedFile'>> & Pick<ImportOptions, 'mixedFile'> {
   const mode = value.importMode ?? 'auto';
   if ((value.files?.length ?? 0) > 1000)
     throw new Fault('INVALID_INPUT', 'Select at most 1000 files in one import.', 2);
@@ -63,7 +66,13 @@ export function importOptions(value: ImportOptions = {}): Required<ImportOptions
   });
   if (new Set(files).size !== files.length)
     throw new Fault('IMPORT_FILE_UNSAFE', 'Duplicate import files are not allowed.', 2);
-  return { importMode: mode, files: files.sort() };
+  if (value.mixedFile !== undefined && (!value.mixedFile || mode !== 'files' || files.length !== 1))
+    throw new Fault('INVALID_INPUT', 'Mixed deployment requires exactly one explicit file.', 2);
+  return {
+    importMode: mode,
+    files: files.sort(),
+    ...(value.mixedFile ? { mixedFile: value.mixedFile } : {}),
+  };
 }
 export async function sourceRelease(root: string): Promise<string | null> {
   try {

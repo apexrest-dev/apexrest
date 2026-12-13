@@ -1,9 +1,20 @@
 import { withSqlclTimings, sqlclTimings } from './sqlcl-timings.ts';
+import {
+  appendJournal,
+  writeJournal,
+  readDeploymentJournal,
+  readAttestation,
+  scriptEvidence,
+  journalBinding,
+  coordinationBoundary,
+} from './deployment-journal.ts';
+import { bindMixed, mixedBindingSchema, verifyMixedStep } from './mixed-deployment.ts';
+import { freezeSources } from './source-freeze.ts';
 import { correlationId, openSpan, spanned, traceReport } from './spans.ts';
 import { withConnectedReads } from './sqlcl-read-scope.ts';
 import { chooseObservation, readExportProfile } from './export-strategy.ts';
 import path from 'node:path';
-import { readFile, mkdir, cp, open, readdir, rename, rm, rmdir } from 'node:fs/promises';
+import { readFile, mkdir, cp, readdir, rename, rm, rmdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
@@ -42,6 +53,7 @@ import {
   checkSyncBackup,
   targetDigest,
 } from './sync.ts';
+import { withRecoveryRead } from './sync.ts';
 import type { SyncState } from './sync.ts';
 import { deploymentBinding } from './composer/materializer.ts';
 import { verifyDeploymentPredicates } from './composer/service.ts';
@@ -199,37 +211,75 @@ export const composerBindingSchema = z.strictObject({
 const planV3Schema = planV2Object
   .extend({ schemaVersion: z.literal(3), composer: composerBindingSchema })
   .superRefine(checkPlanMode);
-const planV4Schema = planV2Object
-  .extend({
-    schemaVersion: z.literal(4),
-    scope: z.enum(['full-application-import', 'selected-file-import']),
-    composer: composerBindingSchema.nullable(),
-    importSelection: importSelectionSchema,
-  })
+const selectedPlanObject = planV2Object.extend({
+  schemaVersion: z.literal(4),
+  scope: z.enum(['full-application-import', 'selected-file-import']),
+  composer: composerBindingSchema.nullable(),
+  importSelection: importSelectionSchema,
+});
+function checkSelection(
+  plan: Omit<z.infer<typeof selectedPlanObject>, 'schemaVersion'>,
+  ctx: z.RefinementCtx,
+) {
+  const partial = plan.importSelection.resolvedMode === 'files';
+  if (
+    (partial && !!plan.restore && plan.restore.format !== 'APEXLANG') ||
+    (plan.importSelection.requestedMode === 'files' && !partial) ||
+    (plan.importSelection.requestedMode === 'full' && partial) ||
+    (!partial && plan.mode === 'full-export' && plan.backupStrategy !== 'fresh-export') ||
+    !bindsWorkingCopy(plan) ||
+    (partial &&
+      (!plan.importSelection.files.length ||
+        !plan.importSelection.before ||
+        !plan.importSelection.effective ||
+        plan.backupStrategy !== 'fresh-export' ||
+        !plan.workingCopy)) ||
+    partial !== (plan.scope === 'selected-file-import') ||
+    (!partial &&
+      (plan.importSelection.files.length || plan.importSelection.before || plan.importSelection.effective))
+  )
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Import selection, scope, snapshots and backup strategy must agree.',
+    });
+}
+const planV4Schema = selectedPlanObject.superRefine((plan, ctx) => {
+  checkSelection(plan, ctx);
+  if (
+    plan.importSelection.resolvedMode === 'files' &&
+    plan.operations.some((op) => op.kind === 'migration' || op.kind === 'package')
+  )
+    ctx.addIssue({ code: 'custom', message: 'Mixed imports require a v5 dependency contract.' });
+});
+const planV5Schema = selectedPlanObject
+  .extend({ schemaVersion: z.literal(5), mixed: mixedBindingSchema })
   .superRefine((plan, ctx) => {
-    const partial = plan.importSelection.resolvedMode === 'files';
+    checkSelection(plan, ctx);
     if (
-      (partial && !!plan.restore && plan.restore.format !== 'APEXLANG') ||
-      (plan.importSelection.requestedMode === 'files' && !partial) ||
-      (plan.importSelection.requestedMode === 'full' && partial) ||
-      (!partial && plan.mode === 'full-export' && plan.backupStrategy !== 'fresh-export') ||
-      !bindsWorkingCopy(plan) ||
-      (partial &&
-        (!plan.importSelection.files.length ||
-          !plan.importSelection.before ||
-          !plan.importSelection.effective ||
-          plan.backupStrategy !== 'fresh-export' ||
-          !plan.workingCopy)) ||
-      partial !== (plan.scope === 'selected-file-import') ||
-      (!partial &&
-        (plan.importSelection.files.length || plan.importSelection.before || plan.importSelection.effective))
+      plan.restore ||
+      plan.scope !== 'selected-file-import' ||
+      !plan.backupRequired ||
+      !plan.packageHistory ||
+      !plan.databaseReview ||
+      plan.importSelection.requestedMode !== 'files' ||
+      plan.importSelection.files.length !== 1 ||
+      plan.importSelection.files[0] !== plan.mixed.manifest.page ||
+      !plan.importSelection.before?.files[plan.mixed.manifest.page] ||
+      !plan.importSelection.readbackPolicy ||
+      !plan.importSelection.exportScope
     )
       ctx.addIssue({
         code: 'custom',
-        message: 'Import selection, scope, snapshots and backup strategy must agree.',
+        message: 'Mixed imports require one present, reviewed page and a scoped backup.',
       });
   });
-export const deployPlanSchema = z.union([legacyPlanSchema, planV2Schema, planV3Schema, planV4Schema]);
+export const deployPlanSchema = z.union([
+  legacyPlanSchema,
+  planV2Schema,
+  planV3Schema,
+  planV4Schema,
+  planV5Schema,
+]);
 export type DeployPlan = z.infer<typeof deployPlanSchema>;
 export type DeployState =
   | 'planned'
@@ -635,16 +685,6 @@ export async function sourceInventory(ctx: ProjectContext) {
       files[relative] = hash(await readFile(await contained(ctx.root, relative)));
   return Object.fromEntries(Object.entries(files).sort());
 }
-async function appendJournal(runDir: string, event: Record<string, unknown>) {
-  const journal = await open(path.join(runDir, 'journal.jsonl'), 'a', 0o600);
-  try {
-    await journal.writeFile(JSON.stringify(event) + '\n');
-    await journal.sync();
-  } finally {
-    await journal.close();
-  }
-  await writeJson(path.join(runDir, 'state.json'), event);
-}
 /**
  * What a confirmed, verified full application import left on the server: the exact
  * application sources it imported and the target identity and update metadata read right
@@ -701,7 +741,8 @@ async function lastImportProof(
         record.planDigest !== plan.digest ||
         plan.restore ||
         plan.scope !== 'full-application-import' ||
-        (plan.schemaVersion === 4 && plan.importSelection.resolvedMode === 'files') ||
+        ((plan.schemaVersion === 4 || plan.schemaVersion === 5) &&
+          plan.importSelection.resolvedMode === 'files') ||
         plan.projectId !== ctx.config.projectId ||
         record.projectId !== ctx.config.projectId ||
         plan.projectRoot !== ctx.root ||
@@ -1372,7 +1413,7 @@ export class DeploymentService {
   private async planFiles(
     ctx: ProjectContext,
     name: string,
-    options: Required<ImportOptions>,
+    options: ReturnType<typeof importOptions>,
     versions: Awaited<ReturnType<OracleAdapter['targetVersions']>>,
     desiredSource?: string,
     observed?: {
@@ -1462,17 +1503,40 @@ export class DeploymentService {
       const history = new Map(current.history.map((row) => [String(row.version), row]));
       // Package scripts unchanged since their last successful run do not execute, as in a full plan.
       const packageHistory = await new LocalDeploymentControl(env).packages(ctx.config.projectId);
+      const pending: DeployPlan['operations'] = [];
       for (const [file, sha] of Object.entries(sources)) {
         if (file.startsWith(ctx.config.database.packagesDir + '/')) {
-          if (packageHistory[file] !== sha) return fallback(['database-operations-require-full-import']);
+          if (packageHistory[file] !== sha) pending.push({ kind: 'package', file, sha256: sha });
           continue;
         }
         if (file.startsWith(ctx.config.database.migrationsDir + '/')) {
           const old = history.get(path.basename(file));
-          if (!old) return fallback(['database-operations-require-full-import']);
+          if (!old) {
+            pending.push({ kind: 'migration', file, sha256: sha });
+            continue;
+          }
           if (old.checksum !== sha)
             throw new Fault('MIGRATION_HISTORY_CONFLICT', 'Applied migration changed.', 5);
         }
+      }
+      if (pending.length && !options.mixedFile) return fallback(['database-operations-require-full-import']);
+      pending.sort(operationOrder);
+      const mixed = options.mixedFile
+        ? await bindMixed(
+            ctx,
+            options.mixedFile,
+            selected.files,
+            sources,
+            pending,
+            targetDigest(env),
+            packageHistory,
+          )
+        : null;
+      if (mixed) {
+        if (!checkpoint(working).files[mixed.manifest.page] || !current.exported.files[mixed.manifest.page])
+          return fallback(['existing-page-required']);
+        const first = mixed.manifest.steps.find((s) => pending.some((p) => p.file === s.file));
+        if (first) await verifyMixedStep(this.oracle, connection, env.parsingSchema, first, 'before');
       }
       const id = randomUUID(),
         root = '.apexrest/plans/' + id;
@@ -1562,6 +1626,29 @@ export class DeploymentService {
           },
         },
       };
+      if (mixed) {
+        const bound: DeployPlan = {
+          ...plan,
+          schemaVersion: 5,
+          mixed,
+          operations: [...pending, ...plan.operations],
+        };
+        for (const op of pending)
+          bound.risks.push(
+            ...migrationRisk(await readFile(await syncPath(ctx, op.file!), 'utf8')).map(
+              (r) => r + ':' + op.file,
+            ),
+          );
+        bound.databaseReview = await this.databaseReview(ctx, bound);
+        if (bound.databaseReview.operations.some((item) => item.dependenciesStatus === 'unavailable'))
+          throw new Fault(
+            'MIXED_DEPENDENCY_UNSUPPORTED',
+            'Read the affected database dependencies before mixed deployment.',
+            5,
+          );
+        bound.digest = planDigest(bound);
+        return { plan: planV5Schema.parse(bound), reasons: [] };
+      }
       plan.digest = planDigest(plan);
       return { plan, reasons: [] };
     } finally {
@@ -1786,7 +1873,9 @@ export class DeploymentService {
     if (
       state &&
       state.status !== 'invalidated' &&
-      (!plan.restore || (plan.schemaVersion === 4 && plan.importSelection.resolvedMode === 'files'))
+      (!plan.restore ||
+        ((plan.schemaVersion === 4 || plan.schemaVersion === 5) &&
+          plan.importSelection.resolvedMode === 'files'))
     ) {
       if (
         plan.schemaVersion === 1 ||
@@ -1802,7 +1891,10 @@ export class DeploymentService {
       const reviewed = checkpoint(state);
       if (
         !plan.risks.includes('authentication-or-authorization-change') &&
-        !(plan.schemaVersion === 4 && plan.importSelection.resolvedMode === 'files') &&
+        !(
+          (plan.schemaVersion === 4 || plan.schemaVersion === 5) &&
+          plan.importSelection.resolvedMode === 'files'
+        ) &&
         (await securityChanged(
           {
             root: await contained(ctx.root, ctx.config.application.sourceDir),
@@ -1825,7 +1917,11 @@ export class DeploymentService {
     const composer = await deploymentBinding(ctx);
     if (
       canonical(composer) !==
-      canonical(plan.schemaVersion === 3 || plan.schemaVersion === 4 ? plan.composer : null)
+      canonical(
+        plan.schemaVersion === 3 || plan.schemaVersion === 4 || plan.schemaVersion === 5
+          ? plan.composer
+          : null,
+      )
     )
       throw new Fault(
         'COMPOSITION_REPLAN_REQUIRED',
@@ -1926,8 +2022,24 @@ export class DeploymentService {
         'Plan operations do not match reviewed sources and migration history.',
         5,
       );
+    if (plan.schemaVersion === 5) {
+      const bound = await bindMixed(
+        ctx,
+        plan.mixed.file,
+        plan.importSelection.files,
+        plan.sources,
+        expected,
+        plan.targetDigest,
+        plan.packageHistory!,
+      );
+      if (canonical(bound) !== canonical(plan.mixed))
+        throw new Fault('PLAN_TAMPERED', 'Mixed contract changed after review.', 5);
+    }
     await this.checkWorkingPlan(ctx, plan, permitImporting);
-    if (plan.schemaVersion === 4 && plan.importSelection.resolvedMode === 'files') {
+    if (
+      (plan.schemaVersion === 4 || plan.schemaVersion === 5) &&
+      plan.importSelection.resolvedMode === 'files'
+    ) {
       const selection = plan.importSelection;
       if (
         selection.before!.directory !== '.apexrest/plans/' + plan.id + '/before' ||
@@ -2034,7 +2146,9 @@ export class DeploymentService {
       throw new Fault('CANCELLED', 'Deployment cancelled before execution.', 6, 'cancelled');
     const { plan, env } = await this.checkLocal(ctx, value);
     const selection =
-      plan.schemaVersion === 4 && plan.importSelection.resolvedMode === 'files' ? plan.importSelection : null;
+      (plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.resolvedMode === 'files'
+        ? plan.importSelection
+        : null;
     const scoped =
       selection?.exportScope !== undefined
         ? {
@@ -2219,7 +2333,11 @@ export class DeploymentService {
     const capability = capabilityCheck.value;
     if (capability.version !== plan.compiler)
       throw new Fault('COMPILER_DRIFT', 'SQLcl version changed after plan.', 5);
-    if (plan.schemaVersion === 4 && !selection && plan.importSelection.capabilities.apexVersion) {
+    if (
+      (plan.schemaVersion === 4 || plan.schemaVersion === 5) &&
+      !selection &&
+      plan.importSelection.capabilities.apexVersion
+    ) {
       const versions = await this.oracle.targetVersions(readConnection);
       if (canonical(versions) !== canonical(plan.importSelection.capabilities))
         throw new Fault('TARGET_DRIFT', 'Target release changed after the full-import plan.', 5);
@@ -2244,6 +2362,10 @@ export class DeploymentService {
       scriptRejected = false,
       syncMarked = false,
       syncSucceeded = false;
+    const mixed = plan.schemaVersion === 5 ? plan.mixed : undefined;
+    const committedScripts: { file: string; checksum: string }[] = [];
+    let sqlPending = false,
+      apexSubmitted = false;
     let freshBackupId: string | null = null;
     const controller = new AbortController();
     const abort = () => controller.abort();
@@ -2316,6 +2438,7 @@ export class DeploymentService {
       await appendJournal(runDir, event);
       await recordRunRevision(nextState, details);
     };
+    const writes = writeJournal(runDir, runId, plan);
     await writeJson(path.join(runDir, 'plan.json'), plan);
     await record('approved');
     await this.lease(env, runId, false);
@@ -2405,28 +2528,9 @@ export class DeploymentService {
       }
       // Execute a frozen copy. A later working-tree edit cannot alter reviewed bytes.
       const snapshot = path.join(runDir, 'snapshot');
-      const freezing = openSpan('sourceFreeze', { files: Object.keys(plan.sources).length });
-      // A selected-file run already created it for the prepared import server.
-      await mkdir(snapshot, { recursive: true, mode: 0o700 });
-      for (const [file, sha] of Object.entries(plan.sources)) {
-        const source = await contained(ctx.root, file),
-          destination = await contained(snapshot, file);
-        await mkdir(path.dirname(destination), { recursive: true });
-        await cp(source, destination);
-        if (hash(await readFile(destination)) !== sha)
-          throw new Fault('SOURCE_DRIFT', 'Source changed while freezing deployment.', 5);
-      }
-      if (selection) {
-        await checkSnapshot(ctx, selection.effective!);
-        const application = path.join(snapshot, ctx.config.application.sourceDir);
-        // Empty the directory instead of replacing it: the prepared import server runs in it.
-        for (const entry of await readdir(application))
-          await rm(path.join(application, entry), { recursive: true });
-        await privateCopy(await syncPath(ctx, selection.effective!.directory), application);
-        if (canonical(await inventory(application)) !== canonical(selection.effective!.files))
-          throw new Fault('SOURCE_DRIFT', 'Selected source changed while freezing deployment.', 5);
-      }
-      freezing.end();
+      await freezeSources(ctx, snapshot, plan.sources, selection?.effective ?? undefined, controller.signal);
+      if (plan.sourceDigest !== hash(canonical(await sourceInventory(ctx))))
+        throw new Fault('SOURCE_DRIFT', 'Reviewed sources changed during freeze.', 5);
       if (controller.signal.aborted)
         throw new Fault('CANCELLED', 'Deployment cancelled before writes.', 6, 'cancelled');
       if (working && !databaseOnly) {
@@ -2436,9 +2540,68 @@ export class DeploymentService {
           syncMarked = true;
         });
       }
+      const expectedPackages = { ...plan.packageHistory };
+      const mixedChecks = async (file: string, phase: 'before' | 'after') => {
+        if (!mixed) return;
+        const step = mixed.manifest.steps.find((s) => s.file === file);
+        if (!step) throw new Fault('MIXED_DEPENDENCY_UNSUPPORTED', 'Missing reviewed script dependency.', 5);
+        const binding = journalBinding(runId, plan);
+        try {
+          const evidence = await spanned(
+            'dependencyCheck',
+            () =>
+              verifyMixedStep(this.oracle, readConnection, env.parsingSchema, step, phase, controller.signal),
+            { phase },
+          );
+          await appendJournal(
+            runDir,
+            {
+              ...binding,
+              state: 'dependency',
+              at: new Date().toISOString(),
+              status: 'confirmed',
+              ...evidence,
+            },
+            false,
+          );
+        } catch (error) {
+          await appendJournal(
+            runDir,
+            {
+              ...binding,
+              state: 'dependency',
+              at: new Date().toISOString(),
+              status: 'failed',
+              phase,
+              file,
+              checksum: step.checksum,
+            },
+            false,
+          );
+          throw error;
+        }
+      };
+      if (mixed) {
+        if (!freshBackupId || !selection)
+          throw new Fault(
+            'BACKUP_INVALID',
+            'Mixed execution needs the selected application backup before SQL.',
+            5,
+          );
+        if (canonical(await this.databaseReview(ctx, plan)) !== canonical(plan.databaseReview))
+          throw new Fault('TARGET_DRIFT', 'Database dependencies or locality changed since review.', 5);
+      }
       const completedMigrations: DeployPlan['migrationHistory'] = [];
       const checkBeforeImport = () => spanned('prewriteObservation', checkBeforeImportNow);
       const checkBeforeImportNow = async () => {
+        if (
+          mixed &&
+          canonical(await new LocalDeploymentControl(env).packages(plan.projectId)) !==
+            canonical(expectedPackages)
+        )
+          throw new Fault('TARGET_DRIFT', 'Package history changed before submission.', 5);
+        if (selection && plan.sourceDigest !== hash(canonical(await sourceInventory(ctx))))
+          throw new Fault('SOURCE_DRIFT', 'Reviewed sources changed before submission.', 5);
         const sameConnection = canonical(readConnection) === canonical(deployConnection);
         const observation =
           working && !selection && !fresh
@@ -2479,6 +2642,7 @@ export class DeploymentService {
       // Database scripts, when present, also retain a fresh post-freeze
       // check before their first write. Import has its own later barrier.
       if (plan.operations.some((o) => ['migration', 'package'].includes(o.kind))) await checkBeforeImport();
+      await writes.prepare();
       await record('migrating');
       // Once writes begin, ownership is never automatically reclaimed. It must be reconciled.
       await new LocalDeploymentControl(env).markWriting(runId);
@@ -2500,7 +2664,15 @@ export class DeploymentService {
               writeStarted ? 'outcome_unknown' : 'cancelled',
             );
           await this.lease(env, runId, false);
-          const file = await contained(snapshot, operation.file!);
+          const file = await syncPath(ctx, path.join(snapshot, operation.file!));
+          if (mixed) {
+            if (committedScripts.length) await checkBeforeImport();
+            const step = mixed.manifest.steps.find((s) => s.file === operation.file)!;
+            for (const predecessor of step.requires) await mixedChecks(predecessor, 'after');
+            await mixedChecks(operation.file!, 'before');
+          }
+          if (hash(await readFile(file)) !== operation.sha256)
+            throw new Fault('SOURCE_DRIFT', 'Frozen database script changed before execution.', 5);
           if (operation.kind === 'migration')
             await new LocalDeploymentControl(env).migration(
               runId,
@@ -2508,6 +2680,8 @@ export class DeploymentService {
               operation.sha256!,
               'started',
             );
+          sqlPending = true;
+          await writes.submit(operation);
           writeStarted = true;
           // User scripts run restricted (no host/spool/save); level 2 still allows @file.
           // A per-run marker printed after the script proves SQLcl reached its end:
@@ -2516,17 +2690,22 @@ export class DeploymentService {
           const marker = scriptCompletionMarker();
           let executed: Awaited<ReturnType<OracleAdapter['session']>>;
           try {
-            executed = await this.oracle.session(
-              `@${sqlclToken(file)}\nprompt ${marker}`,
-              deployConnection,
-              true,
-              controller.signal,
-              undefined,
-              'text',
-              SCRIPT_RESTRICT_LEVEL,
-              false,
-              'session',
-              scriptSession?.usable ? scriptSession : undefined,
+            executed = await spanned(
+              'databaseStep',
+              () =>
+                this.oracle.session(
+                  `@${sqlclToken(file)}\nprompt ${marker}`,
+                  deployConnection,
+                  true,
+                  controller.signal,
+                  undefined,
+                  'text',
+                  SCRIPT_RESTRICT_LEVEL,
+                  false,
+                  'session',
+                  scriptSession?.usable ? scriptSession : undefined,
+                ),
+              { kind: operation.kind },
             );
           } catch (error) {
             // SQLcl runs scripts under WHENEVER SQLERROR EXIT, so when the run's completion marker
@@ -2541,6 +2720,7 @@ export class DeploymentService {
               !CONNECTION_LOST.test(error.message) &&
               !controller.signal.aborted
             ) {
+              await writes.finish(operation.kind === 'package' ? 'rejected' : 'confirmed');
               scriptRejected = true;
               const report = error.message.replace(marker, '').trim();
               // A package script is re-runnable CREATE OR REPLACE source: it is not recorded as
@@ -2584,6 +2764,8 @@ export class DeploymentService {
               6,
               'outcome_unknown',
             );
+          await writes.finish('confirmed');
+          committedScripts.push({ file: operation.file!, checksum: operation.sha256! });
           if (operation.kind === 'package')
             await new LocalDeploymentControl(env).packageApplied(
               runId,
@@ -2605,7 +2787,14 @@ export class DeploymentService {
               run_id: runId,
             });
           }
+          if (operation.kind === 'package') expectedPackages[operation.file!] = operation.sha256!;
+          sqlPending = false;
+          await mixedChecks(operation.file!, 'after');
         }
+        if (mixed)
+          for (const step of mixed.manifest.steps) {
+            if (!committedScripts.some((s) => s.file === step.file)) await mixedChecks(step.file, 'after');
+          }
         scripting?.end();
       } catch (error) {
         scripting?.fail(error);
@@ -2642,6 +2831,8 @@ export class DeploymentService {
         await checkBeforeImport();
         if (controller.signal.aborted)
           throw new Fault('CANCELLED', 'Deployment cancelled before import.', 6, 'cancelled');
+        await writes.submit({ kind: 'import' });
+        apexSubmitted = true;
         writeStarted = true;
         await spanned(
           'importSubmission',
@@ -2691,7 +2882,8 @@ export class DeploymentService {
         await checkBeforeImport();
         if (selection && canonical(await inventory(importSource)) !== canonical(selection.effective!.files))
           throw new Fault('SOURCE_DRIFT', 'Frozen selected source changed before import.', 5);
-        const composer = (plan.schemaVersion === 3 || plan.schemaVersion === 4) && plan.composer;
+        const composer =
+          (plan.schemaVersion === 3 || plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.composer;
         if (!plan.restore && composer) {
           try {
             await verifyDeploymentPredicates(
@@ -2710,6 +2902,8 @@ export class DeploymentService {
         }
         if (controller.signal.aborted)
           throw new Fault('CANCELLED', 'Deployment cancelled before import.', 6, 'cancelled');
+        await writes.submit({ kind: 'import' });
+        apexSubmitted = true;
         writeStarted = true;
         const importTimings = sqlclTimings().length;
         const importing = openSpan('importSubmission', { kind: selection ? 'selected-files' : 'full' });
@@ -2760,6 +2954,7 @@ export class DeploymentService {
           } catch {
             throw error;
           }
+          await writes.finish('rejected');
           importRejected = true;
           throw new Fault(
             'IMPORT_REJECTED',
@@ -2770,6 +2965,7 @@ export class DeploymentService {
           );
         }
       }
+      await writes.finish('confirmed');
       importConfirmed = true;
       // A full import of the local sources (not a restore or a selected-file import) leaves a
       // post-import record that lets sync init recognise Oracle's rewrites of those sources.
@@ -2927,6 +3123,20 @@ export class DeploymentService {
       await record('succeeded');
       return { runId, state, directory: runDir, ...(freshBackupId ? { backupId: freshBackupId } : {}) };
     } catch (error) {
+      if (mixed && committedScripts.length && !apexSubmitted && !sqlPending) importRejected = true;
+      if (mixed && committedScripts.length && error instanceof Fault) {
+        error.details = {
+          ...error.details,
+          committedScripts,
+          apexSubmitted,
+          backupId: freshBackupId,
+          backupScope: 'APEX metadata only',
+        };
+        error.message +=
+          ' Database steps were completed. The selected APEX backup does not restore schema or business data.';
+      }
+      // A failure to persist the terminal event leaves the durable submission unresolved.
+      await writes.finish('unknown').catch(() => {});
       const unknown =
         writeStarted &&
         !importRejected &&
@@ -2961,6 +3171,7 @@ export class DeploymentService {
       }
       await record(unknown ? 'outcome_unknown' : 'failed', {
         code: error instanceof Fault ? error.code : 'UNEXPECTED_FAILURE',
+        ...(mixed ? { committedScripts, apexSubmitted } : {}),
       });
       if (unknown)
         throw new Fault(
@@ -2991,7 +3202,9 @@ export class DeploymentService {
     metadata: Awaited<ReturnType<OracleAdapter['applicationMetadata']>>,
   ) {
     const selection =
-      plan.schemaVersion === 4 && plan.importSelection.resolvedMode === 'files' ? plan.importSelection : null;
+      (plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.resolvedMode === 'files'
+        ? plan.importSelection
+        : null;
     const syncStore = new SyncStore(ctx, env, plan.environment);
     const directory = '.apexrest/deployments/' + runId + '/snapshot/' + ctx.config.application.sourceDir;
     const files = await inventory(await syncPath(ctx, directory));
@@ -3036,7 +3249,7 @@ export class DeploymentService {
       });
     });
   }
-  private async recoveryRead(ctx: ProjectContext, runId: string, requestedEnvironment?: string) {
+  private async recoverySetup(ctx: ProjectContext, runId: string, requestedEnvironment?: string) {
     parse(z.uuid(), runId);
     const directory = await contained(ctx.root, '.apexrest/deployments/' + runId);
     if (!(await exists(path.join(directory, 'plan.json'))))
@@ -3055,6 +3268,7 @@ export class DeploymentService {
     const env = environment(ctx, plan.environment);
     if (
       plan.digest !== planDigest(plan) ||
+      plan.sourceDigest !== hash(canonical(plan.sources)) ||
       plan.projectRoot !== ctx.root ||
       plan.projectId !== ctx.config.projectId ||
       plan.targetDigest !== targetDigest(env)
@@ -3069,8 +3283,56 @@ export class DeploymentService {
     const control = new LocalDeploymentControl(env),
       owner = await control.owner();
     if (owner && owner.runId !== runId) throw new Fault('TARGET_LOCKED', 'Another run owns this schema.', 5);
+    const journal = await readDeploymentJournal(directory, runId, plan);
+    const attestation = await readAttestation(directory, runId, plan);
+    const scripts = await scriptEvidence(control, runId, plan, journal);
+    const mixed = plan.operations.some((op) => ['migration', 'package'].includes(op.kind));
+    if (attestation && attestation.importStarted !== journal.importStarted)
+      throw new Fault('RECOVERY_JOURNAL_INVALID', 'The statement and operation journal differ.', 5);
+    const databasePending =
+      mixed &&
+      (!journal.importStarted ||
+        !!scripts.unknown.length ||
+        scripts.known.some(
+          (s) => !s.applied && !attestation?.statements.some((d) => d.file === s.file && !d.applied),
+        ));
+    const needsSettlement =
+      mixed ||
+      [
+        'TIMEOUT',
+        'CANCELLED',
+        'OUTPUT_LIMIT',
+        'LEASE_OR_CANCELLATION',
+        'SQLCL_MCP_INCOMPLETE',
+        'SCRIPT_INCOMPLETE',
+        'ORACLE_COMMAND_FAILED',
+      ].includes(String(journal.lastCode)) ||
+      !['failed', 'outcome_unknown', 'succeeded'].includes(journal.originalState);
+    const settled = journal.executionSettled || (!!attestation && journal.reconciled) || !needsSettlement;
+    return {
+      directory,
+      env,
+      plan,
+      control,
+      owner,
+      journal,
+      attestation,
+      scripts,
+      mixed,
+      databasePending,
+      settled,
+    };
+  }
+  private async recoveryRead(
+    ctx: ProjectContext,
+    runId: string,
+    setup: Awaited<ReturnType<DeploymentService['recoverySetup']>>,
+  ) {
+    const { plan, env, directory, owner, mixed, databasePending, settled } = setup;
     const selection =
-      plan.schemaVersion === 4 && plan.importSelection.resolvedMode === 'files' ? plan.importSelection : null;
+      (plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.resolvedMode === 'files'
+        ? plan.importSelection
+        : null;
     const scoped =
       selection?.exportScope !== undefined
         ? {
@@ -3081,238 +3343,442 @@ export class DeploymentService {
           }
         : undefined;
     const current = await this.fingerprint(env, await resolveConnection(env.readConnectionRef), scoped);
-    if (
-      canonical(current.target.identity) !== canonical(plan.target.identity) ||
-      canonical(current.target.workspace) !== canonical(plan.target.workspace) ||
-      (plan.target.application &&
-        canonical(current.target.application) !== canonical(plan.target.application))
-    )
-      throw new Fault(
-        'IDENTITY_MISMATCH',
-        'The actual server/application identity changed before reconciliation.',
-        5,
-      );
-    const state = await readJson(path.join(directory, 'state.json'));
-    const expectedDirectory =
-      selection?.effective?.directory ??
-      '.apexrest/deployments/' + runId + '/snapshot/' + ctx.config.application.sourceDir;
-    const expectedInventory = selection?.effective?.files ?? applicationFiles(ctx, plan.sources);
-    const expectedFiles = scoped ? pickFiles(expectedInventory, selection!.files) : expectedInventory;
-    const expectedRoot = await syncPath(ctx, expectedDirectory);
-    const workingState =
-      plan.schemaVersion !== 1 && plan.workingCopy
-        ? await new SyncStore(ctx, env, plan.environment).read()
-        : null;
-    const before = selection?.before ?? (workingState ? checkpoint(workingState) : null);
-    const allowed = selection?.files ?? Object.keys(expectedFiles).filter((file) => file.endsWith('.apx'));
-    let comparison: Awaited<ReturnType<typeof compareApplicationExports>> | null = null;
-    let conflictFiles: string[] = [];
-    if (current.exported && !plan.restore && (await exists(expectedRoot))) {
-      if (canonical(await inventory(expectedRoot)) !== canonical(expectedInventory))
-        throw new Fault('SOURCE_DRIFT', 'The frozen reviewed sources changed before reconciliation.', 5);
-      comparison = await compareApplicationExports(
-        expectedRoot,
-        current.exported.directory,
-        expectedFiles,
-        current.exported.files,
-        allowed,
-      );
-      if (!comparison.equivalent) {
-        if (!before) conflictFiles = comparison.mismatchedFiles;
-        else
-          for (const file of comparison.mismatchedFiles) {
-            const prior = await compareApplicationExports(
-              await syncPath(ctx, before.directory),
-              current.exported.directory,
-              before.files[file] ? { [file]: before.files[file]! } : {},
-              current.exported.files[file] ? { [file]: current.exported.files[file]! } : {},
-              allowed,
-            );
-            if (!prior.equivalent) conflictFiles.push(file);
-          }
+    try {
+      if (
+        canonical(current.target.identity) !== canonical(plan.target.identity) ||
+        canonical(current.target.workspace) !== canonical(plan.target.workspace) ||
+        (plan.target.application &&
+          canonical(current.target.application) !== canonical(plan.target.application))
+      )
+        throw new Fault(
+          'IDENTITY_MISMATCH',
+          'The actual server/application identity changed before reconciliation.',
+          5,
+        );
+      const state = await readJson(path.join(directory, 'state.json'));
+      const expectedDirectory =
+        selection?.effective?.directory ??
+        '.apexrest/deployments/' + runId + '/snapshot/' + ctx.config.application.sourceDir;
+      const expectedInventory = selection?.effective?.files ?? applicationFiles(ctx, plan.sources);
+      const expectedFiles = scoped ? pickFiles(expectedInventory, selection!.files) : expectedInventory;
+      const expectedRoot = await syncPath(ctx, expectedDirectory);
+      const workingState =
+        plan.schemaVersion !== 1 && plan.workingCopy
+          ? await new SyncStore(ctx, env, plan.environment).read()
+          : null;
+      if (workingState) await new SyncStore(ctx, env, plan.environment).validate(workingState, false);
+      let before = selection?.before ?? (workingState ? checkpoint(workingState) : null);
+      if (before) await checkSnapshot(ctx, before);
+      if (!before && mixed && (await exists(path.join(directory, 'backup.json')))) {
+        const backup = z
+          .object({ backupId: z.uuid(), checksum: digestSchema, targetDigest: digestSchema })
+          .parse(await readJson(path.join(directory, 'backup.json')));
+        const previous = '.apexrest/backups/' + backup.backupId + '/application';
+        const files = await inventory(await syncPath(ctx, previous));
+        if (hash(canonical(files)) !== backup.checksum || backup.targetDigest !== plan.targetDigest)
+          throw new Fault('BACKUP_INVALID', 'Original application backup changed.', 5);
+        before = { directory: previous, files, digest: backup.checksum };
       }
-    } else conflictFiles = ['reviewed-source-or-server-export-unavailable'];
-    if (current.fingerprint === plan.fingerprint) conflictFiles = [];
-    const databaseOperations = plan.operations.some((operation) =>
-      ['migration', 'package'].includes(operation.kind),
-    );
-    const result = {
-      runId,
-      state,
-      currentTarget: current.target,
-      currentFingerprint: current.fingerprint,
-      comparisonProvenance: 'explicit-live-export',
-      targetUnchanged: current.fingerprint === plan.fingerprint,
-      importedSourcesMatch: comparison?.equivalent ?? false,
-      history: current.history,
-      retryAllowed: !databaseOperations && !plan.restore && !conflictFiles.length && !comparison?.equivalent,
-      recoveryStatus:
-        databaseOperations || plan.restore
+      const allowed = selection?.files ?? Object.keys(expectedFiles).filter((file) => file.endsWith('.apx'));
+      let comparison: Awaited<ReturnType<typeof compareApplicationExports>> | null = null;
+      let conflictFiles: string[] = [];
+      if (current.exported && !plan.restore && (await exists(expectedRoot))) {
+        if (canonical(await inventory(expectedRoot)) !== canonical(expectedInventory))
+          throw new Fault('SOURCE_DRIFT', 'The frozen reviewed sources changed before reconciliation.', 5);
+        comparison = await compareApplicationExports(
+          expectedRoot,
+          current.exported.directory,
+          expectedFiles,
+          current.exported.files,
+          allowed,
+        );
+        if (!comparison.equivalent) {
+          if (!before) conflictFiles = comparison.mismatchedFiles;
+          else
+            for (const file of comparison.mismatchedFiles) {
+              const prior = await compareApplicationExports(
+                await syncPath(ctx, before.directory),
+                current.exported.directory,
+                before.files[file] ? { [file]: before.files[file]! } : {},
+                current.exported.files[file] ? { [file]: current.exported.files[file]! } : {},
+                allowed,
+              );
+              if (!prior.equivalent) conflictFiles.push(file);
+            }
+        }
+      } else conflictFiles = ['reviewed-source-or-server-export-unavailable'];
+      const normalized = hash(
+        canonical({
+          target: current.target,
+          history: plan.migrationHistory,
+          exportDigest: current.exported?.digest ?? null,
+        }),
+      );
+      let unchanged = normalized === plan.fingerprint;
+      if (before && current.exported && !comparison?.equivalent) {
+        const prior = await compareApplicationExports(
+          await syncPath(ctx, before.directory),
+          current.exported.directory,
+          scoped ? pickFiles(before.files, selection!.files) : before.files,
+          current.exported.files,
+          allowed,
+        );
+        unchanged = prior.equivalent;
+        if (!unchanged) conflictFiles = [...new Set([...conflictFiles, ...prior.mismatchedFiles])];
+      }
+      if (unchanged) conflictFiles = [];
+      if (mixed && comparison?.equivalent && setup.scripts.known.some((d) => !d.applied))
+        conflictFiles.push('unapplied-database-predecessor');
+      const blocked = databasePending || !!plan.restore;
+      const result = {
+        runId,
+        state,
+        currentTarget: current.target,
+        currentFingerprint: current.fingerprint,
+        comparisonProvenance: 'explicit-live-export',
+        targetUnchanged: unchanged,
+        coordination: coordinationBoundary,
+        databaseOperations: mixed,
+        executionSettled: settled,
+        unresolvedScripts: setup.scripts.unknown.map((op) => ({ file: op.file, checksum: op.sha256 })),
+        importedSourcesMatch: comparison?.equivalent ?? false,
+        history: current.history,
+        retryAllowed: settled && !blocked && unchanged && !conflictFiles.length && !comparison?.equivalent,
+        recoveryStatus: blocked
           ? 'database-review-required'
-          : conflictFiles.length
-            ? 'conflict'
-            : comparison?.equivalent
-              ? 'already-applied'
-              : 'safe-to-replan',
-      conflictFiles,
-      readbackComparison: comparison,
-      ...(selection ? { importMode: 'files', selectedFiles: selection.files } : { importMode: 'full' }),
-    };
-    return { result, plan, env, current, directory, selection, owner };
+          : !settled
+            ? 'execution-unsettled'
+            : conflictFiles.length
+              ? 'conflict'
+              : comparison?.equivalent
+                ? 'already-applied'
+                : 'safe-to-replan',
+        conflictFiles,
+        readbackComparison: comparison,
+        ...(selection ? { importMode: 'files', selectedFiles: selection.files } : { importMode: 'full' }),
+      };
+      return { result, plan, env, current, directory, selection, owner };
+    } catch (error) {
+      await this.oracle.discardStage?.((current.exported as { stage?: string } | null)?.stage);
+      throw error;
+    }
   }
   async reconcile(ctx: ProjectContext, runId: string) {
-    const observed = await this.recoveryRead(ctx, runId);
+    const observed = await this.recoveryRead(ctx, runId, await this.recoverySetup(ctx, runId));
     try {
       return observed.result;
     } finally {
       await this.oracle.discardStage?.((observed.current.exported as { stage?: string } | null)?.stage);
     }
   }
-  /** Observe first. Recover APEX metadata only; never replay database scripts. */
+  /** Recovery makes no SQL write. One resumable decision owns the target through publication. */
   async recover(ctx: ProjectContext, runId: string, requestedEnvironment?: string) {
-    const observed = await this.recoveryRead(ctx, runId, requestedEnvironment);
-    const { result, plan, env, current, selection, directory } = observed;
-    try {
-      if (await isProductionTarget(env, plan.targetDigest))
-        throw new Fault(
-          'PRODUCTION_DEPLOY_DENIED',
-          'Production recovery may be inspected, but deployment is unsupported.',
-          4,
-          'blocked',
-        );
-      if (result.recoveryStatus === 'database-review-required')
+    return withLock(await syncPath(ctx, '.apexrest/composer/ownership.lock'), async () => {
+      const setup = await this.recoverySetup(ctx, runId, requestedEnvironment);
+      const { plan, env, directory, control, journal, mixed, attestation } = setup;
+      await refuseProductionDeployment(env, plan.environment, plan.targetDigest);
+      const receipt = path.join(directory, 'recovery', 'terminal.json');
+      const binding = journalBinding(runId, plan);
+      type Outcome = (
+        | { status: 'succeeded'; state: 'succeeded'; directory: string; recovered: true }
+        | { status: 'replan_required'; planPath: string; retryPlan: DeployPlan }
+      ) & { runId: string; reconciliation: Awaited<ReturnType<DeploymentService['reconcile']>> };
+      const finish = async (outcome: Outcome, at: string) => {
+        const success = outcome.status === 'succeeded';
+        if (
+          !success &&
+          (outcome.retryPlan.digest !== planDigest(outcome.retryPlan) ||
+            outcome.retryPlan.targetDigest !== plan.targetDigest ||
+            outcome.planPath !== '.apexrest/plans/recovery-' + outcome.retryPlan.id + '.json')
+        )
+          throw new Fault('RECOVERY_JOURNAL_INVALID', 'Residual plan does not match the recovery record.', 5);
+        const state = (await readJson(path.join(directory, 'state.json'))) as {
+          details?: { reconciled?: boolean };
+        };
+        if (!state.details?.reconciled)
+          await appendJournal(directory, {
+            ...binding,
+            state: success ? 'succeeded' : 'failed',
+            at,
+            details: { reconciled: true, recoveryStatus: outcome.reconciliation.recoveryStatus },
+          });
+        await recordRevision(ctx.root, success ? 'deployed' : 'failed', {
+          revision: plan.sourceDigest,
+          runId,
+          environment: plan.environment,
+          startedAt: plan.createdAt,
+          finishedAt: at,
+          detail: { reconciled: true },
+        });
+        if ((await control.owner())?.runId === runId) {
+          await control.claimReconciled(runId, true);
+          await control.release(runId);
+        }
+        return outcome;
+      };
+      if (await exists(receipt)) {
+        const { checksum, ...saved } = (await readJson(receipt)) as {
+          checksum: string;
+          binding: typeof binding;
+          at: string;
+          outcome: Outcome;
+        };
+        if (
+          !journal.settling ||
+          canonical(saved.binding) !== canonical(binding) ||
+          hash(canonical(saved)) !== checksum ||
+          saved.outcome.runId !== runId
+        )
+          throw new Fault('RECOVERY_JOURNAL_INVALID', 'Terminal recovery checkpoint changed.', 5);
+        return finish(saved.outcome, saved.at);
+      }
+      if (
+        !['migrating', 'importing', 'verifying', 'failed', 'outcome_unknown'].includes(journal.originalState)
+      )
+        throw new Fault('RUN_NOT_HELD', 'This deployment is not awaiting recovery.', 5);
+      if (setup.databasePending || plan.restore)
         throw new Fault(
           'DATABASE_RECOVERY_REQUIRED',
-          'Inspect the actual database operations and durable migration history; SQL scripts cannot be automatically replayed.',
+          'Inspect unresolved scripts and their checksums with deploy reconcile. No SQL was replayed.',
+          4,
+          'blocked',
+          { unresolved: setup.scripts.unknown },
+        );
+      if (!setup.settled)
+        throw new Fault(
+          'ORIGINAL_EXECUTION_UNSETTLED',
+          'Verify the original Oracle call stopped, then record deploy reconcile --execution-settled for this run. ' +
+            coordinationBoundary,
+          4,
+          'blocked',
+          { runId, expected: runId + ':' + plan.digest.slice(0, 12) },
+        );
+      if (attestation && !journal.reconciled)
+        throw new Fault(
+          'DATABASE_RECOVERY_REQUIRED',
+          'Resume the same reconciliation to finish writing its history.',
           4,
           'blocked',
         );
-      if (result.conflictFiles.length)
-        throw new Fault(
-          'TARGET_DRIFT',
-          'Server content differs from both reviewed desired and baseline sources. Preserve the server snapshot and resolve these files: ' +
-            result.conflictFiles.join(', '),
-          5,
-        );
-      if (
-        plan.configurationDigest !== hash(canonical(ctx.config)) ||
-        plan.toolchainDigest !==
-          hash(await readFile(await contained(ctx.root, ctx.config.toolchain.lockFile))) ||
-        plan.sourceDigest !== hash(canonical(await sourceInventory(ctx)))
-      )
-        throw new Fault(
-          'SOURCE_DRIFT',
-          'Local sources/configuration/toolchain changed; recovery cannot repeat a different task.',
-          5,
-        );
-      // A second fresh read prevents releasing ownership on a changing target.
-      const connection = await resolveConnection(env.readConnectionRef);
-      const scoped =
-        selection?.exportScope !== undefined
-          ? {
-              files: selection.files,
-              source: await syncPath(ctx, selection.effective!.directory),
-              knownFiles: selection.before!.files,
-              exportScope: selection.exportScope,
-            }
-          : undefined;
-      const second = await this.fingerprint(env, connection, scoped);
-      try {
-        if (second.fingerprint !== current.fingerprint)
-          throw new Fault('TARGET_DRIFT', 'Server changed during reconciliation.', 5);
-      } finally {
-        await this.oracle.discardStage?.((second.exported as { stage?: string } | null)?.stage);
-      }
-      const control = new LocalDeploymentControl(env);
-      // Verify worker termination without clearing a foreign/live lease.
-      await control.claimReconciled(runId);
-      const store = new SyncStore(ctx, env, plan.environment),
-        working = await store.read();
-      if (working) {
-        if (working.importingRunId && working.importingRunId !== runId)
-          throw new Fault('TARGET_LOCKED', 'Another import owns the working copy.', 5);
-        let server = await persistSnapshot(
-          ctx,
-          current.exported!.directory,
-          '.apexrest/deployments/' + runId + '/recovery/' + Date.now() + '/application',
-        );
-        if (scoped) {
-          const raw = await syncPath(ctx, server.directory);
-          const merged = server.directory + '-context';
-          await overlaySelection(
-            await syncPath(ctx, selection!.before!.directory),
-            raw,
-            scoped.files,
-            await syncPath(ctx, merged),
-          );
-          await rm(raw, { recursive: true });
-          await rename(await syncPath(ctx, merged), raw);
-          const mergedFiles = await inventory(raw);
-          server = { directory: server.directory, files: mergedFiles, digest: hash(canonical(mergedFiles)) };
+      await control.claimReconciled(runId, true);
+      if (mixed) {
+        const history = await control.history(),
+          packages = await control.packages(plan.projectId);
+        const expectedHistory = [...plan.migrationHistory],
+          expectedPackages = { ...plan.packageHistory };
+        for (const item of attestation?.statements ?? setup.scripts.known) {
+          if (!item.applied) continue;
+          if (item.kind === 'migration')
+            expectedHistory.push({
+              version: item.version,
+              checksum: item.checksum,
+              status: 'succeeded',
+              run_id: runId,
+            });
+          else expectedPackages[item.file] = item.checksum;
         }
-        if (result.importedSourcesMatch) {
-          if (!working.importingRunId)
-            await store.lock(() => store.write({ ...working, importingRunId: runId }));
-          const recoveredObservation = await this.oracle.targetWithMetadata(env, connection);
-          await this.completeWorkingCopy(
-            ctx,
-            plan,
-            env,
-            runId,
-            { ...working, importingRunId: runId },
-            recoveredObservation.target,
-            server,
-            recoveredObservation.metadata,
+        expectedHistory.sort((a, b) => String(a.version).localeCompare(String(b.version)));
+        if (
+          canonical(history) !== canonical(expectedHistory) ||
+          canonical(packages) !== canonical(expectedPackages)
+        )
+          throw new Fault(
+            'MIGRATION_HISTORY_CONFLICT',
+            'Reconcile the exact committed scripts before APEX recovery.',
+            5,
           );
-        } else {
-          const metadata = await this.oracle.applicationMetadata(env, connection);
+      }
+      const observed = await withRecoveryRead(ctx, env, runId, () => this.recoveryRead(ctx, runId, setup));
+      const { result, current, selection } = observed;
+      try {
+        if (!result.importedSourcesMatch && !result.retryAllowed && !result.conflictFiles.length)
+          throw new Fault('TARGET_DRIFT', 'Cannot establish the original baseline in the reviewed scope.', 5);
+        if (result.conflictFiles.length)
+          throw new Fault(
+            'TARGET_DRIFT',
+            'Server content differs from both reviewed desired and baseline sources. Preserve the server snapshot and resolve these files: ' +
+              result.conflictFiles.join(', '),
+            5,
+          );
+        if (
+          plan.configurationDigest !== hash(canonical(ctx.config)) ||
+          plan.toolchainDigest !==
+            hash(await readFile(await contained(ctx.root, ctx.config.toolchain.lockFile))) ||
+          plan.sourceDigest !== hash(canonical(await sourceInventory(ctx)))
+        )
+          throw new Fault(
+            'SOURCE_DRIFT',
+            'Local sources/configuration/toolchain changed; recovery cannot repeat a different task.',
+            5,
+          );
+        // A second fresh read prevents releasing ownership on a changing target.
+        const connection = await resolveConnection(env.readConnectionRef);
+        const scoped =
+          selection?.exportScope !== undefined
+            ? {
+                files: selection.files,
+                source: await syncPath(ctx, selection.effective!.directory),
+                knownFiles: selection.before!.files,
+                exportScope: selection.exportScope,
+              }
+            : undefined;
+        if (plan.schemaVersion === 5) {
+          for (const step of plan.mixed.manifest.steps)
+            await verifyMixedStep(this.oracle, connection, env.parsingSchema, step, 'after');
+        }
+        const second = await this.fingerprint(env, connection, scoped);
+        try {
+          if (second.fingerprint !== current.fingerprint)
+            throw new Fault('TARGET_DRIFT', 'Server changed during reconciliation.', 5);
+        } finally {
+          await this.oracle.discardStage?.((second.exported as { stage?: string } | null)?.stage);
+        }
+        await control.assertOwner(runId);
+        const store = new SyncStore(ctx, env, plan.environment);
+        const working = await store.read();
+        const checkpointed =
+          working?.lastSuccessfulImport?.runId === runId || working?.recoveryCheckpoint?.runId === runId;
+        if (
+          plan.schemaVersion !== 1 &&
+          plan.workingCopy &&
+          (!working ||
+            (!checkpointed && canonical(this.syncBinding(working)) !== canonical(plan.workingCopy)))
+        )
+          throw new Fault('SYNC_REPLAN_REQUIRED', 'The original working-copy checkpoint changed.', 5);
+        if (checkpointed && result.importedSourcesMatch !== (working?.lastSuccessfulImport?.runId === runId))
+          throw new Fault(
+            'TARGET_DRIFT',
+            'Current observation no longer matches the durable recovery decision.',
+            5,
+          );
+        const at = new Date().toISOString();
+        const decisionFile = path.join(directory, 'recovery', 'decision.json');
+        const decision = { ...binding, observed: current.fingerprint, applied: result.importedSourcesMatch };
+        if (await exists(decisionFile)) {
+          if (canonical(await readJson(decisionFile)) !== canonical(decision))
+            throw new Fault('TARGET_DRIFT', 'Recovery observation changed after a partial checkpoint.', 5);
+        } else await writeJson(decisionFile, decision);
+        if (!journal.settling)
+          await appendJournal(directory, { ...binding, state: 'settling', at, decision }, false);
+        if (checkpointed && working && working.status !== 'ready') {
           await store.lock(async () => {
             const latest = await store.read();
-            if (!latest || latest.revision !== working.revision)
+            if (!latest || latest.revision !== working.revision || latest.importingRunId !== runId)
               throw new Fault('TARGET_DRIFT', 'Working copy changed during recovery.', 5);
-            await store.write({
-              ...latest,
-              status: 'ready',
-              importingRunId: null,
-              revision: latest.revision + 1,
-              target: current.target,
-              observedMetadata: metadata,
-              recoveryCheckpoint: { at: new Date().toISOString(), runId, snapshot: server },
-            });
+            await store.write({ ...latest, status: 'ready', importingRunId: null });
           });
         }
+        if (working && !checkpointed) {
+          if (working.importingRunId && working.importingRunId !== runId)
+            throw new Fault('TARGET_LOCKED', 'Another import owns the working copy.', 5);
+          let server = await persistSnapshot(
+            ctx,
+            current.exported!.directory,
+            '.apexrest/deployments/' + runId + '/recovery/' + Date.now() + '/application',
+          );
+          if (scoped) {
+            const raw = await syncPath(ctx, server.directory);
+            const merged = server.directory + '-context';
+            await overlaySelection(
+              await syncPath(ctx, selection!.before!.directory),
+              raw,
+              scoped.files,
+              await syncPath(ctx, merged),
+            );
+            await rm(raw, { recursive: true });
+            await rename(await syncPath(ctx, merged), raw);
+            const mergedFiles = await inventory(raw);
+            server = {
+              directory: server.directory,
+              files: mergedFiles,
+              digest: hash(canonical(mergedFiles)),
+            };
+          }
+          if (result.importedSourcesMatch) {
+            if (!working.importingRunId)
+              await store.lock(() => store.write({ ...working, importingRunId: runId }));
+            const recoveredObservation = await this.oracle.targetWithMetadata(env, connection);
+            await this.completeWorkingCopy(
+              ctx,
+              plan,
+              env,
+              runId,
+              { ...working, importingRunId: runId },
+              recoveredObservation.target,
+              server,
+              recoveredObservation.metadata,
+            );
+          } else {
+            const metadata = await this.oracle.applicationMetadata(env, connection);
+            await store.lock(async () => {
+              const latest = await store.read();
+              if (!latest || latest.revision !== working.revision)
+                throw new Fault('TARGET_DRIFT', 'Working copy changed during recovery.', 5);
+              await store.write({
+                ...latest,
+                status: 'ready',
+                importingRunId: null,
+                revision: latest.revision + 1,
+                target: current.target,
+                observedMetadata: metadata,
+                recoveryCheckpoint: { at: new Date().toISOString(), runId, snapshot: server },
+              });
+            });
+          }
+        }
+        let outcome: Outcome;
+        if (result.importedSourcesMatch)
+          outcome = {
+            status: 'succeeded',
+            runId,
+            state: 'succeeded',
+            directory,
+            recovered: true,
+            reconciliation: result,
+          };
+        else {
+          const options = selection
+            ? {
+                importMode: 'files' as const,
+                files: selection.files,
+                ...(plan.schemaVersion === 5 ? { mixedFile: plan.mixed.file } : {}),
+              }
+            : { importMode: 'full' as const };
+          const retryPlan = await withRecoveryRead(ctx, env, runId, () =>
+            this.plan(ctx, plan.environment, options),
+          );
+          const allowed = attestation?.statements.filter((s) => !s.applied) ?? [];
+          const residual = retryPlan.operations.filter((o) => ['migration', 'package'].includes(o.kind));
+          if (
+            residual.length !== allowed.length ||
+            residual.some(
+              (op, i) =>
+                op.kind !== allowed[i]?.kind ||
+                op.file !== allowed[i]?.file ||
+                op.sha256 !== allowed[i]?.checksum,
+            ) ||
+            retryPlan.sourceDigest !== plan.sourceDigest ||
+            retryPlan.scope !== plan.scope ||
+            (selection &&
+              ((retryPlan.schemaVersion !== 4 && retryPlan.schemaVersion !== 5) ||
+                canonical(retryPlan.importSelection.files) !== canonical(selection.files)))
+          )
+            throw new Fault(
+              'RECOVERY_SCOPE_CHANGED',
+              'New plan would extend or change the reviewed residual operations.',
+              5,
+            );
+          const planPath = '.apexrest/plans/recovery-' + retryPlan.id + '.json';
+          await writeJson(await contained(ctx.root, planPath), retryPlan);
+          outcome = { status: 'replan_required', runId, planPath, retryPlan, reconciliation: result };
+        }
+        const saved = JSON.parse(JSON.stringify({ binding, at, outcome }));
+        await writeJson(receipt, { ...saved, checksum: hash(canonical(saved)) });
+        return await finish(outcome, at);
+      } finally {
+        await this.oracle.discardStage?.((current.exported as { stage?: string } | null)?.stage);
       }
-      await appendJournal(directory, {
-        runId,
-        planId: plan.id,
-        planDigest: plan.digest,
-        targetDigest: plan.targetDigest,
-        state: result.importedSourcesMatch ? 'succeeded' : 'failed',
-        at: new Date().toISOString(),
-        details: { reconciled: true, recoveryStatus: result.recoveryStatus },
-      });
-      if (result.importedSourcesMatch) {
-        await control.release(runId);
-        return {
-          status: 'succeeded' as const,
-          runId,
-          state: 'succeeded' as const,
-          directory,
-          recovered: true,
-          reconciliation: result,
-        };
-      }
-      const options = selection
-        ? { importMode: 'files' as const, files: selection.files }
-        : { importMode: 'full' as const };
-      const retryPlan = await this.plan(ctx, plan.environment, options);
-      const planPath = '.apexrest/plans/recovery-' + retryPlan.id + '.json';
-      await writeJson(await contained(ctx.root, planPath), retryPlan);
-      await control.release(runId);
-      return { status: 'replan_required' as const, runId, planPath, retryPlan, reconciliation: result };
-    } finally {
-      await this.oracle.discardStage?.((current.exported as { stage?: string } | null)?.stage);
-    }
+    });
   }
   async restorePlan(ctx: ProjectContext, backupId: string) {
     parse(z.uuid(), backupId);

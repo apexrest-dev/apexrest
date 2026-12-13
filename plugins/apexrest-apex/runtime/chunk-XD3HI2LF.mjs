@@ -32,13 +32,13 @@ import {
   sharedThemeIndex,
   templateOptions,
   text
-} from "./chunk-P2UM2HMR.mjs";
+} from "./chunk-J7CDNMYF.mjs";
 import "./chunk-QKUEUSYS.mjs";
 import {
   redoEdit,
   undoEdit
-} from "./chunk-JQMDQA74.mjs";
-import "./chunk-G4MS7VVB.mjs";
+} from "./chunk-ZJ5HX2TF.mjs";
+import "./chunk-NHDCUX6X.mjs";
 import {
   bool,
   get,
@@ -85,13 +85,14 @@ import {
   OracleAdapter,
   resolveConnection,
   targetIdentitySql
-} from "./chunk-IWISFPX6.mjs";
+} from "./chunk-HTNHLRBQ.mjs";
 import "./chunk-34XQXKPM.mjs";
 import {
   environment,
   isProductionTarget,
   loadProject
 } from "./chunk-DGLQUIDP.mjs";
+import "./chunk-4GRGGAQV.mjs";
 import "./chunk-QFGYYOGM.mjs";
 import "./chunk-TFWCGZ7D.mjs";
 import "./chunk-RMC43QZ6.mjs";
@@ -104,7 +105,6 @@ import {
 import {
   Fault
 } from "./chunk-HQWBYXA6.mjs";
-import "./chunk-4GRGGAQV.mjs";
 import "./chunk-NNKK245H.mjs";
 
 // packages/core/src/preview/service.ts
@@ -34465,7 +34465,7 @@ async function previewCheck(root, input, signal) {
   const observe = async () => {
     const app = revisionOf(await inventory(sourceDir));
     if (!ctx) return { app, revision: app };
-    const { sourceInventory } = await import("./chunk-7TN554PT.mjs");
+    const { sourceInventory } = await import("./chunk-GBOIDOKR.mjs");
     return { app, revision: revisionOf(await sourceInventory(ctx)) };
   };
   const initial = await observe();

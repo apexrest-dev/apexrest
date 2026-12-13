@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { lstat, mkdir, readdir, realpath, open, cp, chmod } from 'node:fs/promises';
 import { z } from 'zod';
 import type { Environment, ProjectContext } from './config.ts';
@@ -137,6 +138,17 @@ export async function checkSyncBackup(
 export function checkpoint(state: SyncState) {
   return state.recoveryCheckpoint?.snapshot ?? state.lastSuccessfulImport?.snapshot ?? state.baseline;
 }
+const recoveryReader = new AsyncLocalStorage<{ runId: string; root: string; digest: string }>();
+/** Only the local recovery owner can read its ready checkpoint to build a residual plan. */
+export async function withRecoveryRead<T>(
+  ctx: ProjectContext,
+  env: Environment,
+  runId: string,
+  action: () => Promise<T>,
+) {
+  await new LocalDeploymentControl(env).assertOwner(runId);
+  return recoveryReader.run({ runId, root: ctx.root, digest: targetDigest(env) }, action);
+}
 export class SyncStore {
   constructor(
     readonly ctx: ProjectContext,
@@ -254,8 +266,20 @@ export class SyncStore {
         'Snapshot reference does not match its sync or deployment owner.',
         5,
       );
-    if (state.status === 'ready' && (await new LocalDeploymentControl(this.env).owner())?.phase === 'writing')
-      throw new Fault('SYNC_BLOCKED', 'A writing owner must complete or be reconciled before reuse.', 5);
+    if (state.status === 'ready') {
+      const control = new LocalDeploymentControl(this.env);
+      const owner = await control.owner();
+      if (owner?.phase === 'writing') {
+        const reader = recoveryReader.getStore();
+        if (
+          reader?.runId !== owner.runId ||
+          reader.root !== this.ctx.root ||
+          reader.digest !== targetDigest(this.env)
+        )
+          throw new Fault('SYNC_BLOCKED', 'A writing owner must complete or be reconciled before reuse.', 5);
+        await control.assertOwner(owner.runId);
+      }
+    }
     await checkSnapshot(this.ctx, state.baseline);
     if (state.lastSuccessfulImport) await checkSnapshot(this.ctx, state.lastSuccessfulImport.snapshot);
     if (state.recoveryCheckpoint) await checkSnapshot(this.ctx, state.recoveryCheckpoint.snapshot);

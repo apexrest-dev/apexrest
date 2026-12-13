@@ -16,7 +16,7 @@ import {
 import {
   resourceRoot,
   sourceRelease
-} from "./chunk-IWISFPX6.mjs";
+} from "./chunk-HTNHLRBQ.mjs";
 import {
   environment,
   parse

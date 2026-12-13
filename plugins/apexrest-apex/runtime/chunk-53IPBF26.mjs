@@ -1,18 +1,18 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   scaffoldSpec
-} from "./chunk-DKGEG6WA.mjs";
+} from "./chunk-HV6INOBH.mjs";
 import {
   lovContext,
   lovEdit,
   lovFile
-} from "./chunk-66YQ5KFC.mjs";
+} from "./chunk-ZVS7RQOI.mjs";
 import {
   editPage,
   insertComponents,
   pageContext,
   patchPage
-} from "./chunk-P2UM2HMR.mjs";
+} from "./chunk-J7CDNMYF.mjs";
 import {
   scaffoldSchema
 } from "./chunk-QKUEUSYS.mjs";
@@ -20,7 +20,7 @@ import {
   editHistory,
   redoEdit,
   undoEdit
-} from "./chunk-JQMDQA74.mjs";
+} from "./chunk-ZJ5HX2TF.mjs";
 import {
   fallbackCompilerDiagnostics,
   planPreview,
@@ -28,32 +28,39 @@ import {
   shipPlan,
   validateApplication,
   validationSource
-} from "./chunk-7TAZMIV3.mjs";
+} from "./chunk-QPDAGNVD.mjs";
 import {
   brokerStatus,
   startBroker,
   stopBroker
-} from "./chunk-SKQBPYNJ.mjs";
+} from "./chunk-L5OCTNGO.mjs";
 import {
   composeWorkflow,
   schemas
-} from "./chunk-HAIV35IG.mjs";
+} from "./chunk-LCF56JWJ.mjs";
 import {
   browserPreferences
 } from "./chunk-CUAFZBOC.mjs";
 import {
   DeploymentService,
+  appendJournal,
   catalogRead,
   catalogSearch,
   composeMaterialize,
   composePlan,
+  coordinationBoundary,
   deployPlanSchema,
+  journalBinding,
   metadataRead,
   oracleType,
   planDigest,
+  readAttestation,
+  readDeploymentJournal,
   readMetadataBatch,
+  saveAttestation,
+  scriptEvidence,
   sourceInventory
-} from "./chunk-G4MS7VVB.mjs";
+} from "./chunk-NHDCUX6X.mjs";
 import {
   ArtifactService
 } from "./chunk-SFTJ4UFS.mjs";
@@ -66,7 +73,7 @@ import {
 import {
   JobService,
   jobToolResult
-} from "./chunk-YX324JPS.mjs";
+} from "./chunk-GA6D4QJV.mjs";
 import {
   traceReport,
   withTrace
@@ -90,6 +97,7 @@ import {
   contractComponent,
   contractComponentType,
   contractSkeleton,
+  coordination,
   doctor,
   editConnection,
   exampleValues,
@@ -115,8 +123,9 @@ import {
   resourceRoot,
   routingReference,
   scoreReference,
-  stemmedReference
-} from "./chunk-IWISFPX6.mjs";
+  stemmedReference,
+  syncPath
+} from "./chunk-HTNHLRBQ.mjs";
 import {
   configureSqlcl,
   sqlclConfig
@@ -130,6 +139,9 @@ import {
   refuseProductionDeployment,
   targetDigest
 } from "./chunk-DGLQUIDP.mjs";
+import {
+  VERSION
+} from "./chunk-4GRGGAQV.mjs";
 import {
   runProcess,
   sqlclTimings,
@@ -154,9 +166,6 @@ import {
   success,
   verifiedVendorReferencePage
 } from "./chunk-HQWBYXA6.mjs";
-import {
-  VERSION
-} from "./chunk-4GRGGAQV.mjs";
 
 // packages/core/src/service.ts
 import { fileURLToPath } from "node:url";
@@ -2439,123 +2448,173 @@ async function runRecipe(ctx, input) {
 
 // packages/core/src/deploy-reconcile.ts
 import path6 from "node:path";
-import { appendFile, readFile as readFile6 } from "node:fs/promises";
 async function reconcileRun(ctx, input) {
+  if (!external_exports.uuid().safeParse(input.run).success)
+    throw new Fault("INVALID_INPUT", "Expected a deployment run UUID.", 2);
   if (!input.userRequest.trim())
     throw new Fault(
       "USER_REQUEST_REQUIRED",
       "Pass the literal instruction of the person who inspected the database.",
       2
     );
-  const runDir = await contained(ctx.root, ".apexrest/deployments/" + input.run);
-  if (!await exists(path6.join(runDir, "plan.json")))
-    throw new Fault(
-      "RUN_NOT_FOUND",
-      `No deployment run ${input.run} exists in this project.`,
-      2,
-      "not_found"
-    );
-  const plan = await readJson(path6.join(runDir, "plan.json"));
-  const state = await readJson(path6.join(runDir, "state.json"));
-  if (!["outcome_unknown", "failed"].includes(String(state.state)))
-    throw new Fault(
-      "RUN_NOT_HELD",
-      `Run ${input.run} is ${state.state}; only interrupted runs are reconciled.`,
-      5
-    );
-  if (plan.environment !== input.env)
-    throw new Fault(
-      "PLAN_TARGET_MISMATCH",
-      `Run ${input.run} deployed to ${plan.environment}, not ${input.env}.`,
-      5
-    );
-  const env = environment(ctx, input.env);
-  await refuseProductionDeployment(env, input.env, plan.targetDigest);
-  if (targetDigest(env) !== plan.targetDigest)
-    throw new Fault("PLAN_TARGET_MISMATCH", "The environment configuration changed since this run.", 5);
-  const scripts = plan.operations.filter((op) => op.kind === "migration" || op.kind === "package");
-  const files2 = new Set(scripts.map((op) => op.file));
-  const stated = new Map(input.statements.map((entry) => [entry.file, entry.outcome]));
-  const missing = [...files2].filter((file2) => !stated.has(file2));
-  const unknown = [...stated.keys()].filter((file2) => !files2.has(file2));
-  if (missing.length || unknown.length || stated.size !== input.statements.length)
-    throw new Fault(
-      "RECONCILIATION_INCOMPLETE",
-      `State each script of the run exactly once as applied or not_applied.${missing.length ? ` Missing: ${missing.join(", ")}.` : ""}${unknown.length ? ` Not in the run: ${unknown.join(", ")}.` : ""}`,
-      2,
-      "blocked",
-      { scripts: [...files2] }
-    );
-  if ([...stated.values()].some((outcome) => outcome !== "applied" && outcome !== "not_applied"))
-    throw new Fault("INVALID_INPUT", "Each outcome is applied or not_applied.", 2);
-  const expected = `${input.run}:${plan.digest.slice(0, 12)}`;
-  if (input.confirm !== expected)
-    throw new Fault(
-      "RECONCILIATION_CONFIRMATION_REQUIRED",
-      `Confirm the inspected run, plan and target by passing --confirm ${expected}. The statement is recorded as the person's and releases the run.`,
-      4,
-      "blocked",
-      { expected, scripts: [...files2] }
-    );
-  const statements = scripts.map((op) => ({
-    kind: op.kind,
-    file: op.file,
-    version: path6.basename(op.file),
-    checksum: op.sha256,
-    applied: stated.get(op.file) === "applied"
-  }));
-  const journal = await readFile6(path6.join(runDir, "journal.jsonl"), "utf8").catch(() => "");
-  const importStarted = journal.split("\n").filter(Boolean).some((line) => {
-    try {
-      return ["importing", "verifying", "succeeded"].includes(String(JSON.parse(line).state));
-    } catch {
-      return true;
-    }
-  });
-  const owner = await new LocalDeploymentControl(env).reconcileRun(
-    input.run,
-    ctx.config.projectId,
-    statements
-  );
-  const syncStore = new SyncStore(ctx, env, input.env);
-  const workingCopy = await syncStore.lock(async () => {
-    const working = await syncStore.read(true);
-    if (!working || working.importingRunId !== input.run) return "not-held";
-    if (importStarted) return "held-import-started";
-    await syncStore.write({
-      ...working,
-      status: "ready",
-      importingRunId: null,
-      revision: working.revision + 1
+  const directory2 = await syncPath(ctx, ".apexrest/deployments/" + input.run);
+  if (!await exists(path6.join(directory2, "plan.json")))
+    throw new Fault("RUN_NOT_FOUND", "No deployment run exists in this project.", 2, "not_found");
+  return withLock(await syncPath(ctx, ".apexrest/composer/ownership.lock"), async () => {
+    const result = deployPlanSchema.safeParse(await readJson(path6.join(directory2, "plan.json")));
+    if (!result.success) throw new Fault("PLAN_TAMPERED", "Original deployment plan is unreadable.", 5);
+    const plan = result.data;
+    const env = environment(ctx, plan.environment);
+    await refuseProductionDeployment(env, plan.environment, plan.targetDigest);
+    if (plan.environment !== input.env || plan.targetDigest !== targetDigest(env) || plan.projectId !== ctx.config.projectId || plan.projectRoot !== ctx.root || canonical(plan.coordination) !== canonical(coordination(env)))
+      throw new Fault(
+        "PLAN_TARGET_MISMATCH",
+        "Reconciliation must use the original environment, project, target and coordination home.",
+        5
+      );
+    if (plan.digest !== planDigest(plan) || plan.sourceDigest !== hash(canonical(plan.sources)))
+      throw new Fault("PLAN_TAMPERED", "Original plan or source digest changed.", 5);
+    const journal = await readDeploymentJournal(directory2, input.run, plan);
+    if (!["failed", "outcome_unknown", "importing", "verifying", "migrating"].includes(journal.originalState) || journal.settling)
+      throw new Fault("RUN_NOT_HELD", "Only interrupted runs are reconciled.", 5);
+    const control = new LocalDeploymentControl(env);
+    const existing = await readAttestation(directory2, input.run, plan);
+    const { known, unknown } = await scriptEvidence(control, input.run, plan, journal);
+    const stated = new Map(input.statements.map((s) => [s.file, s]));
+    const scripts = plan.operations.filter((op) => op.kind === "migration" || op.kind === "package");
+    const unresolved = unknown.map((op) => ({ file: op.file, checksum: op.sha256 }));
+    if (stated.size !== input.statements.length || input.statements.some((s) => !scripts.some((op) => op.file === s.file)) || unknown.some((op) => !stated.has(op.file)))
+      throw new Fault(
+        "RECONCILIATION_INCOMPLETE",
+        "State every unresolved script exactly once as applied or not_applied (inspected and cleaned up).",
+        2,
+        "blocked",
+        { unresolved }
+      );
+    const statements = scripts.map((op) => {
+      const file2 = op.file, checksum = op.sha256, entry = stated.get(file2), confirmed = known.find((k) => k.file === file2);
+      if (entry && (!["applied", "not_applied"].includes(entry.outcome) || entry.checksum !== void 0 && entry.checksum !== checksum))
+        throw new Fault(
+          "RECONCILIATION_CHECKSUM_MISMATCH",
+          "Decision must name the exact file and reviewed checksum.",
+          5,
+          "blocked",
+          { file: file2, checksum }
+        );
+      if (!confirmed && journal.phases.size && !entry?.checksum)
+        throw new Fault(
+          "RECONCILIATION_CHECKSUM_REQUIRED",
+          "Pass each unknown script checksum with its decision.",
+          2,
+          "blocked",
+          { unresolved }
+        );
+      if (confirmed && entry && confirmed.applied !== (entry.outcome === "applied"))
+        throw new Fault("RECONCILIATION_CONFLICT", "Completion evidence cannot be reversed.", 5);
+      return confirmed ?? {
+        kind: op.kind,
+        file: file2,
+        version: path6.basename(file2),
+        checksum,
+        applied: entry.outcome === "applied"
+      };
     });
-    return "released";
+    const expected = input.run + ":" + plan.digest.slice(0, 12);
+    if (input.confirm !== expected)
+      throw new Fault(
+        "RECONCILIATION_CONFIRMATION_REQUIRED",
+        "Confirm the inspected run and target with --confirm " + expected + ".",
+        4,
+        "blocked",
+        { expected, unresolved, targetDigest: plan.targetDigest, planDigest: plan.digest }
+      );
+    if (!journal.executionSettled && !input.executionSettled && !existing)
+      throw new Fault(
+        "ORIGINAL_EXECUTION_UNSETTLED",
+        "Verify the original Oracle execution has stopped before passing --execution-settled. " + coordinationBoundary,
+        4,
+        "blocked"
+      );
+    if (existing && (existing.userRequest !== input.userRequest || canonical(existing.statements) !== canonical(statements) || existing.importStarted !== journal.importStarted))
+      throw new Fault("RECONCILIATION_CONFLICT", "A different statement already exists for this run.", 5);
+    const sync = new SyncStore(ctx, env, input.env);
+    const working = await sync.read(true);
+    const held = working?.importingRunId === input.run;
+    if (working?.importingRunId && !held)
+      throw new Fault("TARGET_LOCKED", "Another run owns the working copy.", 5);
+    const workingCopy = existing?.workingCopy ?? (journal.importStarted ? "held-import-started" : held ? "released" : "not-held");
+    const at = existing?.at ?? (/* @__PURE__ */ new Date()).toISOString();
+    const binding = journalBinding(input.run, plan);
+    const owner = await control.owner();
+    if (!owner && !existing && journal.reconciled && journal.importStarted) {
+      await control.claimReconciled(input.run, true);
+    }
+    if (!existing || owner?.runId === input.run) {
+      await control.reconcileRun(input.run, ctx.config.projectId, statements, async (original) => {
+        if (!existing)
+          await saveAttestation(directory2, {
+            ...binding,
+            schemaVersion: 2,
+            environment: input.env,
+            at,
+            userRequest: input.userRequest,
+            statements,
+            executionSettled: true,
+            importStarted: journal.importStarted,
+            releasedOwner: original,
+            workingCopy
+          });
+      });
+      if (!journal.reconciled || !existing)
+        await appendJournal(
+          directory2,
+          {
+            ...binding,
+            state: "reconciled",
+            at,
+            statements,
+            executionSettled: true,
+            importStarted: journal.importStarted
+          },
+          false
+        );
+      if (!journal.importStarted) {
+        await control.claimReconciled(input.run, true);
+        await sync.lock(async () => {
+          const latest = await sync.read(true);
+          if (latest?.importingRunId === input.run)
+            await sync.write({
+              ...latest,
+              status: "ready",
+              importingRunId: null,
+              revision: latest.revision + 1
+            });
+        });
+        await recordRevision(ctx.root, "failed", {
+          revision: plan.sourceDigest,
+          runId: input.run,
+          environment: input.env,
+          startedAt: plan.createdAt,
+          finishedAt: at,
+          detail: { code: "DATABASE_RECONCILED" }
+        });
+        await control.release(input.run);
+      }
+    } else if (!journal.reconciled || journal.importStarted)
+      throw new Fault("RUN_NOT_OWNER", "The held run lost its ownership.", 5);
+    return {
+      run: input.run,
+      released: !journal.importStarted,
+      recorded: statements.map((s) => ({
+        file: s.file,
+        checksum: s.checksum,
+        outcome: s.applied ? "applied" : "not_applied"
+      })),
+      workingCopy,
+      coordination: coordinationBoundary,
+      nextAction: journal.importStarted ? "Use apexrest_ship mode:recover for a fresh observation under ownership. No SQL was replayed." : "Create a fresh plan for any remaining work."
+    };
   });
-  const at = (/* @__PURE__ */ new Date()).toISOString();
-  const record = {
-    runId: input.run,
-    planDigest: plan.digest,
-    environment: input.env,
-    at,
-    userRequest: input.userRequest,
-    statements: input.statements,
-    releasedOwner: owner,
-    workingCopy
-  };
-  await writeJson(path6.join(runDir, "reconciliation.json"), record);
-  await appendFile(
-    path6.join(runDir, "journal.jsonl"),
-    JSON.stringify({ runId: input.run, state: "reconciled", at }) + "\n"
-  );
-  return {
-    run: input.run,
-    released: true,
-    recorded: statements.map((entry) => ({
-      file: entry.file,
-      outcome: entry.applied ? "applied" : "not_applied"
-    })),
-    workingCopy,
-    nextAction: workingCopy === "held-import-started" ? "The run reached the application import, so the working copy stays held. Recover the import with apexrest_ship mode:recover before a fresh plan." : "Create a fresh plan: scripts stated not_applied run again; applied ones are skipped."
-  };
 }
 
 // packages/core/src/panel.ts
@@ -3203,12 +3262,12 @@ async function usageStatus(limit = 20) {
 // packages/core/src/peer-review.ts
 import path10 from "node:path";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile as readFile8, rm } from "node:fs/promises";
+import { mkdir, readFile as readFile7, rm } from "node:fs/promises";
 import { performance as performance2 } from "node:perf_hooks";
 
 // packages/core/src/cli-command.ts
 import path9 from "node:path";
-import { readFile as readFile7, stat as stat4 } from "node:fs/promises";
+import { readFile as readFile6, stat as stat4 } from "node:fs/promises";
 var SHIM_LIMIT = 64 * 1024;
 var NODE_FLAG = /^--?[A-Za-z0-9][\w-]*(?:=[\w./:-]*)?$/u;
 function npmShimTarget(text2) {
@@ -3246,7 +3305,7 @@ async function resolveCliCommand(command, args, host = {}) {
     );
   const extension = path9.extname(located).toLowerCase();
   if (extension === ".cmd" || extension === ".bat") {
-    const content = await readFile7(located);
+    const content = await readFile6(located);
     const shim = content.length <= SHIM_LIMIT ? npmShimTarget(content.toString("utf8")) : void 0;
     if (shim) {
       const target = path9.join(path9.dirname(located), ...shim.target.split(/[\\/]/u));
@@ -3525,7 +3584,7 @@ async function runPeer(vendor, ctx, prompt, options) {
         `The ${vendor} reviewer exited with code ${result.code}: ${result.stderr.trim().slice(-600) || "no diagnostics"}`,
         1
       );
-    if (vendor === "codex") return parseVerdict(await readFile8(lastFile, "utf8"));
+    if (vendor === "codex") return parseVerdict(await readFile7(lastFile, "utf8"));
     const envelope = JSON.parse(result.stdout);
     if (envelope.is_error)
       throw new Fault("PEER_FAILED", "The claude reviewer reported an error: " + (envelope.result ?? ""), 1);
@@ -3949,7 +4008,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       return { ...result, operation };
     }
     if (operation === "preview" || operation.startsWith("preview.")) {
-      const { previewDispatch } = await import("./chunk-N5AEZRG4.mjs");
+      const { previewDispatch } = await import("./chunk-XD3HI2LF.mjs");
       return success(operation, await previewDispatch(operation, parsed, root, signal));
     }
     const oracle = await sharedOracle();
@@ -3979,29 +4038,29 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         );
         break;
       case "dependencies.install": {
-        const { ToolchainService } = await import("./chunk-4SOT5WIH.mjs");
+        const { ToolchainService } = await import("./chunk-WBRSOF7N.mjs");
         data = await new ToolchainService().apply(parsed);
         break;
       }
       case "dependencies.uninstall": {
-        const { uninstallTools } = await import("./chunk-5BYRMDO7.mjs");
+        const { uninstallTools } = await import("./chunk-DY3VPXMM.mjs");
         data = await uninstallTools(parsed);
         break;
       }
       case "setup":
       case "plugin.install":
       case "plugin.update": {
-        const { setup } = await import("./chunk-IGXTZIGG.mjs");
+        const { setup } = await import("./chunk-WZ3J376B.mjs");
         data = await setup(parsed);
         break;
       }
       case "plugin.validate": {
-        const { validateNative } = await import("./chunk-IGXTZIGG.mjs");
+        const { validateNative } = await import("./chunk-WZ3J376B.mjs");
         data = await validateNative(text2("from"));
         break;
       }
       case "plugin.uninstall": {
-        const { uninstallNative } = await import("./chunk-IGXTZIGG.mjs");
+        const { uninstallNative } = await import("./chunk-WZ3J376B.mjs");
         data = await uninstallNative(text2("home") ?? managedHome(), Boolean(parsed.keepRuntime), {
           ...text2("codex") ? { codex: text2("codex") } : {}
         });
@@ -4018,7 +4077,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         );
         break;
       case "project.scaffold": {
-        const { scaffold } = await import("./chunk-5FWFAG26.mjs");
+        const { scaffold } = await import("./chunk-MVCZZ34L.mjs");
         data = await scaffold(await loadProject(root), text2("specFile"), text2("env"));
         break;
       }
@@ -4274,7 +4333,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
               if (!parsed.run)
                 throw new Fault("INVALID_INPUT", "Recover requires the original deployment run UUID.", 2);
               const recovered = await deployment.recover(ctx, text2("run"), text2("env"));
-              data = recovered.status === "succeeded" ? recovered : await shipApply(
+              data = recovered.status === "succeeded" || recovered.reconciliation.databaseOperations ? recovered : await shipApply(
                 ctx,
                 recovered.retryPlan,
                 text2("userRequest"),
@@ -4298,7 +4357,8 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
               return { plan, planPath: text2("plan"), phases: [], preview: planPreview(ctx, plan) };
             })() : await shipPlan(ctx, text2("env"), deployment, parseDiagnostics, progress, {
               importMode: parsed.importMode,
-              ...parsed.files ? { files: parsed.files } : {}
+              ...parsed.files ? { files: parsed.files } : {},
+              ...parsed.mixedFile ? { mixedFile: text2("mixedFile") } : {}
             });
             if (parsed.mode !== "apply") {
               data = {
@@ -4330,7 +4390,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           }
           case "ship.intent": {
-            const { runShipIntent } = await import("./chunk-BL64L47W.mjs");
+            const { runShipIntent } = await import("./chunk-6NOX3OBW.mjs");
             data = await runShipIntent(ctx, text2("intent"), deployment, parseDiagnostics, signal, progress);
             break;
           }
@@ -4383,7 +4443,8 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
           case "deploy.plan": {
             const plan = await deployment.plan(ctx, text2("env"), {
               importMode: parsed.importMode,
-              ...parsed.files ? { files: parsed.files } : {}
+              ...parsed.files ? { files: parsed.files } : {},
+              ...parsed.mixedFile ? { mixedFile: text2("mixedFile") } : {}
             });
             await writeJson(await contained(ctx.root, text2("out")), plan);
             data = plan;

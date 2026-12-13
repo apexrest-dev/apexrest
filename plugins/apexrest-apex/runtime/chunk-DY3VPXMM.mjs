@@ -2,11 +2,12 @@ import { createRequire as __createRequire } from 'node:module'; const require = 
 import {
   canonicalHome,
   runtimeState
-} from "./chunk-IWISFPX6.mjs";
+} from "./chunk-HTNHLRBQ.mjs";
 import "./chunk-34XQXKPM.mjs";
 import {
   managedHome
 } from "./chunk-DGLQUIDP.mjs";
+import "./chunk-4GRGGAQV.mjs";
 import "./chunk-QFGYYOGM.mjs";
 import "./chunk-TFWCGZ7D.mjs";
 import "./chunk-RMC43QZ6.mjs";
@@ -18,7 +19,6 @@ import {
 import {
   Fault
 } from "./chunk-HQWBYXA6.mjs";
-import "./chunk-4GRGGAQV.mjs";
 import "./chunk-NNKK245H.mjs";
 
 // packages/installer/src/uninstall-tools.ts

@@ -729,7 +729,7 @@ async function dispatchObserved(
                 throw new Fault('INVALID_INPUT', 'Recover requires the original deployment run UUID.', 2);
               const recovered = await deployment.recover(ctx, text('run'), text('env'));
               data =
-                recovered.status === 'succeeded'
+                recovered.status === 'succeeded' || recovered.reconciliation.databaseOperations
                   ? recovered
                   : await shipApply(
                       ctx,
@@ -758,6 +758,7 @@ async function dispatchObserved(
               : await shipPlan(ctx, text('env'), deployment, parseDiagnostics, progress, {
                   importMode: parsed.importMode as 'auto' | 'full' | 'files',
                   ...(parsed.files ? { files: parsed.files as string[] } : {}),
+                  ...(parsed.mixedFile ? { mixedFile: text('mixedFile') } : {}),
                 });
             if (parsed.mode !== 'apply') {
               data = {
@@ -845,6 +846,7 @@ async function dispatchObserved(
             const plan = await deployment.plan(ctx, text('env'), {
               importMode: parsed.importMode as 'auto' | 'full' | 'files',
               ...(parsed.files ? { files: parsed.files as string[] } : {}),
+              ...(parsed.mixedFile ? { mixedFile: text('mixedFile') } : {}),
             });
             await writeJson(await contained(ctx.root, text('out')), plan);
             data = plan;

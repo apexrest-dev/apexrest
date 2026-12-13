@@ -1,12 +1,12 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   toolCatalog
-} from "./chunk-HAIV35IG.mjs";
+} from "./chunk-LCF56JWJ.mjs";
 import "./chunk-CUAFZBOC.mjs";
-import "./chunk-G4MS7VVB.mjs";
+import "./chunk-NHDCUX6X.mjs";
 import "./chunk-SFTJ4UFS.mjs";
 import "./chunk-SOXVSIMX.mjs";
-import "./chunk-YX324JPS.mjs";
+import "./chunk-GA6D4QJV.mjs";
 import "./chunk-7IQFGG2Q.mjs";
 import {
   ToolchainService,
@@ -15,11 +15,14 @@ import {
   resourceRoot,
   runCommand,
   runtimeState
-} from "./chunk-IWISFPX6.mjs";
+} from "./chunk-HTNHLRBQ.mjs";
 import "./chunk-34XQXKPM.mjs";
 import {
   managedHome
 } from "./chunk-DGLQUIDP.mjs";
+import {
+  VERSION
+} from "./chunk-4GRGGAQV.mjs";
 import "./chunk-QFGYYOGM.mjs";
 import "./chunk-TFWCGZ7D.mjs";
 import {
@@ -58,9 +61,6 @@ import {
 import {
   Fault
 } from "./chunk-HQWBYXA6.mjs";
-import {
-  VERSION
-} from "./chunk-4GRGGAQV.mjs";
 import {
   __commonJS,
   __require,

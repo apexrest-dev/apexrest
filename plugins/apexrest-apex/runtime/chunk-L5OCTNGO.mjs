@@ -6,7 +6,10 @@ import {
   claimJob,
   executeJob,
   failQueuedJob
-} from "./chunk-YX324JPS.mjs";
+} from "./chunk-GA6D4QJV.mjs";
+import {
+  VERSION
+} from "./chunk-4GRGGAQV.mjs";
 import {
   contained,
   exists,
@@ -17,9 +20,6 @@ import {
 import {
   Fault
 } from "./chunk-HQWBYXA6.mjs";
-import {
-  VERSION
-} from "./chunk-4GRGGAQV.mjs";
 
 // packages/core/src/broker.ts
 import net from "node:net";
@@ -38,7 +38,7 @@ async function pendingShip(ctx, jobId) {
     );
     const input = request2.input ?? {};
     if (request2.operation === "ship.intent") {
-      const { readShipIntent } = await import("./chunk-BL64L47W.mjs");
+      const { readShipIntent } = await import("./chunk-6NOX3OBW.mjs");
       const intent = await readShipIntent(ctx, String(input.intent ?? ""));
       return {
         jobId,
@@ -363,7 +363,7 @@ async function supersede(ctx, id, by, covered) {
   const state = await readJson(path2.join(root, "state.json"));
   if (state.operation === "ship.intent") {
     const request2 = await readJson(path2.join(root, "request.json"));
-    const { markIntentSuperseded } = await import("./chunk-BL64L47W.mjs");
+    const { markIntentSuperseded } = await import("./chunk-6NOX3OBW.mjs");
     await markIntentSuperseded(ctx, String(request2.input?.intent ?? ""), by).catch(() => void 0);
   }
   await writeJson(path2.join(root, "state.json"), {

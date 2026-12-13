@@ -194,27 +194,46 @@ When SQLcl runs the import to its end and reports an Oracle or compiler error, t
 | The error is a lost or killed connection      | `OUTCOME_UNKNOWN`, as before: the server session's fate is not known.                               |
 | APEXREST stopped SQLcl (timeout, cancel, ...) | `OUTCOME_UNKNOWN` without automatic recovery, as below.                                             |
 
-### Confirm a reviewed database reconciliation
+### Explicit package and page plan
 
-A run that was interrupted while it ran migrations or package scripts ends as `database-review-required`. `mode:recover` never replays SQL, so the run keeps the target's deployment ownership (`TARGET_LOCKED`) until a person has inspected the database.
+The optional version 5 plan takes one existing non-global 26.2 page and a project-private dependency declaration. Use `ship --mode plan --import-mode files --files pages/p00010-customers.apx --mixed-file .apexrest/review/customer.json` with the project, environment and task instruction. Inspect the saved plan and apply its path. A version 4 selected plan cannot carry SQL. Without a declaration the usual explicit-files refusal and automatic fallback rules remain in force.
 
-After the inspection, the person states the outcome of every script of the run:
-
-```sh
-apexrest deploy reconcile --project /abs/project --env dev --run <run id> --statements '[{"file":"src/database/packages/0010__api.sql","outcome":"not_applied"}]' --user-request "<what the person checked and did>" --confirm <run id>:<plan digest prefix>
+```json
+{
+  "schemaVersion": 1,
+  "kind": "package-page",
+  "page": "pages/p00010-customers.apx",
+  "steps": [
+    {
+      "file": "src/database/packages/0010__customer_api.sql",
+      "checksum": "<SHA-256 of exact script bytes>",
+      "object": "CUSTOMER_API",
+      "action": "replace-package",
+      "requires": [],
+      "consequence": "Replace the customer API used by this page."
+    }
+  ],
+  "recovery": "Retain the previous package source and review a separate replacement if needed."
+}
 ```
 
-- `applied` records the script as applied, and the next plan skips it. `not_applied` (also after a manual cleanup) leaves it out of the history, and the next plan runs it again.
-- Without `--confirm`, or with a wrong value, the command changes nothing and prints the expected `<run id>:<plan digest prefix>` and the run's scripts.
-- The command refuses:
-  - a missing or extra script;
-  - another environment or a changed target;
-  - a production-marked target;
-  - a run that finished;
-  - a run started on another host;
-  - a run whose process is still alive.
-- It never connects to the database. It records the statement and the released owner in `reconciliation.json` next to the run and adds `reconciled` to the run journal; the run's own `state.json` is kept. It then releases the run's ownership; create a fresh plan next.
-- It is a CLI command, not an MCP tool: the statement is the person's.
+The planner requires a previous package checksum, a declared page reference and one bounded replacement script. It checks the ordered dependencies and rejects undeclared SQL. APEXlang compilation cannot establish the validity of database objects after DDL. Each pending script runs under the existing authorization rules, after an APEX metadata backup. The run checks object status, dependency order, script completion, target identity and application drift before import. Only the selected files receive a live freshness claim. The backup covers neither DDL nor business rows.
+
+The separate `migrations` declaration accepts ordered immutable scripts for one simple create/drop table or add/drop column per file. Supply `column` for column changes and earlier script paths in `requires`. Record consequences, a separate recovery procedure and `qualificationRun`. This requires a successful version 5 package-page run for the same project and target, with an independent fixture audit in its private run directory, `qualification.json`. The audit contains the exact `runId`, `planDigest`, `targetDigest`, equal SHA-256 inventories `unselectedBefore` and `unselectedAfter`, and `oracleVerified` from the actual qualification. Never create an audit from a simulated run. Remote dangerous changes still require human confirmation for the exact saved plan. A failed precondition or unconfirmed step stops subsequent operations. There is no compensating DDL or implicit rollback claim.
+
+### Confirm a reviewed database reconciliation
+
+The append-only journal records prepared, submitted, confirmed, rejected and unknown outcomes for each write, with the run, plan, target and source digests. A missing completion marker does not establish rollback. Preserve the journal, frozen sources and managed history. A local owner serializes one managed home and schema. Arrange independent hosts and homes externally.
+
+Inspect unresolved database effects and confirm that the original server execution has stopped. A disconnected client or matching APEX export alone cannot establish that fact. Supply the actual instruction and the unresolved checksums. For example, after a person confirms that the package is absent or cleaned up, the command is
+
+```sh
+apexrest deploy reconcile --project /abs/project --env dev --run RUN_UUID --execution-settled --statements '[{"file":"src/database/packages/0010__api.sql","checksum":"REVIEWED_SHA256","outcome":"not_applied"}]' --user-request "PERSONS_EXACT_STATEMENT" --confirm RUN_UUID:PLAN_DIGEST_PREFIX
+```
+
+Use the first 12 plan digest characters. `applied` preserves confirmed completion. `not_applied` means inspected and cleaned up as necessary, safe for a new plan. Confirmed markers and history cannot be contradicted. If all scripts are known and only server execution needs attestation, pass `--statements '[]'`. The command makes no database call and preserves the original statement. Repeating the same decision can finish interrupted local history updates.
+
+A run stopped before import can release its working copy. A mixed run that reached import retains ownership. Use `apexrest_ship mode:recover` with the original run after settlement. Recovery reclaims local ownership before fresh observations in the reviewed scope. A complete match ends the run without replay. A complete baseline match yields a fresh residual plan with no inherited grant. A foreign or partial result, changed identity or damaged journal remains blocked. Terminal checkpoints make repeated recovery idempotent across interrupted working-copy, revision and lease writes. Local checkpoints and Oracle commits are separate.
 
 ### When APEXREST stopped SQLcl
 

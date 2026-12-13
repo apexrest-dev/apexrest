@@ -5,9 +5,9 @@
 - Repeat the CRM 26.2 experiment in a fresh native host before promoting the experimental route. Keep host acceptance, model, effort, cache counters, exact bundle identity, final revision and every started attempt.
 - Verify connected profile selection and deployment recovery on the separately authorized disposable instance. Use the existing release gates for publication.
 
-## Reviewed reconciliation (2026-11-28)
+## Selected deployment qualification
 
-- Give a held run that reached the application import and also ran database scripts a recovery path; today `deploy reconcile` keeps its working copy held and `mode:recover` refuses with `DATABASE_RECOVERY_REQUIRED` ([APE-451](https://linear.app/apexrest/issue/APE-451)).
+- On the separately authorized disposable instance, verify the package and page together. Audit unselected files independently, and inspect script history, actual object status, selected backup, interrupted execution and repeat recovery. Keep migration activation gated on the earlier successful qualification and its audit. Measure freeze time and copied bytes on the target tree.
 
 ## Omarchy bar widget (2026-11-26)
 

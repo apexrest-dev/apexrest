@@ -788,3 +788,211 @@ test('an export profile changes only the observation strategy; the reviewed plan
   await f.apply(profiled);
   assert.deepEqual(f.imports.at(-1), [page]);
 });
+
+test('freeze copies the effective tree exactly once, preserving prepared cwd and external files', async (t) => {
+  const { freezeSources } = await import('../../packages/core/src/source-freeze.ts');
+  const f = await initialized(t);
+  await f.edit(page, 'reviewed edit');
+  await f.edit(sibling, 'not selected');
+  const plan = await f.service.plan(f.ctx, 'dev', { importMode: 'files', files: [page] });
+  const effective = selected(plan).effective!;
+  const dest = path.join(f.ctx.root, '.apexrest/freeze-fixture');
+  const app = path.join(dest, f.ctx.config.application.sourceDir);
+  await mkdir(app, { recursive: true });
+  const original = await stat(app);
+  const controller = new AbortController();
+  const result = await freezeSources(f.ctx, dest, plan.sources, effective, controller.signal);
+  assert.equal((await stat(app)).ino, original.ino);
+  assert.deepEqual(await inventory(app), effective.files);
+  assert.equal(result.applicationFiles, Object.keys(effective.files).length);
+  assert.ok(result.applicationBytes > 0);
+  assert.notEqual(await readFile(path.join(app, sibling), 'utf8'), 'not selected');
+  for (const [name, sha] of Object.entries(plan.sources))
+    if (!name.startsWith(f.ctx.config.application.sourceDir + '/'))
+      assert.equal(hash(await readFile(path.join(dest, name))), sha);
+  controller.abort();
+  await assert.rejects(freezeSources(f.ctx, dest + '-cancel', plan.sources, effective, controller.signal), {
+    code: 'CANCELLED',
+  });
+  await assert.rejects(freezeSources(f.ctx, dest, plan.sources, effective, new AbortController().signal), {
+    code: 'SOURCE_DRIFT',
+  });
+  await atomicWrite(path.join(f.ctx.root, effective.directory, page), 'tamper');
+  await assert.rejects(
+    freezeSources(f.ctx, dest + '-tampered', plan.sources, effective, new AbortController().signal),
+    { code: 'SYNC_ARTIFACT_INVALID' },
+  );
+});
+
+async function packagePage(t: import('node:test').TestContext) {
+  const f = await initialized(t);
+  const control = new LocalDeploymentControl(f.env);
+  const file = f.ctx.config.database.packagesDir + '/0010__customer_api.sql';
+  const sql = 'create or replace package customer_api as procedure save_customer; end customer_api;\n/\n';
+  const mixedFile = '.apexrest/review/package-page.json';
+  await atomicWrite(path.join(f.ctx.root, file), sql);
+  await writeJson(control.file('packages.json'), { [f.ctx.config.projectId + ':' + file]: hash('previous') });
+  const manifest = {
+    schemaVersion: 1,
+    kind: 'package-page',
+    page,
+    recovery: 'Restore the reviewed package separately if needed.',
+    steps: [
+      {
+        file,
+        checksum: hash(sql),
+        object: 'CUSTOMER_API',
+        action: 'replace-package',
+        requires: [],
+        consequence: 'Replaces customer API specification.',
+      },
+    ],
+  };
+  await writeJson(path.join(f.ctx.root, mixedFile), manifest);
+  await f.edit(page, 'begin customer_api.save_customer; end;');
+  await f.edit(sibling, 'other author');
+  const mode = { valid: true, marker: true, drift: false };
+  f.oracle.connectionLocality = async () => ({ local: true, evidence: 'fixture' });
+  f.oracle.jsonQuery = async (_sql, _connection, binds) => {
+    f.calls.push('object-read');
+    return [
+      {
+        object_name: binds?.p_object,
+        object_type: 'PACKAGE',
+        status: mode.valid || !f.calls.includes('sql') ? 'VALID' : 'INVALID',
+      },
+    ];
+  };
+  f.oracle.session = async (command) => {
+    f.calls.push('sql');
+    if (mode.drift) await f.edit(page, 'unexpected application change', true);
+    return {
+      output: mode.marker ? String(command).match(/APEXREST_SCRIPT_COMPLETE_\w+/u)?.[0] : '',
+    } as never;
+  };
+  const make = () => f.service.plan(f.ctx, 'dev', { importMode: 'files', files: [page], mixedFile });
+  return { ...f, make, mode, manifest, mixedFile, file, sql, control };
+}
+
+test('mixed v5 package-page freezes one page, backs it up and executes SQL once before native import', async (t) => {
+  const f = await packagePage(t);
+  const plan = await f.make();
+  if (plan.schemaVersion !== 5) throw new Error('need v5');
+  assert.equal(plan.scope, 'selected-file-import');
+  assert.deepEqual(
+    plan.operations.map((op) => op.kind),
+    ['package', 'import', 'verify'],
+  );
+  assert.deepEqual(plan.importSelection.files, [page]);
+  assert.equal(plan.mixed.verification, 'pending-server-checks');
+  assert.equal(f.calls.includes('sql'), false);
+  assert.equal(plan.mixed.recoveryVersion, 1);
+  const result = await f.apply(plan);
+  assert.ok(result.backupId);
+  assert.deepEqual(f.imports, [[page]]);
+  assert.ok(f.calls.lastIndexOf('object-read') > f.calls.indexOf('sql'));
+  assert.ok(f.calls.lastIndexOf('object-read') < f.calls.indexOf('import'));
+  assert.equal(await f.content(sibling), 'other author');
+  assert.equal(await f.content(sibling, true), 'baseline ' + sibling);
+  assert.equal((await f.control.packages(f.ctx.config.projectId))[f.file], hash(f.sql));
+  assert.deepEqual((await f.store.read())!.lastSuccessfulImport!.verifiedFiles, [page]);
+  await f.edit(page, 'begin customer_api.save_customer; end; -- followup');
+  const next = await f.make();
+  assert.deepEqual(next.operations, [{ kind: 'import' }, { kind: 'verify' }]);
+  await f.apply(next);
+  assert.equal(f.calls.filter((call) => call === 'sql').length, 1);
+});
+test('mixed dependencies are explicit, checksum bound, single-page and never silently widened', async (t) => {
+  const f = await packagePage(t);
+  const plan = await f.make();
+  if (plan.schemaVersion !== 5) throw new Error('need v5');
+  assert.equal(deployPlanSchema.safeParse({ ...plan, schemaVersion: 4, mixed: undefined }).success, false);
+  await writeJson(path.join(f.ctx.root, f.mixedFile), { ...f.manifest, recovery: 'changed advice' });
+  await assert.rejects(f.apply(plan), { code: 'PLAN_TAMPERED' });
+  const replacement = await f.make();
+  assert.notEqual(replacement.digest, plan.digest);
+  await f.edit(page, 'unrelated edit');
+  await assert.rejects(f.make(), { code: 'MIXED_DEPENDENCY_UNSUPPORTED' });
+  await f.edit(page, 'customer_api.save_customer;');
+  await atomicWrite(
+    path.join(f.ctx.root, f.ctx.config.database.migrationsDir, '0001__orders.sql'),
+    'drop table orders;',
+  );
+  await assert.rejects(f.make(), { code: 'MIXED_DEPENDENCY_UNSUPPORTED' });
+  assert.equal(f.calls.includes('sql'), false);
+  assert.deepEqual(f.imports, []);
+});
+for (const fault of ['marker', 'valid', 'drift'] as const)
+  test('mixed package stops before import on ' + fault, async (t) => {
+    const f = await packagePage(t);
+    const plan = await f.make();
+    f.mode[fault] = fault === 'drift';
+    await assert.rejects(f.apply(plan), (e: Fault) => {
+      if (fault === 'valid') {
+        assert.equal(e.code, 'MIXED_DEPENDENCY_CHECK_FAILED');
+        assert.ok(e.details?.committedScripts);
+      } else if (fault === 'marker') assert.equal(e.code, 'OUTCOME_UNKNOWN');
+      else assert.equal(e.code, 'TARGET_DRIFT');
+      return true;
+    });
+    assert.equal(f.calls.filter((c) => c === 'sql').length, 1);
+    assert.deepEqual(f.imports, []);
+    assert.equal(
+      (await f.control.packages(f.ctx.config.projectId))[f.file],
+      fault === 'marker' ? hash('previous') : hash(f.sql),
+    );
+    if (fault === 'marker') assert.equal((await f.control.owner())?.phase, 'writing');
+  });
+test('mixed migration steps require prior package qualification and verify each irreversible boundary', async (t) => {
+  const f = await packagePage(t);
+  const first = await f.make();
+  const prior = await f.apply(first);
+  const migration = f.ctx.config.database.migrationsDir + '/0001__drop_orders.sql';
+  const ddl = 'drop table orders;';
+  await atomicWrite(path.join(f.ctx.root, migration), ddl);
+  await f.edit(page, 'orders retired');
+  const manifest = {
+    schemaVersion: 1,
+    kind: 'migrations',
+    page,
+    recovery: 'Use the separate database backup before DDL.',
+    steps: [
+      {
+        file: migration,
+        checksum: hash(ddl),
+        action: 'drop-table',
+        object: 'ORDERS',
+        requires: [],
+        consequence: 'Irreversibly drops ORDERS including business rows.',
+      },
+    ],
+  };
+  await writeJson(path.join(f.ctx.root, f.mixedFile), manifest);
+  await assert.rejects(f.make(), { code: 'MIXED_DEPENDENCY_UNSUPPORTED' });
+  await writeJson(path.join(f.ctx.root, f.mixedFile), { ...manifest, qualificationRun: prior.runId });
+  // Isolated fixture only: this simulates a separate qualification audit, never live evidence.
+  await writeJson(path.join(prior.directory, 'qualification.json'), {
+    runId: prior.runId,
+    targetDigest: first.targetDigest,
+    planDigest: first.digest,
+    unselectedBefore: hash('stable'),
+    unselectedAfter: hash('stable'),
+    oracleVerified: true,
+  });
+  let exists = true;
+  f.oracle.databaseDependencies = async () => [];
+  f.oracle.jsonQuery = async () =>
+    exists ? [{ object_name: 'ORDERS', object_type: 'TABLE', status: 'VALID' }] : [];
+  f.oracle.session = async (command) => {
+    exists = false;
+    return { output: String(command).match(/APEXREST_SCRIPT_COMPLETE_\w+/u)?.[0] } as never;
+  };
+  const plan = await f.make();
+  assert.equal(exists, true);
+  assert.ok(plan.risks.includes('database-mutation:' + migration));
+  assert.equal(plan.databaseReview?.operations[0]?.dangerous, true);
+  await f.apply(plan);
+  assert.equal(exists, false);
+  assert.equal((await f.control.history())[0]?.checksum, hash(ddl));
+  assert.equal(f.imports.length, 2);
+});

@@ -2356,6 +2356,11 @@
         "minLength": 1,
         "maxLength": 1024
       },
+      "mixedFile": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      },
       "importMode": {
         "default": "auto",
         "type": "string",
@@ -2453,6 +2458,10 @@
               "minLength": 1,
               "maxLength": 1024
             },
+            "checksum": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
             "outcome": {
               "type": "string",
               "enum": [
@@ -2468,6 +2477,10 @@
           "additionalProperties": false
         },
         "description": "JSON: [{file, outcome: applied|not_applied}] for every script of the run"
+      },
+      "executionSettled": {
+        "description": "A person verified on the target that the original server execution has stopped",
+        "type": "boolean"
       },
       "confirm": {
         "description": "<run id>:<plan digest prefix>, typed by the person",
@@ -3290,6 +3303,11 @@
           "userRequest"
         ],
         "additionalProperties": false
+      },
+      "mixedFile": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
       },
       "importMode": {
         "default": "auto",

@@ -48,14 +48,16 @@ import {
   rebaseAfterImport,
   resolveConnection,
   resourceRoot,
+  scopedExportFile,
   selectImport,
   sourceRelease,
   sqlclToken,
   stageSelection,
   supportedFile,
   syncPath,
-  targetIdentitySql
-} from "./chunk-IWISFPX6.mjs";
+  targetIdentitySql,
+  withRecoveryRead
+} from "./chunk-HTNHLRBQ.mjs";
 import {
   environment,
   identifier,
@@ -69,6 +71,9 @@ import {
   targetDigest
 } from "./chunk-DGLQUIDP.mjs";
 import {
+  VERSION
+} from "./chunk-4GRGGAQV.mjs";
+import {
   withConnectedReads
 } from "./chunk-QFGYYOGM.mjs";
 import {
@@ -76,6 +81,7 @@ import {
   withSqlclTimings
 } from "./chunk-RMC43QZ6.mjs";
 import {
+  PREVIEW_STATE_DIR,
   atomicWrite,
   canonical,
   contained,
@@ -91,9 +97,6 @@ import {
   Fault,
   external_exports
 } from "./chunk-HQWBYXA6.mjs";
-import {
-  VERSION
-} from "./chunk-4GRGGAQV.mjs";
 import {
   __commonJS,
   __require,
@@ -177,17 +180,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    function visit_(key, node2, visitor, path6) {
-      const ctrl = callVisitor(key, node2, visitor, path6);
+    function visit_(key, node2, visitor, path9) {
+      const ctrl = callVisitor(key, node2, visitor, path9);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path6, ctrl);
-        return visit_(key, ctrl, visitor, path6);
+        replaceNode(key, path9, ctrl);
+        return visit_(key, ctrl, visitor, path9);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node2)) {
-          path6 = Object.freeze(path6.concat(node2));
+          path9 = Object.freeze(path9.concat(node2));
           for (let i = 0; i < node2.items.length; ++i) {
-            const ci = visit_(i, node2.items[i], visitor, path6);
+            const ci = visit_(i, node2.items[i], visitor, path9);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -198,13 +201,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node2)) {
-          path6 = Object.freeze(path6.concat(node2));
-          const ck = visit_("key", node2.key, visitor, path6);
+          path9 = Object.freeze(path9.concat(node2));
+          const ck = visit_("key", node2.key, visitor, path9);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node2.key = null;
-          const cv = visit_("value", node2.value, visitor, path6);
+          const cv = visit_("value", node2.value, visitor, path9);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -225,17 +228,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node2, visitor, path6) {
-      const ctrl = await callVisitor(key, node2, visitor, path6);
+    async function visitAsync_(key, node2, visitor, path9) {
+      const ctrl = await callVisitor(key, node2, visitor, path9);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path6, ctrl);
-        return visitAsync_(key, ctrl, visitor, path6);
+        replaceNode(key, path9, ctrl);
+        return visitAsync_(key, ctrl, visitor, path9);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node2)) {
-          path6 = Object.freeze(path6.concat(node2));
+          path9 = Object.freeze(path9.concat(node2));
           for (let i = 0; i < node2.items.length; ++i) {
-            const ci = await visitAsync_(i, node2.items[i], visitor, path6);
+            const ci = await visitAsync_(i, node2.items[i], visitor, path9);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -246,13 +249,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node2)) {
-          path6 = Object.freeze(path6.concat(node2));
-          const ck = await visitAsync_("key", node2.key, visitor, path6);
+          path9 = Object.freeze(path9.concat(node2));
+          const ck = await visitAsync_("key", node2.key, visitor, path9);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node2.key = null;
-          const cv = await visitAsync_("value", node2.value, visitor, path6);
+          const cv = await visitAsync_("value", node2.value, visitor, path9);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -279,23 +282,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node2, visitor, path6) {
+    function callVisitor(key, node2, visitor, path9) {
       if (typeof visitor === "function")
-        return visitor(key, node2, path6);
+        return visitor(key, node2, path9);
       if (identity.isMap(node2))
-        return visitor.Map?.(key, node2, path6);
+        return visitor.Map?.(key, node2, path9);
       if (identity.isSeq(node2))
-        return visitor.Seq?.(key, node2, path6);
+        return visitor.Seq?.(key, node2, path9);
       if (identity.isPair(node2))
-        return visitor.Pair?.(key, node2, path6);
+        return visitor.Pair?.(key, node2, path9);
       if (identity.isScalar(node2))
-        return visitor.Scalar?.(key, node2, path6);
+        return visitor.Scalar?.(key, node2, path9);
       if (identity.isAlias(node2))
-        return visitor.Alias?.(key, node2, path6);
+        return visitor.Alias?.(key, node2, path9);
       return void 0;
     }
-    function replaceNode(key, path6, node2) {
-      const parent = path6[path6.length - 1];
+    function replaceNode(key, path9, node2) {
+      const parent = path9[path9.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node2;
       } else if (identity.isPair(parent)) {
@@ -374,8 +377,8 @@ var require_directives = __commonJS({
           this.atNextDocument = false;
         }
         const parts = line.trim().split(/[ \t]+/);
-        const name2 = parts.shift();
-        switch (name2) {
+        const name3 = parts.shift();
+        switch (name3) {
           case "%TAG": {
             if (parts.length !== 2) {
               onError(0, "%TAG directive should contain exactly two parts");
@@ -403,7 +406,7 @@ var require_directives = __commonJS({
             }
           }
           default:
-            onError(0, `Unknown directive ${name2}`, true);
+            onError(0, `Unknown directive ${name3}`, true);
             return false;
         }
       }
@@ -512,9 +515,9 @@ var require_anchors = __commonJS({
     }
     function findNewAnchor(prefix, exclude) {
       for (let i = 1; true; ++i) {
-        const name2 = `${prefix}${i}`;
-        if (!exclude.has(name2))
-          return name2;
+        const name3 = `${prefix}${i}`;
+        if (!exclude.has(name3))
+          return name3;
       }
     }
     function createNodeAnchors(doc, prefix) {
@@ -907,10 +910,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path6, value) {
+    function collectionFromPath(schema, path9, value) {
       let v = value;
-      for (let i = path6.length - 1; i >= 0; --i) {
-        const k = path6[i];
+      for (let i = path9.length - 1; i >= 0; --i) {
+        const k = path9[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -929,7 +932,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path6) => path6 == null || typeof path6 === "object" && !!path6[Symbol.iterator]().next().done;
+    var isEmptyPath = (path9) => path9 == null || typeof path9 === "object" && !!path9[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -959,11 +962,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path6, value) {
-        if (isEmptyPath(path6))
+      addIn(path9, value) {
+        if (isEmptyPath(path9))
           this.add(value);
         else {
-          const [key, ...rest] = path6;
+          const [key, ...rest] = path9;
           const node2 = this.get(key, true);
           if (identity.isCollection(node2))
             node2.addIn(rest, value);
@@ -977,8 +980,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path6) {
-        const [key, ...rest] = path6;
+      deleteIn(path9) {
+        const [key, ...rest] = path9;
         if (rest.length === 0)
           return this.delete(key);
         const node2 = this.get(key, true);
@@ -992,8 +995,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path6, keepScalar) {
-        const [key, ...rest] = path6;
+      getIn(path9, keepScalar) {
+        const [key, ...rest] = path9;
         const node2 = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node2) ? node2.value : node2;
@@ -1011,8 +1014,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path6) {
-        const [key, ...rest] = path6;
+      hasIn(path9) {
+        const [key, ...rest] = path9;
         if (rest.length === 0)
           return this.has(key);
         const node2 = this.get(key, true);
@@ -1022,8 +1025,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path6, value) {
-        const [key, ...rest] = path6;
+      setIn(path9, value) {
+        const [key, ...rest] = path9;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -1551,8 +1554,8 @@ var require_stringify = __commonJS({
         tagObj = tags.find((t) => t.nodeClass && obj instanceof t.nodeClass);
       }
       if (!tagObj) {
-        const name2 = obj?.constructor?.name ?? (obj === null ? "null" : typeof obj);
-        throw new Error(`Tag not resolved for ${name2} value`);
+        const name3 = obj?.constructor?.name ?? (obj === null ? "null" : typeof obj);
+        throw new Error(`Tag not resolved for ${name3} value`);
       }
       return tagObj;
     }
@@ -3538,9 +3541,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path6, value) {
+      addIn(path9, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path6, value);
+          this.contents.addIn(path9, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3551,11 +3554,11 @@ var require_Document = __commonJS({
        * `name` will be used as a prefix for a new unique anchor.
        * If `name` is undefined, the generated anchor will use 'a' as a prefix.
        */
-      createAlias(node2, name2) {
+      createAlias(node2, name3) {
         if (!node2.anchor) {
           const prev = anchors.anchorNames(this);
           node2.anchor = // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-          !name2 || prev.has(name2) ? anchors.findNewAnchor(name2 || "a", prev) : name2;
+          !name3 || prev.has(name3) ? anchors.findNewAnchor(name3 || "a", prev) : name3;
         }
         return new Alias.Alias(node2.anchor);
       }
@@ -3615,14 +3618,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path6) {
-        if (Collection.isEmptyPath(path6)) {
+      deleteIn(path9) {
+        if (Collection.isEmptyPath(path9)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path6) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path9) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3637,10 +3640,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path6, keepScalar) {
-        if (Collection.isEmptyPath(path6))
+      getIn(path9, keepScalar) {
+        if (Collection.isEmptyPath(path9))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path6, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path9, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3651,10 +3654,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path6) {
-        if (Collection.isEmptyPath(path6))
+      hasIn(path9) {
+        if (Collection.isEmptyPath(path9))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path6) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path9) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3671,13 +3674,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path6, value) {
-        if (Collection.isEmptyPath(path6)) {
+      setIn(path9, value) {
+        if (Collection.isEmptyPath(path9)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path6), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path9), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path6, value);
+          this.contents.setIn(path9, value);
         }
       }
       /**
@@ -3774,9 +3777,9 @@ var require_errors = __commonJS({
   "node_modules/yaml/dist/errors.js"(exports) {
     "use strict";
     var YAMLError = class extends Error {
-      constructor(name2, pos, code, message) {
+      constructor(name3, pos, code, message) {
         super();
-        this.name = name2;
+        this.name = name3;
         this.code = code;
         this.message = message;
         this.pos = pos;
@@ -4416,8 +4419,8 @@ var require_resolve_flow_collection = __commonJS({
       if (ce?.source === expectedEnd)
         cePos = ce.offset + ce.source.length;
       else {
-        const name2 = fcName[0].toUpperCase() + fcName.substring(1);
-        const msg = atRoot ? `${name2} must end with a ${expectedEnd}` : `${name2} in block collection must be sufficiently indented and end with a ${expectedEnd}`;
+        const name3 = fcName[0].toUpperCase() + fcName.substring(1);
+        const msg = atRoot ? `${name3} must end with a ${expectedEnd}` : `${name3} in block collection must be sufficiently indented and end with a ${expectedEnd}`;
         onError(offset, atRoot ? "MISSING_CHAR" : "BAD_INDENT", msg);
         if (ce && ce.source.length !== 1)
           ee.unshift(ce);
@@ -5638,9 +5641,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path6) => {
+    visit.itemAtPath = (cst, path9) => {
       let item2 = cst;
-      for (const [field, index] of path6) {
+      for (const [field, index] of path9) {
         const tok = item2?.[field];
         if (tok && "items" in tok) {
           item2 = tok.items[index];
@@ -5649,23 +5652,23 @@ var require_cst_visit = __commonJS({
       }
       return item2;
     };
-    visit.parentCollection = (cst, path6) => {
-      const parent = visit.itemAtPath(cst, path6.slice(0, -1));
-      const field = path6[path6.length - 1][0];
+    visit.parentCollection = (cst, path9) => {
+      const parent = visit.itemAtPath(cst, path9.slice(0, -1));
+      const field = path9[path9.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path6, item2, visitor) {
-      let ctrl = visitor(item2, path6);
+    function _visit(path9, item2, visitor) {
+      let ctrl = visitor(item2, path9);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item2[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path6.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path9.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5676,10 +5679,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item2, path6);
+            ctrl = ctrl(item2, path9);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item2, path6) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item2, path9) : ctrl;
     }
     exports.visit = visit;
   }
@@ -7430,19 +7433,886 @@ var require_dist = __commonJS({
   }
 });
 
+// packages/core/src/deployment-journal.ts
+import path from "node:path";
+import { open, readFile } from "node:fs/promises";
+var coordinationBoundary = "One managed home and schema. Serialize other homes and machines externally. Client exit is not server completion.";
+function journalBinding(runId, plan) {
+  return {
+    runId,
+    planId: plan.id,
+    planDigest: plan.digest,
+    targetDigest: plan.targetDigest,
+    sourceDigest: plan.sourceDigest
+  };
+}
+async function appendJournal(runDir, event, updateState = true) {
+  const journal2 = await open(path.join(runDir, "journal.jsonl"), "a", 384);
+  try {
+    await journal2.writeFile(JSON.stringify(event) + "\n");
+    await journal2.sync();
+  } finally {
+    await journal2.close();
+  }
+  if (updateState) await writeJson(path.join(runDir, "state.json"), event);
+}
+var phase = external_exports.enum(["prepared", "submitted", "confirmed", "rejected", "unknown"]);
+var operationKey = (operation) => operation.kind === "import" ? "import" : operation.file;
+function operationBinding(plan, operation) {
+  const selected = plan.schemaVersion === 4 || plan.schemaVersion === 5 ? plan.importSelection.effective?.digest : void 0;
+  return {
+    kind: operation.kind,
+    file: operation.file ?? null,
+    checksum: operation.sha256 ?? selected ?? plan.sourceDigest
+  };
+}
+function writeJournal(directory, runId, plan) {
+  let active;
+  async function record(operation, status) {
+    await appendJournal(
+      directory,
+      {
+        ...journalBinding(runId, plan),
+        state: "operation",
+        at: (/* @__PURE__ */ new Date()).toISOString(),
+        operation: operationBinding(plan, operation),
+        status
+      },
+      false
+    );
+    if (status === "submitted") active = operation;
+    else if (status !== "prepared") active = void 0;
+  }
+  return {
+    prepare: async () => {
+      for (const op of plan.operations) if (op.kind !== "verify") await record(op, "prepared");
+    },
+    submit: (op) => record(op, "submitted"),
+    finish: async (status) => {
+      if (active) await record(active, status);
+    }
+  };
+}
+var journalError = () => new Fault(
+  "RECOVERY_JOURNAL_INVALID",
+  "Deployment evidence is missing, out of order or differs from the original run, plan, target or script. Keep the ownership block.",
+  5,
+  "conflict"
+);
+var eventSchema = external_exports.looseObject({
+  runId: external_exports.string(),
+  state: external_exports.enum([
+    "approved",
+    "backing_up",
+    "migrating",
+    "importing",
+    "verifying",
+    "failed",
+    "succeeded",
+    "outcome_unknown",
+    "operation",
+    "reconciled",
+    "settling",
+    "dependency"
+  ]),
+  planDigest: external_exports.string().optional(),
+  planId: external_exports.string().optional(),
+  targetDigest: external_exports.string().optional(),
+  sourceDigest: external_exports.string().optional(),
+  details: external_exports.looseObject({ code: external_exports.string().optional(), reconciled: external_exports.boolean().optional() }).optional()
+});
+async function readDeploymentJournal(directory, runId, plan) {
+  try {
+    const raw = await readFile(path.join(directory, "journal.jsonl"), "utf8");
+    if (!raw.endsWith("\n") || !raw.trim()) throw journalError();
+    const events = raw.trimEnd().split("\n").map((line) => eventSchema.parse(JSON.parse(line)));
+    const phases = /* @__PURE__ */ new Map();
+    const binding = journalBinding(runId, plan);
+    const operations = plan.operations.filter((op) => op.kind !== "verify");
+    let importStarted = false, verified = false, settling = false, reconciled = false;
+    let lastCode;
+    const transitions = {
+      approved: ["backing_up"],
+      backing_up: ["migrating"],
+      migrating: ["importing", "succeeded"],
+      importing: ["verifying"],
+      verifying: ["succeeded"]
+    };
+    let previous;
+    for (const event of events) {
+      if (event.runId !== runId || Object.entries(binding).some(([k, v]) => event[k] !== void 0 && event[k] !== v))
+        throw journalError();
+      if (event.state === "dependency") {
+        if (plan.schemaVersion !== 5 || event.planDigest !== plan.digest || event.sourceDigest !== plan.sourceDigest || event.targetDigest !== plan.targetDigest)
+          throw journalError();
+        continue;
+      }
+      if (event.state === "reconciled") {
+        reconciled = true;
+        continue;
+      }
+      if (event.state === "settling") {
+        settling = true;
+        continue;
+      }
+      if (event.details?.reconciled) continue;
+      if (event.state !== "operation") {
+        if (event.planDigest !== plan.digest || event.planId !== plan.id || event.targetDigest !== plan.targetDigest)
+          throw journalError();
+        if (!previous && event.state !== "approved" || previous && (!transitions[previous] || !transitions[previous].includes(event.state) && !["outcome_unknown", "failed"].includes(event.state)))
+          throw journalError();
+        previous = event.state;
+        if (event.state === "importing") importStarted = true;
+        if (event.state === "verifying") verified = true;
+        if (event.details?.code) lastCode = event.details.code;
+        continue;
+      }
+      if (event.sourceDigest !== plan.sourceDigest || event.planDigest !== plan.digest || event.targetDigest !== plan.targetDigest || event.planId !== plan.id)
+        throw journalError();
+      const op = operations.find(
+        (item2) => canonical(operationBinding(plan, item2)) === canonical(event.operation)
+      );
+      if (!op) throw journalError();
+      const key = operationKey(op), last = phases.get(key), next2 = phase.parse(event.status);
+      if (!last && next2 !== "prepared" || last === "prepared" && next2 !== "submitted" || last === "submitted" && !["confirmed", "rejected", "unknown"].includes(next2) || last && last !== "prepared" && last !== "submitted")
+        throw journalError();
+      if (next2 === "submitted" && operations.slice(0, operations.indexOf(op)).some((item2) => phases.get(operationKey(item2)) !== "confirmed"))
+        throw journalError();
+      phases.set(key, next2);
+    }
+    if (!previous || phases.size && phases.size !== operations.length) throw journalError();
+    const state = eventSchema.parse(await readJson(path.join(directory, "state.json")));
+    if (state.runId !== runId || Object.entries(binding).some(([k, v]) => state[k] !== void 0 && state[k] !== v))
+      throw journalError();
+    const importPhase = phases.get("import");
+    const reachedImport = importStarted && importPhase !== "prepared";
+    const submittedUnknown = [...phases.values()].some((p) => ["submitted", "unknown"].includes(p));
+    return {
+      phases,
+      verified,
+      importStarted: reachedImport,
+      settling,
+      reconciled,
+      lastCode,
+      originalState: previous,
+      submittedUnknown,
+      executionSettled: verified || importPhase === "confirmed" || importPhase === "rejected" || !submittedUnknown && !reachedImport && phases.size > 0
+    };
+  } catch {
+    throw journalError();
+  }
+}
+async function scriptEvidence(control, runId, plan, journal2) {
+  const history = await control.history(), packages = await control.packages(plan.projectId);
+  const scripts = plan.operations.filter((op) => op.kind === "migration" || op.kind === "package");
+  const known = [], unknown = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const operation of scripts) {
+    const { file, sha256 } = operation;
+    if (!file || !sha256 || plan.sources[file] !== sha256 || seen.has(file)) throw journalError();
+    seen.add(file);
+    const version2 = path.basename(file), marker = journal2.phases.get(file);
+    const row = operation.kind === "migration" ? history.find((h) => h.version === version2) : void 0;
+    if (row && (row.checksum !== sha256 || row.run_id !== runId))
+      throw new Fault(
+        "MIGRATION_HISTORY_CONFLICT",
+        "History differs from the run and its script checksum.",
+        5
+      );
+    const applied = row?.status === "succeeded" || operation.kind === "package" && packages[file] === sha256;
+    if (applied || marker === "confirmed") {
+      known.push({
+        kind: operation.kind,
+        file,
+        checksum: sha256,
+        version: version2,
+        applied: true
+      });
+    } else if (marker === "prepared" || marker === "rejected" && operation.kind === "package") {
+      known.push({
+        kind: operation.kind,
+        file,
+        checksum: sha256,
+        version: version2,
+        applied: false
+      });
+    } else unknown.push(operation);
+  }
+  return { known, unknown };
+}
+var digest = external_exports.string().regex(/^[0-9a-f]{64}$/u);
+var attestationSchema = external_exports.strictObject({
+  schemaVersion: external_exports.literal(2),
+  runId: external_exports.uuid(),
+  planId: external_exports.uuid(),
+  planDigest: digest,
+  targetDigest: digest,
+  sourceDigest: digest,
+  environment: external_exports.string(),
+  at: external_exports.iso.datetime(),
+  userRequest: external_exports.string().min(1),
+  executionSettled: external_exports.literal(true),
+  importStarted: external_exports.boolean(),
+  statements: external_exports.array(
+    external_exports.strictObject({
+      kind: external_exports.enum(["package", "migration"]),
+      file: external_exports.string(),
+      version: external_exports.string(),
+      checksum: digest,
+      applied: external_exports.boolean()
+    })
+  ),
+  releasedOwner: external_exports.unknown(),
+  workingCopy: external_exports.enum(["not-held", "held-import-started", "released"])
+});
+async function readAttestation(directory, runId, plan) {
+  const newer = path.join(directory, "reconciliation-v2.json");
+  const file = await exists(newer) ? newer : path.join(directory, "reconciliation.json");
+  if (!await exists(file)) return;
+  const value = await readJson(file);
+  if (value?.schemaVersion === void 0) return;
+  const { proof, ...data } = value;
+  const checked = attestationSchema.safeParse(data);
+  if (!checked.success || proof !== hash(canonical(data)) || Object.entries(journalBinding(runId, plan)).some(([key, v]) => data[key] !== v) || data.environment !== plan.environment)
+    throw journalError();
+  return checked.data;
+}
+async function saveAttestation(directory, record) {
+  const data = attestationSchema.parse(record);
+  const original = path.join(directory, "reconciliation.json");
+  await writeJson(await exists(original) ? path.join(directory, "reconciliation-v2.json") : original, {
+    ...data,
+    proof: hash(canonical(data))
+  });
+}
+
+// packages/core/src/mixed-deployment.ts
+import path2 from "node:path";
+import { readFile as readFile2 } from "node:fs/promises";
+
+// packages/core/src/sql-review.ts
+function sqlTokens(sql) {
+  const tokens2 = [];
+  for (let i = 0; i < sql.length; ) {
+    if (/\s/.test(sql[i])) {
+      i++;
+      continue;
+    }
+    if (sql.startsWith("--", i)) {
+      i = sql.indexOf("\n", i);
+      if (i < 0) break;
+      continue;
+    }
+    if (sql.startsWith("/*", i)) {
+      const end = sql.indexOf("*/", i + 2);
+      i = end < 0 ? sql.length : end + 2;
+      continue;
+    }
+    if (!sql.slice(sql.lastIndexOf("\n", i - 1) + 1, i).trim() && /^REM(?:ARK)?(?:[ \t]|$)(?![ \t]*:=)/i.test(sql.slice(i))) {
+      const end = sql.indexOf("\n", i);
+      if (end < 0) break;
+      i = end + 1;
+      continue;
+    }
+    const start = i;
+    const q = /^[qQ]'([\[({<]|[^\w\s])/.exec(sql.slice(i));
+    if (q) {
+      const closing = { "[": "]", "(": ")", "{": "}", "<": ">" }[q[1]] ?? q[1];
+      const end = sql.indexOf(closing + "'", i + 3);
+      tokens2.push({
+        value: sql.slice(i + 3, end < 0 ? sql.length : end),
+        literal: true,
+        start,
+        end: end < 0 ? sql.length : end + 2
+      });
+      i = end < 0 ? sql.length : end + 2;
+      continue;
+    }
+    if (sql[i] === "'") {
+      let value = "";
+      i++;
+      while (i < sql.length) {
+        if (sql[i] === "'") {
+          if (sql[i + 1] === "'") {
+            value += "'";
+            i += 2;
+          } else {
+            i++;
+            break;
+          }
+        } else value += sql[i++];
+      }
+      tokens2.push({ value, literal: true, start, end: i });
+      continue;
+    }
+    if (sql[i] === '"') {
+      let value = '"';
+      i++;
+      while (i < sql.length) {
+        value += sql[i];
+        if (sql[i++] === '"') {
+          if (sql[i] === '"') value += sql[i++];
+          else break;
+        }
+      }
+      tokens2.push({ value, start, end: i });
+      continue;
+    }
+    const word = /^[A-Za-z][\w$#]*/.exec(sql.slice(i));
+    if (word) {
+      i += word[0].length;
+      tokens2.push({ value: word[0].toUpperCase(), start, end: i });
+    } else {
+      const value = sql[i++];
+      tokens2.push({ value, start, end: i });
+    }
+  }
+  return tokens2;
+}
+function executableSql(sql) {
+  const code = sql.split("").map((char) => /\s/.test(char) ? char : " ");
+  for (const token of sqlTokens(sql))
+    if (!token.literal) for (let i = token.start; i < token.end; i++) code[i] = sql[i];
+  return code.join("");
+}
+var plainCreateKinds = /* @__PURE__ */ new Set(["TABLE", "VIEW", "INDEX", "SEQUENCE", "SYNONYM", "MATERIALIZED-VIEW"]);
+var programKinds = /* @__PURE__ */ new Set(["PACKAGE", "PROCEDURE", "FUNCTION", "TRIGGER", "TYPE", "JAVA", "LIBRARY"]);
+var kindModifiers = /* @__PURE__ */ new Set([
+  "OR",
+  "REPLACE",
+  "FORCE",
+  "NOFORCE",
+  "EDITIONABLE",
+  "NONEDITIONABLE",
+  "UNIQUE",
+  "BITMAP",
+  "MULTIVALUE",
+  "PUBLIC",
+  "PRIVATE",
+  "GLOBAL",
+  "TEMPORARY",
+  "SHARDED",
+  "DUPLICATED",
+  "IMMUTABLE",
+  "BLOCKCHAIN",
+  "BIGFILE",
+  "SMALLFILE",
+  "AND",
+  "RESOLVE",
+  "COMPILE"
+]);
+var compoundKinds = {
+  MATERIALIZED: ["VIEW", "ZONEMAP"],
+  DATABASE: ["LINK"],
+  PACKAGE: ["BODY"],
+  TYPE: ["BODY"],
+  ROLLBACK: ["SEGMENT"],
+  RESTORE: ["POINT"],
+  FLASHBACK: ["ARCHIVE"],
+  ANALYTIC: ["VIEW"],
+  ATTRIBUTE: ["DIMENSION"],
+  LOCKDOWN: ["PROFILE"]
+};
+var queryBuiltins = new Set(
+  "ABS ACOS ADD_MONTHS ALL AND ANY ASCII ASCIISTR ASIN ATAN ATAN2 AVG BETWEEN BIN_TO_NUM BINARY_DOUBLE BINARY_FLOAT BITAND BY CARDINALITY CASE CAST CEIL CHAR CHARTOROWID CHR COALESCE COLLECT COMPOSE CONCAT CONNECT CONVERT CORR COS COSH COUNT COVAR_POP COVAR_SAMP CUBE CUME_DIST CURRENT_DATE CURRENT_TIMESTAMP CV DATE DBTIMEZONE DECODE DECOMPOSE DENSE_RANK DEREF DISTINCT DUMP ELSE EMPTY_BLOB EMPTY_CLOB EXISTS EXP EXTRACT FILTER FIRST FIRST_VALUE FLOAT FLOOR FOR FROM FROM_TZ GREATEST GROUP GROUPING GROUPING_ID HAVING HEXTORAW IN INITCAP INSTR INSTRB INSTRC INTERVAL IS JOIN JSON_ARRAY JSON_ARRAYAGG JSON_EXISTS JSON_MERGEPATCH JSON_OBJECT JSON_OBJECTAGG JSON_QUERY JSON_SCALAR JSON_SERIALIZE JSON_TABLE JSON_TRANSFORM JSON_VALUE KEEP LAG LAST LAST_DAY LAST_VALUE LATERAL LEAD LEAST LENGTH LENGTHB LENGTHC LIKE LISTAGG LN LNNVL LOCALTIMESTAMP LOG LOWER LPAD LTRIM MAX MEDIAN MIN MOD MONTHS_BETWEEN NANVL NCHAR NCHR NEW_TIME NEXT_DAY NLS_INITCAP NLS_LOWER NLS_UPPER NLSSORT NOT NTH_VALUE NTILE NULLIF NUMBER NUMTODSINTERVAL NUMTOYMINTERVAL NVARCHAR2 NVL NVL2 ON ONLY OR ORA_HASH ORDER OVER PARTITION PERCENT_RANK PERCENTILE_CONT PERCENTILE_DISC PIVOT POWER RANGE RANK RATIO_TO_REPORT RAW RAWTOHEX REGEXP_COUNT REGEXP_INSTR REGEXP_LIKE REGEXP_REPLACE REGEXP_SUBSTR REMAINDER REPLACE REVERSE ROLLUP ROUND ROW_NUMBER ROWIDTOCHAR ROWS RPAD RTRIM SELECT SESSIONTIMEZONE SETS SIGN SIN SINH SOME SOUNDEX SQRT STANDARD_HASH STATS_MODE STDDEV STDDEV_POP STDDEV_SAMP SUBSTR SUBSTRB SUBSTRC SUM SYS_CONNECT_BY_PATH SYS_CONTEXT SYS_EXTRACT_UTC SYS_GUID SYSDATE SYSTIMESTAMP TAN TANH THEN TIMESTAMP TO_BINARY_DOUBLE TO_BINARY_FLOAT TO_BLOB TO_CHAR TO_CLOB TO_DATE TO_DSINTERVAL TO_LOB TO_MULTI_BYTE TO_NCHAR TO_NCLOB TO_NUMBER TO_SINGLE_BYTE TO_TIMESTAMP TO_TIMESTAMP_TZ TO_YMINTERVAL TRANSLATE TREAT TRIM TRUNC TZ_OFFSET UNION UNISTR UNPIVOT UPPER USING VALIDATE_CONVERSION VALUE VALUES VAR_POP VAR_SAMP VARCHAR VARCHAR2 VARIANCE VSIZE WHEN WHERE WIDTH_BUCKET WITH WITHIN XMLAGG XMLELEMENT XMLFOREST XMLTABLE XMLTYPE".split(" ")
+);
+var querySyntax = new Set(
+  "AS ASC CROSS DESC FETCH FULL INNER LEFT NEXT NULL NULLS OFFSET OUTER RIGHT ROW UPDATE".split(" ")
+);
+var sqlIdentifier = /^(?:[A-Z][\w$#]*|"(?:[^"]|"")+")$/;
+function inspectSql(sql, depth = 0) {
+  const tokens2 = sqlTokens(sql), operations = [];
+  const at = (i) => tokens2[i]?.literal ? "" : tokens2[i]?.value ?? "";
+  const objectAt = (i) => at(i + 1) === "." ? at(i) + "." + at(i + 2) : at(i) || null;
+  const add = (action, object, dangerous, consequence, extra = {}) => operations.push({ action, object, dangerous, consequence, ...extra });
+  const units = sql.split(/^\s*\/\s*$/m);
+  if (units.length > 1) return units.flatMap((unit) => inspectSql(unit, depth));
+  const kindAt = (i) => {
+    let cursor = i;
+    while (kindModifiers.has(at(cursor))) cursor++;
+    let kind = at(cursor);
+    if (!/^[A-Z]/.test(kind)) return null;
+    cursor++;
+    const second = compoundKinds[kind];
+    if (second?.includes(at(cursor))) kind += "-" + at(cursor++);
+    return { kind, cursor };
+  };
+  const header = tokens2.filter((token) => !token.literal).slice(0, 6).map((token) => token.value);
+  if (header[0] === "CREATE") {
+    const found = kindAt(1);
+    if (found && programKinds.has(found.kind.split("-")[0]))
+      return [
+        {
+          action: "create-program",
+          object: objectAt(found.cursor),
+          dangerous: true,
+          consequence: "Creates or replaces executable database code; callers and triggers can change behavior."
+        }
+      ];
+  }
+  const statementStart = (i) => i === 0 || at(i - 1) === ";" || at(i - 1) === "/";
+  const inspectQuery = (start, includeBareNames = true) => {
+    for (let i = start + 1; i < tokens2.length && at(i) !== ";"; i++) {
+      const name3 = at(i), previous = at(i - 1), next2 = at(i + 1);
+      if (!sqlIdentifier.test(name3)) continue;
+      if (previous === "FROM" || previous === "JOIN") {
+        let end = i;
+        while (at(end + 1) === "." && sqlIdentifier.test(at(end + 2))) end += 2;
+        if (at(end + 1) !== "(") {
+          i = end;
+          continue;
+        }
+      } else if (previous === "AS" || tokens2[i - 1]?.literal && ["FROM", ","].includes(next2)) continue;
+      const qualified = previous === ".";
+      if (!qualified && next2 !== "." && (queryBuiltins.has(name3) || querySyntax.has(name3))) continue;
+      const call = next2 === "(" || qualified || next2 === ".";
+      if (!call && !includeBareNames) continue;
+      add(
+        call ? "query-routine-call" : "query-unresolved-reference",
+        qualified ? at(i - 2) + "." + name3 : next2 === "." ? name3 + "." + at(i + 2) : name3,
+        true,
+        call ? "Queries a possible user-defined routine or sequence; evaluation can change data or schema state." : "A bare query name could be a parameterless routine; resolve it before approving remote execution."
+      );
+      return;
+    }
+  };
+  let anonymousBlock = false;
+  let inspectedQuery = false;
+  for (let i = 0; i < tokens2.length; i++) {
+    const word = at(i);
+    if (word === ";") inspectedQuery = false;
+    if (word === "EXECUTE" && at(i + 1) === "IMMEDIATE") {
+      const literal = tokens2[i + 2];
+      if (literal?.literal && at(i + 3) !== "|" && depth < 4)
+        operations.push(...inspectSql(literal.value, depth + 1));
+      else
+        add(
+          "dynamic-sql",
+          null,
+          true,
+          "Dynamic SQL cannot be resolved statically; review the complete script."
+        );
+    } else if ((word === "EXEC" || word === "EXECUTE") && statementStart(i)) {
+      add(
+        "plsql-block",
+        null,
+        true,
+        "Executes a database block or routine; review its data and schema effects."
+      );
+    } else if ((word === "DECLARE" || word === "BEGIN") && statementStart(i)) {
+      anonymousBlock = true;
+    } else if (word === "DROP") {
+      const found = kindAt(i + 1);
+      add(
+        "drop-" + (found?.kind.toLowerCase() ?? "object"),
+        found ? objectAt(found.cursor) : null,
+        true,
+        "Removes the database object; dependent code can become invalid. Dropping a table removes its data and constraints."
+      );
+    } else if (word === "TRUNCATE" && ["TABLE", "CLUSTER"].includes(at(i + 1))) {
+      add(
+        "truncate-" + at(i + 1).toLowerCase(),
+        objectAt(i + 2),
+        true,
+        "Removes all table rows with DDL commit semantics; application metadata backup does not restore data."
+      );
+    } else if (word === "ALTER" && at(i + 1) === "TABLE") {
+      const object = objectAt(i + 2), cursor = at(i + 3) === "." ? i + 5 : i + 3;
+      if (at(cursor) === "RENAME" && at(cursor + 1) === "COLUMN")
+        add(
+          "rename-column",
+          object,
+          true,
+          "Renames the column; dependent SQL, views, constraints and application queries must be updated.",
+          { column: at(cursor + 2), renamedTo: at(cursor + 4) }
+        );
+      else
+        add(
+          "alter-table",
+          object,
+          true,
+          "Changes the table definition; inspect constraints, stored data and dependent application queries."
+        );
+    } else if (word === "RENAME") {
+      if (at(i - 1) !== "TABLE" && at(i + 1) !== "COLUMN")
+        add(
+          "rename-object",
+          objectAt(i + 1),
+          true,
+          "Renames an object; dependent references require review."
+        );
+    } else if (["INSERT", "UPDATE", "DELETE", "MERGE"].includes(word) && // Not DML: a foreign key's ON DELETE CASCADE/SET NULL clause and a SELECT ... FOR UPDATE lock.
+    !(at(i - 1) === "ON" && word === "DELETE") && !(at(i - 1) === "FOR" && word === "UPDATE")) {
+      const cursor = ["INTO", "FROM"].includes(at(i + 1)) ? i + 2 : i + 1;
+      add(
+        word.toLowerCase(),
+        objectAt(cursor),
+        true,
+        "Mutates business data; an APEX application backup does not restore affected rows."
+      );
+    } else if (["GRANT", "REVOKE", "AUDIT", "NOAUDIT", "ADMINISTER"].includes(word) || word === "ALTER" && ["USER", "SYSTEM", "DATABASE", "SESSION", "PROFILE", "ROLE"].includes(at(i + 1))) {
+      add(
+        "privileged-sql",
+        null,
+        true,
+        "Changes database privileges, session context or administration settings."
+      );
+    } else if (word === "ALTER" && statementStart(i)) {
+      const found = kindAt(i + 1);
+      add(
+        "alter-" + (found?.kind.toLowerCase() ?? "object"),
+        found ? objectAt(found.cursor) : null,
+        true,
+        "Changes an existing database object; dependent code, triggers or constraints can change behavior."
+      );
+    } else if (["PURGE", "FLASHBACK"].includes(word) && statementStart(i)) {
+      add(
+        word.toLowerCase(),
+        null,
+        true,
+        "Permanently removes or rewinds database objects; review the affected data."
+      );
+    } else if (word === "CREATE" && statementStart(i)) {
+      const found = kindAt(i + 1);
+      const replaces = at(i + 1) === "OR" && at(i + 2) === "REPLACE";
+      if (!found) continue;
+      const kind = found.kind.toLowerCase();
+      if (programKinds.has(found.kind.split("-")[0]))
+        add(
+          "create-program",
+          objectAt(found.cursor),
+          true,
+          "Creates or replaces executable database code; callers and triggers can change behavior."
+        );
+      else if (plainCreateKinds.has(found.kind)) {
+        add(
+          "create-" + kind,
+          objectAt(found.cursor),
+          replaces,
+          replaces ? "Replaces an existing database object; dependent queries and code can change behavior." : "Creates a database object in the reviewed application schema."
+        );
+        if (found.kind === "INDEX") {
+          let cursor = found.cursor;
+          while (at(cursor) && ![";", "ON"].includes(at(cursor))) cursor++;
+          if (at(cursor) === "ON") {
+            cursor += at(cursor + 2) === "." ? 4 : 2;
+            if (at(cursor) === "(") inspectQuery(cursor, false);
+          }
+        }
+      } else
+        add(
+          "create-" + kind,
+          objectAt(found.cursor),
+          true,
+          "Creates a privileged or executable database object (users, roles, links, jobs, directories, contexts); review its scope."
+        );
+    } else if (word === "SELECT" && !inspectedQuery) {
+      inspectQuery(i);
+      inspectedQuery = true;
+    }
+  }
+  const controlWords = /* @__PURE__ */ new Set([
+    "NULL",
+    "EXIT",
+    "RETURN",
+    "END",
+    "LOOP",
+    "IF",
+    "WHILE",
+    "FOR",
+    "RAISE",
+    "CONTINUE"
+  ]);
+  const routineCall = tokens2.some(
+    (token, i) => !token.literal && (token.value === "CALL" || !controlWords.has(token.value) && /^[A-Z][\w$#]*$/.test(token.value) && ["BEGIN", ";", "THEN", "ELSE", "LOOP"].includes(at(i - 1)) && [".", "(", ";"].includes(at(i + 1)))
+  );
+  const harmlessBlockWords = /* @__PURE__ */ new Set([
+    ...controlWords,
+    "DECLARE",
+    "BEGIN",
+    "EXCEPTION",
+    "WHEN",
+    "OTHERS",
+    "THEN",
+    "ELSE",
+    "ELSIF",
+    "IS",
+    "NOT",
+    "AND",
+    "OR",
+    "TRUE",
+    "FALSE"
+  ]);
+  const executableBlock = anonymousBlock && tokens2.some(
+    (token) => !token.literal && /^[A-Z][\w$#]*$/.test(token.value) && !harmlessBlockWords.has(token.value)
+  );
+  if (routineCall || executableBlock)
+    add(
+      "plsql-block",
+      null,
+      true,
+      "Executes a database block or routine; review its data and schema effects."
+    );
+  return operations.filter(
+    (operation, i) => operations.findIndex((other) => JSON.stringify(other) === JSON.stringify(operation)) === i
+  );
+}
+
+// packages/core/src/mixed-deployment.ts
+var digest2 = external_exports.string().regex(/^[0-9a-f]{64}$/u);
+var name = external_exports.string().regex(/^[A-Z][A-Z0-9_$#]{0,127}$/u);
+var step = external_exports.strictObject({
+  file: relativePath,
+  checksum: digest2,
+  object: name,
+  requires: external_exports.array(relativePath).max(32),
+  action: external_exports.enum(["replace-package", "create-table", "drop-table", "add-column", "drop-column"]),
+  column: name.optional(),
+  consequence: external_exports.string().trim().min(1).max(600)
+});
+var dependencyManifestSchema = external_exports.strictObject({
+  schemaVersion: external_exports.literal(1),
+  kind: external_exports.enum(["package-page", "migrations"]),
+  page: relativePath,
+  steps: external_exports.array(step).min(1).max(32),
+  recovery: external_exports.string().trim().min(1).max(1e3),
+  qualificationRun: external_exports.uuid().optional()
+});
+var mixedBindingSchema = external_exports.strictObject({
+  schemaVersion: external_exports.literal(1),
+  recoveryVersion: external_exports.literal(1),
+  file: relativePath,
+  digest: digest2,
+  manifest: dependencyManifestSchema,
+  order: external_exports.array(external_exports.string()).min(3).max(128),
+  verification: external_exports.literal("pending-server-checks"),
+  backup: external_exports.literal("selected-apex-metadata-only")
+});
+var refuse = (message) => {
+  throw new Fault(
+    "MIXED_DEPENDENCY_UNSUPPORTED",
+    message + " Use separate database and application plans or an explicitly reviewed full plan.",
+    5,
+    "blocked"
+  );
+};
+var opKind = (s) => s.action === "replace-package" ? "package" : "migration";
+var objectMention = (source2, object) => new RegExp("(?:^|[^A-Z0-9_$#])" + object.replaceAll("$", "\\$") + "(?![A-Z0-9_$#])", "iu").test(source2);
+function validateStep(sql, s) {
+  const tokens2 = sqlTokens(sql).filter((t) => !t.literal).map((t) => t.value);
+  const statements = inspectSql(sql);
+  if (!statements.length || statements.some((item2) => item2.object !== s.object) || tokens2.some((t) => /^(?:WWV_|APEX_|DBMS_SQL|EXECUTE|ALTER_SESSION)/u.test(t)) || tokens2.includes("@") || tokens2.includes("&"))
+    refuse("A script includes unreviewed objects, dynamic SQL, client substitution or APEX metadata access.");
+  if (s.action === "replace-package") {
+    const units = sql.split(/^\s*\/\s*$/mu).map(
+      (unit) => sqlTokens(unit).filter((t) => !t.literal).map((t) => t.value)
+    ).filter((u) => u.length);
+    if (s.column || !/^\s*\/\s*$/mu.test(sql) || units.length > 2 || statements.some((item2) => item2.action !== "create-program") || units.some((unit) => {
+      const text3 = unit.join(" ");
+      const header = /^CREATE OR REPLACE (?:(?:NON)?EDITIONABLE )?PACKAGE (?:BODY )?([A-Z][\w$#]*) (?:IS|AS|AUTHID) /u.exec(
+        text3
+      );
+      return header?.[1] !== s.object || !/(?:^| )END (?:[A-Z][\w$#]* )?;$/u.test(text3);
+    }))
+      refuse("Expected only CREATE OR REPLACE of the declared package and its body.");
+    return;
+  }
+  if (statements.length !== 1 || tokens2.filter((t) => t === ";").length !== 1 || tokens2.at(-1) !== ";" || tokens2.includes("/") || tokens2.some(
+    (t) => [
+      "CASCADE",
+      "AS",
+      "SELECT",
+      "PURGE",
+      "RENAME",
+      "TRUNCATE",
+      "EXEC",
+      "REFERENCES",
+      "DEFAULT",
+      "CONSTRAINT"
+    ].includes(t)
+  ))
+    refuse("A migration must contain one bounded DDL statement with no indirect effects.");
+  const text2 = tokens2.join(" ");
+  const simpleColumn = "[A-Z][A-Z0-9_$#]* (?:NUMBER|DATE|TIMESTAMP|VARCHAR2|CHAR)(?: \\( \\d+ (?:, \\d+ )?\\))?(?: NOT NULL)?";
+  const expected = s.action === "create-table" ? new RegExp(
+    "^CREATE TABLE [A-Z][A-Z0-9_$#]* \\( " + simpleColumn + "(?: , " + simpleColumn + ")* \\) ;$",
+    "u"
+  ) : s.action === "drop-table" ? /^DROP TABLE [A-Z][A-Z0-9_$#]* ;$/u : s.action === "add-column" ? new RegExp("^ALTER TABLE [A-Z][A-Z0-9_$#]* ADD (?:\\( )?" + simpleColumn + "(?: \\))? ;$", "u") : /^ALTER TABLE [A-Z][A-Z0-9_$#]* DROP COLUMN [A-Z][A-Z0-9_$#]* ;$/u;
+  if (!expected.test(text2) || s.action.endsWith("column") !== !!s.column || s.column && tokens2[tokens2[4] === "(" || tokens2[4] === "COLUMN" ? 5 : 4] !== s.column)
+    refuse("Declared migration does not match the reviewed object, operation and column.");
+}
+async function bindMixed(ctx, file, files, sources, operations, targetDigest2, packages) {
+  if (!file.startsWith(".apexrest/") || !file.endsWith(".json") || path2.posix.normalize(file) !== file)
+    refuse("Use a project-private .apexrest JSON dependency declaration.");
+  const bytes2 = await readFile2(await syncPath(ctx, file));
+  if (bytes2.length > 128 * 1024) refuse("Declaration exceeds 128 KiB.");
+  const manifest = dependencyManifestSchema.parse(JSON.parse(bytes2.toString("utf8")));
+  if (files.length !== 1 || manifest.page !== files[0] || !scopedExportFile(manifest.page) || /^pages\/p00000/u.test(manifest.page))
+    refuse("Declare exactly one existing non-global page.");
+  const page2 = await readFile2(
+    await syncPath(ctx, path2.posix.join(ctx.config.application.sourceDir, manifest.page)),
+    "utf8"
+  );
+  if (manifest.kind === "package-page") {
+    if (manifest.steps.length !== 1 || manifest.steps[0].action !== "replace-package" || manifest.qualificationRun || operations.some((o) => o.kind === "migration"))
+      refuse("The package-page contract excludes migrations and multi-step changes.");
+  } else {
+    if (!manifest.qualificationRun || !manifest.steps.some((s) => s.action !== "replace-package"))
+      refuse("A migration requires an earlier qualified package-page run.");
+    const prior = await syncPath(ctx, ".apexrest/deployments/" + manifest.qualificationRun);
+    const audit = external_exports.strictObject({
+      runId: external_exports.uuid(),
+      targetDigest: digest2,
+      planDigest: digest2,
+      unselectedBefore: digest2,
+      unselectedAfter: digest2,
+      oracleVerified: external_exports.literal(true)
+    }).parse(await readJson(path2.join(prior, "qualification.json")));
+    const status = external_exports.looseObject({
+      runId: external_exports.uuid(),
+      state: external_exports.literal("succeeded"),
+      targetDigest: digest2,
+      planDigest: digest2
+    }).parse(await readJson(path2.join(prior, "state.json")));
+    const { digest: previous, ...priorPlan } = await readJson(path2.join(prior, "plan.json"));
+    if (previous !== hash(canonical(priorPlan)) || previous !== audit.planDigest || priorPlan.schemaVersion !== 5 || priorPlan.targetDigest !== targetDigest2 || priorPlan.projectId !== ctx.config.projectId || mixedBindingSchema.parse(priorPlan.mixed).manifest.kind !== "package-page" || audit.runId !== manifest.qualificationRun || audit.runId !== status.runId || audit.planDigest !== status.planDigest || audit.targetDigest !== targetDigest2 || status.targetDigest !== targetDigest2 || audit.unselectedBefore !== audit.unselectedAfter)
+      refuse(
+        "The prior package-page Oracle qualification is missing, for another target or contains unrelated changes."
+      );
+  }
+  const seen = /* @__PURE__ */ new Set(), pending = operations.filter((o) => o.kind === "migration" || o.kind === "package");
+  const order = [];
+  for (const s of manifest.steps) {
+    const kind = opKind(s);
+    const prefix = (kind === "package" ? ctx.config.database.packagesDir : ctx.config.database.migrationsDir) + "/";
+    if (!s.file.startsWith(prefix) || !s.file.endsWith(".sql") || s.checksum !== sources[s.file] || seen.has(s.file) || new Set(s.requires).size !== s.requires.length || s.requires.some((dep) => !seen.has(dep)))
+      refuse("A script checksum, order or declared predecessor is unconfirmed.");
+    if (kind === "package" && !packages[s.file])
+      refuse("A package replacement requires its prior successful checksum.");
+    if (!objectMention(page2, s.object) && !manifest.steps.some((other) => other.requires.includes(s.file)) && s.action !== "drop-table")
+      refuse("The declared page dependency is not present in the selected source.");
+    const script = await readFile2(await syncPath(ctx, s.file));
+    if (hash(script) !== s.checksum) refuse("A declared SQL script changed.");
+    validateStep(script.toString("utf8"), s);
+    seen.add(s.file);
+    if (pending.some((o) => o.file === s.file)) {
+      const op = pending.shift();
+      if (op.file !== s.file || op.sha256 !== s.checksum || op.kind !== kind)
+        refuse("SQL order does not match the reviewed dependency graph.");
+      order.push("before:" + s.file, "execute:" + s.file);
+    }
+    order.push("after:" + s.file);
+  }
+  if (pending.length) refuse("Pending SQL is not included in the declaration.");
+  order.push("import:" + manifest.page, "readback:" + manifest.page);
+  return mixedBindingSchema.parse({
+    schemaVersion: 1,
+    recoveryVersion: 1,
+    file,
+    digest: hash(bytes2),
+    manifest,
+    order,
+    verification: "pending-server-checks",
+    backup: "selected-apex-metadata-only"
+  });
+}
+async function verifyMixedStep(oracle, connection, schema, s, phase2, signal) {
+  const isPackage = s.action === "replace-package";
+  const present = phase2 === "after" ? !s.action.startsWith("drop-") : !["create-table", "add-column"].includes(s.action);
+  const query = s.column ? "select column_name object_name, data_type object_type from all_tab_columns where owner=:p_owner and table_name=:p_object and column_name=:p_column" : "select object_name, object_type, status from all_objects where owner=:p_owner and object_name=:p_object and object_type in ('PACKAGE', 'PACKAGE BODY', 'TABLE')";
+  const rows = await oracle.jsonQuery(
+    query,
+    connection,
+    { p_owner: schema, p_object: s.object, ...s.column ? { p_column: s.column } : {} },
+    signal
+  );
+  const ok = !present ? rows.length === 0 : s.column ? rows.length === 1 && rows[0]?.object_name === s.column : rows.length > 0 && rows.every(
+    (row) => row.object_name === s.object && row.status === "VALID" && (isPackage ? ["PACKAGE", "PACKAGE BODY"].includes(String(row.object_type)) : row.object_type === "TABLE")
+  ) && (!isPackage || rows.some((row) => row.object_type === "PACKAGE"));
+  if (!ok)
+    throw new Fault(
+      "MIXED_DEPENDENCY_CHECK_FAILED",
+      "Expected " + (present ? "valid" : "absent") + " " + s.object + (s.column ? "." + s.column : "") + " " + phase2 + " " + s.file + ". No later operation may run.",
+      5,
+      "blocked",
+      { phase: phase2, file: s.file, object: s.object }
+    );
+  return { file: s.file, checksum: s.checksum, phase: phase2, object: s.object, observed: hash(canonical(rows)) };
+}
+
+// packages/core/src/source-freeze.ts
+import path3 from "node:path";
+import { constants } from "node:fs";
+import { chmod, copyFile, lstat, mkdir, readdir } from "node:fs/promises";
+async function freezeSources(ctx, snapshot2, reviewed, effective, signal) {
+  const prefix = ctx.config.application.sourceDir + "/";
+  const files = Object.fromEntries(
+    Object.entries(reviewed).filter(([file]) => !effective || !file.startsWith(prefix))
+  );
+  const span = openSpan("sourceFreeze", {
+    files: Object.keys(files).length + Object.keys(effective?.files ?? {}).length
+  });
+  let applicationFiles2 = 0, applicationBytes = 0;
+  try {
+    const cancel = () => {
+      if (signal.aborted)
+        throw new Fault("CANCELLED", "Cancelled before freezing deployment sources.", 6, "cancelled");
+    };
+    cancel();
+    if (effective) {
+      await checkSnapshot(ctx, effective);
+      for (const [file, sha] of Object.entries(effective.files)) files[prefix + file] = sha;
+    }
+    const root = await syncPath(ctx, snapshot2);
+    await mkdir(root, { recursive: true, mode: 448 });
+    const application = await syncPath(ctx, path3.join(root, prefix));
+    if (await exists(application) && (await readdir(application)).length)
+      throw new Fault("SOURCE_DRIFT", "Prepared directory is not empty. Preserve it for inspection.", 5);
+    for (const file of Object.keys(files)) {
+      cancel();
+      const app = file.startsWith(prefix);
+      const relative = app ? file.slice(prefix.length) : file;
+      if (file.split("/").some((part) => ["", ".", ".."].includes(part)) || file.includes("\\") || path3.isAbsolute(file) || relative.split("/")[0] === PREVIEW_STATE_DIR)
+        throw new Fault("SOURCE_DRIFT", "Invalid path in the frozen inventory.", 5);
+      const source2 = await syncPath(ctx, app && effective ? path3.join(effective.directory, relative) : file);
+      const destination = await syncPath(ctx, path3.join(root, file));
+      const info = await lstat(source2);
+      if (!info.isFile()) throw new Fault("SPECIAL_FILE_NOT_ALLOWED", "Only regular files may be frozen.", 5);
+      await mkdir(path3.dirname(destination), { recursive: true, mode: 448 });
+      await copyFile(source2, destination, constants.COPYFILE_EXCL);
+      await chmod(destination, 384);
+      if (app) {
+        applicationFiles2++;
+        applicationBytes += info.size;
+      }
+    }
+    cancel();
+    if (canonical(await inventory(root)) !== canonical(files))
+      throw new Fault("SOURCE_DRIFT", "Frozen inventory differs from the reviewed inputs.", 5);
+    cancel();
+    return { applicationFiles: applicationFiles2, applicationBytes };
+  } catch (error) {
+    span.set({ applicationFiles: applicationFiles2, applicationBytes });
+    span.fail(error);
+    throw error;
+  } finally {
+    span.end({ applicationFiles: applicationFiles2, applicationBytes });
+  }
+}
+
 // packages/core/src/deploy.ts
-import path5 from "node:path";
-import { readFile as readFile7, mkdir as mkdir4, cp as cp3, open as open2, readdir as readdir3, rename, rm as rm2, rmdir } from "node:fs/promises";
+import path8 from "node:path";
+import { readFile as readFile9, mkdir as mkdir5, cp as cp3, readdir as readdir4, rename, rm as rm2, rmdir } from "node:fs/promises";
 import { randomUUID as randomUUID2 } from "node:crypto";
 
 // packages/core/src/composer/materializer.ts
-import path3 from "node:path";
-import { readFile as readFile3, mkdir as mkdir2, mkdtemp, cp as cp2, rm, open } from "node:fs/promises";
+import path6 from "node:path";
+import { readFile as readFile5, mkdir as mkdir3, mkdtemp, cp as cp2, rm, open as open2 } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 
 // packages/core/src/composer/schemas.ts
-var digest = external_exports.string().regex(/^[a-f0-9]{64}$/);
-var name = external_exports.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);
+var digest3 = external_exports.string().regex(/^[a-f0-9]{64}$/);
+var name2 = external_exports.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);
 var version = external_exports.string().regex(/^\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?$/);
 var blockId = external_exports.string().regex(/^block:[a-z0-9-]+\/[a-z0-9-]+$/);
 var OWNED_TEXT_LIMIT = 1024 * 1024;
@@ -7472,7 +8342,7 @@ var contractSchema = external_exports.discriminatedUnion("kind", [
     (c) => Boolean(c.rowPredicate?.trim() || c.expression?.trim()),
     "Authorization requires a server expression or row predicate."
   ),
-  external_exports.strictObject({ ...contractBase, kind: external_exports.literal("key"), fields: external_exports.array(name).min(1).max(16) }),
+  external_exports.strictObject({ ...contractBase, kind: external_exports.literal("key"), fields: external_exports.array(name2).min(1).max(16) }),
   external_exports.strictObject({
     ...contractBase,
     kind: external_exports.literal("command"),
@@ -7503,12 +8373,12 @@ var entitySchema = external_exports.strictObject({
   read: external_exports.strictObject({
     kind: external_exports.enum(["oracle-table", "oracle-view"]),
     object: identifier,
-    key: external_exports.array(name).min(1).max(16),
+    key: external_exports.array(name2).min(1).max(16),
     keyContract: external_exports.string().optional(),
-    fields: external_exports.record(name, fieldSchema)
+    fields: external_exports.record(name2, fieldSchema)
   }),
   authorization: external_exports.strictObject({ readContract: external_exports.string(), writeContract: external_exports.string().optional() }),
-  capabilities: external_exports.strictObject({ optimisticLock: external_exports.strictObject({ field: name }).optional() }).default({})
+  capabilities: external_exports.strictObject({ optimisticLock: external_exports.strictObject({ field: name2 }).optional() }).default({})
 });
 var commandSchema = external_exports.strictObject({
   kind: external_exports.literal("oracle-procedure"),
@@ -7526,15 +8396,15 @@ var commandSchema = external_exports.strictObject({
 });
 var parametersSchema = external_exports.strictObject({
   title: external_exports.string().min(1).max(180),
-  editableFields: external_exports.array(name).max(32).default([]),
+  editableFields: external_exports.array(name2).max(32).default([]),
   createEnabled: external_exports.boolean().default(false),
   editEnabled: external_exports.boolean().default(false),
   deleteEnabled: external_exports.literal(false).default(false),
-  groupField: name.optional(),
-  filterField: name.optional(),
-  timeField: name.optional(),
-  detailField: name.optional(),
-  parentField: name.optional()
+  groupField: name2.optional(),
+  filterField: name2.optional(),
+  timeField: name2.optional(),
+  detailField: name2.optional(),
+  parentField: name2.optional()
 });
 var instanceSchema = external_exports.strictObject({
   use: external_exports.string().regex(/^block:[a-z0-9-]+\/[a-z0-9-]+@\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?$/),
@@ -7547,7 +8417,7 @@ var blueprintSchema = external_exports.strictObject({
   schemaVersion: external_exports.literal(1),
   application: external_exports.strictObject({
     mode: external_exports.literal("extend"),
-    environment: name.optional(),
+    environment: name2.optional(),
     compatibilityProfile: external_exports.string(),
     preserve: external_exports.strictObject({
       authentication: external_exports.literal(true),
@@ -7555,10 +8425,10 @@ var blueprintSchema = external_exports.strictObject({
       unmanagedSource: external_exports.literal(true)
     })
   }),
-  entities: external_exports.record(name, entitySchema),
-  commands: external_exports.record(name, commandSchema).default({}),
+  entities: external_exports.record(name2, entitySchema),
+  commands: external_exports.record(name2, commandSchema).default({}),
   contracts: external_exports.record(external_exports.string().regex(/^project:[a-z0-9-]+$/), contractSchema).default({}),
-  blocks: external_exports.record(name, instanceSchema),
+  blocks: external_exports.record(name2, instanceSchema),
   connections: external_exports.array(
     external_exports.strictObject({
       from: external_exports.string(),
@@ -7604,7 +8474,7 @@ var blockSchema = external_exports.strictObject({
 var allocationSchema = external_exports.strictObject({
   page: external_exports.number().int().positive(),
   dialog: external_exports.number().int().positive().nullable(),
-  prefix: name
+  prefix: name2
 });
 var rendererSchema = external_exports.strictObject({
   schemaVersion: external_exports.literal(1),
@@ -7621,49 +8491,49 @@ var rendererSchema = external_exports.strictObject({
   ])
 });
 var ownerSchema = external_exports.strictObject({
-  instanceId: name,
+  instanceId: name2,
   blockId,
   version,
   mode: external_exports.enum(["managed", "extended", "detached"]),
-  files: external_exports.record(relativePath, digest),
-  bases: external_exports.record(relativePath, digest),
+  files: external_exports.record(relativePath, digest3),
+  bases: external_exports.record(relativePath, digest3),
   allocation: allocationSchema,
-  consumers: external_exports.array(name),
-  provenance: digest
+  consumers: external_exports.array(name2),
+  provenance: digest3
 });
 var sharedResourceSchema = external_exports.strictObject({
   kind: external_exports.literal("static-enum-lov"),
   formatVersion: external_exports.literal(1),
-  identity: name,
-  name,
+  identity: name2,
+  name: name2,
   profile: external_exports.string().min(1).max(128),
   type: external_exports.literal("string"),
   values: fieldSchema.shape.enum.unwrap(),
   file: relativePath,
-  base: digest,
-  digest,
-  consumers: external_exports.array(name).max(256),
+  base: digest3,
+  digest: digest3,
+  consumers: external_exports.array(name2).max(256),
   retained: external_exports.boolean()
 });
 var stateSchema = external_exports.strictObject({
   schemaVersion: external_exports.literal(1),
   generatorVersion: external_exports.literal("1"),
-  generationDigest: digest,
-  blueprintDigest: digest,
-  lockDigest: digest,
-  owners: external_exports.record(name, ownerSchema),
+  generationDigest: digest3,
+  blueprintDigest: digest3,
+  lockDigest: digest3,
+  owners: external_exports.record(name2, ownerSchema),
   // Optional without a default: historical state/plan/journal digests must not change.
-  sharedResources: external_exports.record(digest, sharedResourceSchema).optional()
+  sharedResources: external_exports.record(digest3, sharedResourceSchema).optional()
 });
 var lockSchema = external_exports.strictObject({
   schemaVersion: external_exports.literal(1),
   generatorVersion: external_exports.literal("1"),
   resolverPolicyVersion: external_exports.literal("1"),
-  blueprintSemanticDigest: digest,
-  catalogDigest: digest,
+  blueprintSemanticDigest: digest3,
+  catalogDigest: digest3,
   compatibilityProfile: external_exports.string(),
-  packages: external_exports.record(external_exports.string(), digest),
-  contractDigest: digest
+  packages: external_exports.record(external_exports.string(), digest3),
+  contractDigest: digest3
 });
 var diagnosticSchema = external_exports.strictObject({
   code: external_exports.string(),
@@ -7672,8 +8542,8 @@ var diagnosticSchema = external_exports.strictObject({
 });
 var operationSchema = external_exports.strictObject({
   path: relativePath,
-  before: digest.nullable(),
-  after: digest.nullable(),
+  before: digest3.nullable(),
+  after: digest3.nullable(),
   content: text.nullable(),
   reason: external_exports.string()
 });
@@ -7684,24 +8554,24 @@ var planSchema = external_exports.strictObject({
   status: external_exports.enum(["materializable", "blocked"]),
   projectId: external_exports.string(),
   blueprintPath: relativePath,
-  blueprintDigest: digest,
-  catalogDigest: digest,
-  configurationDigest: digest,
-  toolchainDigest: digest,
-  sourceInventory: external_exports.record(relativePath, digest),
-  stateDigest: digest.nullable(),
+  blueprintDigest: digest3,
+  catalogDigest: digest3,
+  configurationDigest: digest3,
+  toolchainDigest: digest3,
+  sourceInventory: external_exports.record(relativePath, digest3),
+  stateDigest: digest3.nullable(),
   validation: external_exports.enum(["compiler", "source-only"]),
   mode: external_exports.enum(["offline", "connected"]),
-  contextDigest: digest,
+  contextDigest: digest3,
   environment: external_exports.string().nullable(),
   review: external_exports.strictObject({
-    entities: external_exports.record(name, entitySchema),
-    commands: external_exports.record(name, commandSchema),
+    entities: external_exports.record(name2, entitySchema),
+    commands: external_exports.record(name2, commandSchema),
     contracts: external_exports.record(external_exports.string(), contractSchema),
     packages: external_exports.record(
       external_exports.string(),
       external_exports.strictObject({
-        digest,
+        digest: digest3,
         origin: external_exports.string(),
         license: external_exports.string(),
         effects: blockSchema.shape.effects,
@@ -7709,13 +8579,13 @@ var planSchema = external_exports.strictObject({
       })
     )
   }),
-  recovery: external_exports.strictObject({ journalId: external_exports.uuid(), sourcePlanDigest: digest, recordsDigest: digest }).optional(),
-  allocations: external_exports.record(name, allocationSchema),
+  recovery: external_exports.strictObject({ journalId: external_exports.uuid(), sourcePlanDigest: digest3, recordsDigest: digest3 }).optional(),
+  allocations: external_exports.record(name2, allocationSchema),
   operations: external_exports.array(operationSchema).max(2048),
   state: stateSchema.nullable(),
   lock: lockSchema.nullable(),
   diagnostics: external_exports.array(diagnosticSchema),
-  digest
+  digest: digest3
 });
 var evidenceSchema = external_exports.strictObject({
   schemaVersion: external_exports.literal(1),
@@ -7733,10 +8603,10 @@ var evidenceSchema = external_exports.strictObject({
     "packaging"
   ]),
   status: external_exports.enum(["passed", "failed", "not-run", "blocked", "stale"]),
-  sourceDigest: digest,
-  generatorDigest: digest,
-  configurationDigest: digest,
-  fixtureDigest: digest,
+  sourceDigest: digest3,
+  generatorDigest: digest3,
+  configurationDigest: digest3,
+  fixtureDigest: digest3,
   profile: external_exports.string(),
   tool: external_exports.string(),
   runner: external_exports.enum(["local", "mock", "oracle", "native-host"]),
@@ -7747,8 +8617,8 @@ var evidenceSchema = external_exports.strictObject({
 
 // packages/core/src/composer/formats.ts
 var import_yaml = __toESM(require_dist(), 1);
-import { readFile, lstat, realpath } from "node:fs/promises";
-import path from "node:path";
+import { readFile as readFile3, lstat as lstat2, realpath } from "node:fs/promises";
+import path4 from "node:path";
 function canonical2(value) {
   if (Array.isArray(value)) return "[" + value.map(canonical2).join(",") + "]";
   if (value && typeof value === "object")
@@ -7809,15 +8679,15 @@ function validate(schema, value) {
   return result.data;
 }
 async function safePath(root, relative) {
-  if (path.isAbsolute(relative) || relative.split(/[\\/]/).includes(".."))
+  if (path4.isAbsolute(relative) || relative.split(/[\\/]/).includes(".."))
     throw new Fault("COMPOSER_PATH_UNSAFE", "Expected a contained relative path.", 2);
   const file = await contained(root, relative);
   let probe = await realpath(root);
-  for (const part of path.relative(probe, file).split(path.sep).filter(Boolean)) {
-    probe = path.join(probe, part);
+  for (const part of path4.relative(probe, file).split(path4.sep).filter(Boolean)) {
+    probe = path4.join(probe, part);
     let info;
     try {
-      info = await lstat(probe);
+      info = await lstat2(probe);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
@@ -7829,7 +8699,7 @@ async function safePath(root, relative) {
   return file;
 }
 async function readDocument(root, file, schema, limits = authoringLimits) {
-  return validate(schema, parseDocumentData(await readFile(await safePath(root, file), "utf8"), limits));
+  return validate(schema, parseDocumentData(await readFile3(await safePath(root, file), "utf8"), limits));
 }
 function planDigest(plan) {
   const { digest: _digest, ...payload } = plan;
@@ -7837,28 +8707,28 @@ function planDigest(plan) {
 }
 
 // packages/core/src/composer/catalog.ts
-import path2 from "node:path";
-import { readFile as readFile2, readdir, cp, mkdir } from "node:fs/promises";
+import path5 from "node:path";
+import { readFile as readFile4, readdir as readdir2, cp, mkdir as mkdir2 } from "node:fs/promises";
 async function loadCatalog(project, cachePayloads = true) {
-  const root = path2.join(resourceRoot(), "blocks");
-  const index = JSON.parse(await readFile2(await safePath(root, "manifest.json"), "utf8"));
+  const root = path5.join(resourceRoot(), "blocks");
+  const index = JSON.parse(await readFile4(await safePath(root, "manifest.json"), "utf8"));
   if (index.schemaVersion !== 1 || !Array.isArray(index.packages) || index.packages.length > 1e3)
     throw new Fault("CATALOG_INVALID", "Unsupported block registry.", 2);
-  const generator = JSON.parse(await readFile2(await safePath(root, "generator.json"), "utf8"));
-  const revocations = JSON.parse(await readFile2(await safePath(root, "revocations.json"), "utf8"));
+  const generator = JSON.parse(await readFile4(await safePath(root, "generator.json"), "utf8"));
+  const revocations = JSON.parse(await readFile4(await safePath(root, "revocations.json"), "utf8"));
   if (!Array.isArray(revocations)) throw new Fault("CATALOG_INVALID", "Invalid revocation registry.", 5);
   const packages = /* @__PURE__ */ new Map();
   async function add(base, relative, expected) {
-    const directory = await safePath(base, relative), files = await inventory(directory), digest2 = semanticDigest(files);
-    if (expected && expected !== digest2)
+    const directory = await safePath(base, relative), files = await inventory(directory), digest4 = semanticDigest(files);
+    if (expected && expected !== digest4)
       throw new Fault("PACKAGE_CORRUPT", "Block package integrity check failed.", 5);
     if (project && cachePayloads) {
-      const cache = await safePath(project, `.apexrest/composer/cache/${digest2}`);
+      const cache = await safePath(project, `.apexrest/composer/cache/${digest4}`);
       if (!await exists(cache)) {
-        await mkdir(path2.dirname(cache), { recursive: true, mode: 448 });
+        await mkdir2(path5.dirname(cache), { recursive: true, mode: 448 });
         await cp(directory, cache, { recursive: true, errorOnExist: true, force: false });
       }
-      if (semanticDigest(await inventory(cache)) !== digest2)
+      if (semanticDigest(await inventory(cache)) !== digest4)
         throw new Fault("PACKAGE_CORRUPT", "Cached immutable package changed.", 5);
     }
     const manifest = await readDocument(directory, "block.yaml", blockSchema), key = manifest.id + "@" + manifest.version;
@@ -7866,13 +8736,13 @@ async function loadCatalog(project, cachePayloads = true) {
       throw new Fault("ORIGIN_DENIED", "Bundled block origin is outside registry policy.", 5);
     if (!expected && project) {
       const policyFile = await safePath(project, ".apexrest-composer/registry-policy.json");
-      const policy2 = await exists(policyFile) ? JSON.parse(await readFile2(policyFile, "utf8")) : { reviewedPackages: {} };
-      if (policy2.reviewedPackages?.[key] !== digest2) manifest.status = "draft";
+      const policy2 = await exists(policyFile) ? JSON.parse(await readFile4(policyFile, "utf8")) : { reviewedPackages: {} };
+      if (policy2.reviewedPackages?.[key] !== digest4) manifest.status = "draft";
       else if (manifest.status === "draft") manifest.status = "experimental";
     }
     if (packages.has(key))
       throw new Fault("MUTABLE_VERSION_CONFLICT", "Duplicate block ID/version is unsupported.", 5);
-    if (revocations.some((r) => r.id === key && r.digest === digest2)) manifest.status = "revoked";
+    if (revocations.some((r) => r.id === key && r.digest === digest4)) manifest.status = "revoked";
     const descriptor = await readDocument(directory, "renderer.json", rendererSchema);
     if (descriptor.renderer !== manifest.renderer)
       throw new Fault("PACKAGE_INVALID", "Renderer contract differs from manifest.", 5);
@@ -7884,15 +8754,15 @@ async function loadCatalog(project, cachePayloads = true) {
         throw new Fault("PACKAGE_INVALID", "Executable hooks are unsupported.", 2);
     }
     const evidenceFile = await safePath(root, "evidence/" + encodeURIComponent(key) + ".json");
-    const evidence = await exists(evidenceFile) ? validate(evidenceSchema.array().max(100), JSON.parse(await readFile2(evidenceFile, "utf8"))) : [];
+    const evidence = await exists(evidenceFile) ? validate(evidenceSchema.array().max(100), JSON.parse(await readFile4(evidenceFile, "utf8"))) : [];
     packages.set(key, {
       manifest,
-      digest: digest2,
+      digest: digest4,
       directory,
       files,
       evidence: evidence.map((e) => ({
         ...e,
-        status: e.sourceDigest === digest2 && e.generatorDigest === generator.runtimeSourceDigest ? e.status : "stale"
+        status: e.sourceDigest === digest4 && e.generatorDigest === generator.runtimeSourceDigest ? e.status : "stale"
       }))
     });
   }
@@ -7900,7 +8770,7 @@ async function loadCatalog(project, cachePayloads = true) {
     await add(root, entry2.path, entry2.digest);
   if (project && await exists(await safePath(project, ".apexrest-composer/blocks"))) {
     const local = await safePath(project, ".apexrest-composer/blocks");
-    for (const entry2 of (await readdir(local, { withFileTypes: true })).sort(
+    for (const entry2 of (await readdir2(local, { withFileTypes: true })).sort(
       (a, b) => a.name < b.name ? -1 : 1
     )) {
       if (!entry2.isDirectory())
@@ -7947,7 +8817,7 @@ function resolvePackages(catalog, selectors, profile) {
 }
 async function catalogSearch(query, options = {}) {
   if (options.corpus === "blueprints") {
-    const root = path2.join(resourceRoot(), "blueprints"), entries = JSON.parse(await readFile2(path2.join(root, "index.json"), "utf8"));
+    const root = path5.join(resourceRoot(), "blueprints"), entries = JSON.parse(await readFile4(path5.join(root, "index.json"), "utf8"));
     const hits = entries.filter((e) => (e.id + " " + e.title).toLowerCase().includes(query.toLowerCase()));
     return {
       totalMatches: hits.length,
@@ -7989,11 +8859,11 @@ async function catalogSearch(query, options = {}) {
   };
 }
 async function bundledBlueprintProfiles() {
-  const root = path2.join(resourceRoot(), "blueprints"), index = JSON.parse(await readFile2(path2.join(root, "index.json"), "utf8"));
+  const root = path5.join(resourceRoot(), "blueprints"), index = JSON.parse(await readFile4(path5.join(root, "index.json"), "utf8"));
   const byProfile = {};
   for (const entry2 of index)
     try {
-      const document = JSON.parse(await readFile2(await safePath(root, entry2.path), "utf8"));
+      const document = JSON.parse(await readFile4(await safePath(root, entry2.path), "utf8"));
       const profile = document.application?.compatibilityProfile;
       if (typeof profile === "string") (byProfile[profile] ??= []).push(entry2.id);
     } catch {
@@ -8003,10 +8873,10 @@ async function bundledBlueprintProfiles() {
 async function catalogRead(id, offset = 0, limit2 = 4096, project) {
   let content;
   if (id.startsWith("blueprint:")) {
-    const root = path2.join(resourceRoot(), "blueprints"), index = JSON.parse(await readFile2(path2.join(root, "index.json"), "utf8"));
+    const root = path5.join(resourceRoot(), "blueprints"), index = JSON.parse(await readFile4(path5.join(root, "index.json"), "utf8"));
     const entry2 = index.find((e) => e.id === id);
     if (!entry2) throw new Fault("REFERENCE_NOT_FOUND", "Unknown blueprint.", 2);
-    content = await readFile2(await safePath(root, entry2.path), "utf8");
+    content = await readFile4(await safePath(root, entry2.path), "utf8");
   } else {
     const [selector, sourcePath] = id.split("/source/");
     const pkg = (await loadCatalog(project, false)).packages.get(selector);
@@ -8014,7 +8884,7 @@ async function catalogRead(id, offset = 0, limit2 = 4096, project) {
     if (sourcePath) {
       if (!pkg.manifest.source.files.includes(sourcePath))
         throw new Fault("REFERENCE_NOT_FOUND", "Source is outside declared package payload.", 2);
-      content = await readFile2(await safePath(pkg.directory, sourcePath), "utf8");
+      content = await readFile4(await safePath(pkg.directory, sourcePath), "utf8");
     } else
       content = JSON.stringify(
         { manifest: pkg.manifest, digest: pkg.digest, files: pkg.files, evidence: pkg.evidence },
@@ -8095,7 +8965,7 @@ function semantics(profile, values) {
   };
 }
 function identities(key, profile) {
-  const identity = "cmp-enum-" + key.slice(0, 48), name2 = "CMP_ENUM_" + key.slice(0, 48).toUpperCase();
+  const identity = "cmp-enum-" + key.slice(0, 48), name3 = "CMP_ENUM_" + key.slice(0, 48).toUpperCase();
   if (!["profile:apex261-ut261-mmd3102", COMPOSER_262_PROFILE].includes(profile))
     throw new Fault(
       "SHARED_RESOURCE_PROFILE_UNSUPPORTED",
@@ -8104,7 +8974,7 @@ function identities(key, profile) {
     );
   return {
     identity,
-    name: name2,
+    name: name3,
     file: profile === COMPOSER_262_PROFILE ? `shared-components/lovs/${identity}.apx` : "shared-components/lovs.apx"
   };
 }
@@ -8143,10 +9013,10 @@ function lovs(sources) {
     ([file, source2]) => declarations(source2).filter((node2) => node2.kind === "lov").map((node2) => {
       const text2 = source2.slice(node2.start, node2.end);
       try {
-        const parsed = parseApexLang(text2, file), definition = parsed[0], name2 = definition?.props.name;
-        if (parsed.length !== 1 || definition?.type !== "lov" || !["string", "number", "boolean"].includes(typeof name2))
+        const parsed = parseApexLang(text2, file), definition = parsed[0], name3 = definition?.props.name;
+        if (parsed.length !== 1 || definition?.type !== "lov" || !["string", "number", "boolean"].includes(typeof name3))
           throw new Error("LOV identity or direct name is unavailable.");
-        return { file, node: node2, identity: definition.id, name: String(name2), text: text2 };
+        return { file, node: node2, identity: definition.id, name: String(name3), text: text2 };
       } catch {
         throw new Fault(
           "SHARED_RESOURCE_SOURCE_UNSUPPORTED",
@@ -8159,7 +9029,7 @@ function lovs(sources) {
 }
 function verifySharedLov(key, resource, declared, bases) {
   admitted(resource.values);
-  const expected = identities(key, resource.profile), source2 = enumLovSource(resource), matches = declared.filter(({ identity }) => identity.toUpperCase() === resource.identity.toUpperCase()), names = declared.filter(({ name: name2 }) => name2.toUpperCase() === resource.name);
+  const expected = identities(key, resource.profile), source2 = enumLovSource(resource), matches = declared.filter(({ identity }) => identity.toUpperCase() === resource.identity.toUpperCase()), names = declared.filter(({ name: name3 }) => name3.toUpperCase() === resource.name);
   if (semanticDigest(semantics(resource.profile, resource.values)) !== key || resource.identity !== expected.identity || resource.name !== expected.name || resource.file !== expected.file || resource.kind !== "static-enum-lov" || resource.type !== "string" || resource.formatVersion !== 1 || hash(source2) !== resource.base || resource.digest !== resource.base || bases && bases[resource.base] !== source2)
     throw new Fault(
       "SHARED_RESOURCE_STATE_INVALID",
@@ -8203,7 +9073,7 @@ function planEnumLovs(input) {
     let resource = resources[key];
     if (!resource) {
       if (declared.some(
-        ({ identity, name: name2 }) => identity.toUpperCase() === allocated.identity.toUpperCase() || name2.toUpperCase() === allocated.name
+        ({ identity, name: name3 }) => identity.toUpperCase() === allocated.identity.toUpperCase() || name3.toUpperCase() === allocated.name
       ) || Object.values(resources).some(
         (other) => other.identity === allocated.identity || other.name === allocated.name
       ) || input.profile === COMPOSER_262_PROFILE && Object.hasOwn(input.sources, allocated.file))
@@ -8212,16 +9082,16 @@ function planEnumLovs(input) {
           "A shared LOV identity or path already belongs to unmanaged source. Composer will not adopt or replace it.",
           5
         );
-      const generated = enumLovSource({ ...allocated, values: request.values }), digest2 = hash(generated);
+      const generated = enumLovSource({ ...allocated, values: request.values }), digest4 = hash(generated);
       resource = resources[key] = {
         ...semantic,
         ...allocated,
-        base: digest2,
-        digest: digest2,
+        base: digest4,
+        digest: digest4,
         consumers: [],
         retained: false
       };
-      bases[digest2] = generated;
+      bases[digest4] = generated;
       const current = files[resource.file] ?? input.sources[resource.file] ?? "";
       files[resource.file] = current + (current && !current.endsWith("\n") ? "\n" : "") + generated;
     }
@@ -8307,15 +9177,15 @@ async function requireFrozenPlan(ctx, plan) {
 }
 async function bytes(ctx, relative) {
   const file = await safePath(ctx.root, relative);
-  return await exists(file) ? await readFile3(file) : null;
+  return await exists(file) ? await readFile5(file) : null;
 }
 async function durable(ctx, relative, content) {
   const file = await safePath(ctx.root, relative);
-  await mkdir2(path3.dirname(file), { recursive: true, mode: 448 });
+  await mkdir3(path6.dirname(file), { recursive: true, mode: 448 });
   if (content === null) await rm(file, { force: true });
   else await atomicWrite(file, content);
   try {
-    const handle = await open(path3.dirname(file), "r");
+    const handle = await open2(path6.dirname(file), "r");
     try {
       await handle.sync();
     } finally {
@@ -8328,7 +9198,7 @@ async function durable(ctx, relative, content) {
 async function journal(ctx) {
   const file = await safePath(ctx.root, activeJournal);
   if (!await exists(file)) return null;
-  const value = validate(journalSchema, JSON.parse(await readFile3(file, "utf8")));
+  const value = validate(journalSchema, JSON.parse(await readFile5(file, "utf8")));
   if (value.schemaVersion !== 1 || !["prepared", "writing", "completed"].includes(value.phase) || !Array.isArray(value.records) || !Array.isArray(value.completed))
     throw new Fault("JOURNAL_CORRUPT", "Composition journal requires explicit inspection.", 5);
   value.plan = validate(planSchema, value.plan);
@@ -8383,7 +9253,7 @@ async function checkPreconditions(ctx, plan) {
   const sources = await inventory(await safePath(ctx.root, ctx.config.application.sourceDir));
   const stateFile = await safePath(ctx.root, ".apexrest-composer/state.json");
   const state = await exists(stateFile) ? await readDocument(ctx.root, ".apexrest-composer/state.json", stateSchema) : null;
-  if (plan.projectId !== ctx.config.projectId || plan.configurationDigest !== semanticDigest(ctx.config) || plan.configurationDigest !== semanticDigest((await loadProject(ctx.root)).config) || plan.toolchainDigest !== hash(await readFile3(await safePath(ctx.root, ctx.config.toolchain.lockFile))) || semanticDigest(sources) !== semanticDigest(plan.sourceInventory) || (state ? semanticDigest(state) : null) !== plan.stateDigest || plan.blueprintDigest !== semanticDigest(await readDocument(ctx.root, plan.blueprintPath, blueprintSchema)) || plan.catalogDigest !== (await loadCatalog(ctx.root)).digest)
+  if (plan.projectId !== ctx.config.projectId || plan.configurationDigest !== semanticDigest(ctx.config) || plan.configurationDigest !== semanticDigest((await loadProject(ctx.root)).config) || plan.toolchainDigest !== hash(await readFile5(await safePath(ctx.root, ctx.config.toolchain.lockFile))) || semanticDigest(sources) !== semanticDigest(plan.sourceInventory) || (state ? semanticDigest(state) : null) !== plan.stateDigest || plan.blueprintDigest !== semanticDigest(await readDocument(ctx.root, plan.blueprintPath, blueprintSchema)) || plan.catalogDigest !== (await loadCatalog(ctx.root)).digest)
     throw new Fault(
       "COMPOSITION_DRIFT",
       "Blueprint, catalog, state, source or configuration changed after review.",
@@ -8417,9 +9287,9 @@ async function withStagedPlan(ctx, plan, compile, signal) {
   await checkPreconditions(ctx, plan);
   const source2 = await safePath(ctx.root, ctx.config.application.sourceDir);
   const parent = await safePath(ctx.root, ".apexrest/composer/staging");
-  await mkdir2(parent, { recursive: true, mode: 448 });
-  const base = await mkdtemp(path3.join(parent, "plan-"));
-  const directory = path3.join(base, "application");
+  await mkdir3(parent, { recursive: true, mode: 448 });
+  const base = await mkdtemp(path6.join(parent, "plan-"));
+  const directory = path6.join(base, "application");
   const expected = semanticDigest(effectiveInventory(ctx, plan));
   async function checkInput() {
     checkCancelled();
@@ -8455,7 +9325,7 @@ async function freeze(ctx, plan, out) {
   const text2 = documentText(validate(planSchema, plan));
   const frozen = await safePath(ctx.root, `.apexrest/composer/plans/${plan.digest}.json`);
   if (await exists(frozen)) {
-    if (await readFile3(frozen, "utf8") !== text2)
+    if (await readFile5(frozen, "utf8") !== text2)
       throw new Fault("PLAN_TAMPERED", "Immutable plan record changed.", 5);
   } else await atomicWrite(frozen, text2);
   const destination = await safePath(ctx.root, out);
@@ -8649,8 +9519,8 @@ async function recoveryPlan(ctx, action) {
     throw new Fault("RECOVERY_NOT_REQUIRED", "No interrupted composition requires recovery.", 5);
   await requireFrozenPlan(ctx, record.plan);
   for (const entry2 of record.records) {
-    const current = await bytes(ctx, entry2.path), digest2 = current ? hash(current) : null;
-    if (digest2 !== entry2.before && digest2 !== entry2.after)
+    const current = await bytes(ctx, entry2.path), digest4 = current ? hash(current) : null;
+    if (digest4 !== entry2.before && digest4 !== entry2.after)
       throw new Fault("RECOVERY_CONFLICT", "Recovery cannot overwrite an unrecognized concurrent edit.", 5);
   }
   const stateFile = await safePath(ctx.root, ".apexrest-composer/state.json");
@@ -8751,7 +9621,7 @@ async function deploymentBinding(ctx) {
       );
     return null;
   }
-  const receipt = JSON.parse(await readFile3(file, "utf8"));
+  const receipt = JSON.parse(await readFile5(file, "utf8"));
   if (receipt.qualification !== "offline-compiler")
     throw new Fault(
       "COMPOSITION_UNQUALIFIED",
@@ -8769,9 +9639,9 @@ async function deploymentBinding(ctx) {
     throw new Fault("COMPOSITION_DRIFT", "Composition receipt, blueprint, state or lock changed.", 5);
   for (const owner of Object.values(state.owners))
     if (owner.mode !== "detached")
-      for (const [file2, digest2] of Object.entries(owner.files)) {
+      for (const [file2, digest4] of Object.entries(owner.files)) {
         const source2 = await bytes(ctx, ctx.config.application.sourceDir + "/" + file2);
-        if (!source2 || hash(source2) !== digest2)
+        if (!source2 || hash(source2) !== digest4)
           throw new Fault(
             "COMPOSITION_DRIFT",
             "Managed source changed after materialization; replan before deployment.",
@@ -8799,7 +9669,7 @@ async function deploymentBinding(ctx) {
 }
 
 // packages/core/src/composer/service.ts
-import { readFile as readFile5 } from "node:fs/promises";
+import { readFile as readFile7 } from "node:fs/promises";
 
 // packages/core/src/apex-capabilities.ts
 var apexCapabilitiesQuery = `with
@@ -8969,13 +9839,13 @@ async function metadataRead(adapter, env, connection, value, debugTimings = fals
 }
 
 // packages/core/src/composer/planner.ts
-import { readFile as readFile4, readdir as readdir2 } from "node:fs/promises";
+import { readFile as readFile6, readdir as readdir3 } from "node:fs/promises";
 
 // packages/core/src/composer/binding.ts
 function keyFields(entity) {
   return entity.read.key.map((key) => {
     const entries = Object.entries(entity.read.fields).filter(
-      ([name2, field]) => name2 === key || field.column === key
+      ([name3, field]) => name3 === key || field.column === key
     );
     if (entries.length > 1)
       throw new Fault("KEY_MAPPING_AMBIGUOUS", "A key part must identify exactly one projected field.", 5);
@@ -9049,18 +9919,18 @@ function expression(value, context2 = {}) {
       if (!serverBinds.has(found[1].toUpperCase())) throw untrustedContext();
       at += found[0].length;
     } else if (found = match(tokens.name, value, at)) {
-      const name2 = found[0].toUpperCase(), parts = name2.split(".");
+      const name3 = found[0].toUpperCase(), parts = name3.split(".");
       at += found[0].length;
       if (parts.some((part) => deniedWords.test(part)) || deniedOwners.test(parts[0])) {
-        if (!safeFunctions.has(name2)) throw unsafeSql();
+        if (!safeFunctions.has(name3)) throw unsafeSql();
       }
       if (value[at] === "'") throw unsafeSql();
       const next2 = value.slice(at).match(/^[ \t]*(.)/)?.[1];
       const column = parts.at(-1);
       const qualifier = parts.slice(0, -1).join(".");
       if (next2 === "(") {
-        if (!safeFunctions.has(name2) && !groupingWords.has(name2)) throw unsafeSql();
-      } else if (!(parts.length === 1 && scalarWords.has(name2)) && !(columns.has(column) && (!qualifier || qualifiers.has(qualifier)))) {
+        if (!safeFunctions.has(name3) && !groupingWords.has(name3)) throw unsafeSql();
+      } else if (!(parts.length === 1 && scalarWords.has(name3)) && !(columns.has(column) && (!qualifier || qualifiers.has(qualifier)))) {
         throw unsafeSql();
       }
     } else if (found = match(tokens.number, value, at)) at += found[0].length;
@@ -9080,12 +9950,12 @@ function oracleName(value) {
 }
 var sameName = (a, b) => oracleName(a) === oracleName(b);
 function predicateColumnNames(rows) {
-  return rows.map((row) => row.COLUMN_NAME).filter((name2) => typeof name2 === "string" && /^[A-Z][A-Z0-9_]*$/.test(name2));
+  return rows.map((row) => row.COLUMN_NAME).filter((name3) => typeof name3 === "string" && /^[A-Z][A-Z0-9_]*$/.test(name3));
 }
 function oracleType(value) {
   return String(value ?? "").toUpperCase().replace(/\(\s*\d+(?:\s*,\s*\d+)?\s*\)/g, "").replace(/\s+/g, " ").trim();
 }
-var entry = (record, name2) => Object.entries(record).find(([key]) => sameName(key, name2))?.[1];
+var entry = (record, name3) => Object.entries(record).find(([key]) => sameName(key, name3))?.[1];
 function bind(blueprint, instance, metadata) {
   const ref = instance.bindings.records;
   if (!ref.startsWith("entity:"))
@@ -9118,7 +9988,7 @@ function bind(blueprint, instance, metadata) {
   }
   if (new Set(Object.values(entity.read.fields).map((f) => f.column.toUpperCase())).size !== Object.keys(entity.read.fields).length)
     throw new Fault("COLUMN_COLLISION", "Projected field mappings must be unique.", 5);
-  for (const name2 of [
+  for (const name3 of [
     ...instance.parameters.editableFields,
     instance.parameters.groupField,
     instance.parameters.filterField,
@@ -9126,7 +9996,7 @@ function bind(blueprint, instance, metadata) {
     instance.parameters.timeField,
     instance.parameters.parentField
   ].filter(Boolean))
-    if (!entity.read.fields[name2])
+    if (!entity.read.fields[name3])
       throw new Fault("FIELD_MAPPING_MISSING", "A selected field is not in the entity contract.", 5);
   const writable = instance.parameters.createEnabled || instance.parameters.editEnabled;
   let command;
@@ -9362,10 +10232,10 @@ ${group("execution", `sequence: 10
 point: ${point}`)}`
   );
 }
-function item(name2, field, sequence, hidden, required, sharedLov) {
+function item(name3, field, sequence, hidden, required, sharedLov) {
   return node(
     "pageItem",
-    name2,
+    name3,
     [
       `type: ${hidden ? "hidden" : sharedLov ? "selectList" : "textField"}`,
       hidden ? "" : group("label", `label: ${scalar(field)}
@@ -9483,12 +10353,12 @@ end;`
       "EVENT_TYPE"
     ];
     const cols = names.map(
-      (name2, i) => node(
+      (name3, i) => node(
         "column",
-        name2,
+        name3,
         `reportColumnQueryId: ${i + 1}
 derivedColumn: N
-${group("heading", `heading: ${name2}`)}
+${group("heading", `heading: ${name3}`)}
 ${group("layout", `sequence: ${(i + 1) * 10}`)}`
       )
     ).join("");
@@ -9517,11 +10387,11 @@ ${cols}`
       throw new Fault("MASTER_DETAIL_KEY_MISMATCH", "Parent and key types differ.", 5);
     const selected = `P${allocation.page}_PARENT`, master = allocation.prefix + "-master", detail = allocation.prefix + "-detail";
     const cols = () => fields.map(
-      ([name2, field], i) => node(
+      ([name3, field], i) => node(
         "column",
         field.column,
         `type: plainText
-${group("heading", `heading: ${name2}`)}
+${group("heading", `heading: ${name3}`)}
 ${group("layout", `sequence: ${(i + 1) * 10}`)}
 ${group("source", `dataType: ${dataType(field.type)}`)}`
       )
@@ -9565,11 +10435,11 @@ ${group("security", "sessionStateProtection: checksumRequiredSessionLevel")}`
   const region = allocation.prefix + "-records", filterItem = `P${allocation.page}_FILTER`;
   const where = instance.parameters.filterField ? `(${predicate}) and (${entity.read.fields[instance.parameters.filterField].column} = :${filterItem} or :${filterItem} is null)` : `(${predicate})`;
   const columns = fields.map(
-    ([name2, field], i) => node(
+    ([name3, field], i) => node(
       "column",
       field.column,
-      `type: ${keys.includes(name2) && writable ? "hidden" : "plainText"}
-${group("heading", `heading: ${scalar(name2)}`)}
+      `type: ${keys.includes(name3) && writable ? "hidden" : "plainText"}
+${group("heading", `heading: ${scalar(name3)}`)}
 ${group("layout", `sequence: ${(i + 1) * 10}`)}
 ${group("source", `dataType: ${dataType(field.type)}`)}`
     )
@@ -9838,7 +10708,7 @@ function derivedNames(prefix) {
     ...["records", "summary", "history", "master", "detail", "filter", "create", "saved", "read"].map(
       (suffix) => prefix + "-" + suffix
     )
-  ].map((name2) => name2.toUpperCase());
+  ].map((name3) => name3.toUpperCase());
 }
 function sourceIdentities(sources) {
   const names = new Set(inventorySymbols(sources).symbols);
@@ -9862,7 +10732,7 @@ async function snapshot(ctx, blueprintPath, options = {}) {
   const root = await safePath(ctx.root, ctx.config.application.sourceDir), sourceInventory2 = await inventory(root);
   const sources = {};
   for (const file of Object.keys(sourceInventory2).filter((file2) => file2.endsWith(".apx"))) {
-    const bytes2 = await readFile4(await safePath(root, file)), text2 = bytes2.toString("utf8");
+    const bytes2 = await readFile6(await safePath(root, file)), text2 = bytes2.toString("utf8");
     if (!Buffer.from(text2).equals(bytes2))
       throw new Fault("TRANSFORM_UNSUPPORTED", "Source must be valid UTF-8.", 5);
     sources[file] = text2;
@@ -9872,18 +10742,18 @@ async function snapshot(ctx, blueprintPath, options = {}) {
   const bases = {};
   const baseRoot = await safePath(ctx.root, ".apexrest-composer/bases");
   if (await exists(baseRoot))
-    for (const entry2 of await readdir2(baseRoot)) {
+    for (const entry2 of await readdir3(baseRoot)) {
       if (!/^[a-f0-9]{64}\.apx$/.test(entry2))
         throw new Fault("GENERATION_BASE_CORRUPT", "Unexpected generated base entry.", 5);
-      const bytes2 = await readFile4(await safePath(baseRoot, entry2)), digest2 = entry2.slice(0, -4);
-      if (hash(bytes2) !== digest2)
+      const bytes2 = await readFile6(await safePath(baseRoot, entry2)), digest4 = entry2.slice(0, -4);
+      if (hash(bytes2) !== digest4)
         throw new Fault("GENERATION_BASE_CORRUPT", "Generated base integrity failed.", 5);
-      bases[digest2] = bytes2.toString("utf8");
+      bases[digest4] = bytes2.toString("utf8");
     }
   if (state) {
     for (const owner of Object.values(state.owners))
-      for (const digest2 of Object.values(owner.bases))
-        if (!(digest2 in bases))
+      for (const digest4 of Object.values(owner.bases))
+        if (!(digest4 in bases))
           throw new Fault("GENERATION_BASE_MISSING", "Previous generated base is unavailable.", 5);
   }
   const blueprint = await readDocument(ctx.root, blueprintPath, blueprintSchema);
@@ -9905,7 +10775,7 @@ async function snapshot(ctx, blueprintPath, options = {}) {
     sourceInventory: sourceInventory2,
     bases,
     configurationDigest: semanticDigest(ctx.config),
-    toolchainDigest: hash(await readFile4(await safePath(ctx.root, ctx.config.toolchain.lockFile))),
+    toolchainDigest: hash(await readFile6(await safePath(ctx.root, ctx.config.toolchain.lockFile))),
     sourceDir: ctx.config.application.sourceDir,
     projectId: ctx.config.projectId,
     mode,
@@ -10007,10 +10877,10 @@ function planComposition(input) {
       const previous = state?.owners[id], prefix = previous?.allocation.prefix ?? "cmp_" + id.toLowerCase().replaceAll("-", "_").slice(0, 24) + "_" + hash(id).slice(0, 8);
       const names = derivedNames(prefix);
       if (names.some(
-        (name2) => prefixes.has(name2) || existing.has(name2) || !previous && symbols.symbols.has(name2)
+        (name3) => prefixes.has(name3) || existing.has(name3) || !previous && symbols.symbols.has(name3)
       ))
         throw new Fault("SYMBOL_COLLISION", "A block namespace collides with existing source.", 5);
-      for (const name2 of names) prefixes.add(name2);
+      for (const name3 of names) prefixes.add(name3);
       if (previous)
         for (const file of Object.keys(previous.files)) {
           if (!input.sources[file])
@@ -10277,12 +11147,12 @@ function planComposition(input) {
           content,
           reason: "create-shared-enum-lov"
         });
-    for (const [digest2, content] of Object.entries(shared.bases))
-      if (!(digest2 in input.bases))
+    for (const [digest4, content] of Object.entries(shared.bases))
+      if (!(digest4 in input.bases))
         operations.push({
-          path: `.apexrest-composer/bases/${digest2}.apx`,
+          path: `.apexrest-composer/bases/${digest4}.apx`,
           before: null,
-          after: digest2,
+          after: digest4,
           content,
           reason: "retain-generated-base"
         });
@@ -10369,7 +11239,7 @@ var composeMaterializeInput = external_exports.strictObject({
   project: external_exports.string().min(1).max(4096).optional(),
   plan: relativePath.optional(),
   artifactId: external_exports.uuid().optional(),
-  expectedDigest: digest
+  expectedDigest: digest3
 });
 function checkMetadataCancellation(signal) {
   if (signal?.aborted)
@@ -10378,7 +11248,7 @@ function checkMetadataCancellation(signal) {
 var METADATA_PAGE = 100;
 var METADATA_OBJECT_LIMIT = 1e4;
 var METADATA_BATCH = 8;
-var metadataKey = (kind, name2) => `${kind}:${name2.toUpperCase()}`;
+var metadataKey = (kind, name3) => `${kind}:${name3.toUpperCase()}`;
 async function readMetadataBatch(oracle, env, connection, wanted, signal) {
   const pending = /* @__PURE__ */ new Map();
   const rows = /* @__PURE__ */ new Map();
@@ -10417,7 +11287,7 @@ async function readMetadataBatch(oracle, env, connection, wanted, signal) {
       const collected = rows.get(key);
       for (const row of result.rows)
         collected.push(
-          Object.fromEntries(Object.entries(row).map(([name2, value]) => [name2.toUpperCase(), value]))
+          Object.fromEntries(Object.entries(row).map(([name3, value]) => [name3.toUpperCase(), value]))
         );
       if (result.nextOffset === null) pending.delete(key);
       else if (collected.length >= METADATA_OBJECT_LIMIT)
@@ -10439,9 +11309,9 @@ async function context(ctx, blueprintFile, envName, oracle, signal) {
     connection,
     [
       ...objects.flatMap(
-        (name2) => ["columns", "constraints", "constraint-columns"].map((kind) => ({ kind, name: name2 }))
+        (name3) => ["columns", "constraints", "constraint-columns"].map((kind) => ({ kind, name: name3 }))
       ),
-      ...packages.map((name2) => ({ kind: "signatures", name: name2 }))
+      ...packages.map((name3) => ({ kind: "signatures", name: name3 }))
     ],
     signal
   );
@@ -10451,7 +11321,7 @@ async function context(ctx, blueprintFile, envName, oracle, signal) {
       constraints: read.get(metadataKey("constraints", object)),
       constraintColumns: read.get(metadataKey("constraint-columns", object))
     };
-  for (const name2 of packages) result.signatures[name2] = read.get(metadataKey("signatures", name2));
+  for (const name3 of packages) result.signatures[name3] = read.get(metadataKey("signatures", name3));
   return result;
 }
 async function verifyDeploymentPredicates(ctx, binding, env, connection, oracle, signal) {
@@ -10476,7 +11346,7 @@ async function verifyDeploymentPredicates(ctx, binding, env, connection, oracle,
     oracle,
     env,
     connection,
-    [...predicates.keys()].map((name2) => ({ kind: "columns", name: name2 })),
+    [...predicates.keys()].map((name3) => ({ kind: "columns", name: name3 })),
     signal
   ) : /* @__PURE__ */ new Map();
   for (const [object, checks] of predicates) {
@@ -10558,7 +11428,7 @@ async function composePlan(ctx, request, oracle = new OracleAdapter(), signal) {
     planDigest: plan.digest,
     artifactId,
     diagnostics: plan.diagnostics,
-    operations: plan.operations.map(({ path: path6, reason, before, after }) => ({ path: path6, reason, before, after })),
+    operations: plan.operations.map(({ path: path9, reason, before, after }) => ({ path: path9, reason, before, after })),
     allocationCount: Object.keys(plan.allocations).length,
     compiler,
     databaseEffects: [],
@@ -10572,7 +11442,7 @@ async function composeMaterialize(ctx, request, signal) {
   let file = request.plan;
   if (request.artifactId) {
     const ref = JSON.parse(
-      await readFile5(
+      await readFile7(
         await safePath(ctx.root, `.apexrest/composer/plan-artifacts/${request.artifactId}.json`),
         "utf8"
       )
@@ -10589,377 +11459,9 @@ async function composeMaterialize(ctx, request, signal) {
   return materialize(ctx, await readPlan(ctx, file, request.expectedDigest), signal ? { signal } : {});
 }
 
-// packages/core/src/sql-review.ts
-function sqlTokens(sql) {
-  const tokens2 = [];
-  for (let i = 0; i < sql.length; ) {
-    if (/\s/.test(sql[i])) {
-      i++;
-      continue;
-    }
-    if (sql.startsWith("--", i)) {
-      i = sql.indexOf("\n", i);
-      if (i < 0) break;
-      continue;
-    }
-    if (sql.startsWith("/*", i)) {
-      const end = sql.indexOf("*/", i + 2);
-      i = end < 0 ? sql.length : end + 2;
-      continue;
-    }
-    if (!sql.slice(sql.lastIndexOf("\n", i - 1) + 1, i).trim() && /^REM(?:ARK)?(?:[ \t]|$)(?![ \t]*:=)/i.test(sql.slice(i))) {
-      const end = sql.indexOf("\n", i);
-      if (end < 0) break;
-      i = end + 1;
-      continue;
-    }
-    const start = i;
-    const q = /^[qQ]'([\[({<]|[^\w\s])/.exec(sql.slice(i));
-    if (q) {
-      const closing = { "[": "]", "(": ")", "{": "}", "<": ">" }[q[1]] ?? q[1];
-      const end = sql.indexOf(closing + "'", i + 3);
-      tokens2.push({
-        value: sql.slice(i + 3, end < 0 ? sql.length : end),
-        literal: true,
-        start,
-        end: end < 0 ? sql.length : end + 2
-      });
-      i = end < 0 ? sql.length : end + 2;
-      continue;
-    }
-    if (sql[i] === "'") {
-      let value = "";
-      i++;
-      while (i < sql.length) {
-        if (sql[i] === "'") {
-          if (sql[i + 1] === "'") {
-            value += "'";
-            i += 2;
-          } else {
-            i++;
-            break;
-          }
-        } else value += sql[i++];
-      }
-      tokens2.push({ value, literal: true, start, end: i });
-      continue;
-    }
-    if (sql[i] === '"') {
-      let value = '"';
-      i++;
-      while (i < sql.length) {
-        value += sql[i];
-        if (sql[i++] === '"') {
-          if (sql[i] === '"') value += sql[i++];
-          else break;
-        }
-      }
-      tokens2.push({ value, start, end: i });
-      continue;
-    }
-    const word = /^[A-Za-z][\w$#]*/.exec(sql.slice(i));
-    if (word) {
-      i += word[0].length;
-      tokens2.push({ value: word[0].toUpperCase(), start, end: i });
-    } else {
-      const value = sql[i++];
-      tokens2.push({ value, start, end: i });
-    }
-  }
-  return tokens2;
-}
-function executableSql(sql) {
-  const code = sql.split("").map((char) => /\s/.test(char) ? char : " ");
-  for (const token of sqlTokens(sql))
-    if (!token.literal) for (let i = token.start; i < token.end; i++) code[i] = sql[i];
-  return code.join("");
-}
-var plainCreateKinds = /* @__PURE__ */ new Set(["TABLE", "VIEW", "INDEX", "SEQUENCE", "SYNONYM", "MATERIALIZED-VIEW"]);
-var programKinds = /* @__PURE__ */ new Set(["PACKAGE", "PROCEDURE", "FUNCTION", "TRIGGER", "TYPE", "JAVA", "LIBRARY"]);
-var kindModifiers = /* @__PURE__ */ new Set([
-  "OR",
-  "REPLACE",
-  "FORCE",
-  "NOFORCE",
-  "EDITIONABLE",
-  "NONEDITIONABLE",
-  "UNIQUE",
-  "BITMAP",
-  "MULTIVALUE",
-  "PUBLIC",
-  "PRIVATE",
-  "GLOBAL",
-  "TEMPORARY",
-  "SHARDED",
-  "DUPLICATED",
-  "IMMUTABLE",
-  "BLOCKCHAIN",
-  "BIGFILE",
-  "SMALLFILE",
-  "AND",
-  "RESOLVE",
-  "COMPILE"
-]);
-var compoundKinds = {
-  MATERIALIZED: ["VIEW", "ZONEMAP"],
-  DATABASE: ["LINK"],
-  PACKAGE: ["BODY"],
-  TYPE: ["BODY"],
-  ROLLBACK: ["SEGMENT"],
-  RESTORE: ["POINT"],
-  FLASHBACK: ["ARCHIVE"],
-  ANALYTIC: ["VIEW"],
-  ATTRIBUTE: ["DIMENSION"],
-  LOCKDOWN: ["PROFILE"]
-};
-var queryBuiltins = new Set(
-  "ABS ACOS ADD_MONTHS ALL AND ANY ASCII ASCIISTR ASIN ATAN ATAN2 AVG BETWEEN BIN_TO_NUM BINARY_DOUBLE BINARY_FLOAT BITAND BY CARDINALITY CASE CAST CEIL CHAR CHARTOROWID CHR COALESCE COLLECT COMPOSE CONCAT CONNECT CONVERT CORR COS COSH COUNT COVAR_POP COVAR_SAMP CUBE CUME_DIST CURRENT_DATE CURRENT_TIMESTAMP CV DATE DBTIMEZONE DECODE DECOMPOSE DENSE_RANK DEREF DISTINCT DUMP ELSE EMPTY_BLOB EMPTY_CLOB EXISTS EXP EXTRACT FILTER FIRST FIRST_VALUE FLOAT FLOOR FOR FROM FROM_TZ GREATEST GROUP GROUPING GROUPING_ID HAVING HEXTORAW IN INITCAP INSTR INSTRB INSTRC INTERVAL IS JOIN JSON_ARRAY JSON_ARRAYAGG JSON_EXISTS JSON_MERGEPATCH JSON_OBJECT JSON_OBJECTAGG JSON_QUERY JSON_SCALAR JSON_SERIALIZE JSON_TABLE JSON_TRANSFORM JSON_VALUE KEEP LAG LAST LAST_DAY LAST_VALUE LATERAL LEAD LEAST LENGTH LENGTHB LENGTHC LIKE LISTAGG LN LNNVL LOCALTIMESTAMP LOG LOWER LPAD LTRIM MAX MEDIAN MIN MOD MONTHS_BETWEEN NANVL NCHAR NCHR NEW_TIME NEXT_DAY NLS_INITCAP NLS_LOWER NLS_UPPER NLSSORT NOT NTH_VALUE NTILE NULLIF NUMBER NUMTODSINTERVAL NUMTOYMINTERVAL NVARCHAR2 NVL NVL2 ON ONLY OR ORA_HASH ORDER OVER PARTITION PERCENT_RANK PERCENTILE_CONT PERCENTILE_DISC PIVOT POWER RANGE RANK RATIO_TO_REPORT RAW RAWTOHEX REGEXP_COUNT REGEXP_INSTR REGEXP_LIKE REGEXP_REPLACE REGEXP_SUBSTR REMAINDER REPLACE REVERSE ROLLUP ROUND ROW_NUMBER ROWIDTOCHAR ROWS RPAD RTRIM SELECT SESSIONTIMEZONE SETS SIGN SIN SINH SOME SOUNDEX SQRT STANDARD_HASH STATS_MODE STDDEV STDDEV_POP STDDEV_SAMP SUBSTR SUBSTRB SUBSTRC SUM SYS_CONNECT_BY_PATH SYS_CONTEXT SYS_EXTRACT_UTC SYS_GUID SYSDATE SYSTIMESTAMP TAN TANH THEN TIMESTAMP TO_BINARY_DOUBLE TO_BINARY_FLOAT TO_BLOB TO_CHAR TO_CLOB TO_DATE TO_DSINTERVAL TO_LOB TO_MULTI_BYTE TO_NCHAR TO_NCLOB TO_NUMBER TO_SINGLE_BYTE TO_TIMESTAMP TO_TIMESTAMP_TZ TO_YMINTERVAL TRANSLATE TREAT TRIM TRUNC TZ_OFFSET UNION UNISTR UNPIVOT UPPER USING VALIDATE_CONVERSION VALUE VALUES VAR_POP VAR_SAMP VARCHAR VARCHAR2 VARIANCE VSIZE WHEN WHERE WIDTH_BUCKET WITH WITHIN XMLAGG XMLELEMENT XMLFOREST XMLTABLE XMLTYPE".split(" ")
-);
-var querySyntax = new Set(
-  "AS ASC CROSS DESC FETCH FULL INNER LEFT NEXT NULL NULLS OFFSET OUTER RIGHT ROW UPDATE".split(" ")
-);
-var sqlIdentifier = /^(?:[A-Z][\w$#]*|"(?:[^"]|"")+")$/;
-function inspectSql(sql, depth = 0) {
-  const tokens2 = sqlTokens(sql), operations = [];
-  const at = (i) => tokens2[i]?.literal ? "" : tokens2[i]?.value ?? "";
-  const objectAt = (i) => at(i + 1) === "." ? at(i) + "." + at(i + 2) : at(i) || null;
-  const add = (action, object, dangerous, consequence, extra = {}) => operations.push({ action, object, dangerous, consequence, ...extra });
-  const units = sql.split(/^\s*\/\s*$/m);
-  if (units.length > 1) return units.flatMap((unit) => inspectSql(unit, depth));
-  const kindAt = (i) => {
-    let cursor = i;
-    while (kindModifiers.has(at(cursor))) cursor++;
-    let kind = at(cursor);
-    if (!/^[A-Z]/.test(kind)) return null;
-    cursor++;
-    const second = compoundKinds[kind];
-    if (second?.includes(at(cursor))) kind += "-" + at(cursor++);
-    return { kind, cursor };
-  };
-  const header = tokens2.filter((token) => !token.literal).slice(0, 6).map((token) => token.value);
-  if (header[0] === "CREATE") {
-    const found = kindAt(1);
-    if (found && programKinds.has(found.kind.split("-")[0]))
-      return [
-        {
-          action: "create-program",
-          object: objectAt(found.cursor),
-          dangerous: true,
-          consequence: "Creates or replaces executable database code; callers and triggers can change behavior."
-        }
-      ];
-  }
-  const statementStart = (i) => i === 0 || at(i - 1) === ";" || at(i - 1) === "/";
-  const inspectQuery = (start, includeBareNames = true) => {
-    for (let i = start + 1; i < tokens2.length && at(i) !== ";"; i++) {
-      const name2 = at(i), previous = at(i - 1), next2 = at(i + 1);
-      if (!sqlIdentifier.test(name2)) continue;
-      if (previous === "FROM" || previous === "JOIN") {
-        let end = i;
-        while (at(end + 1) === "." && sqlIdentifier.test(at(end + 2))) end += 2;
-        if (at(end + 1) !== "(") {
-          i = end;
-          continue;
-        }
-      } else if (previous === "AS" || tokens2[i - 1]?.literal && ["FROM", ","].includes(next2)) continue;
-      const qualified = previous === ".";
-      if (!qualified && next2 !== "." && (queryBuiltins.has(name2) || querySyntax.has(name2))) continue;
-      const call = next2 === "(" || qualified || next2 === ".";
-      if (!call && !includeBareNames) continue;
-      add(
-        call ? "query-routine-call" : "query-unresolved-reference",
-        qualified ? at(i - 2) + "." + name2 : next2 === "." ? name2 + "." + at(i + 2) : name2,
-        true,
-        call ? "Queries a possible user-defined routine or sequence; evaluation can change data or schema state." : "A bare query name could be a parameterless routine; resolve it before approving remote execution."
-      );
-      return;
-    }
-  };
-  let anonymousBlock = false;
-  let inspectedQuery = false;
-  for (let i = 0; i < tokens2.length; i++) {
-    const word = at(i);
-    if (word === ";") inspectedQuery = false;
-    if (word === "EXECUTE" && at(i + 1) === "IMMEDIATE") {
-      const literal = tokens2[i + 2];
-      if (literal?.literal && at(i + 3) !== "|" && depth < 4)
-        operations.push(...inspectSql(literal.value, depth + 1));
-      else
-        add(
-          "dynamic-sql",
-          null,
-          true,
-          "Dynamic SQL cannot be resolved statically; review the complete script."
-        );
-    } else if ((word === "EXEC" || word === "EXECUTE") && statementStart(i)) {
-      add(
-        "plsql-block",
-        null,
-        true,
-        "Executes a database block or routine; review its data and schema effects."
-      );
-    } else if ((word === "DECLARE" || word === "BEGIN") && statementStart(i)) {
-      anonymousBlock = true;
-    } else if (word === "DROP") {
-      const found = kindAt(i + 1);
-      add(
-        "drop-" + (found?.kind.toLowerCase() ?? "object"),
-        found ? objectAt(found.cursor) : null,
-        true,
-        "Removes the database object; dependent code can become invalid. Dropping a table removes its data and constraints."
-      );
-    } else if (word === "TRUNCATE" && ["TABLE", "CLUSTER"].includes(at(i + 1))) {
-      add(
-        "truncate-" + at(i + 1).toLowerCase(),
-        objectAt(i + 2),
-        true,
-        "Removes all table rows with DDL commit semantics; application metadata backup does not restore data."
-      );
-    } else if (word === "ALTER" && at(i + 1) === "TABLE") {
-      const object = objectAt(i + 2), cursor = at(i + 3) === "." ? i + 5 : i + 3;
-      if (at(cursor) === "RENAME" && at(cursor + 1) === "COLUMN")
-        add(
-          "rename-column",
-          object,
-          true,
-          "Renames the column; dependent SQL, views, constraints and application queries must be updated.",
-          { column: at(cursor + 2), renamedTo: at(cursor + 4) }
-        );
-      else
-        add(
-          "alter-table",
-          object,
-          true,
-          "Changes the table definition; inspect constraints, stored data and dependent application queries."
-        );
-    } else if (word === "RENAME") {
-      if (at(i - 1) !== "TABLE" && at(i + 1) !== "COLUMN")
-        add(
-          "rename-object",
-          objectAt(i + 1),
-          true,
-          "Renames an object; dependent references require review."
-        );
-    } else if (["INSERT", "UPDATE", "DELETE", "MERGE"].includes(word) && // Not DML: a foreign key's ON DELETE CASCADE/SET NULL clause and a SELECT ... FOR UPDATE lock.
-    !(at(i - 1) === "ON" && word === "DELETE") && !(at(i - 1) === "FOR" && word === "UPDATE")) {
-      const cursor = ["INTO", "FROM"].includes(at(i + 1)) ? i + 2 : i + 1;
-      add(
-        word.toLowerCase(),
-        objectAt(cursor),
-        true,
-        "Mutates business data; an APEX application backup does not restore affected rows."
-      );
-    } else if (["GRANT", "REVOKE", "AUDIT", "NOAUDIT", "ADMINISTER"].includes(word) || word === "ALTER" && ["USER", "SYSTEM", "DATABASE", "SESSION", "PROFILE", "ROLE"].includes(at(i + 1))) {
-      add(
-        "privileged-sql",
-        null,
-        true,
-        "Changes database privileges, session context or administration settings."
-      );
-    } else if (word === "ALTER" && statementStart(i)) {
-      const found = kindAt(i + 1);
-      add(
-        "alter-" + (found?.kind.toLowerCase() ?? "object"),
-        found ? objectAt(found.cursor) : null,
-        true,
-        "Changes an existing database object; dependent code, triggers or constraints can change behavior."
-      );
-    } else if (["PURGE", "FLASHBACK"].includes(word) && statementStart(i)) {
-      add(
-        word.toLowerCase(),
-        null,
-        true,
-        "Permanently removes or rewinds database objects; review the affected data."
-      );
-    } else if (word === "CREATE" && statementStart(i)) {
-      const found = kindAt(i + 1);
-      const replaces = at(i + 1) === "OR" && at(i + 2) === "REPLACE";
-      if (!found) continue;
-      const kind = found.kind.toLowerCase();
-      if (programKinds.has(found.kind.split("-")[0]))
-        add(
-          "create-program",
-          objectAt(found.cursor),
-          true,
-          "Creates or replaces executable database code; callers and triggers can change behavior."
-        );
-      else if (plainCreateKinds.has(found.kind)) {
-        add(
-          "create-" + kind,
-          objectAt(found.cursor),
-          replaces,
-          replaces ? "Replaces an existing database object; dependent queries and code can change behavior." : "Creates a database object in the reviewed application schema."
-        );
-        if (found.kind === "INDEX") {
-          let cursor = found.cursor;
-          while (at(cursor) && ![";", "ON"].includes(at(cursor))) cursor++;
-          if (at(cursor) === "ON") {
-            cursor += at(cursor + 2) === "." ? 4 : 2;
-            if (at(cursor) === "(") inspectQuery(cursor, false);
-          }
-        }
-      } else
-        add(
-          "create-" + kind,
-          objectAt(found.cursor),
-          true,
-          "Creates a privileged or executable database object (users, roles, links, jobs, directories, contexts); review its scope."
-        );
-    } else if (word === "SELECT" && !inspectedQuery) {
-      inspectQuery(i);
-      inspectedQuery = true;
-    }
-  }
-  const controlWords = /* @__PURE__ */ new Set([
-    "NULL",
-    "EXIT",
-    "RETURN",
-    "END",
-    "LOOP",
-    "IF",
-    "WHILE",
-    "FOR",
-    "RAISE",
-    "CONTINUE"
-  ]);
-  const routineCall = tokens2.some(
-    (token, i) => !token.literal && (token.value === "CALL" || !controlWords.has(token.value) && /^[A-Z][\w$#]*$/.test(token.value) && ["BEGIN", ";", "THEN", "ELSE", "LOOP"].includes(at(i - 1)) && [".", "(", ";"].includes(at(i + 1)))
-  );
-  const harmlessBlockWords = /* @__PURE__ */ new Set([
-    ...controlWords,
-    "DECLARE",
-    "BEGIN",
-    "EXCEPTION",
-    "WHEN",
-    "OTHERS",
-    "THEN",
-    "ELSE",
-    "ELSIF",
-    "IS",
-    "NOT",
-    "AND",
-    "OR",
-    "TRUE",
-    "FALSE"
-  ]);
-  const executableBlock = anonymousBlock && tokens2.some(
-    (token) => !token.literal && /^[A-Z][\w$#]*$/.test(token.value) && !harmlessBlockWords.has(token.value)
-  );
-  if (routineCall || executableBlock)
-    add(
-      "plsql-block",
-      null,
-      true,
-      "Executes a database block or routine; review its data and schema effects."
-    );
-  return operations.filter(
-    (operation, i) => operations.findIndex((other) => JSON.stringify(other) === JSON.stringify(operation)) === i
-  );
-}
-
 // packages/core/src/sync-normalization.ts
-import path4 from "node:path";
-import { readFile as readFile6 } from "node:fs/promises";
+import path7 from "node:path";
+import { readFile as readFile8 } from "node:fs/promises";
 function sourceDifferences(local, expected) {
   return [.../* @__PURE__ */ new Set([...Object.keys(local), ...Object.keys(expected)])].filter((file) => local[file] !== expected[file]).sort().map((file) => ({
     file,
@@ -10989,7 +11491,7 @@ function withoutAppId(value) {
 }
 async function generatedSourceNormalizations(localRoot, serverRoot, local, server, applicationId) {
   const differing = [.../* @__PURE__ */ new Set([...Object.keys(local), ...Object.keys(server)])].filter((file) => local[file] !== server[file]).sort();
-  const read = async (root, file) => readFile6(await contained(root, file), "utf8");
+  const read = async (root, file) => readFile8(await contained(root, file), "utf8");
   const result = [];
   const explained = /* @__PURE__ */ new Set();
   if (differing.includes(DEPLOYMENT_FILE) && local[DEPLOYMENT_FILE] && server[DEPLOYMENT_FILE]) {
@@ -11012,7 +11514,7 @@ async function generatedSourceNormalizations(localRoot, serverRoot, local, serve
     const localText = await read(localRoot, SUPPORTING_OBJECTS);
     const match2 = DEINSTALL_BLOCK.exec(localText);
     if (!match2) return void 0;
-    const script = path4.posix.normalize(path4.posix.join(path4.posix.dirname(SUPPORTING_OBJECTS), match2[2]));
+    const script = path7.posix.normalize(path7.posix.join(path7.posix.dirname(SUPPORTING_OBJECTS), match2[2]));
     if (script.startsWith("..") || !local[script] || server[script]) return void 0;
     if ((await read(localRoot, script)).trim() !== "") return void 0;
     const stripped = localText.slice(0, match2.index) + localText.slice(match2.index + match2[0].length);
@@ -11124,20 +11626,40 @@ var composerBindingSchema = external_exports.strictObject({
   blueprintPath: external_exports.string().min(1)
 });
 var planV3Schema = planV2Object.extend({ schemaVersion: external_exports.literal(3), composer: composerBindingSchema }).superRefine(checkPlanMode);
-var planV4Schema = planV2Object.extend({
+var selectedPlanObject = planV2Object.extend({
   schemaVersion: external_exports.literal(4),
   scope: external_exports.enum(["full-application-import", "selected-file-import"]),
   composer: composerBindingSchema.nullable(),
   importSelection: importSelectionSchema
-}).superRefine((plan, ctx) => {
+});
+function checkSelection(plan, ctx) {
   const partial = plan.importSelection.resolvedMode === "files";
   if (partial && !!plan.restore && plan.restore.format !== "APEXLANG" || plan.importSelection.requestedMode === "files" && !partial || plan.importSelection.requestedMode === "full" && partial || !partial && plan.mode === "full-export" && plan.backupStrategy !== "fresh-export" || !bindsWorkingCopy(plan) || partial && (!plan.importSelection.files.length || !plan.importSelection.before || !plan.importSelection.effective || plan.backupStrategy !== "fresh-export" || !plan.workingCopy) || partial !== (plan.scope === "selected-file-import") || !partial && (plan.importSelection.files.length || plan.importSelection.before || plan.importSelection.effective))
     ctx.addIssue({
       code: "custom",
       message: "Import selection, scope, snapshots and backup strategy must agree."
     });
+}
+var planV4Schema = selectedPlanObject.superRefine((plan, ctx) => {
+  checkSelection(plan, ctx);
+  if (plan.importSelection.resolvedMode === "files" && plan.operations.some((op) => op.kind === "migration" || op.kind === "package"))
+    ctx.addIssue({ code: "custom", message: "Mixed imports require a v5 dependency contract." });
 });
-var deployPlanSchema = external_exports.union([legacyPlanSchema, planV2Schema, planV3Schema, planV4Schema]);
+var planV5Schema = selectedPlanObject.extend({ schemaVersion: external_exports.literal(5), mixed: mixedBindingSchema }).superRefine((plan, ctx) => {
+  checkSelection(plan, ctx);
+  if (plan.restore || plan.scope !== "selected-file-import" || !plan.backupRequired || !plan.packageHistory || !plan.databaseReview || plan.importSelection.requestedMode !== "files" || plan.importSelection.files.length !== 1 || plan.importSelection.files[0] !== plan.mixed.manifest.page || !plan.importSelection.before?.files[plan.mixed.manifest.page] || !plan.importSelection.readbackPolicy || !plan.importSelection.exportScope)
+    ctx.addIssue({
+      code: "custom",
+      message: "Mixed imports require one present, reviewed page and a scoped backup."
+    });
+});
+var deployPlanSchema = external_exports.union([
+  legacyPlanSchema,
+  planV2Schema,
+  planV3Schema,
+  planV4Schema,
+  planV5Schema
+]);
 var next = {
   planned: ["approved"],
   approved: ["backing_up"],
@@ -11227,7 +11749,7 @@ function sqlclControlLines(sql) {
     if ("start".startsWith(word) && word.length >= 3 && /^with\b/i.test(rest)) return;
     if ("connect".startsWith(word) && word.length >= 4 && /^by\b/i.test(rest)) return;
     if (block && word === "exit") return;
-    if (word === "whenever" && /\bcontinue\b/i.test(rest) || word === "set" && /^(?:logsource|editfile)\b/i.test(rest) || clientCommands.some(([name2, min]) => word.length >= min && name2.startsWith(word)))
+    if (word === "whenever" && /\bcontinue\b/i.test(rest) || word === "set" && /^(?:logsource|editfile)\b/i.test(rest) || clientCommands.some(([name3, min]) => word.length >= min && name3.startsWith(word)))
       found.push(index + 1);
   });
   return found;
@@ -11256,7 +11778,7 @@ async function readLegacyRestore(directory, checksum) {
   const file = entries[0];
   if (entries.length !== 1 || !file || !/^f\d+\.sql$/i.test(file))
     throw new Fault("RESTORE_LAYOUT_UNSUPPORTED", "Legacy restore requires one non-split export file.", 3);
-  const bytes2 = await readFile7(await contained(directory, file));
+  const bytes2 = await readFile9(await contained(directory, file));
   if (hash(bytes2) !== files[file]) throw new Fault("BACKUP_INVALID", "Legacy restore file changed.", 5);
   const sql = bytes2.toString("utf8");
   if (!Buffer.from(sql).equals(bytes2) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(sql))
@@ -11323,7 +11845,7 @@ function securityAttributes(text2) {
   return out;
 }
 async function securityChanged(local, server) {
-  const read = async (root, files, file) => files[file] === void 0 ? [] : securityAttributes(await readFile7(await contained(root, file), "utf8"));
+  const read = async (root, files, file) => files[file] === void 0 ? [] : securityAttributes(await readFile9(await contained(root, file), "utf8"));
   for (const file of /* @__PURE__ */ new Set([...Object.keys(server.files), ...Object.keys(local.files)])) {
     if (local.files[file] === server.files[file]) continue;
     if (/authenticat|authoriz/i.test(file)) return true;
@@ -11367,7 +11889,7 @@ async function authorizePlan(ctx, plan, env, local = false) {
     );
 }
 var migrationName = /^(\d{4,})__[A-Za-z0-9_-]+\.sql$/;
-var migrationVersion = (file) => BigInt(migrationName.exec(path5.basename(file))?.[1] ?? "-1");
+var migrationVersion = (file) => BigInt(migrationName.exec(path8.basename(file))?.[1] ?? "-1");
 function operationOrder(a, b) {
   const kind = (a.kind === "migration" ? 0 : 1) - (b.kind === "migration" ? 0 : 1);
   if (kind) return kind;
@@ -11388,14 +11910,14 @@ function checkMigrations(ctx, sources, history) {
   }
   for (const file of Object.keys(sources)) {
     if (!file.startsWith(prefix)) continue;
-    const name2 = file.slice(prefix.length);
-    if (name2.includes("/"))
+    const name3 = file.slice(prefix.length);
+    if (name3.includes("/"))
       throw new Fault(
         "INVALID_MIGRATION_LAYOUT",
         `Migration ${file} is in a subdirectory. Keep migrations directly in ${ctx.config.database.migrationsDir}.`,
         2
       );
-    const match2 = migrationName.exec(name2);
+    const match2 = migrationName.exec(name3);
     if (!match2)
       throw new Fault(
         "INVALID_MIGRATION_NAME",
@@ -11407,14 +11929,14 @@ function checkMigrations(ctx, sources, history) {
     if (duplicate)
       throw new Fault(
         "DUPLICATE_MIGRATION_VERSION",
-        `Migrations ${duplicate} and ${name2} share version ${match2[1]}. Use one file per version.`,
+        `Migrations ${duplicate} and ${name3} share version ${match2[1]}. Use one file per version.`,
         2
       );
-    versions.set(version2, name2);
-    if (!applied.has(name2) && version2 < highest)
+    versions.set(version2, name3);
+    if (!applied.has(name3) && version2 < highest)
       throw new Fault(
         "MIGRATION_OUT_OF_ORDER",
-        `New migration ${name2} is older than the highest applied version. Give it a higher version.`,
+        `New migration ${name3} is older than the highest applied version. Give it a higher version.`,
         5
       );
   }
@@ -11451,19 +11973,9 @@ async function sourceInventory(ctx) {
       for (const [file, sha] of Object.entries(await inventory(dir))) files[relative + "/" + file] = sha;
   }
   for (const relative of ["package.json", "package-lock.json"])
-    if (await exists(path5.join(ctx.root, relative)))
-      files[relative] = hash(await readFile7(await contained(ctx.root, relative)));
+    if (await exists(path8.join(ctx.root, relative)))
+      files[relative] = hash(await readFile9(await contained(ctx.root, relative)));
   return Object.fromEntries(Object.entries(files).sort());
-}
-async function appendJournal(runDir, event) {
-  const journal2 = await open2(path5.join(runDir, "journal.jsonl"), "a", 384);
-  try {
-    await journal2.writeFile(JSON.stringify(event) + "\n");
-    await journal2.sync();
-  } finally {
-    await journal2.close();
-  }
-  await writeJson(path5.join(runDir, "state.json"), event);
 }
 var postImportSchema = external_exports.strictObject({
   schemaVersion: external_exports.literal(1),
@@ -11480,21 +11992,21 @@ var postImportSchema = external_exports.strictObject({
   observedAt: external_exports.iso.datetime()
 });
 var POST_IMPORT_FILE = "post-import.json";
-async function lastImportProof(ctx, name2, env, local, current) {
-  const runs = path5.join(ctx.root, ".apexrest/deployments");
+async function lastImportProof(ctx, name3, env, local, current) {
+  const runs = path8.join(ctx.root, ".apexrest/deployments");
   let refused = "no-recorded-import";
   let proof = null;
-  const entries = await exists(runs) ? await readdir3(runs, { withFileTypes: true }) : [];
+  const entries = await exists(runs) ? await readdir4(runs, { withFileTypes: true }) : [];
   for (const entry2 of entries) {
     if (!entry2.isDirectory()) continue;
-    const runDir = path5.join(runs, entry2.name);
+    const runDir = path8.join(runs, entry2.name);
     try {
-      if (!await exists(path5.join(runDir, POST_IMPORT_FILE))) continue;
-      const record = postImportSchema.parse(await readJson(path5.join(runDir, POST_IMPORT_FILE)));
-      const plan = deployPlanSchema.parse(await readJson(path5.join(runDir, "plan.json")));
-      const state = await readJson(path5.join(runDir, "state.json"));
+      if (!await exists(path8.join(runDir, POST_IMPORT_FILE))) continue;
+      const record = postImportSchema.parse(await readJson(path8.join(runDir, POST_IMPORT_FILE)));
+      const plan = deployPlanSchema.parse(await readJson(path8.join(runDir, "plan.json")));
+      const state = await readJson(path8.join(runDir, "state.json"));
       const files = applicationFiles(ctx, plan.sources);
-      if (record.runId !== entry2.name || state.runId !== record.runId || state.state !== "succeeded" || plan.digest !== planDigest2(plan) || record.planDigest !== plan.digest || plan.restore || plan.scope !== "full-application-import" || plan.schemaVersion === 4 && plan.importSelection.resolvedMode === "files" || plan.projectId !== ctx.config.projectId || record.projectId !== ctx.config.projectId || plan.projectRoot !== ctx.root || record.projectRoot !== ctx.root || plan.environment !== name2 || record.environment !== name2 || plan.targetDigest !== targetDigest(env) || record.targetDigest !== targetDigest(env) || record.sourceDir !== ctx.config.application.sourceDir || record.applicationDigest !== hash(canonical(files)))
+      if (record.runId !== entry2.name || state.runId !== record.runId || state.state !== "succeeded" || plan.digest !== planDigest2(plan) || record.planDigest !== plan.digest || plan.restore || plan.scope !== "full-application-import" || (plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.resolvedMode === "files" || plan.projectId !== ctx.config.projectId || record.projectId !== ctx.config.projectId || plan.projectRoot !== ctx.root || record.projectRoot !== ctx.root || plan.environment !== name3 || record.environment !== name3 || plan.targetDigest !== targetDigest(env) || record.targetDigest !== targetDigest(env) || record.sourceDir !== ctx.config.application.sourceDir || record.applicationDigest !== hash(canonical(files)))
         continue;
       if (canonical(files) !== canonical(local)) {
         if (refused === "no-recorded-import") refused = "local-changed-since-import";
@@ -11554,7 +12066,7 @@ var DeploymentService = class {
     const databaseOperations = [];
     for (const operation of plan.operations) {
       if (!operation.file || !["migration", "package"].includes(operation.kind)) continue;
-      const sql = await readFile7(await contained(ctx.root, operation.file), "utf8");
+      const sql = await readFile9(await contained(ctx.root, operation.file), "utf8");
       for (const described of inspectSql(sql)) {
         let dependencies = [], dependenciesStatus = "not-applicable";
         if (described.object && ["drop-table", "rename-column", "alter-table", "rename-object"].includes(described.action)) {
@@ -11609,17 +12121,17 @@ var DeploymentService = class {
       const directory = await syncPath(ctx, planObservationDirectory(plan.id));
       if (!await exists(directory)) return null;
       const files = await inventory(directory);
-      const digest2 = hash(canonical(files));
+      const digest4 = hash(canonical(files));
       const inspection = selected && this.oracle.versionedTarget ? await this.oracle.versionedTarget(env, connection) : null;
       const target = inspection?.target ?? await this.oracle.verifyTarget(env, connection);
       if (!target.application) return null;
       const history = await this.history(env, connection);
-      const fingerprint = hash(canonical({ target, history, exportDigest: digest2 }));
+      const fingerprint = hash(canonical({ target, history, exportDigest: digest4 }));
       if (fingerprint !== plan.fingerprint) return null;
       return {
         target,
         history,
-        exported: { directory, files, digest: digest2 },
+        exported: { directory, files, digest: digest4 },
         versions: inspection?.versions ?? null,
         fingerprint,
         kept: true
@@ -11648,8 +12160,8 @@ var DeploymentService = class {
       fingerprint: hash(canonical({ target, history, exportDigest: exported?.digest ?? null }))
     };
   }
-  async workingFingerprint(ctx, name2, state, observedConnection) {
-    const env = environment(ctx, name2), connection = observedConnection ?? await resolveConnection(env.readConnectionRef);
+  async workingFingerprint(ctx, name3, state, observedConnection) {
+    const env = environment(ctx, name3), connection = observedConnection ?? await resolveConnection(env.readConnectionRef);
     const { target, metadata } = await this.oracle.targetWithMetadata(env, connection);
     if (!target.application || canonical(target) !== canonical(state.target) || canonical(metadata) !== canonical(state.observedMetadata))
       throw new Fault(
@@ -11673,9 +12185,9 @@ var DeploymentService = class {
    * project sources, the sync state or Oracle. Server rewrites that are canonical forms of the
    * same source are not reported. Without a checkpoint the server is compared with local files.
    */
-  async serverChanges(ctx, name2) {
+  async serverChanges(ctx, name3) {
     return withConnectedReads(async () => {
-      const env = environment(ctx, name2), store = new SyncStore(ctx, env, name2), connection = await resolveConnection(env.readConnectionRef);
+      const env = environment(ctx, name3), store = new SyncStore(ctx, env, name3), connection = await resolveConnection(env.readConnectionRef);
       const stored = await store.read();
       const state = stored && stored.status !== "invalidated" ? stored : null;
       if (state) await store.validate(state);
@@ -11721,8 +12233,8 @@ var DeploymentService = class {
       }
     });
   }
-  async sync(ctx, name2, action, signal) {
-    const env = environment(ctx, name2), store = new SyncStore(ctx, env, name2);
+  async sync(ctx, name3, action, signal) {
+    const env = environment(ctx, name3), store = new SyncStore(ctx, env, name3);
     if (action === "status") return store.status();
     return store.lock(async () => {
       const previous = await store.read(action === "refresh" || action === "invalidate");
@@ -11775,24 +12287,24 @@ var DeploymentService = class {
         const syncId = randomUUID2(), backupId = randomUUID2();
         const baselineDir = ".apexrest/sync/" + targetDigest(env) + "/baselines/" + syncId + "/application";
         const baselineRoot = await syncPath(ctx, baselineDir), backupRoot = await syncPath(ctx, ".apexrest/backups/" + backupId);
-        await mkdir4(path5.dirname(baselineRoot), { recursive: true, mode: 448 });
+        await mkdir5(path8.dirname(baselineRoot), { recursive: true, mode: 448 });
         await privateCopy(exported.directory, baselineRoot);
         const baseline = { directory: baselineDir, files: exported.files, digest: exported.digest };
         await checkSnapshot(ctx, baseline);
-        await mkdir4(backupRoot, { recursive: true, mode: 448 });
-        await privateCopy(exported.directory, path5.join(backupRoot, "application"));
-        await writeJson(path5.join(backupRoot, "backup.json"), {
+        await mkdir5(backupRoot, { recursive: true, mode: 448 });
+        await privateCopy(exported.directory, path8.join(backupRoot, "application"));
+        await writeJson(path8.join(backupRoot, "backup.json"), {
           schemaVersion: 1,
           backupId,
           targetDigest: targetDigest(env),
-          environment: name2,
+          environment: name3,
           digest: exported.digest,
           files: exported.files,
           format: "APEXLANG",
           scope: "full",
           restoreProcedure: "Reviewed APEXlang import; application metadata only. Schema/data recovery is separate."
         });
-        await checkSyncBackup(ctx, { backupId, checksum: exported.digest }, targetDigest(env), name2);
+        await checkSyncBackup(ctx, { backupId, checksum: exported.digest }, targetDigest(env), name3);
         const observedTarget = await this.oracle.verifyTarget(env, readConnection);
         const observedMetadata = await this.oracle.applicationMetadata(env, readConnection);
         if (canonical(target) !== canonical(observedTarget) || canonical(metadata) !== canonical(observedMetadata))
@@ -11810,11 +12322,11 @@ var DeploymentService = class {
           revision: (previous?.revision ?? -1) + 1,
           projectRoot: ctx.root,
           projectId: ctx.config.projectId,
-          environment: name2,
+          environment: name3,
           targetDigest: targetDigest(env),
           target,
           sourceDir: ctx.config.application.sourceDir,
-          toolchainDigest: hash(await readFile7(await contained(ctx.root, ctx.config.toolchain.lockFile))),
+          toolchainDigest: hash(await readFile9(await contained(ctx.root, ctx.config.toolchain.lockFile))),
           runtimeVersion: VERSION,
           compilerVersion: exported.compiler.version,
           exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -11843,7 +12355,7 @@ var DeploymentService = class {
             ) : void 0;
             let proof;
             if (!adopt && action === "init") {
-              proof = await lastImportProof(ctx, name2, env, local, { target, metadata });
+              proof = await lastImportProof(ctx, name3, env, local, { target, metadata });
               if (!("refused" in proof)) {
                 adopt = lastImportRewrites(local, expected);
                 adoptedFromRun = proof.runId;
@@ -11855,7 +12367,7 @@ var DeploymentService = class {
               const target2 = await contained(source2, change.file);
               if (change.action === "removed") await rm2(target2);
               else {
-                await mkdir4(path5.dirname(target2), { recursive: true });
+                await mkdir5(path8.dirname(target2), { recursive: true });
                 await cp3(await contained(baselineRoot, change.file), target2, { force: true });
               }
             }
@@ -11884,7 +12396,7 @@ var DeploymentService = class {
             }
           }
         } else {
-          await mkdir4(path5.dirname(source2), { recursive: true });
+          await mkdir5(path8.dirname(source2), { recursive: true });
           const replacement = await syncPath(
             ctx,
             ".apexrest/sync/" + targetDigest(env) + "/baselines/" + syncId + "/new-working-copy"
@@ -11911,17 +12423,17 @@ var DeploymentService = class {
     await new LocalDeploymentControl(env).release(runId);
   }
   /** Planning only reads the target: its reads share one connected SQLcl server. */
-  async plan(ctx, name2, options = {}) {
-    const plan = await withConnectedReads(() => this.planObserved(ctx, name2, options));
-    await new LocalDeploymentControl(environment(ctx, name2)).registerExisting();
+  async plan(ctx, name3, options = {}) {
+    const plan = await withConnectedReads(() => this.planObserved(ctx, name3, options));
+    await new LocalDeploymentControl(environment(ctx, name3)).registerExisting();
     return plan;
   }
-  async planObserved(ctx, name2, options = {}) {
-    const configured = name2 && Object.hasOwn(ctx.config.environments, name2) ? ctx.config.environments[name2] : void 0;
-    if (configured) await refuseProductionDeployment(configured, name2);
-    if (typeof options === "boolean") return this.legacyPlan(ctx, name2, options);
+  async planObserved(ctx, name3, options = {}) {
+    const configured = name3 && Object.hasOwn(ctx.config.environments, name3) ? ctx.config.environments[name3] : void 0;
+    if (configured) await refuseProductionDeployment(configured, name3);
+    if (typeof options === "boolean") return this.legacyPlan(ctx, name3, options);
     const requested = importOptions(options);
-    if (requested.importMode === "none") return this.databasePlan(ctx, name2);
+    if (requested.importMode === "none") return this.databasePlan(ctx, name3);
     const source2 = await contained(ctx.root, ctx.config.application.sourceDir);
     const release = await sourceRelease(source2);
     if (release !== "26.2") {
@@ -11931,17 +12443,17 @@ var DeploymentService = class {
           "File import requires an Oracle-exported 26.2 source tree.",
           3
         );
-      return this.legacyPlan(ctx, name2);
+      return this.legacyPlan(ctx, name3);
     }
-    const stored = await new SyncStore(ctx, environment(ctx, name2), name2).read();
+    const stored = await new SyncStore(ctx, environment(ctx, name3), name3).read();
     if (requested.importMode !== "full" && stored && stored.status !== "invalidated") {
-      await new SyncStore(ctx, environment(ctx, name2), name2).validate(stored);
+      await new SyncStore(ctx, environment(ctx, name3), name3).validate(stored);
       const sources = await sourceInventory(ctx);
       const local = applicationFiles(ctx, sources);
       const candidates = requested.importMode === "files" ? requested.files : changedFiles(checkpoint(stored).files, local);
       if (!candidates.length || candidates.every((file) => local[file] === checkpoint(stored).files[file])) {
         if (requested.importMode === "auto") {
-          const control = new LocalDeploymentControl(environment(ctx, name2));
+          const control = new LocalDeploymentControl(environment(ctx, name3));
           const [history, packages] = await Promise.all([
             control.history(),
             control.packages(ctx.config.projectId)
@@ -11957,7 +12469,7 @@ var DeploymentService = class {
           let pending = false;
           for (const [file, sha] of Object.entries(sources)) {
             if (file.startsWith(ctx.config.database.migrationsDir + "/")) {
-              const previous = applied.get(path5.basename(file));
+              const previous = applied.get(path8.basename(file));
               if (previous && previous !== sha)
                 throw new Fault("MIGRATION_HISTORY_CONFLICT", "Applied migration changed.", 5);
               if (!previous) pending = true;
@@ -11965,7 +12477,7 @@ var DeploymentService = class {
             if (file.startsWith(ctx.config.database.packagesDir + "/") && packages[file] !== sha)
               pending = true;
           }
-          if (pending) return this.databasePlan(ctx, name2);
+          if (pending) return this.databasePlan(ctx, name3);
         }
         throw new Fault(
           "NO_LOCAL_CHANGES",
@@ -11974,7 +12486,7 @@ var DeploymentService = class {
         );
       }
     }
-    const env = environment(ctx, name2), connection = await resolveConnection(env.readConnectionRef);
+    const env = environment(ctx, name3), connection = await resolveConnection(env.readConnectionRef);
     const observed = this.oracle.versionedTarget ? await this.oracle.versionedTarget(env, connection) : void 0;
     const versions = observed?.versions ?? await this.oracle.targetVersions(connection);
     if (!/^26\.2(?:\.|$)/.test(versions.apexVersion) || !databaseMeetsApex262Minimum(versions.databaseVersion))
@@ -11984,14 +12496,14 @@ var DeploymentService = class {
         3,
         "blocked"
       );
-    const partial = requested.importMode === "full" ? { reasons: ["full-import-requested"] } : await this.planFiles(ctx, name2, requested, versions, void 0, observed);
+    const partial = requested.importMode === "full" ? { reasons: ["full-import-requested"] } : await this.planFiles(ctx, name3, requested, versions, void 0, observed);
     if ("plan" in partial && partial.plan) return partial.plan;
     if (requested.importMode === "files")
       throw new Fault("PARTIAL_IMPORT_UNSUPPORTED", partial.reasons.join("; "), 3, "blocked", {
         reasons: partial.reasons
       });
     const reuseIdentity = requested.importMode === "full" || !stored || stored.status === "invalidated";
-    const full = await this.legacyPlan(ctx, name2, false, true, reuseIdentity ? observed : void 0);
+    const full = await this.legacyPlan(ctx, name3, false, true, reuseIdentity ? observed : void 0);
     const plan = {
       ...full,
       schemaVersion: 4,
@@ -12014,10 +12526,10 @@ var DeploymentService = class {
     plan.digest = planDigest2(plan);
     return plan;
   }
-  async planFiles(ctx, name2, options, versions, desiredSource, observed) {
-    const env = environment(ctx, name2);
+  async planFiles(ctx, name3, options, versions, desiredSource, observed) {
+    const env = environment(ctx, name3);
     if (await isProductionTarget(env)) return { reasons: ["production-requires-full-import"] };
-    const store = new SyncStore(ctx, env, name2), working = await store.read();
+    const store = new SyncStore(ctx, env, name3), working = await store.read();
     if (!working || working.status === "invalidated") return { reasons: ["trusted-sync-baseline-required"] };
     await store.validate(working);
     const source2 = await syncPath(ctx, ctx.config.application.sourceDir);
@@ -12091,17 +12603,38 @@ var DeploymentService = class {
       checkMigrations(ctx, sources, current.history);
       const history = new Map(current.history.map((row) => [String(row.version), row]));
       const packageHistory = await new LocalDeploymentControl(env).packages(ctx.config.projectId);
+      const pending = [];
       for (const [file, sha] of Object.entries(sources)) {
         if (file.startsWith(ctx.config.database.packagesDir + "/")) {
-          if (packageHistory[file] !== sha) return fallback(["database-operations-require-full-import"]);
+          if (packageHistory[file] !== sha) pending.push({ kind: "package", file, sha256: sha });
           continue;
         }
         if (file.startsWith(ctx.config.database.migrationsDir + "/")) {
-          const old = history.get(path5.basename(file));
-          if (!old) return fallback(["database-operations-require-full-import"]);
+          const old = history.get(path8.basename(file));
+          if (!old) {
+            pending.push({ kind: "migration", file, sha256: sha });
+            continue;
+          }
           if (old.checksum !== sha)
             throw new Fault("MIGRATION_HISTORY_CONFLICT", "Applied migration changed.", 5);
         }
+      }
+      if (pending.length && !options.mixedFile) return fallback(["database-operations-require-full-import"]);
+      pending.sort(operationOrder);
+      const mixed = options.mixedFile ? await bindMixed(
+        ctx,
+        options.mixedFile,
+        selected.files,
+        sources,
+        pending,
+        targetDigest(env),
+        packageHistory
+      ) : null;
+      if (mixed) {
+        if (!checkpoint(working).files[mixed.manifest.page] || !current.exported.files[mixed.manifest.page])
+          return fallback(["existing-page-required"]);
+        const first = mixed.manifest.steps.find((s) => pending.some((p) => p.file === s.file));
+        if (first) await verifyMixedStep(this.oracle, connection, env.parsingSchema, first, "before");
       }
       const id = randomUUID2(), root = ".apexrest/plans/" + id;
       await overlaySelection(
@@ -12144,13 +12677,13 @@ var DeploymentService = class {
         id,
         projectId: ctx.config.projectId,
         projectRoot: ctx.root,
-        environment: name2,
+        environment: name3,
         createdAt: new Date(createdAt).toISOString(),
         expiresAt: new Date(createdAt + PLAN_LIFETIME_MS).toISOString(),
         sourceDigest: hash(canonical(sources)),
         sources,
         configurationDigest: hash(canonical(ctx.config)),
-        toolchainDigest: hash(await readFile7(await contained(ctx.root, ctx.config.toolchain.lockFile))),
+        toolchainDigest: hash(await readFile9(await contained(ctx.root, ctx.config.toolchain.lockFile))),
         compiler: validation.compiler.version,
         targetDigest: targetDigest(env),
         target: current.target,
@@ -12183,6 +12716,29 @@ var DeploymentService = class {
           }
         }
       };
+      if (mixed) {
+        const bound = {
+          ...plan,
+          schemaVersion: 5,
+          mixed,
+          operations: [...pending, ...plan.operations]
+        };
+        for (const op of pending)
+          bound.risks.push(
+            ...migrationRisk(await readFile9(await syncPath(ctx, op.file), "utf8")).map(
+              (r) => r + ":" + op.file
+            )
+          );
+        bound.databaseReview = await this.databaseReview(ctx, bound);
+        if (bound.databaseReview.operations.some((item2) => item2.dependenciesStatus === "unavailable"))
+          throw new Fault(
+            "MIXED_DEPENDENCY_UNSUPPORTED",
+            "Read the affected database dependencies before mixed deployment.",
+            5
+          );
+        bound.digest = planDigest2(bound);
+        return { plan: planV5Schema.parse(bound), reasons: [] };
+      }
       plan.digest = planDigest2(plan);
       return { plan, reasons: [] };
     } finally {
@@ -12194,8 +12750,8 @@ var DeploymentService = class {
    * full plan, so identity, drift and history checks are unchanged; nothing is backed up or imported.
    * A working copy stays bound (mode `working-copy`) so apply still checks its revision.
    */
-  async databasePlan(ctx, name2) {
-    const full = await this.legacyPlan(ctx, name2, false, true, void 0, void 0, false);
+  async databasePlan(ctx, name3) {
+    const full = await this.legacyPlan(ctx, name3, false, true, void 0, void 0, false);
     const operations = full.operations.filter((o) => o.kind === "migration" || o.kind === "package");
     if (!operations.length)
       throw new Fault(
@@ -12207,18 +12763,18 @@ var DeploymentService = class {
     plan.digest = planDigest2(plan);
     return plan;
   }
-  async legacyPlan(ctx, name2, restore = false, fresh = false, observed, backupAlias, applicationImport = true) {
-    const env = environment(ctx, name2);
-    await refuseProductionDeployment(env, name2);
+  async legacyPlan(ctx, name3, restore = false, fresh = false, observed, backupAlias, applicationImport = true) {
+    const env = environment(ctx, name3);
+    await refuseProductionDeployment(env, name3);
     const connection = await resolveConnection(env.readConnectionRef);
-    const syncStore = new SyncStore(ctx, env, name2), stored = await syncStore.read();
+    const syncStore = new SyncStore(ctx, env, name3), stored = await syncStore.read();
     const working = !restore && stored?.status !== "invalidated" ? stored : null;
     const alias = restore ? backupAlias : ctx.config.application.alias;
     if (working) await syncStore.validate(working);
     if (restore && stored && ["importing", "outcome_unknown"].includes(stored.status))
       throw new Fault("SYNC_BLOCKED", "Reconcile interrupted writes before restore planning.", 5);
     const [targetCheck, sourceCheck, aliasCheck] = await Promise.allSettled([
-      working && !fresh ? this.workingFingerprint(ctx, name2, working) : this.fingerprint(env, connection, void 0, observed),
+      working && !fresh ? this.workingFingerprint(ctx, name3, working) : this.fingerprint(env, connection, void 0, observed),
       (async () => {
         const sources2 = await sourceInventory(ctx);
         const startedAt = (/* @__PURE__ */ new Date()).toISOString();
@@ -12286,11 +12842,11 @@ var DeploymentService = class {
       if (!migration && !pkg) continue;
       if (!file.endsWith(".sql"))
         throw new Fault("UNSUPPORTED_DB_SOURCE", "Database execution directories accept .sql files only.", 3);
-      const sql = await readFile7(await contained(ctx.root, file), "utf8");
-      const runs = migration ? !history.has(path5.basename(file)) : packageHistory[file] !== sha256;
+      const sql = await readFile9(await contained(ctx.root, file), "utf8");
+      const runs = migration ? !history.has(path8.basename(file)) : packageHistory[file] !== sha256;
       if (runs) risks.push(...migrationRisk(sql).map((r) => `${r}:${file}`));
       if (migration) {
-        const version2 = path5.basename(file);
+        const version2 = path8.basename(file);
         if (!/^\d{4,}__[A-Za-z0-9_-]+\.sql$/.test(version2))
           throw new Fault(
             "INVALID_MIGRATION_NAME",
@@ -12315,11 +12871,11 @@ var DeploymentService = class {
             root: await contained(ctx.root, ctx.config.application.sourceDir),
             files: applicationFiles(ctx, sources)
           },
-          { root: path5.resolve(ctx.root, current.exported.directory), files: current.exported.files }
+          { root: path8.resolve(ctx.root, current.exported.directory), files: current.exported.files }
         ))
           risks.push("authentication-or-authorization-change");
         if (!working || fresh)
-          await this.keepPlanObservation(ctx, id, path5.resolve(ctx.root, current.exported.directory));
+          await this.keepPlanObservation(ctx, id, path8.resolve(ctx.root, current.exported.directory));
       } finally {
         if (!working || fresh)
           await this.oracle.discardStage?.(current.exported.stage);
@@ -12336,13 +12892,13 @@ var DeploymentService = class {
       id,
       projectId: ctx.config.projectId,
       projectRoot: ctx.root,
-      environment: name2,
+      environment: name3,
       createdAt: new Date(createdAt).toISOString(),
       expiresAt: new Date(createdAt + PLAN_LIFETIME_MS).toISOString(),
       sourceDigest: hash(canonical(sources)),
       sources,
       configurationDigest: hash(canonical(ctx.config)),
-      toolchainDigest: hash(await readFile7(lock)),
+      toolchainDigest: hash(await readFile9(lock)),
       compiler: validation.compiler.version,
       targetDigest: targetDigest(env),
       target: current.target,
@@ -12377,7 +12933,7 @@ var DeploymentService = class {
     const store = new SyncStore(ctx, environment(ctx, plan.environment), plan.environment), state = await store.read();
     if (plan.restore && state && ["importing", "outcome_unknown"].includes(state.status) && !permitImporting)
       throw new Fault("SYNC_BLOCKED", "Reconcile interrupted imports before restoring.", 5);
-    if (state && state.status !== "invalidated" && (!plan.restore || plan.schemaVersion === 4 && plan.importSelection.resolvedMode === "files")) {
+    if (state && state.status !== "invalidated" && (!plan.restore || (plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.resolvedMode === "files")) {
       if (plan.schemaVersion === 1 || plan.mode !== "working-copy" || canonical(plan.workingCopy) !== canonical(this.syncBinding(state)) || plan.compiler !== state.compilerVersion)
         throw new Fault(
           "SYNC_REPLAN_REQUIRED",
@@ -12385,7 +12941,7 @@ var DeploymentService = class {
           5
         );
       const reviewed = checkpoint(state);
-      if (!plan.risks.includes("authentication-or-authorization-change") && !(plan.schemaVersion === 4 && plan.importSelection.resolvedMode === "files") && await securityChanged(
+      if (!plan.risks.includes("authentication-or-authorization-change") && !((plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.resolvedMode === "files") && await securityChanged(
         {
           root: await contained(ctx.root, ctx.config.application.sourceDir),
           files: applicationFiles(ctx, plan.sources)
@@ -12403,7 +12959,9 @@ var DeploymentService = class {
   async checkLocal(ctx, value, permitImporting = false) {
     const plan = parse(deployPlanSchema, value), env = environment(ctx, plan.environment);
     const composer = await deploymentBinding(ctx);
-    if (canonical(composer) !== canonical(plan.schemaVersion === 3 || plan.schemaVersion === 4 ? plan.composer : null))
+    if (canonical(composer) !== canonical(
+      plan.schemaVersion === 3 || plan.schemaVersion === 4 || plan.schemaVersion === 5 ? plan.composer : null
+    ))
       throw new Fault(
         "COMPOSITION_REPLAN_REQUIRED",
         "Deployment plan must bind the current materialized Composer generation.",
@@ -12418,7 +12976,7 @@ var DeploymentService = class {
     const lifetime = Date.parse(plan.expiresAt) - Date.parse(plan.createdAt);
     if (!(lifetime > 0 && lifetime <= PLAN_LIFETIME_MS) || Date.parse(plan.createdAt) > Date.now() + 6e4)
       throw new Fault("PLAN_TAMPERED", "Plan lifetime exceeds the reviewed plan limit.", 5);
-    if (plan.sourceDigest !== hash(canonical(await sourceInventory(ctx))) || plan.configurationDigest !== hash(canonical(ctx.config)) || plan.toolchainDigest !== hash(await readFile7(await contained(ctx.root, ctx.config.toolchain.lockFile))))
+    if (plan.sourceDigest !== hash(canonical(await sourceInventory(ctx))) || plan.configurationDigest !== hash(canonical(ctx.config)) || plan.toolchainDigest !== hash(await readFile9(await contained(ctx.root, ctx.config.toolchain.lockFile))))
       throw new Fault("SOURCE_DRIFT", "Sources, configuration or toolchain lock changed after review.", 5);
     const databaseOnly = plan.scope === "database-only";
     if (plan.backupRequired !== (!databaseOnly && Boolean(plan.target.application)))
@@ -12440,13 +12998,13 @@ var DeploymentService = class {
         if (!kind) continue;
         if (!file.endsWith(".sql"))
           throw new Fault("UNSUPPORTED_DB_SOURCE", "Database sources must be SQL files.", 5);
-        const previous = history.get(path5.basename(file));
+        const previous = history.get(path8.basename(file));
         if (kind === "migration" && previous && (previous.checksum !== sha256 || previous.status !== "succeeded"))
           throw new Fault("MIGRATION_HISTORY_CONFLICT", "Migration requires reconciliation.", 5);
         const runs = kind === "migration" ? !previous : plan.packageHistory?.[file] !== sha256;
         if (!runs) continue;
         expected.push({ kind, file, sha256 });
-        const risks = migrationRisk(await readFile7(await contained(ctx.root, file), "utf8")).map(
+        const risks = migrationRisk(await readFile9(await contained(ctx.root, file), "utf8")).map(
           (r) => `${r}:${file}`
         );
         if (risks.some((r) => !plan.risks.includes(r)))
@@ -12479,8 +13037,21 @@ var DeploymentService = class {
         "Plan operations do not match reviewed sources and migration history.",
         5
       );
+    if (plan.schemaVersion === 5) {
+      const bound = await bindMixed(
+        ctx,
+        plan.mixed.file,
+        plan.importSelection.files,
+        plan.sources,
+        expected,
+        plan.targetDigest,
+        plan.packageHistory
+      );
+      if (canonical(bound) !== canonical(plan.mixed))
+        throw new Fault("PLAN_TAMPERED", "Mixed contract changed after review.", 5);
+    }
     await this.checkWorkingPlan(ctx, plan, permitImporting);
-    if (plan.schemaVersion === 4 && plan.importSelection.resolvedMode === "files") {
+    if ((plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.resolvedMode === "files") {
       const selection = plan.importSelection;
       if (selection.before.directory !== ".apexrest/plans/" + plan.id + "/before" || selection.effective.directory !== ".apexrest/plans/" + plan.id + "/effective")
         throw new Fault("PLAN_TAMPERED", "Selected-import artifacts must belong to this plan.", 5);
@@ -12552,7 +13123,7 @@ var DeploymentService = class {
     if (signal?.aborted)
       throw new Fault("CANCELLED", "Deployment cancelled before execution.", 6, "cancelled");
     const { plan, env } = await this.checkLocal(ctx, value);
-    const selection = plan.schemaVersion === 4 && plan.importSelection.resolvedMode === "files" ? plan.importSelection : null;
+    const selection = (plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.resolvedMode === "files" ? plan.importSelection : null;
     const scoped = selection?.exportScope !== void 0 ? {
       files: selection.files,
       source: await syncPath(ctx, selection.effective.directory),
@@ -12564,9 +13135,9 @@ var DeploymentService = class {
     let working = await this.checkWorkingPlan(ctx, plan);
     const syncStore = new SyncStore(ctx, env, plan.environment);
     const prepare = !plan.restore && plan.scope !== "database-only" && !!this.oracle.prepareImport;
-    const runDir = path5.join(ctx.root, ".apexrest/deployments", runId);
-    const importDirectory = prepare && selection ? path5.join(runDir, "snapshot", ctx.config.application.sourceDir) : void 0;
-    if (importDirectory) await mkdir4(importDirectory, { recursive: true, mode: 448 });
+    const runDir = path8.join(ctx.root, ".apexrest/deployments", runId);
+    const importDirectory = prepare && selection ? path8.join(runDir, "snapshot", ctx.config.application.sourceDir) : void 0;
+    if (importDirectory) await mkdir5(importDirectory, { recursive: true, mode: 448 });
     const preparing = prepare ? openSpan("compilerPreparation", void 0, { background: true }) : void 0;
     const warmImport = prepare ? await this.oracle.prepareImport(
       await contained(ctx.root, ctx.config.application.sourceDir),
@@ -12598,7 +13169,7 @@ var DeploymentService = class {
     } finally {
       await warmImport?.close().catch(() => {
       });
-      for (let directory = importDirectory; directory && directory.startsWith(runDir); directory = path5.dirname(directory)) {
+      for (let directory = importDirectory; directory && directory.startsWith(runDir); directory = path8.dirname(directory)) {
         try {
           await rmdir(directory);
         } catch {
@@ -12668,7 +13239,7 @@ var DeploymentService = class {
     const capability = capabilityCheck.value;
     if (capability.version !== plan.compiler)
       throw new Fault("COMPILER_DRIFT", "SQLcl version changed after plan.", 5);
-    if (plan.schemaVersion === 4 && !selection && plan.importSelection.capabilities.apexVersion) {
+    if ((plan.schemaVersion === 4 || plan.schemaVersion === 5) && !selection && plan.importSelection.capabilities.apexVersion) {
       const versions = await this.oracle.targetVersions(readConnection);
       if (canonical(versions) !== canonical(plan.importSelection.capabilities))
         throw new Fault("TARGET_DRIFT", "Target release changed after the full-import plan.", 5);
@@ -12683,9 +13254,12 @@ var DeploymentService = class {
     }
     if (signal?.aborted)
       throw new Fault("CANCELLED", "Deployment cancelled before lease acquisition.", 6, "cancelled");
-    const runs = path5.join(ctx.root, ".apexrest/deployments"), runDir = path5.join(runs, runId);
-    await mkdir4(runDir, { recursive: true, mode: 448 });
+    const runs = path8.join(ctx.root, ".apexrest/deployments"), runDir = path8.join(runs, runId);
+    await mkdir5(runDir, { recursive: true, mode: 448 });
     let state = "planned", writeStarted = false, importConfirmed = false, importRejected = false, scriptRejected = false, syncMarked = false, syncSucceeded = false;
+    const mixed = plan.schemaVersion === 5 ? plan.mixed : void 0;
+    const committedScripts = [];
+    let sqlPending = false, apexSubmitted = false;
     let freshBackupId = null;
     const controller = new AbortController();
     const abort = () => controller.abort();
@@ -12745,7 +13319,8 @@ var DeploymentService = class {
       await appendJournal(runDir, event);
       await recordRunRevision(nextState, details);
     };
-    await writeJson(path5.join(runDir, "plan.json"), plan);
+    const writes = writeJournal(runDir, runId, plan);
+    await writeJson(path8.join(runDir, "plan.json"), plan);
     await record("approved");
     await this.lease(env, runId, false);
     try {
@@ -12766,14 +13341,14 @@ var DeploymentService = class {
         );
         const copying = openSpan("backupCopyHash", void 0, { parent: backingUp.id });
         try {
-          const backupId = randomUUID2(), directory = path5.join(ctx.root, ".apexrest/backups", backupId);
-          await mkdir4(directory, { recursive: true, mode: 448 });
+          const backupId = randomUUID2(), directory = path8.join(ctx.root, ".apexrest/backups", backupId);
+          await mkdir5(directory, { recursive: true, mode: 448 });
           const backupPath = backup.directory.startsWith(".apexrest/") ? await syncPath(ctx, backup.directory) : backup.directory;
-          await privateCopy(backupPath, path5.join(directory, "application"));
-          const files = await inventory(path5.join(directory, "application"));
+          await privateCopy(backupPath, path8.join(directory, "application"));
+          const files = await inventory(path8.join(directory, "application"));
           if (!scoped && !Object.keys(files).length || hash(canonical(files)) !== backup.digest)
             throw new Fault("BACKUP_INVALID", "Backup copy failed checksum verification.", 1);
-          await writeJson(path5.join(directory, "backup.json"), {
+          await writeJson(path8.join(directory, "backup.json"), {
             schemaVersion: 1,
             backupId,
             runId,
@@ -12789,7 +13364,7 @@ var DeploymentService = class {
             restoreProcedure: "Reviewed APEXlang import in the recorded scope; newly created components have no previous source to restore. Schema/data recovery is separate."
           });
           freshBackupId = backupId;
-          await writeJson(path5.join(runDir, "backup.json"), {
+          await writeJson(path8.join(runDir, "backup.json"), {
             backupId,
             checksum: backup.digest,
             targetDigest: plan.targetDigest
@@ -12813,26 +13388,10 @@ var DeploymentService = class {
           await this.oracle.discardStage?.(after.exported?.stage);
         }
       }
-      const snapshot2 = path5.join(runDir, "snapshot");
-      const freezing = openSpan("sourceFreeze", { files: Object.keys(plan.sources).length });
-      await mkdir4(snapshot2, { recursive: true, mode: 448 });
-      for (const [file, sha] of Object.entries(plan.sources)) {
-        const source2 = await contained(ctx.root, file), destination = await contained(snapshot2, file);
-        await mkdir4(path5.dirname(destination), { recursive: true });
-        await cp3(source2, destination);
-        if (hash(await readFile7(destination)) !== sha)
-          throw new Fault("SOURCE_DRIFT", "Source changed while freezing deployment.", 5);
-      }
-      if (selection) {
-        await checkSnapshot(ctx, selection.effective);
-        const application = path5.join(snapshot2, ctx.config.application.sourceDir);
-        for (const entry2 of await readdir3(application))
-          await rm2(path5.join(application, entry2), { recursive: true });
-        await privateCopy(await syncPath(ctx, selection.effective.directory), application);
-        if (canonical(await inventory(application)) !== canonical(selection.effective.files))
-          throw new Fault("SOURCE_DRIFT", "Selected source changed while freezing deployment.", 5);
-      }
-      freezing.end();
+      const snapshot2 = path8.join(runDir, "snapshot");
+      await freezeSources(ctx, snapshot2, plan.sources, selection?.effective ?? void 0, controller.signal);
+      if (plan.sourceDigest !== hash(canonical(await sourceInventory(ctx))))
+        throw new Fault("SOURCE_DRIFT", "Reviewed sources changed during freeze.", 5);
       if (controller.signal.aborted)
         throw new Fault("CANCELLED", "Deployment cancelled before writes.", 6, "cancelled");
       if (working && !databaseOnly) {
@@ -12842,9 +13401,63 @@ var DeploymentService = class {
           syncMarked = true;
         });
       }
+      const expectedPackages = { ...plan.packageHistory };
+      const mixedChecks = async (file, phase2) => {
+        if (!mixed) return;
+        const step2 = mixed.manifest.steps.find((s) => s.file === file);
+        if (!step2) throw new Fault("MIXED_DEPENDENCY_UNSUPPORTED", "Missing reviewed script dependency.", 5);
+        const binding = journalBinding(runId, plan);
+        try {
+          const evidence = await spanned(
+            "dependencyCheck",
+            () => verifyMixedStep(this.oracle, readConnection, env.parsingSchema, step2, phase2, controller.signal),
+            { phase: phase2 }
+          );
+          await appendJournal(
+            runDir,
+            {
+              ...binding,
+              state: "dependency",
+              at: (/* @__PURE__ */ new Date()).toISOString(),
+              status: "confirmed",
+              ...evidence
+            },
+            false
+          );
+        } catch (error) {
+          await appendJournal(
+            runDir,
+            {
+              ...binding,
+              state: "dependency",
+              at: (/* @__PURE__ */ new Date()).toISOString(),
+              status: "failed",
+              phase: phase2,
+              file,
+              checksum: step2.checksum
+            },
+            false
+          );
+          throw error;
+        }
+      };
+      if (mixed) {
+        if (!freshBackupId || !selection)
+          throw new Fault(
+            "BACKUP_INVALID",
+            "Mixed execution needs the selected application backup before SQL.",
+            5
+          );
+        if (canonical(await this.databaseReview(ctx, plan)) !== canonical(plan.databaseReview))
+          throw new Fault("TARGET_DRIFT", "Database dependencies or locality changed since review.", 5);
+      }
       const completedMigrations = [];
       const checkBeforeImport = () => spanned("prewriteObservation", checkBeforeImportNow);
       const checkBeforeImportNow = async () => {
+        if (mixed && canonical(await new LocalDeploymentControl(env).packages(plan.projectId)) !== canonical(expectedPackages))
+          throw new Fault("TARGET_DRIFT", "Package history changed before submission.", 5);
+        if (selection && plan.sourceDigest !== hash(canonical(await sourceInventory(ctx))))
+          throw new Fault("SOURCE_DRIFT", "Reviewed sources changed before submission.", 5);
         const sameConnection = canonical(readConnection) === canonical(deployConnection);
         const observation = working && !selection && !fresh ? await this.workingFingerprint(
           ctx,
@@ -12874,6 +13487,7 @@ var DeploymentService = class {
         }
       };
       if (plan.operations.some((o) => ["migration", "package"].includes(o.kind))) await checkBeforeImport();
+      await writes.prepare();
       await record("migrating");
       await new LocalDeploymentControl(env).markWriting(runId);
       const scripts = plan.operations.filter((o) => ["migration", "package"].includes(o.kind));
@@ -12889,39 +13503,54 @@ var DeploymentService = class {
               writeStarted ? "outcome_unknown" : "cancelled"
             );
           await this.lease(env, runId, false);
-          const file = await contained(snapshot2, operation.file);
+          const file = await syncPath(ctx, path8.join(snapshot2, operation.file));
+          if (mixed) {
+            if (committedScripts.length) await checkBeforeImport();
+            const step2 = mixed.manifest.steps.find((s) => s.file === operation.file);
+            for (const predecessor of step2.requires) await mixedChecks(predecessor, "after");
+            await mixedChecks(operation.file, "before");
+          }
+          if (hash(await readFile9(file)) !== operation.sha256)
+            throw new Fault("SOURCE_DRIFT", "Frozen database script changed before execution.", 5);
           if (operation.kind === "migration")
             await new LocalDeploymentControl(env).migration(
               runId,
-              path5.basename(file),
+              path8.basename(file),
               operation.sha256,
               "started"
             );
+          sqlPending = true;
+          await writes.submit(operation);
           writeStarted = true;
           const marker = scriptCompletionMarker();
           let executed;
           try {
-            executed = await this.oracle.session(
-              `@${sqlclToken(file)}
+            executed = await spanned(
+              "databaseStep",
+              () => this.oracle.session(
+                `@${sqlclToken(file)}
 prompt ${marker}`,
-              deployConnection,
-              true,
-              controller.signal,
-              void 0,
-              "text",
-              SCRIPT_RESTRICT_LEVEL,
-              false,
-              "session",
-              scriptSession?.usable ? scriptSession : void 0
+                deployConnection,
+                true,
+                controller.signal,
+                void 0,
+                "text",
+                SCRIPT_RESTRICT_LEVEL,
+                false,
+                "session",
+                scriptSession?.usable ? scriptSession : void 0
+              ),
+              { kind: operation.kind }
             );
           } catch (error) {
             if (error instanceof Fault && error.code === "ORACLE_COMMAND_FAILED" && scriptCompleted(error.message, marker) && !CONNECTION_LOST.test(error.message) && !controller.signal.aborted) {
+              await writes.finish(operation.kind === "package" ? "rejected" : "confirmed");
               scriptRejected = true;
               const report = error.message.replace(marker, "").trim();
               if (operation.kind === "package")
                 throw new Fault(
                   "PACKAGE_SCRIPT_FAILED",
-                  `${path5.basename(file)} ran to completion and Oracle reported errors; it is not recorded as applied. Fix the script and ship again.
+                  `${path8.basename(file)} ran to completion and Oracle reported errors; it is not recorded as applied. Fix the script and ship again.
 ${report}`.slice(
                     0,
                     6e3
@@ -12932,13 +13561,13 @@ ${report}`.slice(
                 );
               await new LocalDeploymentControl(env).migration(
                 runId,
-                path5.basename(file),
+                path8.basename(file),
                 operation.sha256,
                 "succeeded"
               );
               throw new Fault(
                 "MIGRATION_COMPILED_WITH_ERRORS",
-                `${path5.basename(file)} ran every statement and is recorded as applied, but Oracle reported errors such as objects compiled with errors. It will not run again: add a new migration that fixes the reported objects (for example CREATE OR REPLACE), then ship again.
+                `${path8.basename(file)} ran every statement and is recorded as applied, but Oracle reported errors such as objects compiled with errors. It will not run again: add a new migration that fixes the reported objects (for example CREATE OR REPLACE), then ship again.
 ${report}`.slice(
                   0,
                   6e3
@@ -12953,10 +13582,12 @@ ${report}`.slice(
           if (!scriptCompleted(executed?.output, marker))
             throw new Fault(
               "SCRIPT_INCOMPLETE",
-              `SQLcl did not confirm that ${path5.basename(file)} ran to completion.`,
+              `SQLcl did not confirm that ${path8.basename(file)} ran to completion.`,
               6,
               "outcome_unknown"
             );
+          await writes.finish("confirmed");
+          committedScripts.push({ file: operation.file, checksum: operation.sha256 });
           if (operation.kind === "package")
             await new LocalDeploymentControl(env).packageApplied(
               runId,
@@ -12967,18 +13598,25 @@ ${report}`.slice(
           if (operation.kind === "migration") {
             await new LocalDeploymentControl(env).migration(
               runId,
-              path5.basename(file),
+              path8.basename(file),
               operation.sha256,
               "succeeded"
             );
             completedMigrations.push({
-              version: path5.basename(file),
+              version: path8.basename(file),
               checksum: operation.sha256,
               status: "succeeded",
               run_id: runId
             });
           }
+          if (operation.kind === "package") expectedPackages[operation.file] = operation.sha256;
+          sqlPending = false;
+          await mixedChecks(operation.file, "after");
         }
+        if (mixed)
+          for (const step2 of mixed.manifest.steps) {
+            if (!committedScripts.some((s) => s.file === step2.file)) await mixedChecks(step2.file, "after");
+          }
         scripting?.end();
       } catch (error) {
         scripting?.fail(error);
@@ -13001,7 +13639,7 @@ ${report}`.slice(
           ".apexrest/backups/" + plan.restore.backupId + "/application"
         );
         const { file, bytes: bytes2 } = await readLegacyRestore(backupRoot, plan.restore.checksum);
-        await atomicWrite(path5.join(runDir, "restore", file), bytes2);
+        await atomicWrite(path8.join(runDir, "restore", file), bytes2);
         const restoredSync = await syncStore.read();
         if (restoredSync && restoredSync.status !== "invalidated")
           await syncStore.lock(
@@ -13010,6 +13648,8 @@ ${report}`.slice(
         await checkBeforeImport();
         if (controller.signal.aborted)
           throw new Fault("CANCELLED", "Deployment cancelled before import.", 6, "cancelled");
+        await writes.submit({ kind: "import" });
+        apexSubmitted = true;
         writeStarted = true;
         await spanned(
           "importSubmission",
@@ -13025,13 +13665,13 @@ ${report}`.slice(
           )
         ) !== plan.restore.checksum)
           throw new Fault("BACKUP_INVALID", "Restore source changed after approval.", 5);
-        if (selection && canonical(await inventory(path5.join(snapshot2, ctx.config.application.sourceDir))) !== canonical(selection.effective.files))
+        if (selection && canonical(await inventory(path8.join(snapshot2, ctx.config.application.sourceDir))) !== canonical(selection.effective.files))
           throw new Fault("SOURCE_DRIFT", "Frozen selected source changed before import.", 5);
         if (controller.signal.aborted)
           throw new Fault("CANCELLED", "Deployment cancelled before import.", 6, "cancelled");
-        let importSource = path5.join(snapshot2, ctx.config.application.sourceDir);
+        let importSource = path8.join(snapshot2, ctx.config.application.sourceDir);
         if (plan.restore && !selection) {
-          const frozen = path5.join(runDir, "restore");
+          const frozen = path8.join(runDir, "restore");
           await privateCopy(
             await syncPath(ctx, ".apexrest/backups/" + plan.restore.backupId + "/application"),
             frozen
@@ -13052,7 +13692,7 @@ ${report}`.slice(
         await checkBeforeImport();
         if (selection && canonical(await inventory(importSource)) !== canonical(selection.effective.files))
           throw new Fault("SOURCE_DRIFT", "Frozen selected source changed before import.", 5);
-        const composer = (plan.schemaVersion === 3 || plan.schemaVersion === 4) && plan.composer;
+        const composer = (plan.schemaVersion === 3 || plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.composer;
         if (!plan.restore && composer) {
           try {
             await verifyDeploymentPredicates(
@@ -13070,6 +13710,8 @@ ${report}`.slice(
         }
         if (controller.signal.aborted)
           throw new Fault("CANCELLED", "Deployment cancelled before import.", 6, "cancelled");
+        await writes.submit({ kind: "import" });
+        apexSubmitted = true;
         writeStarted = true;
         const importTimings = sqlclTimings().length;
         const importing = openSpan("importSubmission", { kind: selection ? "selected-files" : "full" });
@@ -13104,6 +13746,7 @@ ${report}`.slice(
           } catch {
             throw error;
           }
+          await writes.finish("rejected");
           importRejected = true;
           throw new Fault(
             "IMPORT_REJECTED",
@@ -13115,6 +13758,7 @@ ${error.message}`,
           );
         }
       }
+      await writes.finish("confirmed");
       importConfirmed = true;
       const recordsImport = !plan.restore && !selection;
       let serverSnapshot = null;
@@ -13173,7 +13817,7 @@ ${error.message}`,
               policy: "exact-bytes",
               normalizations: []
             };
-            await writeJson(path5.join(runDir, "readback-verification.json"), {
+            await writeJson(path8.join(runDir, "readback-verification.json"), {
               ...comparison,
               scope: scoped ? "selected" : "full",
               sourceObservationScope: selection.exportScope ?? "full",
@@ -13230,7 +13874,7 @@ ${error.message}`,
         try {
           const files = applicationFiles(ctx, plan.sources);
           await writeJson(
-            path5.join(runDir, POST_IMPORT_FILE),
+            path8.join(runDir, POST_IMPORT_FILE),
             postImportSchema.parse({
               schemaVersion: 1,
               runId,
@@ -13252,6 +13896,19 @@ ${error.message}`,
       await record("succeeded");
       return { runId, state, directory: runDir, ...freshBackupId ? { backupId: freshBackupId } : {} };
     } catch (error) {
+      if (mixed && committedScripts.length && !apexSubmitted && !sqlPending) importRejected = true;
+      if (mixed && committedScripts.length && error instanceof Fault) {
+        error.details = {
+          ...error.details,
+          committedScripts,
+          apexSubmitted,
+          backupId: freshBackupId,
+          backupScope: "APEX metadata only"
+        };
+        error.message += " Database steps were completed. The selected APEX backup does not restore schema or business data.";
+      }
+      await writes.finish("unknown").catch(() => {
+      });
       const unknown = writeStarted && !importRejected && !scriptRejected && (!importConfirmed || !(error instanceof Fault) || error.exitCode === 6);
       const applicationWritten = writeStarted && !importRejected && !scriptRejected;
       if (working && syncMarked) {
@@ -13276,7 +13933,8 @@ ${error.message}`,
         }
       }
       await record(unknown ? "outcome_unknown" : "failed", {
-        code: error instanceof Fault ? error.code : "UNEXPECTED_FAILURE"
+        code: error instanceof Fault ? error.code : "UNEXPECTED_FAILURE",
+        ...mixed ? { committedScripts, apexSubmitted } : {}
       });
       if (unknown)
         throw new Fault(
@@ -13297,7 +13955,7 @@ ${error.message}`,
   }
   /** Record a confirmed, verified import as the working copy's new successful checkpoint. */
   async completeWorkingCopy(ctx, plan, env, runId, working, target, serverSnapshot, metadata) {
-    const selection = plan.schemaVersion === 4 && plan.importSelection.resolvedMode === "files" ? plan.importSelection : null;
+    const selection = (plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.resolvedMode === "files" ? plan.importSelection : null;
     const syncStore = new SyncStore(ctx, env, plan.environment);
     const directory = ".apexrest/deployments/" + runId + "/snapshot/" + ctx.config.application.sourceDir;
     const files = await inventory(await syncPath(ctx, directory));
@@ -13342,16 +14000,16 @@ ${error.message}`,
       });
     });
   }
-  async recoveryRead(ctx, runId, requestedEnvironment) {
+  async recoverySetup(ctx, runId, requestedEnvironment) {
     parse(external_exports.uuid(), runId);
     const directory = await contained(ctx.root, ".apexrest/deployments/" + runId);
-    if (!await exists(path5.join(directory, "plan.json")))
+    if (!await exists(path8.join(directory, "plan.json")))
       throw new Fault(
         "DEPLOYMENT_RUN_NOT_FOUND",
         `No deployment run ${runId} exists in this project. Pass the deploymentRunId from the failed apexrest_ship result (data.deploymentRunId), not the result's runId or a jobId.`,
         2
       );
-    const plan = parse(deployPlanSchema, await readJson(path5.join(directory, "plan.json")));
+    const plan = parse(deployPlanSchema, await readJson(path8.join(directory, "plan.json")));
     if (requestedEnvironment !== void 0 && requestedEnvironment !== plan.environment)
       throw new Fault(
         "PLAN_ENVIRONMENT_MISMATCH",
@@ -13359,7 +14017,7 @@ ${error.message}`,
         5
       );
     const env = environment(ctx, plan.environment);
-    if (plan.digest !== planDigest2(plan) || plan.projectRoot !== ctx.root || plan.projectId !== ctx.config.projectId || plan.targetDigest !== targetDigest(env))
+    if (plan.digest !== planDigest2(plan) || plan.sourceDigest !== hash(canonical(plan.sources)) || plan.projectRoot !== ctx.root || plan.projectId !== ctx.config.projectId || plan.targetDigest !== targetDigest(env))
       throw new Fault("PLAN_TARGET_MISMATCH", "Reconciliation must use the original project and target.", 5);
     if (canonical(plan.coordination) !== canonical(coordination(env)))
       throw new Fault(
@@ -13369,7 +14027,42 @@ ${error.message}`,
       );
     const control = new LocalDeploymentControl(env), owner = await control.owner();
     if (owner && owner.runId !== runId) throw new Fault("TARGET_LOCKED", "Another run owns this schema.", 5);
-    const selection = plan.schemaVersion === 4 && plan.importSelection.resolvedMode === "files" ? plan.importSelection : null;
+    const journal2 = await readDeploymentJournal(directory, runId, plan);
+    const attestation = await readAttestation(directory, runId, plan);
+    const scripts = await scriptEvidence(control, runId, plan, journal2);
+    const mixed = plan.operations.some((op) => ["migration", "package"].includes(op.kind));
+    if (attestation && attestation.importStarted !== journal2.importStarted)
+      throw new Fault("RECOVERY_JOURNAL_INVALID", "The statement and operation journal differ.", 5);
+    const databasePending = mixed && (!journal2.importStarted || !!scripts.unknown.length || scripts.known.some(
+      (s) => !s.applied && !attestation?.statements.some((d) => d.file === s.file && !d.applied)
+    ));
+    const needsSettlement = mixed || [
+      "TIMEOUT",
+      "CANCELLED",
+      "OUTPUT_LIMIT",
+      "LEASE_OR_CANCELLATION",
+      "SQLCL_MCP_INCOMPLETE",
+      "SCRIPT_INCOMPLETE",
+      "ORACLE_COMMAND_FAILED"
+    ].includes(String(journal2.lastCode)) || !["failed", "outcome_unknown", "succeeded"].includes(journal2.originalState);
+    const settled = journal2.executionSettled || !!attestation && journal2.reconciled || !needsSettlement;
+    return {
+      directory,
+      env,
+      plan,
+      control,
+      owner,
+      journal: journal2,
+      attestation,
+      scripts,
+      mixed,
+      databasePending,
+      settled
+    };
+  }
+  async recoveryRead(ctx, runId, setup) {
+    const { plan, env, directory, owner, mixed, databasePending, settled } = setup;
+    const selection = (plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.resolvedMode === "files" ? plan.importSelection : null;
     const scoped = selection?.exportScope !== void 0 ? {
       files: selection.files,
       source: await syncPath(ctx, selection.effective.directory),
@@ -13377,207 +14070,367 @@ ${error.message}`,
       exportScope: selection.exportScope
     } : void 0;
     const current = await this.fingerprint(env, await resolveConnection(env.readConnectionRef), scoped);
-    if (canonical(current.target.identity) !== canonical(plan.target.identity) || canonical(current.target.workspace) !== canonical(plan.target.workspace) || plan.target.application && canonical(current.target.application) !== canonical(plan.target.application))
-      throw new Fault(
-        "IDENTITY_MISMATCH",
-        "The actual server/application identity changed before reconciliation.",
-        5
-      );
-    const state = await readJson(path5.join(directory, "state.json"));
-    const expectedDirectory = selection?.effective?.directory ?? ".apexrest/deployments/" + runId + "/snapshot/" + ctx.config.application.sourceDir;
-    const expectedInventory = selection?.effective?.files ?? applicationFiles(ctx, plan.sources);
-    const expectedFiles = scoped ? pickFiles(expectedInventory, selection.files) : expectedInventory;
-    const expectedRoot = await syncPath(ctx, expectedDirectory);
-    const workingState = plan.schemaVersion !== 1 && plan.workingCopy ? await new SyncStore(ctx, env, plan.environment).read() : null;
-    const before = selection?.before ?? (workingState ? checkpoint(workingState) : null);
-    const allowed = selection?.files ?? Object.keys(expectedFiles).filter((file) => file.endsWith(".apx"));
-    let comparison = null;
-    let conflictFiles = [];
-    if (current.exported && !plan.restore && await exists(expectedRoot)) {
-      if (canonical(await inventory(expectedRoot)) !== canonical(expectedInventory))
-        throw new Fault("SOURCE_DRIFT", "The frozen reviewed sources changed before reconciliation.", 5);
-      comparison = await compareApplicationExports(
-        expectedRoot,
-        current.exported.directory,
-        expectedFiles,
-        current.exported.files,
-        allowed
-      );
-      if (!comparison.equivalent) {
-        if (!before) conflictFiles = comparison.mismatchedFiles;
-        else
-          for (const file of comparison.mismatchedFiles) {
-            const prior = await compareApplicationExports(
-              await syncPath(ctx, before.directory),
-              current.exported.directory,
-              before.files[file] ? { [file]: before.files[file] } : {},
-              current.exported.files[file] ? { [file]: current.exported.files[file] } : {},
-              allowed
-            );
-            if (!prior.equivalent) conflictFiles.push(file);
-          }
+    try {
+      if (canonical(current.target.identity) !== canonical(plan.target.identity) || canonical(current.target.workspace) !== canonical(plan.target.workspace) || plan.target.application && canonical(current.target.application) !== canonical(plan.target.application))
+        throw new Fault(
+          "IDENTITY_MISMATCH",
+          "The actual server/application identity changed before reconciliation.",
+          5
+        );
+      const state = await readJson(path8.join(directory, "state.json"));
+      const expectedDirectory = selection?.effective?.directory ?? ".apexrest/deployments/" + runId + "/snapshot/" + ctx.config.application.sourceDir;
+      const expectedInventory = selection?.effective?.files ?? applicationFiles(ctx, plan.sources);
+      const expectedFiles = scoped ? pickFiles(expectedInventory, selection.files) : expectedInventory;
+      const expectedRoot = await syncPath(ctx, expectedDirectory);
+      const workingState = plan.schemaVersion !== 1 && plan.workingCopy ? await new SyncStore(ctx, env, plan.environment).read() : null;
+      if (workingState) await new SyncStore(ctx, env, plan.environment).validate(workingState, false);
+      let before = selection?.before ?? (workingState ? checkpoint(workingState) : null);
+      if (before) await checkSnapshot(ctx, before);
+      if (!before && mixed && await exists(path8.join(directory, "backup.json"))) {
+        const backup = external_exports.object({ backupId: external_exports.uuid(), checksum: digestSchema, targetDigest: digestSchema }).parse(await readJson(path8.join(directory, "backup.json")));
+        const previous = ".apexrest/backups/" + backup.backupId + "/application";
+        const files = await inventory(await syncPath(ctx, previous));
+        if (hash(canonical(files)) !== backup.checksum || backup.targetDigest !== plan.targetDigest)
+          throw new Fault("BACKUP_INVALID", "Original application backup changed.", 5);
+        before = { directory: previous, files, digest: backup.checksum };
       }
-    } else conflictFiles = ["reviewed-source-or-server-export-unavailable"];
-    if (current.fingerprint === plan.fingerprint) conflictFiles = [];
-    const databaseOperations = plan.operations.some(
-      (operation) => ["migration", "package"].includes(operation.kind)
-    );
-    const result = {
-      runId,
-      state,
-      currentTarget: current.target,
-      currentFingerprint: current.fingerprint,
-      comparisonProvenance: "explicit-live-export",
-      targetUnchanged: current.fingerprint === plan.fingerprint,
-      importedSourcesMatch: comparison?.equivalent ?? false,
-      history: current.history,
-      retryAllowed: !databaseOperations && !plan.restore && !conflictFiles.length && !comparison?.equivalent,
-      recoveryStatus: databaseOperations || plan.restore ? "database-review-required" : conflictFiles.length ? "conflict" : comparison?.equivalent ? "already-applied" : "safe-to-replan",
-      conflictFiles,
-      readbackComparison: comparison,
-      ...selection ? { importMode: "files", selectedFiles: selection.files } : { importMode: "full" }
-    };
-    return { result, plan, env, current, directory, selection, owner };
+      const allowed = selection?.files ?? Object.keys(expectedFiles).filter((file) => file.endsWith(".apx"));
+      let comparison = null;
+      let conflictFiles = [];
+      if (current.exported && !plan.restore && await exists(expectedRoot)) {
+        if (canonical(await inventory(expectedRoot)) !== canonical(expectedInventory))
+          throw new Fault("SOURCE_DRIFT", "The frozen reviewed sources changed before reconciliation.", 5);
+        comparison = await compareApplicationExports(
+          expectedRoot,
+          current.exported.directory,
+          expectedFiles,
+          current.exported.files,
+          allowed
+        );
+        if (!comparison.equivalent) {
+          if (!before) conflictFiles = comparison.mismatchedFiles;
+          else
+            for (const file of comparison.mismatchedFiles) {
+              const prior = await compareApplicationExports(
+                await syncPath(ctx, before.directory),
+                current.exported.directory,
+                before.files[file] ? { [file]: before.files[file] } : {},
+                current.exported.files[file] ? { [file]: current.exported.files[file] } : {},
+                allowed
+              );
+              if (!prior.equivalent) conflictFiles.push(file);
+            }
+        }
+      } else conflictFiles = ["reviewed-source-or-server-export-unavailable"];
+      const normalized = hash(
+        canonical({
+          target: current.target,
+          history: plan.migrationHistory,
+          exportDigest: current.exported?.digest ?? null
+        })
+      );
+      let unchanged = normalized === plan.fingerprint;
+      if (before && current.exported && !comparison?.equivalent) {
+        const prior = await compareApplicationExports(
+          await syncPath(ctx, before.directory),
+          current.exported.directory,
+          scoped ? pickFiles(before.files, selection.files) : before.files,
+          current.exported.files,
+          allowed
+        );
+        unchanged = prior.equivalent;
+        if (!unchanged) conflictFiles = [.../* @__PURE__ */ new Set([...conflictFiles, ...prior.mismatchedFiles])];
+      }
+      if (unchanged) conflictFiles = [];
+      if (mixed && comparison?.equivalent && setup.scripts.known.some((d) => !d.applied))
+        conflictFiles.push("unapplied-database-predecessor");
+      const blocked = databasePending || !!plan.restore;
+      const result = {
+        runId,
+        state,
+        currentTarget: current.target,
+        currentFingerprint: current.fingerprint,
+        comparisonProvenance: "explicit-live-export",
+        targetUnchanged: unchanged,
+        coordination: coordinationBoundary,
+        databaseOperations: mixed,
+        executionSettled: settled,
+        unresolvedScripts: setup.scripts.unknown.map((op) => ({ file: op.file, checksum: op.sha256 })),
+        importedSourcesMatch: comparison?.equivalent ?? false,
+        history: current.history,
+        retryAllowed: settled && !blocked && unchanged && !conflictFiles.length && !comparison?.equivalent,
+        recoveryStatus: blocked ? "database-review-required" : !settled ? "execution-unsettled" : conflictFiles.length ? "conflict" : comparison?.equivalent ? "already-applied" : "safe-to-replan",
+        conflictFiles,
+        readbackComparison: comparison,
+        ...selection ? { importMode: "files", selectedFiles: selection.files } : { importMode: "full" }
+      };
+      return { result, plan, env, current, directory, selection, owner };
+    } catch (error) {
+      await this.oracle.discardStage?.(current.exported?.stage);
+      throw error;
+    }
   }
   async reconcile(ctx, runId) {
-    const observed = await this.recoveryRead(ctx, runId);
+    const observed = await this.recoveryRead(ctx, runId, await this.recoverySetup(ctx, runId));
     try {
       return observed.result;
     } finally {
       await this.oracle.discardStage?.(observed.current.exported?.stage);
     }
   }
-  /** Observe first. Recover APEX metadata only; never replay database scripts. */
+  /** Recovery makes no SQL write. One resumable decision owns the target through publication. */
   async recover(ctx, runId, requestedEnvironment) {
-    const observed = await this.recoveryRead(ctx, runId, requestedEnvironment);
-    const { result, plan, env, current, selection, directory } = observed;
-    try {
-      if (await isProductionTarget(env, plan.targetDigest))
-        throw new Fault(
-          "PRODUCTION_DEPLOY_DENIED",
-          "Production recovery may be inspected, but deployment is unsupported.",
-          4,
-          "blocked"
-        );
-      if (result.recoveryStatus === "database-review-required")
+    return withLock(await syncPath(ctx, ".apexrest/composer/ownership.lock"), async () => {
+      const setup = await this.recoverySetup(ctx, runId, requestedEnvironment);
+      const { plan, env, directory, control, journal: journal2, mixed, attestation } = setup;
+      await refuseProductionDeployment(env, plan.environment, plan.targetDigest);
+      const receipt = path8.join(directory, "recovery", "terminal.json");
+      const binding = journalBinding(runId, plan);
+      const finish = async (outcome, at) => {
+        const success = outcome.status === "succeeded";
+        if (!success && (outcome.retryPlan.digest !== planDigest2(outcome.retryPlan) || outcome.retryPlan.targetDigest !== plan.targetDigest || outcome.planPath !== ".apexrest/plans/recovery-" + outcome.retryPlan.id + ".json"))
+          throw new Fault("RECOVERY_JOURNAL_INVALID", "Residual plan does not match the recovery record.", 5);
+        const state = await readJson(path8.join(directory, "state.json"));
+        if (!state.details?.reconciled)
+          await appendJournal(directory, {
+            ...binding,
+            state: success ? "succeeded" : "failed",
+            at,
+            details: { reconciled: true, recoveryStatus: outcome.reconciliation.recoveryStatus }
+          });
+        await recordRevision(ctx.root, success ? "deployed" : "failed", {
+          revision: plan.sourceDigest,
+          runId,
+          environment: plan.environment,
+          startedAt: plan.createdAt,
+          finishedAt: at,
+          detail: { reconciled: true }
+        });
+        if ((await control.owner())?.runId === runId) {
+          await control.claimReconciled(runId, true);
+          await control.release(runId);
+        }
+        return outcome;
+      };
+      if (await exists(receipt)) {
+        const { checksum, ...saved } = await readJson(receipt);
+        if (!journal2.settling || canonical(saved.binding) !== canonical(binding) || hash(canonical(saved)) !== checksum || saved.outcome.runId !== runId)
+          throw new Fault("RECOVERY_JOURNAL_INVALID", "Terminal recovery checkpoint changed.", 5);
+        return finish(saved.outcome, saved.at);
+      }
+      if (!["migrating", "importing", "verifying", "failed", "outcome_unknown"].includes(journal2.originalState))
+        throw new Fault("RUN_NOT_HELD", "This deployment is not awaiting recovery.", 5);
+      if (setup.databasePending || plan.restore)
         throw new Fault(
           "DATABASE_RECOVERY_REQUIRED",
-          "Inspect the actual database operations and durable migration history; SQL scripts cannot be automatically replayed.",
+          "Inspect unresolved scripts and their checksums with deploy reconcile. No SQL was replayed.",
+          4,
+          "blocked",
+          { unresolved: setup.scripts.unknown }
+        );
+      if (!setup.settled)
+        throw new Fault(
+          "ORIGINAL_EXECUTION_UNSETTLED",
+          "Verify the original Oracle call stopped, then record deploy reconcile --execution-settled for this run. " + coordinationBoundary,
+          4,
+          "blocked",
+          { runId, expected: runId + ":" + plan.digest.slice(0, 12) }
+        );
+      if (attestation && !journal2.reconciled)
+        throw new Fault(
+          "DATABASE_RECOVERY_REQUIRED",
+          "Resume the same reconciliation to finish writing its history.",
           4,
           "blocked"
         );
-      if (result.conflictFiles.length)
-        throw new Fault(
-          "TARGET_DRIFT",
-          "Server content differs from both reviewed desired and baseline sources. Preserve the server snapshot and resolve these files: " + result.conflictFiles.join(", "),
-          5
-        );
-      if (plan.configurationDigest !== hash(canonical(ctx.config)) || plan.toolchainDigest !== hash(await readFile7(await contained(ctx.root, ctx.config.toolchain.lockFile))) || plan.sourceDigest !== hash(canonical(await sourceInventory(ctx))))
-        throw new Fault(
-          "SOURCE_DRIFT",
-          "Local sources/configuration/toolchain changed; recovery cannot repeat a different task.",
-          5
-        );
-      const connection = await resolveConnection(env.readConnectionRef);
-      const scoped = selection?.exportScope !== void 0 ? {
-        files: selection.files,
-        source: await syncPath(ctx, selection.effective.directory),
-        knownFiles: selection.before.files,
-        exportScope: selection.exportScope
-      } : void 0;
-      const second = await this.fingerprint(env, connection, scoped);
-      try {
-        if (second.fingerprint !== current.fingerprint)
-          throw new Fault("TARGET_DRIFT", "Server changed during reconciliation.", 5);
-      } finally {
-        await this.oracle.discardStage?.(second.exported?.stage);
-      }
-      const control = new LocalDeploymentControl(env);
-      await control.claimReconciled(runId);
-      const store = new SyncStore(ctx, env, plan.environment), working = await store.read();
-      if (working) {
-        if (working.importingRunId && working.importingRunId !== runId)
-          throw new Fault("TARGET_LOCKED", "Another import owns the working copy.", 5);
-        let server = await persistSnapshot(
-          ctx,
-          current.exported.directory,
-          ".apexrest/deployments/" + runId + "/recovery/" + Date.now() + "/application"
-        );
-        if (scoped) {
-          const raw = await syncPath(ctx, server.directory);
-          const merged = server.directory + "-context";
-          await overlaySelection(
-            await syncPath(ctx, selection.before.directory),
-            raw,
-            scoped.files,
-            await syncPath(ctx, merged)
-          );
-          await rm2(raw, { recursive: true });
-          await rename(await syncPath(ctx, merged), raw);
-          const mergedFiles = await inventory(raw);
-          server = { directory: server.directory, files: mergedFiles, digest: hash(canonical(mergedFiles)) };
+      await control.claimReconciled(runId, true);
+      if (mixed) {
+        const history = await control.history(), packages = await control.packages(plan.projectId);
+        const expectedHistory = [...plan.migrationHistory], expectedPackages = { ...plan.packageHistory };
+        for (const item2 of attestation?.statements ?? setup.scripts.known) {
+          if (!item2.applied) continue;
+          if (item2.kind === "migration")
+            expectedHistory.push({
+              version: item2.version,
+              checksum: item2.checksum,
+              status: "succeeded",
+              run_id: runId
+            });
+          else expectedPackages[item2.file] = item2.checksum;
         }
-        if (result.importedSourcesMatch) {
-          if (!working.importingRunId)
-            await store.lock(() => store.write({ ...working, importingRunId: runId }));
-          const recoveredObservation = await this.oracle.targetWithMetadata(env, connection);
-          await this.completeWorkingCopy(
-            ctx,
-            plan,
-            env,
-            runId,
-            { ...working, importingRunId: runId },
-            recoveredObservation.target,
-            server,
-            recoveredObservation.metadata
+        expectedHistory.sort((a, b) => String(a.version).localeCompare(String(b.version)));
+        if (canonical(history) !== canonical(expectedHistory) || canonical(packages) !== canonical(expectedPackages))
+          throw new Fault(
+            "MIGRATION_HISTORY_CONFLICT",
+            "Reconcile the exact committed scripts before APEX recovery.",
+            5
           );
-        } else {
-          const metadata = await this.oracle.applicationMetadata(env, connection);
+      }
+      const observed = await withRecoveryRead(ctx, env, runId, () => this.recoveryRead(ctx, runId, setup));
+      const { result, current, selection } = observed;
+      try {
+        if (!result.importedSourcesMatch && !result.retryAllowed && !result.conflictFiles.length)
+          throw new Fault("TARGET_DRIFT", "Cannot establish the original baseline in the reviewed scope.", 5);
+        if (result.conflictFiles.length)
+          throw new Fault(
+            "TARGET_DRIFT",
+            "Server content differs from both reviewed desired and baseline sources. Preserve the server snapshot and resolve these files: " + result.conflictFiles.join(", "),
+            5
+          );
+        if (plan.configurationDigest !== hash(canonical(ctx.config)) || plan.toolchainDigest !== hash(await readFile9(await contained(ctx.root, ctx.config.toolchain.lockFile))) || plan.sourceDigest !== hash(canonical(await sourceInventory(ctx))))
+          throw new Fault(
+            "SOURCE_DRIFT",
+            "Local sources/configuration/toolchain changed; recovery cannot repeat a different task.",
+            5
+          );
+        const connection = await resolveConnection(env.readConnectionRef);
+        const scoped = selection?.exportScope !== void 0 ? {
+          files: selection.files,
+          source: await syncPath(ctx, selection.effective.directory),
+          knownFiles: selection.before.files,
+          exportScope: selection.exportScope
+        } : void 0;
+        if (plan.schemaVersion === 5) {
+          for (const step2 of plan.mixed.manifest.steps)
+            await verifyMixedStep(this.oracle, connection, env.parsingSchema, step2, "after");
+        }
+        const second = await this.fingerprint(env, connection, scoped);
+        try {
+          if (second.fingerprint !== current.fingerprint)
+            throw new Fault("TARGET_DRIFT", "Server changed during reconciliation.", 5);
+        } finally {
+          await this.oracle.discardStage?.(second.exported?.stage);
+        }
+        await control.assertOwner(runId);
+        const store = new SyncStore(ctx, env, plan.environment);
+        const working = await store.read();
+        const checkpointed = working?.lastSuccessfulImport?.runId === runId || working?.recoveryCheckpoint?.runId === runId;
+        if (plan.schemaVersion !== 1 && plan.workingCopy && (!working || !checkpointed && canonical(this.syncBinding(working)) !== canonical(plan.workingCopy)))
+          throw new Fault("SYNC_REPLAN_REQUIRED", "The original working-copy checkpoint changed.", 5);
+        if (checkpointed && result.importedSourcesMatch !== (working?.lastSuccessfulImport?.runId === runId))
+          throw new Fault(
+            "TARGET_DRIFT",
+            "Current observation no longer matches the durable recovery decision.",
+            5
+          );
+        const at = (/* @__PURE__ */ new Date()).toISOString();
+        const decisionFile = path8.join(directory, "recovery", "decision.json");
+        const decision = { ...binding, observed: current.fingerprint, applied: result.importedSourcesMatch };
+        if (await exists(decisionFile)) {
+          if (canonical(await readJson(decisionFile)) !== canonical(decision))
+            throw new Fault("TARGET_DRIFT", "Recovery observation changed after a partial checkpoint.", 5);
+        } else await writeJson(decisionFile, decision);
+        if (!journal2.settling)
+          await appendJournal(directory, { ...binding, state: "settling", at, decision }, false);
+        if (checkpointed && working && working.status !== "ready") {
           await store.lock(async () => {
             const latest = await store.read();
-            if (!latest || latest.revision !== working.revision)
+            if (!latest || latest.revision !== working.revision || latest.importingRunId !== runId)
               throw new Fault("TARGET_DRIFT", "Working copy changed during recovery.", 5);
-            await store.write({
-              ...latest,
-              status: "ready",
-              importingRunId: null,
-              revision: latest.revision + 1,
-              target: current.target,
-              observedMetadata: metadata,
-              recoveryCheckpoint: { at: (/* @__PURE__ */ new Date()).toISOString(), runId, snapshot: server }
-            });
+            await store.write({ ...latest, status: "ready", importingRunId: null });
           });
         }
+        if (working && !checkpointed) {
+          if (working.importingRunId && working.importingRunId !== runId)
+            throw new Fault("TARGET_LOCKED", "Another import owns the working copy.", 5);
+          let server = await persistSnapshot(
+            ctx,
+            current.exported.directory,
+            ".apexrest/deployments/" + runId + "/recovery/" + Date.now() + "/application"
+          );
+          if (scoped) {
+            const raw = await syncPath(ctx, server.directory);
+            const merged = server.directory + "-context";
+            await overlaySelection(
+              await syncPath(ctx, selection.before.directory),
+              raw,
+              scoped.files,
+              await syncPath(ctx, merged)
+            );
+            await rm2(raw, { recursive: true });
+            await rename(await syncPath(ctx, merged), raw);
+            const mergedFiles = await inventory(raw);
+            server = {
+              directory: server.directory,
+              files: mergedFiles,
+              digest: hash(canonical(mergedFiles))
+            };
+          }
+          if (result.importedSourcesMatch) {
+            if (!working.importingRunId)
+              await store.lock(() => store.write({ ...working, importingRunId: runId }));
+            const recoveredObservation = await this.oracle.targetWithMetadata(env, connection);
+            await this.completeWorkingCopy(
+              ctx,
+              plan,
+              env,
+              runId,
+              { ...working, importingRunId: runId },
+              recoveredObservation.target,
+              server,
+              recoveredObservation.metadata
+            );
+          } else {
+            const metadata = await this.oracle.applicationMetadata(env, connection);
+            await store.lock(async () => {
+              const latest = await store.read();
+              if (!latest || latest.revision !== working.revision)
+                throw new Fault("TARGET_DRIFT", "Working copy changed during recovery.", 5);
+              await store.write({
+                ...latest,
+                status: "ready",
+                importingRunId: null,
+                revision: latest.revision + 1,
+                target: current.target,
+                observedMetadata: metadata,
+                recoveryCheckpoint: { at: (/* @__PURE__ */ new Date()).toISOString(), runId, snapshot: server }
+              });
+            });
+          }
+        }
+        let outcome;
+        if (result.importedSourcesMatch)
+          outcome = {
+            status: "succeeded",
+            runId,
+            state: "succeeded",
+            directory,
+            recovered: true,
+            reconciliation: result
+          };
+        else {
+          const options = selection ? {
+            importMode: "files",
+            files: selection.files,
+            ...plan.schemaVersion === 5 ? { mixedFile: plan.mixed.file } : {}
+          } : { importMode: "full" };
+          const retryPlan = await withRecoveryRead(
+            ctx,
+            env,
+            runId,
+            () => this.plan(ctx, plan.environment, options)
+          );
+          const allowed = attestation?.statements.filter((s) => !s.applied) ?? [];
+          const residual = retryPlan.operations.filter((o) => ["migration", "package"].includes(o.kind));
+          if (residual.length !== allowed.length || residual.some(
+            (op, i) => op.kind !== allowed[i]?.kind || op.file !== allowed[i]?.file || op.sha256 !== allowed[i]?.checksum
+          ) || retryPlan.sourceDigest !== plan.sourceDigest || retryPlan.scope !== plan.scope || selection && (retryPlan.schemaVersion !== 4 && retryPlan.schemaVersion !== 5 || canonical(retryPlan.importSelection.files) !== canonical(selection.files)))
+            throw new Fault(
+              "RECOVERY_SCOPE_CHANGED",
+              "New plan would extend or change the reviewed residual operations.",
+              5
+            );
+          const planPath = ".apexrest/plans/recovery-" + retryPlan.id + ".json";
+          await writeJson(await contained(ctx.root, planPath), retryPlan);
+          outcome = { status: "replan_required", runId, planPath, retryPlan, reconciliation: result };
+        }
+        const saved = JSON.parse(JSON.stringify({ binding, at, outcome }));
+        await writeJson(receipt, { ...saved, checksum: hash(canonical(saved)) });
+        return await finish(outcome, at);
+      } finally {
+        await this.oracle.discardStage?.(current.exported?.stage);
       }
-      await appendJournal(directory, {
-        runId,
-        planId: plan.id,
-        planDigest: plan.digest,
-        targetDigest: plan.targetDigest,
-        state: result.importedSourcesMatch ? "succeeded" : "failed",
-        at: (/* @__PURE__ */ new Date()).toISOString(),
-        details: { reconciled: true, recoveryStatus: result.recoveryStatus }
-      });
-      if (result.importedSourcesMatch) {
-        await control.release(runId);
-        return {
-          status: "succeeded",
-          runId,
-          state: "succeeded",
-          directory,
-          recovered: true,
-          reconciliation: result
-        };
-      }
-      const options = selection ? { importMode: "files", files: selection.files } : { importMode: "full" };
-      const retryPlan = await this.plan(ctx, plan.environment, options);
-      const planPath = ".apexrest/plans/recovery-" + retryPlan.id + ".json";
-      await writeJson(await contained(ctx.root, planPath), retryPlan);
-      await control.release(runId);
-      return { status: "replan_required", runId, planPath, retryPlan, reconciliation: result };
-    } finally {
-      await this.oracle.discardStage?.(current.exported?.stage);
-    }
+    });
   }
   async restorePlan(ctx, backupId) {
     parse(external_exports.uuid(), backupId);
@@ -13606,7 +14459,7 @@ ${error.message}`,
       const context2 = await syncPath(ctx, ".apexrest/restore-context/" + randomUUID2());
       await overlaySelection(
         await syncPath(ctx, ctx.config.application.sourceDir),
-        path5.join(directory, "application"),
+        path8.join(directory, "application"),
         backup.selectedFiles,
         context2
       );
@@ -13624,7 +14477,7 @@ ${error.message}`,
         await rm2(context2, { recursive: true, force: true });
       }
     } else {
-      if (backup.format === "APEXLANG") await this.oracle.validate(path5.join(directory, "application"));
+      if (backup.format === "APEXLANG") await this.oracle.validate(path8.join(directory, "application"));
       plan = await withConnectedReads(
         () => this.legacyPlan(ctx, backup.environment, true, false, void 0, backupAlias)
       );
@@ -13655,7 +14508,14 @@ ${error.message}`,
 };
 
 export {
-  digest,
+  coordinationBoundary,
+  journalBinding,
+  appendJournal,
+  readDeploymentJournal,
+  scriptEvidence,
+  readAttestation,
+  saveAttestation,
+  digest3 as digest,
   blueprintSchema,
   semanticDigest,
   safePath,
