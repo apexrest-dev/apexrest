@@ -2707,7 +2707,15 @@ export class DeploymentService {
           const evidence = await spanned(
             'dependencyCheck',
             () =>
-              verifyMixedStep(this.oracle, readConnection, env.parsingSchema, step, phase, controller.signal),
+              verifyMixedStep(
+                this.oracle,
+                readConnection,
+                env.parsingSchema,
+                step,
+                phase,
+                controller.signal,
+                mixed.requiredPackageBodies?.includes(step.file),
+              ),
             { phase },
           );
           await appendJournal(
@@ -3789,7 +3797,15 @@ export class DeploymentService {
             : undefined;
         if (plan.schemaVersion === 5) {
           for (const step of plan.mixed.manifest.steps)
-            await verifyMixedStep(this.oracle, connection, env.parsingSchema, step, 'after');
+            await verifyMixedStep(
+              this.oracle,
+              connection,
+              env.parsingSchema,
+              step,
+              'after',
+              undefined,
+              plan.mixed.requiredPackageBodies?.includes(step.file),
+            );
         }
         const second = await this.fingerprint(env, connection, scoped);
         try {

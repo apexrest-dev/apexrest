@@ -2,32 +2,32 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   dispatch
-} from "./chunk-LWCVA6XE.mjs";
-import "./chunk-UVUAKXS5.mjs";
-import "./chunk-PMBQ7Z43.mjs";
-import "./chunk-6NX4VNVJ.mjs";
+} from "./chunk-IFFSZ6J6.mjs";
+import "./chunk-VBC47RF5.mjs";
+import "./chunk-KQEXRO2Z.mjs";
+import "./chunk-7HSYOWUI.mjs";
 import {
   internalOperations,
   schemas,
   toolCatalog
-} from "./chunk-W36BTDI7.mjs";
+} from "./chunk-EWHJ6YGT.mjs";
 import "./chunk-VMU4C57R.mjs";
-import "./chunk-AFTOCVIR.mjs";
+import "./chunk-QUBBP3DE.mjs";
 import {
   setPreviewOwner
 } from "./chunk-NNGEJKZX.mjs";
-import "./chunk-7OUDB7C7.mjs";
-import "./chunk-S2OQ4JIM.mjs";
-import "./chunk-MHXOKPSI.mjs";
-import "./chunk-74V4GX6S.mjs";
-import "./chunk-5YL77FGC.mjs";
-import "./chunk-YN7TOSZN.mjs";
-import "./chunk-O4QATOMY.mjs";
-import "./chunk-ULUVN74P.mjs";
+import "./chunk-HKWWCU5S.mjs";
+import "./chunk-6MVU5J7B.mjs";
+import "./chunk-CWSV3DLN.mjs";
+import "./chunk-CTPWFUZ5.mjs";
+import "./chunk-RBMUSAII.mjs";
+import "./chunk-EL5N6EGE.mjs";
+import "./chunk-ENSHKJHL.mjs";
+import "./chunk-ENOMRDZL.mjs";
 import {
   executeJob,
   failQueuedJob
-} from "./chunk-TIUV66NM.mjs";
+} from "./chunk-MYO5X6VJ.mjs";
 import "./chunk-Q7JTHMRV.mjs";
 import "./chunk-GVRNECLM.mjs";
 import "./chunk-6BXMD5K2.mjs";
@@ -339,12 +339,12 @@ try {
     }
   } else if (argv[0] === "--broker") {
     if (argv.length !== 2) throw new Fault("INVALID_INPUT", "Invalid internal broker request.", 2);
-    const { runBroker } = await import("./chunk-WL3I5Z57.mjs");
+    const { runBroker } = await import("./chunk-LNSSGJZR.mjs");
     await runBroker(await loadProject(argv[1]), dispatch);
     await new Promise(() => void 0);
   } else if (argv[0] === "mcp") {
     if (argv.length !== 1) throw new Fault("INVALID_INPUT", "mcp accepts no arguments.", 2);
-    const { startMcp } = await import("./chunk-IXWDMVZC.mjs");
+    const { startMcp } = await import("./chunk-QFF5ETM2.mjs");
     await startMcp();
   } else {
     const selectedOp = argv[0] === "--version" ? { op: "version", start: 1 } : selected;
@@ -392,7 +392,7 @@ try {
     }
     const servesPreview = ["preview.start", "compose.workflow", "compose.resume"].includes(selectedOp.op);
     if (servesPreview) setPreviewOwner("cli");
-    let result = selectedOp.op === "ship" ? await (await import("./chunk-F2QMCJPU.mjs")).shipThroughBroker(input, dispatch) : void 0;
+    let result = selectedOp.op === "ship" ? await (await import("./chunk-SFJEWF4A.mjs")).shipThroughBroker(input, dispatch) : void 0;
     if (!result) {
       result = await dispatch(selectedOp.op, input);
       if (selectedOp.op === "ship" && input.mode === "apply" && result.data && typeof result.data === "object")

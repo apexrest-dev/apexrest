@@ -7480,299 +7480,11 @@ function requireComposerCompiler(profile, actual, blueprintsFor = () => []) {
   );
 }
 
-// packages/core/src/preview/authoring-view.ts
-import path3 from "node:path";
-
 // packages/core/src/edit/apexlang-edit.ts
 import { createHash } from "node:crypto";
-var MAX_BYTES = 8 * 1024 * 1024;
-var COMPONENT = /^( *)([A-Za-z]\w*)(?:\s+(.+?))?\s*\(\s*$/u;
-var GROUP = /^( *)([A-Za-z][\w-]*)\s*\{\s*$/u;
-var PROPERTY = /^( *)("(?:[^"\\]|\\.)*"|[A-Za-z0-9_$.#-]+)\s*:(?:([ \t]+)(.*?))?\s*$/u;
-var unsupported = (message) => new Fault("TRANSFORM_UNSUPPORTED", message, 5);
-var unquote = (raw) => {
-  if (!raw.startsWith('"')) return raw;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    throw unsupported(`Invalid quoted identifier ${raw}`);
-  }
-};
-var digestOf = (text) => createHash("sha256").update(text, "utf8").digest("hex");
-var ApexLangDocument = class {
-  constructor(source) {
-    this.source = source;
-    if (Buffer.byteLength(source) > MAX_BYTES) throw unsupported("Source exceeds the bounded editor limit.");
-    this.lines = [...source.matchAll(/([^\r\n]*)(\r\n|\r|\n|$)/gu)].filter((match) => match[0].length).map((match) => ({ text: match[1], eol: match[2], offset: match.index }));
-    this.eol = this.lines.find((line) => line.eol)?.eol ?? "\n";
-    this.scan();
-  }
-  source;
-  lines;
-  roots = [];
-  eol;
-  scan() {
-    const stack = [];
-    const component = () => {
-      for (let i = stack.length - 1; i >= 0; i--) {
-        const frame = stack[i];
-        if (frame.type === "component") return frame.node;
-      }
-      return void 0;
-    };
-    const groupPath = () => {
-      const parts = [];
-      for (let i = stack.length - 1; i >= 0; i--) {
-        const frame = stack[i];
-        if (frame.type === "component") break;
-        if (frame.type === "group") parts.unshift(frame.path);
-      }
-      return parts.join(".");
-    };
-    let fence = false;
-    let block = false;
-    let pendingFence;
-    let fenceOwner;
-    for (let index = 0; index < this.lines.length; index++) {
-      const line = this.lines[index];
-      const text = line.text;
-      const trimmed = text.trim();
-      if (fence) {
-        if (trimmed === "```") {
-          fence = false;
-          if (fenceOwner?.fence) fenceOwner.fence.close = index;
-          fenceOwner = void 0;
-        }
-        continue;
-      }
-      if (block) {
-        const end = text.indexOf("*/");
-        if (end === -1) continue;
-        if (text.slice(end + 2).trim()) throw unsupported("Content after a block comment is not supported.");
-        block = false;
-        continue;
-      }
-      if (!trimmed || trimmed.startsWith("//")) continue;
-      if (trimmed.startsWith("/*")) {
-        const end = text.indexOf("*/", text.indexOf("/*") + 2);
-        if (end === -1) block = true;
-        else if (text.slice(end + 2).trim())
-          throw unsupported("Content after a block comment is not supported.");
-        continue;
-      }
-      if (trimmed.startsWith("```")) {
-        if (!pendingFence) throw unsupported(`Unexpected literal at line ${index + 1}.`);
-        fence = !(trimmed.length >= 6 && trimmed.endsWith("```"));
-        if (fence) {
-          pendingFence.fence = { open: index, close: -1 };
-          fenceOwner = pendingFence;
-        }
-        pendingFence = void 0;
-        continue;
-      }
-      pendingFence = void 0;
-      const top = stack.at(-1);
-      if (top?.type === "value") {
-        if (trimmed === top.close) stack.pop();
-        else if (trimmed === "{" || /:\s*\{$/u.test(trimmed)) stack.push({ type: "value", close: "}" });
-        else if (trimmed === "[" || /:\s*\[$/u.test(trimmed)) stack.push({ type: "value", close: "]" });
-        continue;
-      }
-      if (trimmed === ")") {
-        const frame = stack.pop();
-        if (frame?.type !== "component") throw unsupported(`Unbalanced component at line ${index + 1}.`);
-        frame.node.close = index;
-        continue;
-      }
-      if (trimmed === "}") {
-        const frame = stack.pop();
-        if (frame?.type !== "group") throw unsupported(`Unbalanced group at line ${index + 1}.`);
-        const owner = component();
-        if (!owner) throw unsupported(`Group outside a component at line ${index + 1}.`);
-        const parent = groupPath();
-        const groupName = parent ? `${parent}.${frame.path}` : frame.path;
-        if (owner.groups.has(groupName))
-          throw unsupported(`Duplicate group ${groupName} at line ${index + 1}.`);
-        owner.groups.set(groupName, {
-          open: frame.start,
-          close: index,
-          indent: frame.indent
-        });
-        continue;
-      }
-      const open = COMPONENT.exec(text);
-      if (open) {
-        const parent = component();
-        if (stack.at(-1)?.type === "group")
-          throw unsupported(`Component inside a group at line ${index + 1}.`);
-        const node = {
-          kind: open[2],
-          key: unquote((open[3] ?? "").trim()),
-          indent: open[1].length,
-          open: index,
-          close: -1,
-          parent,
-          children: [],
-          properties: /* @__PURE__ */ new Map(),
-          groups: /* @__PURE__ */ new Map()
-        };
-        (parent ? parent.children : this.roots).push(node);
-        stack.push({ type: "component", node });
-        continue;
-      }
-      const group = GROUP.exec(text);
-      if (group) {
-        if (!component()) throw unsupported(`Group outside a component at line ${index + 1}.`);
-        stack.push({ type: "group", path: group[2], start: index, indent: group[1].length });
-        continue;
-      }
-      const property = PROPERTY.exec(text);
-      if (property) {
-        const owner = component();
-        if (!owner) throw unsupported(`Property outside a component at line ${index + 1}.`);
-        const key = unquote(property[2]);
-        const prefix = groupPath();
-        const path5 = prefix ? `${prefix}.${key}` : key;
-        const value = property[4] ?? "";
-        const colon = text.indexOf(":", property[1].length + property[2].length);
-        const valueStart = property[3] ? line.offset + colon + 1 + property[3].length : line.offset + colon + 1;
-        const entry = {
-          line: index,
-          valueStart,
-          valueEnd: valueStart + value.length,
-          value,
-          opaque: value === "" || value === "{" || value === "[" || value.startsWith("```")
-        };
-        if (owner.properties.has(path5)) throw unsupported(`Duplicate property ${path5} at line ${index + 1}.`);
-        owner.properties.set(path5, entry);
-        if (value === "") pendingFence = entry;
-        else if (value === "{") stack.push({ type: "value", close: "}" });
-        else if (value === "[") stack.push({ type: "value", close: "]" });
-        continue;
-      }
-      throw unsupported(`Unsupported line ${index + 1}: ${trimmed.slice(0, 80)}`);
-    }
-    if (fence || block || stack.length) throw unsupported("Unclosed literal, comment, group or component.");
-  }
-  /** Finds exactly one component by kind and key among the given nodes (case-insensitive key). */
-  static one(nodes, kind, key, where) {
-    const found = nodes.filter((node) => node.kind === kind && node.key.toUpperCase() === key.toUpperCase());
-    if (found.length === 1) return found[0];
-    throw new Fault(
-      found.length ? "TARGET_AMBIGUOUS" : "TARGET_NOT_FOUND",
-      found.length ? `${where} has ${found.length} ${kind} components named ${key}.` : `${where} has no ${kind} ${key}.`,
-      found.length ? 5 : 2
-    );
-  }
-};
-function scalarText(value) {
-  if (/[\r\n]/u.test(value)) throw new Fault("INVALID_INPUT", "Values must be single-line text.", 2);
-  if (value.length > 4e3) throw new Fault("INVALID_INPUT", "Values are limited to 4000 characters.", 2);
-  const plain = value !== "" && value === value.trim() && !["true", "false", "{", "["].includes(value) && !/^["@\\[{]|^```|^\/\/|^\/\*/u.test(value);
-  return plain ? value : JSON.stringify(value);
-}
-function setProperty(doc, node, path5, value) {
-  return setPropertyText(doc, node, path5, scalarText(value));
-}
-function referenceText(id) {
-  if (!/^[A-Za-z0-9][A-Za-z0-9_.$#-]{0,254}$/u.test(id))
-    throw new Fault("INVALID_INPUT", `${id} is not a component id.`, 2);
-  return "@" + id;
-}
-function setPropertyText(doc, node, path5, text) {
-  const existing = node.properties.get(path5);
-  if (existing) {
-    if (existing.opaque) throw unsupported(`${path5} holds a multi-line value; edit it in source.`);
-    return { start: existing.valueStart, end: existing.valueEnd, content: text };
-  }
-  const parts = path5.split(".");
-  if (parts.length > 2) throw unsupported(`Nested property ${path5} is not supported.`);
-  const indent = " ".repeat(node.indent + 4);
-  const eol = doc.eol;
-  if (parts.length === 2) {
-    const group = node.groups.get(parts[0]);
-    if (group) {
-      const close = doc.lines[group.close];
-      return {
-        start: close.offset,
-        end: close.offset,
-        content: `${" ".repeat(group.indent + 4)}${parts[1]}: ${text}${eol}`
-      };
-    }
-    const before = node.children[0]?.open ?? node.close;
-    const anchor = doc.lines[before];
-    return {
-      start: anchor.offset,
-      end: anchor.offset,
-      content: `${indent}${parts[0]} {${eol}${indent}    ${parts[1]}: ${text}${eol}${indent}}${eol}`
-    };
-  }
-  const after = node.properties.get("name")?.line ?? node.open;
-  const line = doc.lines[after];
-  const at = line.offset + line.text.length + line.eol.length;
-  return { start: at, end: at, content: `${indent}${path5}: ${text}${eol}` };
-}
-function removeProperty(doc, node, path5) {
-  const property = node.properties.get(path5);
-  if (!property) return void 0;
-  if (property.opaque) throw unsupported(`${path5} holds a multi-line value; edit it in source.`);
-  const line = doc.lines[property.line];
-  return { start: line.offset, end: line.offset + line.text.length + line.eol.length, content: "" };
-}
-function applyEdits(source, edits) {
-  let result = source;
-  let previous = source.length + 1;
-  for (const edit of [...edits].sort((a, b) => b.start - a.start || b.end - a.end)) {
-    if (edit.end > previous || edit.start > edit.end)
-      throw new Fault("TRANSFORM_CONFLICT", "Two operations change the same property.", 5);
-    result = result.slice(0, edit.start) + edit.content + result.slice(edit.end);
-    previous = edit.start;
-  }
-  return result;
-}
-function setFencedText(doc, node, path5, text) {
-  const property = node.properties.get(path5);
-  if (/^\s*```/mu.test(text))
-    throw new Fault("INVALID_INPUT", "The text cannot contain a ``` fence line.", 2);
-  if (property && !property.fence && !property.opaque && property.value !== "") {
-    const line = doc.lines[property.line];
-    const indent2 = line.text.slice(0, line.text.length - line.text.trimStart().length);
-    const inner = indent2 + "    ";
-    const language = /plsql|code/iu.test(path5) ? "plsql" : "sql";
-    const body2 = text.replace(/\r\n?/gu, "\n").replace(/\n+$/u, "").split("\n").map((entry) => entry ? inner + entry : "").join(doc.eol);
-    const name = path5.split(".").at(-1);
-    return {
-      start: line.offset,
-      end: line.offset + line.text.length + line.eol.length,
-      content: `${indent2}${name}:${doc.eol}${inner}\`\`\`${language}${doc.eol}${body2}${doc.eol}${inner}\`\`\`${doc.eol}`
-    };
-  }
-  if (!property?.fence || property.fence.close < 0)
-    throw unsupported(`${path5} is not a fenced literal of ${node.kind} ${node.key}.`);
-  const open = doc.lines[property.fence.open];
-  const close = doc.lines[property.fence.close];
-  const indent = open.text.slice(0, open.text.length - open.text.trimStart().length);
-  const body = text.replace(/\r\n?/gu, "\n").replace(/\n+$/u, "").split("\n").map((line) => line ? indent + line : "").join(doc.eol);
-  const start = open.offset + open.text.length + open.eol.length;
-  return { start, end: close.offset, content: body + doc.eol };
-}
-function removeComponent(doc, node) {
-  const open = doc.lines[node.open];
-  const close = doc.lines[node.close];
-  return { start: open.offset, end: close.offset + close.text.length + close.eol.length, content: "" };
-}
-function appendChild(doc, parent, text) {
-  const close = doc.lines[parent.close];
-  return { start: close.offset, end: close.offset, content: text };
-}
-function readProperty(component, path5) {
-  let value = component.props;
-  for (const part of path5.split(".")) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return void 0;
-    value = value[part];
-  }
-  return value;
-}
+
+// packages/core/src/preview/authoring-view.ts
+import path3 from "node:path";
 
 // packages/core/src/preview/source-index.ts
 import fs from "node:fs";
@@ -8016,16 +7728,16 @@ var ApexLangError = class extends Error {
     this.line = line;
   }
 };
-var PROPERTY2 = /^("(?:[^"\\]|\\.)*"|[A-Za-z0-9_$.#-]+)\s*:(?:\s+(.*))?$/u;
-var GROUP2 = /^([A-Za-z][\w-]*)\s*\{$/u;
-var COMPONENT2 = /^([A-Za-z][\w]*)(?:\s+(.+?))?\s*\($/u;
+var PROPERTY = /^("(?:[^"\\]|\\.)*"|[A-Za-z0-9_$.#-]+)\s*:(?:\s+(.*))?$/u;
+var GROUP = /^([A-Za-z][\w-]*)\s*\{$/u;
+var COMPONENT = /^([A-Za-z][\w]*)(?:\s+(.+?))?\s*\($/u;
 function isRef(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value) && typeof value.ref === "string" && Object.keys(value).length === 2 && "global" in value;
 }
 function isObject(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value) && !isRef(value);
 }
-function unquote2(raw) {
+function unquote(raw) {
   if (raw.startsWith('"') && raw.endsWith('"') && raw.length >= 2) {
     try {
       return JSON.parse(raw);
@@ -8039,7 +7751,7 @@ function scalar(raw) {
   const text = raw.trim();
   if (text === "true") return true;
   if (text === "false") return false;
-  if (text.startsWith('"') && text.endsWith('"') && text.length >= 2) return unquote2(text);
+  if (text.startsWith('"') && text.endsWith('"') && text.length >= 2) return unquote(text);
   if (text.length >= 2 && text.startsWith("\\") && text.endsWith("\\")) return text.slice(1, -1);
   if (/^@\S+$/u.test(text) && !text.endsWith("@")) {
     return text.startsWith("@/") ? { ref: text.slice(2), global: true } : { ref: text.slice(1), global: false };
@@ -8141,19 +7853,19 @@ function parseApexLang(source, file = "<memory>") {
       index += 1;
       if (!text) continue;
       if (text === close) return props;
-      const property = PROPERTY2.exec(text);
+      const property = PROPERTY.exec(text);
       if (property) {
-        props[unquote2(property[1])] = readValue(property[2]);
+        props[unquote(property[1])] = readValue(property[2]);
         continue;
       }
-      const group = GROUP2.exec(text);
+      const group = GROUP.exec(text);
       if (group) {
         const nested = readBlock("}", children);
         const existing = props[group[1]];
         props[group[1]] = isObject(existing) ? { ...existing, ...nested } : nested;
         continue;
       }
-      const component = COMPONENT2.exec(text);
+      const component = COMPONENT.exec(text);
       if (component && children) {
         children.push(readComponent(component[1], component[2] ?? "", lineNumber));
         continue;
@@ -8167,7 +7879,7 @@ function parseApexLang(source, file = "<memory>") {
   function readComponent(type, rawId, line) {
     const children = [];
     const props = readBlock(")", children);
-    return { type, id: unquote2(rawId.trim()), props, children, file, line };
+    return { type, id: unquote(rawId.trim()), props, children, file, line };
   }
   const components = [];
   while (index < lines.length) {
@@ -8175,7 +7887,7 @@ function parseApexLang(source, file = "<memory>") {
     const lineNumber = index + 1;
     index += 1;
     if (!text) continue;
-    const component = COMPONENT2.exec(text);
+    const component = COMPONENT.exec(text);
     if (!component) {
       index -= 1;
       fail(`expected a component declaration, found: ${text.slice(0, 120)}`);
@@ -8311,6 +8023,296 @@ function parseFile(raw, relative, root, substitutions) {
   }
 }
 
+// packages/core/src/edit/apexlang-edit.ts
+var MAX_BYTES = 8 * 1024 * 1024;
+var COMPONENT2 = /^( *)([A-Za-z]\w*)(?:\s+(.+?))?\s*\(\s*$/u;
+var GROUP2 = /^( *)([A-Za-z][\w-]*)\s*\{\s*$/u;
+var PROPERTY2 = /^( *)("(?:[^"\\]|\\.)*"|[A-Za-z0-9_$.#-]+)\s*:(?:([ \t]+)(.*?))?\s*$/u;
+var unsupported = (message) => new Fault("TRANSFORM_UNSUPPORTED", message, 5);
+var unquote2 = (raw) => {
+  if (!raw.startsWith('"')) return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw unsupported(`Invalid quoted identifier ${raw}`);
+  }
+};
+var digestOf = (text) => createHash("sha256").update(text, "utf8").digest("hex");
+var ApexLangDocument = class {
+  constructor(source) {
+    this.source = source;
+    if (Buffer.byteLength(source) > MAX_BYTES) throw unsupported("Source exceeds the bounded editor limit.");
+    this.lines = [...source.matchAll(/([^\r\n]*)(\r\n|\r|\n|$)/gu)].filter((match) => match[0].length).map((match) => ({ text: match[1], eol: match[2], offset: match.index }));
+    this.eol = this.lines.find((line) => line.eol)?.eol ?? "\n";
+    this.scan();
+  }
+  source;
+  lines;
+  roots = [];
+  eol;
+  scan() {
+    const stack = [];
+    const component = () => {
+      for (let i = stack.length - 1; i >= 0; i--) {
+        const frame = stack[i];
+        if (frame.type === "component") return frame.node;
+      }
+      return void 0;
+    };
+    const groupPath = () => {
+      const parts = [];
+      for (let i = stack.length - 1; i >= 0; i--) {
+        const frame = stack[i];
+        if (frame.type === "component") break;
+        if (frame.type === "group") parts.unshift(frame.path);
+      }
+      return parts.join(".");
+    };
+    let fence = false;
+    let block = false;
+    let pendingFence;
+    let fenceOwner;
+    for (let index = 0; index < this.lines.length; index++) {
+      const line = this.lines[index];
+      const text = line.text;
+      const trimmed = text.trim();
+      if (fence) {
+        if (trimmed === "```") {
+          fence = false;
+          if (fenceOwner?.fence) fenceOwner.fence.close = index;
+          fenceOwner = void 0;
+        }
+        continue;
+      }
+      if (block) {
+        const end = text.indexOf("*/");
+        if (end === -1) continue;
+        if (text.slice(end + 2).trim()) throw unsupported("Content after a block comment is not supported.");
+        block = false;
+        continue;
+      }
+      if (!trimmed || trimmed.startsWith("//")) continue;
+      if (trimmed.startsWith("/*")) {
+        const end = text.indexOf("*/", text.indexOf("/*") + 2);
+        if (end === -1) block = true;
+        else if (text.slice(end + 2).trim())
+          throw unsupported("Content after a block comment is not supported.");
+        continue;
+      }
+      if (trimmed.startsWith("```")) {
+        if (!pendingFence) throw unsupported(`Unexpected literal at line ${index + 1}.`);
+        fence = !(trimmed.length >= 6 && trimmed.endsWith("```"));
+        if (fence) {
+          pendingFence.fence = { open: index, close: -1 };
+          fenceOwner = pendingFence;
+        }
+        pendingFence = void 0;
+        continue;
+      }
+      pendingFence = void 0;
+      const top = stack.at(-1);
+      if (top?.type === "value") {
+        if (trimmed === top.close) stack.pop();
+        else if (trimmed === "{" || /:\s*\{$/u.test(trimmed)) stack.push({ type: "value", close: "}" });
+        else if (trimmed === "[" || /:\s*\[$/u.test(trimmed)) stack.push({ type: "value", close: "]" });
+        continue;
+      }
+      if (trimmed === ")") {
+        const frame = stack.pop();
+        if (frame?.type !== "component") throw unsupported(`Unbalanced component at line ${index + 1}.`);
+        frame.node.close = index;
+        continue;
+      }
+      if (trimmed === "}") {
+        const frame = stack.pop();
+        if (frame?.type !== "group") throw unsupported(`Unbalanced group at line ${index + 1}.`);
+        const owner = component();
+        if (!owner) throw unsupported(`Group outside a component at line ${index + 1}.`);
+        const parent = groupPath();
+        const groupName = parent ? `${parent}.${frame.path}` : frame.path;
+        if (owner.groups.has(groupName))
+          throw unsupported(`Duplicate group ${groupName} at line ${index + 1}.`);
+        owner.groups.set(groupName, {
+          open: frame.start,
+          close: index,
+          indent: frame.indent
+        });
+        continue;
+      }
+      const open = COMPONENT2.exec(text);
+      if (open) {
+        const parent = component();
+        if (stack.at(-1)?.type === "group")
+          throw unsupported(`Component inside a group at line ${index + 1}.`);
+        const node = {
+          kind: open[2],
+          key: unquote2((open[3] ?? "").trim()),
+          indent: open[1].length,
+          open: index,
+          close: -1,
+          parent,
+          children: [],
+          properties: /* @__PURE__ */ new Map(),
+          groups: /* @__PURE__ */ new Map()
+        };
+        (parent ? parent.children : this.roots).push(node);
+        stack.push({ type: "component", node });
+        continue;
+      }
+      const group = GROUP2.exec(text);
+      if (group) {
+        if (!component()) throw unsupported(`Group outside a component at line ${index + 1}.`);
+        stack.push({ type: "group", path: group[2], start: index, indent: group[1].length });
+        continue;
+      }
+      const property = PROPERTY2.exec(text);
+      if (property) {
+        const owner = component();
+        if (!owner) throw unsupported(`Property outside a component at line ${index + 1}.`);
+        const key = unquote2(property[2]);
+        const prefix = groupPath();
+        const path5 = prefix ? `${prefix}.${key}` : key;
+        const value = property[4] ?? "";
+        const colon = text.indexOf(":", property[1].length + property[2].length);
+        const valueStart = property[3] ? line.offset + colon + 1 + property[3].length : line.offset + colon + 1;
+        const entry = {
+          line: index,
+          valueStart,
+          valueEnd: valueStart + value.length,
+          value,
+          opaque: value === "" || value === "{" || value === "[" || value.startsWith("```")
+        };
+        if (owner.properties.has(path5)) throw unsupported(`Duplicate property ${path5} at line ${index + 1}.`);
+        owner.properties.set(path5, entry);
+        if (value === "") pendingFence = entry;
+        else if (value === "{") stack.push({ type: "value", close: "}" });
+        else if (value === "[") stack.push({ type: "value", close: "]" });
+        continue;
+      }
+      throw unsupported(`Unsupported line ${index + 1}: ${trimmed.slice(0, 80)}`);
+    }
+    if (fence || block || stack.length) throw unsupported("Unclosed literal, comment, group or component.");
+  }
+  /** Finds exactly one component by kind and key among the given nodes (case-insensitive key). */
+  static one(nodes, kind, key, where) {
+    const found = nodes.filter((node) => node.kind === kind && node.key.toUpperCase() === key.toUpperCase());
+    if (found.length === 1) return found[0];
+    throw new Fault(
+      found.length ? "TARGET_AMBIGUOUS" : "TARGET_NOT_FOUND",
+      found.length ? `${where} has ${found.length} ${kind} components named ${key}.` : `${where} has no ${kind} ${key}.`,
+      found.length ? 5 : 2
+    );
+  }
+};
+function scalarText(value) {
+  if (/[\r\n]/u.test(value)) throw new Fault("INVALID_INPUT", "Values must be single-line text.", 2);
+  if (value.length > 4e3) throw new Fault("INVALID_INPUT", "Values are limited to 4000 characters.", 2);
+  const plain = value !== "" && value === value.trim() && !["true", "false", "{", "["].includes(value) && !/^["@\\[{]|^```|^\/\/|^\/\*/u.test(value);
+  return plain ? value : JSON.stringify(value);
+}
+function setProperty(doc, node, path5, value) {
+  return setPropertyText(doc, node, path5, scalarText(value));
+}
+function referenceText(id) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9_.$#-]{0,254}$/u.test(id))
+    throw new Fault("INVALID_INPUT", `${id} is not a component id.`, 2);
+  return "@" + id;
+}
+function setPropertyText(doc, node, path5, text) {
+  const existing = node.properties.get(path5);
+  if (existing) {
+    if (existing.opaque) throw unsupported(`${path5} holds a multi-line value; edit it in source.`);
+    return { start: existing.valueStart, end: existing.valueEnd, content: text };
+  }
+  const parts = path5.split(".");
+  if (parts.length > 2) throw unsupported(`Nested property ${path5} is not supported.`);
+  const indent = " ".repeat(node.indent + 4);
+  const eol = doc.eol;
+  if (parts.length === 2) {
+    const group = node.groups.get(parts[0]);
+    if (group) {
+      const close = doc.lines[group.close];
+      return {
+        start: close.offset,
+        end: close.offset,
+        content: `${" ".repeat(group.indent + 4)}${parts[1]}: ${text}${eol}`
+      };
+    }
+    const before = node.children[0]?.open ?? node.close;
+    const anchor = doc.lines[before];
+    return {
+      start: anchor.offset,
+      end: anchor.offset,
+      content: `${indent}${parts[0]} {${eol}${indent}    ${parts[1]}: ${text}${eol}${indent}}${eol}`
+    };
+  }
+  const after = node.properties.get("name")?.line ?? node.open;
+  const line = doc.lines[after];
+  const at = line.offset + line.text.length + line.eol.length;
+  return { start: at, end: at, content: `${indent}${path5}: ${text}${eol}` };
+}
+function removeProperty(doc, node, path5) {
+  const property = node.properties.get(path5);
+  if (!property) return void 0;
+  if (property.opaque) throw unsupported(`${path5} holds a multi-line value; edit it in source.`);
+  const line = doc.lines[property.line];
+  return { start: line.offset, end: line.offset + line.text.length + line.eol.length, content: "" };
+}
+function applyEdits(source, edits) {
+  let result = source;
+  let previous = source.length + 1;
+  for (const edit of [...edits].sort((a, b) => b.start - a.start || b.end - a.end)) {
+    if (edit.end > previous || edit.start > edit.end)
+      throw new Fault("TRANSFORM_CONFLICT", "Two operations change the same property.", 5);
+    result = result.slice(0, edit.start) + edit.content + result.slice(edit.end);
+    previous = edit.start;
+  }
+  return result;
+}
+function setFencedText(doc, node, path5, text) {
+  const property = node.properties.get(path5);
+  if (/^\s*```/mu.test(text))
+    throw new Fault("INVALID_INPUT", "The text cannot contain a ``` fence line.", 2);
+  if (property && !property.fence && !property.opaque && property.value !== "") {
+    const line = doc.lines[property.line];
+    const indent2 = line.text.slice(0, line.text.length - line.text.trimStart().length);
+    const inner = indent2 + "    ";
+    const language = /plsql|code/iu.test(path5) ? "plsql" : "sql";
+    const body2 = text.replace(/\r\n?/gu, "\n").replace(/\n+$/u, "").split("\n").map((entry) => entry ? inner + entry : "").join(doc.eol);
+    const name = path5.split(".").at(-1);
+    return {
+      start: line.offset,
+      end: line.offset + line.text.length + line.eol.length,
+      content: `${indent2}${name}:${doc.eol}${inner}\`\`\`${language}${doc.eol}${body2}${doc.eol}${inner}\`\`\`${doc.eol}`
+    };
+  }
+  if (!property?.fence || property.fence.close < 0)
+    throw unsupported(`${path5} is not a fenced literal of ${node.kind} ${node.key}.`);
+  const open = doc.lines[property.fence.open];
+  const close = doc.lines[property.fence.close];
+  const indent = open.text.slice(0, open.text.length - open.text.trimStart().length);
+  const body = text.replace(/\r\n?/gu, "\n").replace(/\n+$/u, "").split("\n").map((line) => line ? indent + line : "").join(doc.eol);
+  const start = open.offset + open.text.length + open.eol.length;
+  return { start, end: close.offset, content: body + doc.eol };
+}
+function removeComponent(doc, node) {
+  const open = doc.lines[node.open];
+  const close = doc.lines[node.close];
+  return { start: open.offset, end: close.offset + close.text.length + close.eol.length, content: "" };
+}
+function appendChild(doc, parent, text) {
+  const close = doc.lines[parent.close];
+  return { start: close.offset, end: close.offset, content: text };
+}
+function readProperty(component, path5) {
+  let value = component.props;
+  for (const part of path5.split(".")) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return void 0;
+    value = value[part];
+  }
+  return value;
+}
+
 export {
   canonical2 as canonical,
   documentText,
@@ -8324,17 +8326,6 @@ export {
   COMPOSER_262_PROFILE,
   composerProfiles,
   requireComposerCompiler,
-  isRef,
-  isObject,
-  parseApexLang,
-  get,
-  str,
-  num,
-  bool,
-  ref,
-  list,
-  loadApplication,
-  statSignature,
   digestOf,
   ApexLangDocument,
   scalarText,
@@ -8353,5 +8344,16 @@ export {
   replaceableRegions,
   authoringKey,
   sourceUnit,
-  committedView
+  committedView,
+  isRef,
+  isObject,
+  parseApexLang,
+  get,
+  str,
+  num,
+  bool,
+  ref,
+  list,
+  loadApplication,
+  statSignature
 };

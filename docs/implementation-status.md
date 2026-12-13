@@ -36,6 +36,12 @@ Two separate project copies on the same machine rendered two other page titles t
 
 A separate cold CLI comparison included copying sources, planning, transport on that host, compilation and the final commit. For two title edits, a warmup pair and three alternating measured pairs each yielded one validation, one commit, no retries and identical 40-file inventories. Median wall times were 4.665 s for serial execution (four CLI starts) and 5.749 s for exchange (eleven starts, two independent render processes). Corresponding compiler medians were 3.746 and 3.742 s. The exchange cost more time for this workload.
 
+## Mixed deployment preconditions
+
+On the isolated Cloud TEST working copy, the planner refused a proposed package replacement with no prior successful checksum and a migration with no earlier package-page qualification. Both requests read the target and exported the selected page. Neither ran a database script or an import. Earlier local test runs also checked refusal after moving a working copy without refreshing its mapping.
+
+An isolated read-only check on that database tested seven catalog predicates for existing and absent columns and tables. Initially, the missing table was mistaken for a missing column in two cases. The new query checks the parent table and the column in one statement. All seven predicates then matched their expected outcomes. Local adapter tests also cover missing package bodies, repeated or reversed package units, non-executable references and incomplete qualification evidence. A successful mixed import and server-side recovery remain unverified.
+
 ## Selected plan timing and native import
 
 The selected planning comparison used two independent copies with the same two title changes and the same verified compiler input. Three alternating cold CLI pairs completed with the same selected scope and no database operations. Per-page exports took a median 11.114 s to return a reviewed plan. With a profile calibrated on the same TEST application, full-export extraction took 9.118 s. Corresponding export medians were 7.997 s and 6.049 s. The eight calibration exports were a separate setup cost. This comparison covers planning only.

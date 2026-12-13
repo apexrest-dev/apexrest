@@ -1,11 +1,11 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   lovContext
-} from "./chunk-AFTOCVIR.mjs";
+} from "./chunk-QUBBP3DE.mjs";
 import {
   scaffoldSchema,
   sharedLovLines
-} from "./chunk-S2OQ4JIM.mjs";
+} from "./chunk-6MVU5J7B.mjs";
 import {
   allocatePage,
   applicationManifest,
@@ -18,14 +18,14 @@ import {
   processMappings,
   scaffoldMapping,
   writeEntry
-} from "./chunk-YN7TOSZN.mjs";
+} from "./chunk-EL5N6EGE.mjs";
 import {
   COMPOSER_262_PROFILE,
   committedView,
   composerProfiles,
   parseApexLang,
   safePath
-} from "./chunk-O4QATOMY.mjs";
+} from "./chunk-ENSHKJHL.mjs";
 import {
   revisionOf
 } from "./chunk-Q7JTHMRV.mjs";

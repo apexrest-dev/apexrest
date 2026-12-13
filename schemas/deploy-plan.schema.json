@@ -2580,6 +2580,15 @@
               ],
               "additionalProperties": false
             },
+            "requiredPackageBodies": {
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              }
+            },
             "order": {
               "minItems": 3,
               "maxItems": 128,

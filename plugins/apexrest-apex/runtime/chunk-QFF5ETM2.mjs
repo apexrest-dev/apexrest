@@ -5,31 +5,31 @@ import {
   prewarmCompiler,
   shutdownOracle,
   waitsForCompilerPrewarm
-} from "./chunk-LWCVA6XE.mjs";
-import "./chunk-UVUAKXS5.mjs";
-import "./chunk-PMBQ7Z43.mjs";
-import "./chunk-6NX4VNVJ.mjs";
+} from "./chunk-IFFSZ6J6.mjs";
+import "./chunk-VBC47RF5.mjs";
+import "./chunk-KQEXRO2Z.mjs";
+import "./chunk-7HSYOWUI.mjs";
 import {
   schemas,
   toolCatalog
-} from "./chunk-W36BTDI7.mjs";
+} from "./chunk-EWHJ6YGT.mjs";
 import "./chunk-VMU4C57R.mjs";
-import "./chunk-AFTOCVIR.mjs";
-import "./chunk-7OUDB7C7.mjs";
-import "./chunk-S2OQ4JIM.mjs";
-import "./chunk-MHXOKPSI.mjs";
-import "./chunk-74V4GX6S.mjs";
-import "./chunk-5YL77FGC.mjs";
+import "./chunk-QUBBP3DE.mjs";
+import "./chunk-HKWWCU5S.mjs";
+import "./chunk-6MVU5J7B.mjs";
+import "./chunk-CWSV3DLN.mjs";
+import "./chunk-CTPWFUZ5.mjs";
+import "./chunk-RBMUSAII.mjs";
 import {
   ArtifactService
-} from "./chunk-YN7TOSZN.mjs";
-import "./chunk-O4QATOMY.mjs";
-import "./chunk-ULUVN74P.mjs";
+} from "./chunk-EL5N6EGE.mjs";
+import "./chunk-ENSHKJHL.mjs";
+import "./chunk-ENOMRDZL.mjs";
 import {
   JobService,
   jobToolResult,
   settleInlineJobs
-} from "./chunk-TIUV66NM.mjs";
+} from "./chunk-MYO5X6VJ.mjs";
 import "./chunk-Q7JTHMRV.mjs";
 import "./chunk-GVRNECLM.mjs";
 import "./chunk-6BXMD5K2.mjs";
@@ -1173,11 +1173,11 @@ async function startMcp() {
       if (project && waitsForCompilerPrewarm(tool.operation, input)) await compilerPrewarmed(project);
       if (tool.long && !inProcess) {
         const jobs = new JobService(await loadProject(String(input.project)));
-        const { liveBroker } = await import("./chunk-WL3I5Z57.mjs");
+        const { liveBroker } = await import("./chunk-LNSSGJZR.mjs");
         const resident = tool.operation === "ship" && input.mode === "apply" && typeof input.plan !== "string" && !!await liveBroker((await loadProject(String(input.project))).root);
         if (resident) {
           const { waitSeconds } = input;
-          const { captureShipIntent } = await import("./chunk-F2QMCJPU.mjs");
+          const { captureShipIntent } = await import("./chunk-SFJEWF4A.mjs");
           const ctx = await loadProject(String(input.project));
           const intent = await captureShipIntent(ctx, {
             env: String(input.env),

@@ -7,12 +7,12 @@ import {
   node,
   refreshAction,
   scaffoldMapping
-} from "./chunk-YN7TOSZN.mjs";
+} from "./chunk-EL5N6EGE.mjs";
 import {
   ApexLangDocument,
   readProperty,
   scalarText
-} from "./chunk-O4QATOMY.mjs";
+} from "./chunk-ENSHKJHL.mjs";
 import {
   external_exports
 } from "./chunk-FUA5Z5NI.mjs";

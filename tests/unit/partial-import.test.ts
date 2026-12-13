@@ -7,7 +7,9 @@ import { atomicWrite, canonical, hash, inventory, writeJson } from '../../packag
 import { deployPlanSchema, planDigest, type DeployPlan } from '../../packages/core/src/deploy.ts';
 import { SyncStore, checkpoint } from '../../packages/core/src/sync.ts';
 import { LocalDeploymentControl } from '../../packages/core/src/deployment-control.ts';
-import type { OracleAdapter } from '../../packages/core/src/oracle.ts';
+import { node, group, fence } from '../../packages/core/src/apexlang-writer.ts';
+import { verifyMixedStep } from '../../packages/core/src/mixed-deployment.ts';
+import { OracleAdapter } from '../../packages/core/src/oracle.ts';
 import { evaluatePartialImportCompatibility } from '../../packages/core/src/compatibility.ts';
 import { selectImport } from '../../packages/core/src/partial-import.ts';
 import { Fault } from '../../packages/core/src/result.ts';
@@ -903,6 +905,8 @@ test('freeze copies the effective tree exactly once, preserving prepared cwd and
   );
 });
 
+const processPage = (plsql: string) =>
+  node('page', '10', node('process', 'save-customer', group('source', 'plsqlCode:' + fence('plsql', plsql))));
 async function packagePage(t: import('node:test').TestContext) {
   const f = await initialized(t);
   const control = new LocalDeploymentControl(f.env);
@@ -928,19 +932,17 @@ async function packagePage(t: import('node:test').TestContext) {
     ],
   };
   await writeJson(path.join(f.ctx.root, mixedFile), manifest);
-  await f.edit(page, 'begin customer_api.save_customer; end;');
+  await f.edit(page, processPage('begin customer_api.save_customer; end;'));
   await f.edit(sibling, 'other author');
   const mode = { valid: true, marker: true, drift: false };
   f.oracle.connectionLocality = async () => ({ local: true, evidence: 'fixture' });
   f.oracle.jsonQuery = async (_sql, _connection, binds) => {
     f.calls.push('object-read');
-    return [
-      {
-        object_name: binds?.p_object,
-        object_type: 'PACKAGE',
-        status: mode.valid || !f.calls.includes('sql') ? 'VALID' : 'INVALID',
-      },
-    ];
+    return ['PACKAGE', 'PACKAGE BODY'].map((object_type) => ({
+      object_name: binds?.p_object,
+      object_type,
+      status: mode.valid || !f.calls.includes('sql') ? 'VALID' : 'INVALID',
+    }));
   };
   f.oracle.session = async (command) => {
     f.calls.push('sql');
@@ -953,6 +955,99 @@ async function packagePage(t: import('node:test').TestContext) {
   return { ...f, make, mode, manifest, mixedFile, file, sql, control };
 }
 
+test('mixed page cannot rely on a package name found only in comments or literals', async (t) => {
+  const f = await packagePage(t);
+  for (const text of [
+    'begin null; end; -- CUSTOMER_API.SAVE_CUSTOMER',
+    "begin log_text('CUSTOMER_API.SAVE_CUSTOMER'); end;",
+    '/* CUSTOMER_API.SAVE_CUSTOMER */ begin null; end;',
+    'begin other_owner.customer_api.save_customer; end;',
+    'begin :CUSTOMER_API.SAVE_CUSTOMER := 1; end;',
+    'title: CUSTOMER_API',
+    'begin CUSTOMER_API_V2.SAVE_CUSTOMER; end;',
+  ]) {
+    await f.edit(page, processPage(text));
+    await assert.rejects(f.make(), { code: 'MIXED_DEPENDENCY_UNSUPPORTED' });
+  }
+  assert.equal(f.calls.includes('sql'), false);
+});
+
+test('mixed replacement of a callable package checks its body before the APEX import', async (t) => {
+  const f = await packagePage(t);
+  const plan = await f.make();
+  const prior = f.oracle.jsonQuery.bind(f.oracle);
+  f.oracle.jsonQuery = async (...args) =>
+    (await prior(...args)).filter((row) => !f.calls.includes('sql') || row.object_type !== 'PACKAGE BODY');
+  await assert.rejects(f.apply(plan), { code: 'MIXED_DEPENDENCY_CHECK_FAILED' });
+  assert.equal(f.calls.filter((call) => call === 'sql').length, 1);
+  assert.deepEqual(f.imports, []);
+  assert.equal((await f.control.packages(f.ctx.config.projectId))[f.file], hash(f.sql));
+});
+
+test('a mixed replacement rejects duplicate specs and a specification following a body', async (t) => {
+  const f = await packagePage(t);
+  const body =
+    'create or replace package body customer_api as procedure save_customer is begin null; end; end customer_api;\n/\n';
+  for (const sql of [f.sql + f.sql, body + f.sql]) {
+    await atomicWrite(path.join(f.ctx.root, f.file), sql);
+    await writeJson(path.join(f.ctx.root, f.mixedFile), {
+      ...f.manifest,
+      steps: [{ ...f.manifest.steps[0]!, checksum: hash(sql) }],
+    });
+    await assert.rejects(f.make(), { code: 'MIXED_DEPENDENCY_UNSUPPORTED' });
+  }
+  assert.equal(f.calls.includes('sql'), false);
+  const both = f.sql + body;
+  await atomicWrite(path.join(f.ctx.root, f.file), both);
+  await writeJson(path.join(f.ctx.root, f.mixedFile), {
+    ...f.manifest,
+    steps: [{ ...f.manifest.steps[0]!, checksum: hash(both) }],
+  });
+  assert.equal((await f.make()).schemaVersion, 5);
+});
+
+test('a mixed column check proves the table exists even when the column should be absent', async () => {
+  const oracle = new OracleAdapter();
+  const step = {
+    file: 'src/database/migrations/0004__hint.sql',
+    checksum: hash('alter'),
+    object: 'CUSTOMERS',
+    column: 'HINT',
+    requires: [],
+    consequence: 'Test table-state predicate',
+  };
+  let rows: Record<string, unknown>[] = [];
+  oracle.jsonQuery = async (sql, _c, bindings) => {
+    assert.match(sql, /all_objects/i);
+    assert.match(sql, /left join all_tab_columns/i);
+    assert.deepEqual(bindings, { p_owner: 'FIXTURE', p_object: 'CUSTOMERS', p_column: 'HINT' });
+    return rows;
+  };
+  const verify = (action: 'add-column' | 'drop-column', phase: 'before' | 'after') =>
+    verifyMixedStep(oracle, { kind: 'sqlcl-store', name: 'test' }, 'FIXTURE', { ...step, action }, phase);
+  const table = { table_name: 'CUSTOMERS', table_status: 'VALID', object_name: null, column_state: 'ABSENT' };
+  for (const result of [
+    [],
+    [{ table_name: 'CUSTOMERS', table_status: 'VALID' }],
+    [{ ...table, object_name: 'HINT' }],
+    [{ ...table, table_status: 'INVALID' }],
+    [{ ...table, table_name: 'ORDERS' }],
+    [table, table],
+  ]) {
+    rows = result;
+    await assert.rejects(verify('add-column', 'before'), { code: 'MIXED_DEPENDENCY_CHECK_FAILED' });
+    await assert.rejects(verify('drop-column', 'after'), { code: 'MIXED_DEPENDENCY_CHECK_FAILED' });
+  }
+  rows = [table];
+  await verify('add-column', 'before');
+  await verify('drop-column', 'after');
+  await assert.rejects(verify('add-column', 'after'), { code: 'MIXED_DEPENDENCY_CHECK_FAILED' });
+  rows = [{ ...table, object_name: 'HINT', object_type: 'VARCHAR2', column_state: 'PRESENT' }];
+  await verify('add-column', 'after');
+  await verify('drop-column', 'before');
+  await assert.rejects(verify('drop-column', 'after'), { code: 'MIXED_DEPENDENCY_CHECK_FAILED' });
+});
+
 test('mixed v5 package-page freezes one page, backs it up and executes SQL once before native import', async (t) => {
   const f = await packagePage(t);
   const plan = await f.make();
@@ -964,6 +1059,7 @@ test('mixed v5 package-page freezes one page, backs it up and executes SQL once 
   );
   assert.deepEqual(plan.importSelection.files, [page]);
   assert.equal(plan.mixed.verification, 'pending-server-checks');
+  assert.deepEqual(plan.mixed.requiredPackageBodies, [f.file]);
   assert.equal(f.calls.includes('sql'), false);
   assert.equal(plan.mixed.recoveryVersion, 1);
   const result = await f.apply(plan);
@@ -975,7 +1071,7 @@ test('mixed v5 package-page freezes one page, backs it up and executes SQL once 
   assert.equal(await f.content(sibling, true), 'baseline ' + sibling);
   assert.equal((await f.control.packages(f.ctx.config.projectId))[f.file], hash(f.sql));
   assert.deepEqual((await f.store.read())!.lastSuccessfulImport!.verifiedFiles, [page]);
-  await f.edit(page, 'begin customer_api.save_customer; end; -- followup');
+  await f.edit(page, processPage('begin customer_api.save_customer; end; -- followup'));
   const next = await f.make();
   assert.deepEqual(next.operations, [{ kind: 'import' }, { kind: 'verify' }]);
   await f.apply(next);
@@ -992,7 +1088,7 @@ test('mixed dependencies are explicit, checksum bound, single-page and never sil
   assert.notEqual(replacement.digest, plan.digest);
   await f.edit(page, 'unrelated edit');
   await assert.rejects(f.make(), { code: 'MIXED_DEPENDENCY_UNSUPPORTED' });
-  await f.edit(page, 'customer_api.save_customer;');
+  await f.edit(page, processPage('customer_api.save_customer;'));
   await atomicWrite(
     path.join(f.ctx.root, f.ctx.config.database.migrationsDir, '0001__orders.sql'),
     'drop table orders;',
@@ -1049,6 +1145,7 @@ test('mixed migration steps require prior package qualification and verify each 
   await writeJson(path.join(f.ctx.root, f.mixedFile), manifest);
   await assert.rejects(f.make(), { code: 'MIXED_DEPENDENCY_UNSUPPORTED' });
   await writeJson(path.join(f.ctx.root, f.mixedFile), { ...manifest, qualificationRun: prior.runId });
+  await assert.rejects(f.make(), { code: 'MIXED_DEPENDENCY_UNSUPPORTED' });
   // Isolated fixture only: this simulates a separate qualification audit, never live evidence.
   await writeJson(path.join(prior.directory, 'qualification.json'), {
     runId: prior.runId,

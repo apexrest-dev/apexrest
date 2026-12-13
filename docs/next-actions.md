@@ -18,7 +18,7 @@
 
 - On the test instance, use distinct read and write users for both grids, check the saved-parent restriction and concurrent versions, open two records with the same first key part, test DATE end handling and clear each facet.
 
-- Check mixed package, page and migration recovery under an approved exact remote plan. Keep an independent unselected-file audit for that operation. The application-only round trip cannot qualify the mixed route.
+- The connected negative cases and the column-state catalog checks are complete. Check mixed package, page and migration recovery under an approved exact remote plan. Keep an independent unselected-file audit for that operation. The application-only round trip cannot qualify the mixed route.
 
 - Repeat the local journal crash test on the other supported operating systems and filesystems. Check the new multi-page LOV and refresh actions after an authorized import.
 

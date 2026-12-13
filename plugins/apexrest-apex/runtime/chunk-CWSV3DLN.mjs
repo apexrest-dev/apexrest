@@ -2,11 +2,11 @@ import { createRequire as __createRequire } from 'node:module'; const require = 
 import {
   behaviorEntries,
   pageFile
-} from "./chunk-74V4GX6S.mjs";
+} from "./chunk-CTPWFUZ5.mjs";
 import {
   changeManifest,
   sourceInventory
-} from "./chunk-YN7TOSZN.mjs";
+} from "./chunk-EL5N6EGE.mjs";
 import {
   ApexLangDocument,
   applyEdits,
@@ -18,7 +18,7 @@ import {
   scalarText,
   setFencedText,
   setProperty
-} from "./chunk-O4QATOMY.mjs";
+} from "./chunk-ENSHKJHL.mjs";
 import {
   sourceChange
 } from "./chunk-Q7JTHMRV.mjs";
@@ -797,7 +797,7 @@ async function loadRelated(ctx, key) {
   const [kind, id = ""] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
   let file;
   if (kind === "page") file = await pageFile(ctx, String(Number(id))).catch(() => void 0);
-  else if (kind === "lov") file = await (await import("./chunk-GVGSH76H.mjs")).lovFile(ctx, id).catch(() => void 0);
+  else if (kind === "lov") file = await (await import("./chunk-BKYSSMTD.mjs")).lovFile(ctx, id).catch(() => void 0);
   if (!file) return void 0;
   const text2 = await readFile2(file, "utf8");
   const parsed = parseApexLang(text2, "related").find(

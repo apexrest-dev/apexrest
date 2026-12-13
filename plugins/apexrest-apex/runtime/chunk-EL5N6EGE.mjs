@@ -15,7 +15,7 @@ import {
   safePath,
   semanticDigest,
   validate
-} from "./chunk-O4QATOMY.mjs";
+} from "./chunk-ENSHKJHL.mjs";
 import {
   recordRevision,
   revisionOf,
@@ -1069,6 +1069,7 @@ var mixedBindingSchema = external_exports.strictObject({
   file: relativePath,
   digest: digest3,
   manifest: dependencyManifestSchema,
+  requiredPackageBodies: external_exports.array(relativePath).max(32).optional(),
   order: external_exports.array(external_exports.string()).min(3).max(128),
   verification: external_exports.literal("pending-server-checks"),
   backup: external_exports.literal("selected-apex-metadata-only")
@@ -1082,7 +1083,37 @@ var refuse = (message) => {
   );
 };
 var opKind = (s) => s.action === "replace-package" ? "package" : "migration";
-var objectMention = (source2, object) => new RegExp("(?:^|[^A-Z0-9_$#])" + object.replaceAll("$", "\\$") + "(?![A-Z0-9_$#])", "iu").test(source2);
+function pageMentions(page2, object, asPackage) {
+  const visit = (value, key) => {
+    if (typeof value === "string") {
+      if (!asPackage && key === "tableName") return value.toUpperCase() === object;
+      if (!/^(?:sqlQuery|sqlStatement|sqlExpression|plsqlCode|plsqlFunctionBody|plsqlExpression|functionBody)$/iu.test(
+        key
+      ))
+        return false;
+      const tokens2 = sqlTokens(value);
+      return tokens2.some((token, i) => {
+        if (token.literal || token.value !== object || tokens2[i - 1]?.value === "." || tokens2[i - 1]?.value === ":")
+          return false;
+        if (!asPackage) return true;
+        const member = tokens2[i + 2];
+        return tokens2[i + 1]?.value === "." && !!member && !member.literal && /^[A-Z][A-Z0-9_$#]*$/u.test(member.value);
+      });
+    }
+    if (typeof value !== "object") return false;
+    if (Array.isArray(value)) return value.some((item2) => visit(item2, key));
+    return Object.entries(value).some(([child, part]) => visit(part, child));
+  };
+  const walk = (component) => visit(component.props, "") || component.children.some(walk);
+  try {
+    return parseApexLang(page2).some(walk);
+  } catch {
+    return refuse("The selected page cannot be inspected for the declared local database dependency.");
+  }
+}
+function hasBodyHeader(unit) {
+  return unit[unit.indexOf("PACKAGE") + 1] === "BODY";
+}
 function validateStep(sql, s) {
   const tokens2 = sqlTokens(sql).filter((t) => !t.literal).map((t) => t.value);
   const statements = inspectSql(sql);
@@ -1092,15 +1123,15 @@ function validateStep(sql, s) {
     const units = sql.split(/^\s*\/\s*$/mu).map(
       (unit) => sqlTokens(unit).filter((t) => !t.literal).map((t) => t.value)
     ).filter((u) => u.length);
-    if (s.column || !/^\s*\/\s*$/mu.test(sql) || units.length > 2 || statements.some((item2) => item2.action !== "create-program") || units.some((unit) => {
+    if (s.column || !/^\s*\/\s*$/mu.test(sql) || !units.length || units.length > 2 || units.length === 2 && (hasBodyHeader(units[0]) || !hasBodyHeader(units[1])) || statements.some((item2) => item2.action !== "create-program") || units.some((unit) => {
       const text3 = unit.join(" ");
       const header = /^CREATE OR REPLACE (?:(?:NON)?EDITIONABLE )?PACKAGE (?:BODY )?([A-Z][\w$#]*) (?:IS|AS|AUTHID) /u.exec(
         text3
       );
       return header?.[1] !== s.object || !/(?:^| )END (?:[A-Z][\w$#]* )?;$/u.test(text3);
     }))
-      refuse("Expected only CREATE OR REPLACE of the declared package and its body.");
-    return;
+      refuse("Expected only CREATE OR REPLACE of one package specification and/or its body, in that order.");
+    return units.some(hasBodyHeader) || tokens2.some((token) => ["PROCEDURE", "FUNCTION", "CURSOR"].includes(token));
   }
   if (statements.length !== 1 || tokens2.filter((t) => t === ";").length !== 1 || tokens2.at(-1) !== ";" || tokens2.includes("/") || tokens2.some(
     (t) => [
@@ -1125,6 +1156,7 @@ function validateStep(sql, s) {
   ) : s.action === "drop-table" ? /^DROP TABLE [A-Z][A-Z0-9_$#]* ;$/u : s.action === "add-column" ? new RegExp("^ALTER TABLE [A-Z][A-Z0-9_$#]* ADD (?:\\( )?" + simpleColumn + "(?: \\))? ;$", "u") : /^ALTER TABLE [A-Z][A-Z0-9_$#]* DROP COLUMN [A-Z][A-Z0-9_$#]* ;$/u;
   if (!expected.test(text2) || s.action.endsWith("column") !== !!s.column || s.column && tokens2[tokens2[4] === "(" || tokens2[4] === "COLUMN" ? 5 : 4] !== s.column)
     refuse("Declared migration does not match the reviewed object, operation and column.");
+  return false;
 }
 async function bindMixed(ctx, file, files, sources, operations, targetDigest2, packages) {
   if (!file.startsWith(".apexrest/") || !file.endsWith(".json") || path2.posix.normalize(file) !== file)
@@ -1144,29 +1176,37 @@ async function bindMixed(ctx, file, files, sources, operations, targetDigest2, p
   } else {
     if (!manifest.qualificationRun || !manifest.steps.some((s) => s.action !== "replace-package"))
       refuse("A migration requires an earlier qualified package-page run.");
-    const prior = await syncPath(ctx, ".apexrest/deployments/" + manifest.qualificationRun);
-    const audit = external_exports.strictObject({
-      runId: external_exports.uuid(),
-      targetDigest: digest3,
-      planDigest: digest3,
-      unselectedBefore: digest3,
-      unselectedAfter: digest3,
-      oracleVerified: external_exports.literal(true)
-    }).parse(await readJson(path2.join(prior, "qualification.json")));
-    const status = external_exports.looseObject({
-      runId: external_exports.uuid(),
-      state: external_exports.literal("succeeded"),
-      targetDigest: digest3,
-      planDigest: digest3
-    }).parse(await readJson(path2.join(prior, "state.json")));
-    const { digest: previous, ...priorPlan } = await readJson(path2.join(prior, "plan.json"));
-    if (previous !== hash(canonical(priorPlan)) || previous !== audit.planDigest || priorPlan.schemaVersion !== 5 || priorPlan.targetDigest !== targetDigest2 || priorPlan.projectId !== ctx.config.projectId || mixedBindingSchema.parse(priorPlan.mixed).manifest.kind !== "package-page" || audit.runId !== manifest.qualificationRun || audit.runId !== status.runId || audit.planDigest !== status.planDigest || audit.targetDigest !== targetDigest2 || status.targetDigest !== targetDigest2 || audit.unselectedBefore !== audit.unselectedAfter)
-      refuse(
-        "The prior package-page Oracle qualification is missing, for another target or contains unrelated changes."
+    const prior = ".apexrest/deployments/" + manifest.qualificationRun + "/";
+    try {
+      const audit = external_exports.strictObject({
+        runId: external_exports.uuid(),
+        targetDigest: digest3,
+        planDigest: digest3,
+        unselectedBefore: digest3,
+        unselectedAfter: digest3,
+        oracleVerified: external_exports.literal(true)
+      }).parse(await readJson(await syncPath(ctx, prior + "qualification.json")));
+      const status = external_exports.looseObject({
+        runId: external_exports.uuid(),
+        state: external_exports.literal("succeeded"),
+        targetDigest: digest3,
+        planDigest: digest3
+      }).parse(await readJson(await syncPath(ctx, prior + "state.json")));
+      const { digest: previous, ...priorPlan } = await readJson(
+        await syncPath(ctx, prior + "plan.json")
       );
+      if (previous !== hash(canonical(priorPlan)) || previous !== audit.planDigest || priorPlan.schemaVersion !== 5 || priorPlan.targetDigest !== targetDigest2 || priorPlan.projectId !== ctx.config.projectId || mixedBindingSchema.parse(priorPlan.mixed).manifest.kind !== "package-page" || audit.runId !== manifest.qualificationRun || audit.runId !== status.runId || audit.planDigest !== status.planDigest || audit.targetDigest !== targetDigest2 || status.targetDigest !== targetDigest2 || audit.unselectedBefore !== audit.unselectedAfter)
+        refuse(
+          "The prior package-page Oracle qualification is missing, for another target or contains unrelated changes."
+        );
+    } catch (error) {
+      if (error instanceof Fault) throw error;
+      refuse("The prior package-page Oracle qualification is missing, unreadable or incomplete.");
+    }
   }
   const seen = /* @__PURE__ */ new Set(), pending = operations.filter((o) => o.kind === "migration" || o.kind === "package");
   const order = [];
+  const requiredPackageBodies = [];
   for (const s of manifest.steps) {
     const kind = opKind(s);
     const prefix = (kind === "package" ? ctx.config.database.packagesDir : ctx.config.database.migrationsDir) + "/";
@@ -1174,11 +1214,11 @@ async function bindMixed(ctx, file, files, sources, operations, targetDigest2, p
       refuse("A script checksum, order or declared predecessor is unconfirmed.");
     if (kind === "package" && !packages[s.file])
       refuse("A package replacement requires its prior successful checksum.");
-    if (!objectMention(page2, s.object) && !manifest.steps.some((other) => other.requires.includes(s.file)) && s.action !== "drop-table")
+    if (s.action !== "drop-table" && !manifest.steps.some((other) => other.requires.includes(s.file)) && !pageMentions(page2, s.object, kind === "package"))
       refuse("The declared page dependency is not present in the selected source.");
     const script = await readFile3(await syncPath(ctx, s.file));
     if (hash(script) !== s.checksum) refuse("A declared SQL script changed.");
-    validateStep(script.toString("utf8"), s);
+    if (validateStep(script.toString("utf8"), s)) requiredPackageBodies.push(s.file);
     seen.add(s.file);
     if (pending.some((o) => o.file === s.file)) {
       const op = pending.shift();
@@ -1196,28 +1236,34 @@ async function bindMixed(ctx, file, files, sources, operations, targetDigest2, p
     file,
     digest: hash(bytes2),
     manifest,
+    ...requiredPackageBodies.length ? { requiredPackageBodies } : {},
     order,
     verification: "pending-server-checks",
     backup: "selected-apex-metadata-only"
   });
 }
-async function verifyMixedStep(oracle, connection, schema, s, phase2, signal) {
+async function verifyMixedStep(oracle, connection, schema, s, phase2, signal, requireBody = false) {
   const isPackage = s.action === "replace-package";
   const present = phase2 === "after" ? !s.action.startsWith("drop-") : !["create-table", "add-column"].includes(s.action);
-  const query = s.column ? "select column_name object_name, data_type object_type from all_tab_columns where owner=:p_owner and table_name=:p_object and column_name=:p_column" : "select object_name, object_type, status from all_objects where owner=:p_owner and object_name=:p_object and object_type in ('PACKAGE', 'PACKAGE BODY', 'TABLE')";
+  const query = s.column ? `select t.object_name table_name,t.status table_status,c.column_name object_name,c.data_type object_type,
+              case when c.column_name is null then 'ABSENT' else 'PRESENT' end column_state
+       from all_objects t left join all_tab_columns c
+       on c.owner=t.owner and c.table_name=t.object_name and c.column_name=:p_column
+       where t.owner=:p_owner and t.object_name=:p_object and t.object_type='TABLE' and t.subobject_name is null` : "select object_name, object_type, status from all_objects where owner=:p_owner and object_name=:p_object and object_type in ('PACKAGE', 'PACKAGE BODY', 'TABLE') order by object_type";
   const rows = await oracle.jsonQuery(
     query,
     connection,
     { p_owner: schema, p_object: s.object, ...s.column ? { p_column: s.column } : {} },
     signal
   );
-  const ok = !present ? rows.length === 0 : s.column ? rows.length === 1 && rows[0]?.object_name === s.column : rows.length > 0 && rows.every(
+  const table = rows[0];
+  const ok = s.column ? rows.length === 1 && table?.table_name === s.object && table.table_status === "VALID" && (present ? table.column_state === "PRESENT" && table.object_name === s.column : table.column_state === "ABSENT" && table.object_name == null) : !present ? rows.length === 0 : rows.length > 0 && rows.every(
     (row) => row.object_name === s.object && row.status === "VALID" && (isPackage ? ["PACKAGE", "PACKAGE BODY"].includes(String(row.object_type)) : row.object_type === "TABLE")
-  ) && (!isPackage || rows.some((row) => row.object_type === "PACKAGE"));
+  ) && (!isPackage || rows.some((row) => row.object_type === "PACKAGE") && (!requireBody || phase2 === "before" || rows.some((row) => row.object_type === "PACKAGE BODY")));
   if (!ok)
     throw new Fault(
       "MIXED_DEPENDENCY_CHECK_FAILED",
-      "Expected " + (present ? "valid" : "absent") + " " + s.object + (s.column ? "." + s.column : "") + " " + phase2 + " " + s.file + ". No later operation may run.",
+      "Expected " + (present ? "valid" : "absent") + " " + s.object + (s.column ? "." + s.column + " on an existing valid table" : requireBody && phase2 === "after" ? " including its package body" : "") + " " + phase2 + " " + s.file + ". No later operation may run.",
       5,
       "blocked",
       { phase: phase2, file: s.file, object: s.object }
@@ -7060,7 +7106,15 @@ var DeploymentService = class {
         try {
           const evidence = await spanned(
             "dependencyCheck",
-            () => verifyMixedStep(this.oracle, readConnection, env.parsingSchema, step2, phase2, controller.signal),
+            () => verifyMixedStep(
+              this.oracle,
+              readConnection,
+              env.parsingSchema,
+              step2,
+              phase2,
+              controller.signal,
+              mixed.requiredPackageBodies?.includes(step2.file)
+            ),
             { phase: phase2 }
           );
           await appendJournal(
@@ -7949,7 +8003,15 @@ ${error.message}`,
         } : void 0;
         if (plan.schemaVersion === 5) {
           for (const step2 of plan.mixed.manifest.steps)
-            await verifyMixedStep(this.oracle, connection, env.parsingSchema, step2, "after");
+            await verifyMixedStep(
+              this.oracle,
+              connection,
+              env.parsingSchema,
+              step2,
+              "after",
+              void 0,
+              plan.mixed.requiredPackageBodies?.includes(step2.file)
+            );
         }
         const second = await this.fingerprint(env, connection, scoped);
         try {
