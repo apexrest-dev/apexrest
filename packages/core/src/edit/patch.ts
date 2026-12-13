@@ -385,6 +385,7 @@ export interface PatchResult {
   written: boolean;
   operations: number;
   change?: SourceChange;
+  manifest: import('../change-manifest.ts').ChangeManifest;
   context?: ContextDelta | PageContext;
   next?: string;
 }

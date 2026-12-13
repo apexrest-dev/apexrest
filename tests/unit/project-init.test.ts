@@ -123,3 +123,53 @@ test('concurrent initialization of one empty directory creates exactly one compl
   assert.ok((await readFile(path.join(directory, '.gitignore'), 'utf8')).includes('.apexrest/\n'));
   assert.ok((await readFile(path.join(directory, configuration.toolchain.lockFile))).length > 0);
 });
+
+test('starter selects the lock before generation and rejects incompatible overrides, MMD and cancellation', async (t) => {
+  const root = await temporary(t);
+  const { OracleAdapter } = await import('../../packages/core/src/oracle.ts');
+  const oracle = new OracleAdapter();
+  const controller = new AbortController();
+  const old = process.env.APEXREST_SQLCL;
+  process.env.APEXREST_SQLCL = 'fixture';
+  t.after(() => {
+    if (old === undefined) delete process.env.APEXREST_SQLCL;
+    else process.env.APEXREST_SQLCL = old;
+  });
+  let build = '26.1.2.132.1334',
+    calls = 0;
+  let mmd = '26.1.0+3102';
+  let cancel = false;
+  const compiler = () => ({ version: 'SQLcl Build: ' + build, helpHash: 'fixture' });
+  oracle.versionedTarget = async () => assert.fail('offline init connected');
+  oracle.requireCapability = async () => compiler();
+  oracle.generate = async () => {
+    calls++;
+    const stage = await mkdtemp(path.join(root, 'stage-'));
+    const directory = path.join(stage, 'app');
+    await mkdir(path.join(directory, '.apex'), { recursive: true });
+    await writeFile(path.join(directory, '.apex/apexlang.json'), JSON.stringify({ mmdVersion: mmd }));
+    await writeFile(path.join(directory, 'application.apx'), 'fixture');
+    if (cancel) controller.abort();
+    return { stage, directory, files: await inventory(directory), output: '', compiler: compiler() };
+  };
+  oracle.discardStage = async (stage) => {
+    if (stage) await rm(stage, { recursive: true });
+  };
+  const dest = path.join(root, 'project');
+  await mkdir(dest);
+  const init = () => projectInit(dest, 'blank-app', 'test', { profile: '26.2' }, oracle, controller.signal);
+  await assert.rejects(init(), /26.3.0.260.1620.*26.1.2.132.1334/);
+  assert.equal(calls, 0);
+  build = '26.3.0.260.1620';
+  await assert.rejects(init(), /26.2.0\+3479.*26.1.0\+3102/);
+  mmd = '26.2.0+3479';
+  cancel = true;
+  await assert.rejects(init(), { code: 'CANCELLED' });
+  assert.deepEqual(await readdir(dest), []);
+  assert.deepEqual(await readdir(root), ['project']);
+  cancel = false;
+  const result = await projectInit(dest, 'blank-app', 'test', {}, oracle);
+  assert.equal(result.starter?.provenance, 'installed-compiler');
+  assert.equal(result.configuration.toolchain.profile, '26.2');
+  assert.equal(result.starter?.mmdVersion, mmd);
+});

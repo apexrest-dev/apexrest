@@ -5,6 +5,7 @@ import { atomicWrite, contained, withLock } from '../fs.ts';
 import { sourceRelease } from '../partial-import.ts';
 import { Fault } from '../result.ts';
 import { sourceInventory } from '../deploy.ts';
+import { changeManifest, type ChangeManifest } from '../change-manifest.ts';
 import { sourceChange, type SourceChange } from '../revision.ts';
 import type { ApxComponent } from '../preview/apexlang.ts';
 import {
@@ -82,6 +83,7 @@ export interface TransactionResult {
   written: boolean;
   operations: number;
   change?: SourceChange;
+  manifest: ChangeManifest;
   /** Context of the exact edited bytes (the planned bytes for a dry run). */
   context?: ContextDelta | PageContext;
   /** The edited text (internal: callers derive their compact results from it). */
@@ -216,6 +218,7 @@ export async function runPageTransaction<T>(
     beforeDigest: planned.digest,
     afterDigest: digestOf(planned.result),
     written: outcome.written,
+    manifest: outcome.manifest,
     operations: input.operations.length,
     ...(outcome.change ? { change: outcome.change } : {}),
     ...described(planned.source, planned.result),
@@ -264,7 +267,7 @@ export async function guardedEdit<P extends { source: string; digest: string; re
     /** Runs after the write, still under the lock (the edit history records the change here). */
     onWritten?: ((planned: P) => Promise<void>) | undefined;
   },
-): Promise<{ planned: P; written: boolean; change?: SourceChange }> {
+): Promise<{ planned: P; written: boolean; change?: SourceChange; manifest: ChangeManifest }> {
   const { file, relative } = input;
   if (input.dryRun || !input.expectedDigest) {
     const planned = await input.plan();
@@ -276,7 +279,14 @@ export async function guardedEdit<P extends { source: string; digest: string; re
         'blocked',
         { file: relative, currentDigest: planned.digest },
       );
-    return { planned, written: false };
+    const before = { [relative]: planned.digest },
+      after = { [relative]: digestOf(planned.result) };
+    const manifest = await changeManifest(
+      ctx,
+      sourceChange(before, after, ctx.config.application.sourceDir),
+      { before, after, planned: true },
+    );
+    return { planned, written: false, manifest };
   }
   return withLock(path.join(ctx.root, '.apexrest', 'source-edit.lock'), async () => {
     const before = await sourceInventory(ctx);
@@ -289,9 +299,20 @@ export async function guardedEdit<P extends { source: string; digest: string; re
         'conflict',
         { file: relative, currentDigest: planned.digest },
       );
+    if (before[relative] !== planned.digest || digestOf(await readFile(file, 'utf8')) !== planned.digest)
+      throw new Fault(
+        'TRANSFORM_CONFLICT',
+        'The file changed while the edit was being planned.',
+        5,
+        'conflict',
+      );
     await atomicWrite(file, planned.result);
     await input.onWritten?.(planned);
     const after = await sourceInventory(ctx);
-    return { planned, written: true, change: sourceChange(before, after, ctx.config.application.sourceDir) };
+    if (after[relative] !== digestOf(planned.result))
+      throw new Fault('TRANSFORM_CONFLICT', 'Source changed immediately after the edit.', 5, 'conflict');
+    const change = sourceChange(before, after, ctx.config.application.sourceDir);
+    const manifest = await changeManifest(ctx, change, { before, after });
+    return { planned, written: true, change, manifest };
   });
 }

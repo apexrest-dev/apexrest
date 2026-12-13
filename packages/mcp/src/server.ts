@@ -45,7 +45,7 @@ const absoluteProject = z
       (process.platform !== 'win32' || /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+)/.test(value)),
     'Provide the absolute project directory containing apexrest.json; the plugin runs from its installation directory.',
   )
-  .describe('Absolute project directory containing apexrest.json; never the plugin cache.');
+  .describe('Absolute project root outside plugin cache.');
 
 // Tools that work without a project: references are offline, status/doctor and
 // project init/connections operate on the managed home.
@@ -117,14 +117,20 @@ function schemasForHost(host?: McpHost) {
 export function mcpSchemasForClient(clientName?: string, registeredHost?: string) {
   return schemasForHost(mcpHost(clientName, registeredHost));
 }
+/** MCP supplies the schema dialect. A UUID format already describes the generated UUID pattern. */
+function advertisedInput(schema: z.ZodType<Record<string, unknown>>) {
+  const { $schema: _dialect, ...input } = z.toJSONSchema(schema, { target: 'draft-7', io: 'input' });
+  for (const field of Object.values(input.properties ?? {})) {
+    if (typeof field === 'object' && field.format === 'uuid') delete field.pattern;
+  }
+  return input as Tool['inputSchema'];
+}
 function toolsForHost(host?: McpHost): Tool[] {
   const selected = schemasForHost(host);
   return toolCatalog.map((t) => ({
     name: t.name,
     description: t.description,
-    inputSchema: z.toJSONSchema(selected.get(t.operation)!, { target: 'draft-7', io: 'input' }) as {
-      type: 'object';
-    },
+    inputSchema: advertisedInput(selected.get(t.operation)!),
     annotations: {
       readOnlyHint: t.readOnly,
       destructiveHint: t.destructive ?? false,
@@ -274,7 +280,8 @@ export async function startMcp() {
       result = failure(tool?.operation ?? 'unknown', e);
     }
     // The first tool call of a session names the project: load its compiler while the agent works.
-    if (project && result.ok) prewarmCompiler(project);
+    if (project && result.ok && tool?.operation !== 'compose' && tool?.operation !== 'job')
+      prewarmCompiler(project);
     return toolOutput(result, project);
   });
   const transport = new StdioServerTransport();

@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { withSqlclTimings, sqlclTimings } from './sqlcl-timings.ts';
+import { composeWorkflow } from './composer/workflow.ts';
 import { composePlan, composeMaterialize } from './composer/service.ts';
 import { VERSION } from './version.ts';
 import path from 'node:path';
@@ -105,6 +106,8 @@ export function prewarmCompiler(project: string) {
  */
 export function waitsForCompilerPrewarm(operation: string, input: Record<string, unknown>): boolean {
   if (operation === 'apex.validate' || operation === 'ship') return true;
+  if (operation === 'compose')
+    return input.action === 'workflow' || (input.action === 'plan' && input.validation !== 'source-only');
   if (operation !== 'preview') return false;
   return (
     (input.action === 'start' || input.action === 'check') &&
@@ -145,7 +148,10 @@ function routeProject(parsed: Record<string, unknown>) {
     Object.fromEntries(keys.filter((k) => parsed[k] !== undefined).map((k) => [k, parsed[k]]));
   switch (action) {
     case 'init':
-      return { operation: 'project.init', input: pick('project', 'directory', 'template', 'alias') };
+      return {
+        operation: 'project.init',
+        input: pick('project', 'directory', 'template', 'alias', 'profile', 'env'),
+      };
     case 'adopt':
       return { operation: 'project.adopt', input: pick('project', 'env', 'appId', 'workingCopy') };
     case 'inspect':
@@ -322,6 +328,34 @@ async function dispatchObserved(
       const route = operation === 'project' ? routeProject(parsed) : routeReference(parsed);
       return { ...(await dispatch(route.operation, route.input, signal, progress)), operation };
     }
+    if (operation === 'compose') {
+      const { action, recovery, ...request } = schemas.compose.parse(parsed);
+      if (recovery && action !== 'plan') throw new Fault('INVALID_INPUT', 'Recovery is a plan option.', 2);
+      const result = await dispatch(
+        'compose.' + action,
+        recovery ? { ...request, action: recovery } : request,
+        signal,
+        progress,
+      );
+      if (!result.ok || action !== 'plan') return { ...result, operation };
+      const { compiler, operations, diagnostics, ...summary } = result.data as Awaited<
+        ReturnType<typeof composePlan>
+      >;
+      const validation = compiler as { status: string; sourceDigest?: string };
+      return {
+        ...result,
+        operation,
+        data: {
+          ...summary,
+          compiler: validation.status,
+          sourceDigest: validation.sourceDigest,
+          operationCount: operations.length,
+          operations: operations.slice(0, 8).map(({ path, reason }) => ({ path, reason })),
+          diagnosticCount: diagnostics.length,
+          diagnostics: diagnostics.slice(0, 5),
+        },
+      };
+    }
     if (operation === 'job') {
       const result = await dispatch(
         parsed.action === 'cancel' ? 'jobs.cancel' : 'jobs.status',
@@ -359,7 +393,7 @@ async function dispatchObserved(
     }
     if (operation === 'preview' || operation.startsWith('preview.')) {
       const { previewDispatch } = await import('./preview/service.ts');
-      return success(operation, await previewDispatch(operation, parsed, root));
+      return success(operation, await previewDispatch(operation, parsed, root, signal));
     }
     const oracle = await sharedOracle();
     const deployment = new DeploymentService(oracle);
@@ -425,6 +459,9 @@ async function dispatchObserved(
               .basename(path.resolve(text('directory')))
               .toLowerCase()
               .replace(/[^a-z0-9-]/g, '-'),
+          schemas['project.init'].parse(parsed),
+          oracle,
+          signal,
         );
         break;
       case 'project.scaffold': {
@@ -544,6 +581,10 @@ async function dispatchObserved(
       default: {
         const ctx = await loadProject(root);
         switch (operation) {
+          case 'compose.workflow':
+          case 'compose.resume':
+            data = await composeWorkflow(ctx, schemas[operation].parse(parsed), oracle, signal);
+            break;
           case 'compose.plan':
             data = await composePlan(ctx, schemas['compose.plan'].parse(parsed), oracle, signal);
             break;

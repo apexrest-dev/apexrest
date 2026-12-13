@@ -25,11 +25,11 @@ export const codexShipWaitSeconds = z
   .min(0)
   .max(CODEX_WAIT_MAX_SECONDS)
   .default(25)
-  .describe('Codex job wait, up to 30 seconds. Work can continue after this wait.');
+  .describe('Codex wait. The job continues.');
 export const codexStatusWaitSeconds = z
   .number()
   .int()
   .min(0)
   .max(CODEX_WAIT_MAX_SECONDS)
   .default(0)
-  .describe('Codex status wait, up to 30 seconds. Poll the same jobId if needed.');
+  .describe('Codex wait. Reuse jobId.');

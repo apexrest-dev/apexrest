@@ -7,10 +7,10 @@ import { spawnSync } from 'node:child_process';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
-// The 2026-10-04 redesign: ten MCP tools and six skills (eleven with apexrest_preview, twelve with apexrest_peer_review); Composer and panel
-// tools are gone from MCP (Composer keeps its CLI), see packages/core/src/operations.ts.
+// Keep the relocated MCP surface in lockstep with the shared catalog.
 const expectedTools = [
   'apexrest_project',
+  'apexrest_compose',
   'apexrest_reference',
   'apexrest_metadata_read',
   'apexrest_apex_validate',

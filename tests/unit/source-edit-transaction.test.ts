@@ -82,6 +82,10 @@ test('one transaction combines property, query and insert operations in a single
   assert.equal(applied.afterDigest, digestOf(text));
   assert.deepEqual(applied.change?.changedFiles, ['src/apex/app/pages/p00007-orders.apx']);
   assert.deepEqual(applied.change?.affectedPages, ['7']);
+  assert.equal(applied.manifest.status, 'written');
+  assert.equal(applied.manifest.scopeCompleteness, 'page-only');
+  assert.equal(applied.manifest.revision, applied.change?.revision);
+  assert.deepEqual(applied.manifest.affectedPages, ['7']);
   // Oracle ids, comments and the kept column survive; every operation reads back.
   assert.match(text, /\/\/ Kept comment\./u);
   assert.match(text, /id: 4815162342/u);

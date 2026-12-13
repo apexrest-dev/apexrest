@@ -4,6 +4,10 @@
 
 The preview is a simulation. It never replaces `apexrest_apex_validate`, an import, or browser verification on a real APEX target, and its results are not Oracle evidence.
 
+## Exact page checks
+
+Use `apexrest preview check --pages 100 101 --expected-revision SHA256` or MCP `action:check` with `pages` and `expectedRevision` from a written, page-only change manifest. An explicit list can also be requested directly. A stale revision or global page falls back to the full check. Omit the selection for new applications, removed pages, shared changes and incomplete impact. Missing, duplicate and ambiguous page IDs are diagnosed. Review `checkedPages`, global diagnostics and `notAppliedLocally` before using the local result. A project revision covers the configured source inventory. An application revision covers only the application tree.
+
 ## When to use
 
 | You want to                                                                   | Use                                                                                                |

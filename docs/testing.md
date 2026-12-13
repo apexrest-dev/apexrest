@@ -9,6 +9,14 @@ APEXREST develops and deploys Oracle APEX applications. Keep these boundaries in
 - Oracle compiler validation and read-only metadata checks remain development/deployment checks.
 - Browser observations are separate from compiler and import outcomes.
 
+## Local generation qualification
+
+Before starting an attempt choose `preview`, `compiler-valid`, `imported` (confirmed import and readback), or `browser-observed` (only on request). Join host acceptance, usage counters and operation events by their correlation ID and exact final revision. Measure directly from acceptance until both the complete source and the requested outcome are observed. Record the first preview, first and last required compilation, readback, retries and repairs separately. Keep waiting time and every started failure, cancellation and timeout. Missing counters or timestamps are `not-observed`.
+
+For the existing 26.2 CRM workload, preserve the unmodified baseline plugin directory outside the build output. Run `node scripts/bench/run.mjs scripts/bench/composer.ts BASELINE_PLUGIN` after building the candidate. A routing pilot precedes three alternating pairs in isolated cold processes. Local trial time includes command and stdio client execution. Keep the raw attempts, fixed protocol, hashes and decision under ignored `docs/evidence/fast/`. Report the median and observed range for matching revisions. A small scripted sample cannot establish native model latency or a tail percentile.
+
+For another workload, pin the same starting bytes, profile, functional checks, host, model and effort for both arms. Feed the events to `completionReport` in `scripts/bench/lib/completion.ts`. Preserve the exact source and bundle identity with each proof, and run only the additional compiler, native host, import/readback or requested browser checks relevant to that claim. Release gates remain separate.
+
 ## When to use
 
 | You are                                            | Read                                                  |

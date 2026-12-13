@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
-test('relocated offline Composer stays CLI-only with exact local materialization; MCP keeps reference parity', async (t) => {
+test('relocated CLI and job-backed MCP Composer agree on plans, exact materialization and references', async (t) => {
   const base = await realpath(await mkdtemp(path.join(tmpdir(), 'apexrest-compose-contract-'))),
     plugin = path.join(base, 'plugin'),
     project = path.join(base, 'project'),
@@ -33,7 +33,7 @@ test('relocated offline Composer stays CLI-only with exact local materialization
     scope: 'explicit source-only contract fixture, not compiler evidence',
   });
   await json(path.join(home, 'policy.json'), { schemaVersion: 1, trustedProjects: [project], grants: [] });
-  const env = { ...process.env, APEXREST_HOME: home };
+  const env = { ...process.env, APEXREST_HOME: home, APEXREST_PREWARM: '0' };
   delete env.APEXREST_RESOURCES;
   const cli = (args) => {
     const r = spawnSync(process.execPath, [path.join(plugin, 'runtime/apexrest.mjs'), ...args, '--json'], {
@@ -63,8 +63,41 @@ test('relocated offline Composer stays CLI-only with exact local materialization
   const call = async (name, args) =>
     JSON.parse((await client.callTool({ name, arguments: args })).content[0].text);
   const tools = await client.listTools();
-  for (const name of ['apexrest_compose_plan', 'apexrest_compose_materialize'])
-    assert.ok(!tools.tools.some((t) => t.name === name), `${name} is CLI-only`);
+  assert.ok(
+    tools.tools
+      .find((t) => t.name === 'apexrest_compose')
+      ?.inputSchema.properties.action.enum.includes('materialize'),
+  );
+  const started = await call('apexrest_compose', {
+    project,
+    action: 'plan',
+    out: 'plans/mcp.json',
+    validation: 'source-only',
+    waitSeconds: 0,
+  });
+  assert.ok(started.ok, JSON.stringify(started));
+  const status = () =>
+    call('apexrest_job', { project, action: 'status', jobId: started.data.jobId, waitSeconds: 20 });
+  const result = await status();
+  assert.ok(result.ok, JSON.stringify(result));
+  const planned = result.data.result.data;
+  assert.equal(planned.planDigest, cliPlan.data.planDigest);
+  assert.equal((await status()).data.result.data.artifactId, planned.artifactId);
+  const wrong = await call('apexrest_compose', {
+    project,
+    action: 'materialize',
+    expectedDigest: '0'.repeat(64),
+    artifactId: planned.artifactId,
+  });
+  assert.equal(wrong.ok, false);
+  const ambiguous = await call('apexrest_compose', {
+    project,
+    action: 'materialize',
+    expectedDigest: planned.planDigest,
+    plan: 'plans/cli.json',
+    artifactId: planned.artifactId,
+  });
+  assert.equal(ambiguous.ok, false);
   const search = await call('apexrest_reference', { mode: 'search', query: 'форма', corpus: 'blocks' });
   assert.equal(search.data[0].id, 'block:crud/report-dialog@1.0.0');
   const direct = cli(['docs', 'search', 'форма', '--corpus', 'blocks']);
@@ -74,16 +107,14 @@ test('relocated offline Composer stays CLI-only with exact local materialization
     id: 'block:crud/report-dialog@1.0.0/source/renderer.json',
   });
   assert.match(detail.data.content, /savedPayload/);
-  const applied = cli([
-    'compose',
-    'materialize',
-    '--plan',
-    'plans/cli.json',
-    '--expected-digest',
-    cliPlan.data.planDigest,
-  ]);
-  assert.equal(applied.ok, true, JSON.stringify(applied));
-  assert.equal(applied.data.deployment, 'not-run');
+  const applied = await call('apexrest_compose', {
+    project,
+    action: 'materialize',
+    expectedDigest: planned.planDigest,
+    artifactId: planned.artifactId,
+  });
+  assert.ok(applied.ok, JSON.stringify(applied));
+  assert.equal(applied.data.result.data.deployment, 'not-run');
   const repeated = cli(['compose', 'plan', '--out', 'plans/repeat.json', '--validation', 'source-only']);
   assert.equal(repeated.data.operations.length, 0);
   const noOp = cli([

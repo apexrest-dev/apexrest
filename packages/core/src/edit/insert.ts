@@ -151,6 +151,7 @@ export async function insertComponents(ctx: ProjectContext, input: InsertInput) 
     beforeDigest: outcome.beforeDigest,
     afterDigest: outcome.afterDigest,
     written: outcome.written,
+    manifest: outcome.manifest,
     ...(outcome.change ? { change: outcome.change } : {}),
     ...(outcome.context ? { context: outcome.context } : {}),
     ...(outcome.written ? { next: outcome.next } : {}),

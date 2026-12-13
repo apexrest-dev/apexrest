@@ -475,6 +475,19 @@
       "alias": {
         "type": "string",
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$"
+      },
+      "profile": {
+        "description": "Starter APEX release. Defaults to verified env, then installed SQLcl.",
+        "type": "string",
+        "enum": [
+          "26.1",
+          "26.2"
+        ]
+      },
+      "env": {
+        "description": "Read the target release from this environment of --project. Omit for offline init.",
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$"
       }
     },
     "required": [
@@ -1730,6 +1743,69 @@
     ],
     "additionalProperties": false
   },
+  "compose.workflow": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+      },
+      "intent": {
+        "type": "string",
+        "const": "local-generation"
+      },
+      "outcome": {
+        "type": "string",
+        "enum": [
+          "compiler-valid",
+          "preview"
+        ]
+      },
+      "blueprint": {
+        "default": "app.blueprint.yaml",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      },
+      "profile": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "operationId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      }
+    },
+    "required": [
+      "intent",
+      "outcome"
+    ],
+    "additionalProperties": false
+  },
+  "compose.resume": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+      },
+      "operationId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      }
+    },
+    "required": [
+      "operationId"
+    ],
+    "additionalProperties": false
+  },
   "compose.plan": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -1749,6 +1825,11 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 1024
+      },
+      "profile": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
       },
       "mode": {
         "default": "offline",
@@ -2655,6 +2736,10 @@
           "minLength": 1,
           "maxLength": 255
         }
+      },
+      "expectedRevision": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
       }
     },
     "additionalProperties": false
@@ -2860,6 +2945,14 @@
         "type": "string",
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$"
       },
+      "profile": {
+        "description": "init: explicit release, else verified env or installed SQLcl",
+        "type": "string",
+        "enum": [
+          "26.1",
+          "26.2"
+        ]
+      },
       "env": {
         "type": "string",
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$"
@@ -2927,6 +3020,100 @@
       "saved": {
         "default": false,
         "type": "boolean"
+      }
+    },
+    "required": [
+      "action"
+    ],
+    "additionalProperties": false
+  },
+  "compose": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+      },
+      "action": {
+        "type": "string",
+        "enum": [
+          "plan",
+          "materialize",
+          "workflow",
+          "resume"
+        ]
+      },
+      "blueprint": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      },
+      "profile": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "out": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      },
+      "mode": {
+        "type": "string",
+        "enum": [
+          "offline",
+          "connected"
+        ]
+      },
+      "env": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$"
+      },
+      "validation": {
+        "type": "string",
+        "enum": [
+          "compiler",
+          "source-only"
+        ]
+      },
+      "recovery": {
+        "type": "string",
+        "enum": [
+          "recover-resume",
+          "recover-restore"
+        ]
+      },
+      "plan": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      },
+      "artifactId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "expectedDigest": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "intent": {
+        "type": "string",
+        "const": "local-generation"
+      },
+      "outcome": {
+        "type": "string",
+        "enum": [
+          "compiler-valid",
+          "preview"
+        ]
+      },
+      "operationId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
       }
     },
     "required": [
@@ -3403,6 +3590,10 @@
           "minLength": 1,
           "maxLength": 255
         }
+      },
+      "expectedRevision": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
       },
       "ids": {
         "type": "array",

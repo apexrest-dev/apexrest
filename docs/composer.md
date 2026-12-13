@@ -1,4 +1,4 @@
-# Composer (experimental CLI)
+# Composer (experimental CLI and MCP)
 
 Composer builds local APEXlang from exact executable blocks and explicit dataset/API contracts. This page is for developers who want to try composing an application from a blueprint with `apexrest compose`.
 
@@ -6,9 +6,29 @@ Composer builds local APEXlang from exact executable blocks and explicit dataset
 
 - You have a blueprint (`app.blueprint.yaml`) and reviewed dataset/API contracts for your project.
 - You want generated source that keeps Oracle `.apex` metadata, authentication, authorization and unmanaged source intact.
-- You work from the CLI. Composer is available through `apexrest compose`; MCP reference search/read can inspect block and blueprint data.
+- Use `apexrest compose` or `apexrest_compose`. MCP reference search/read provides block and blueprint details.
 
 Composer is experimental. See [Authoring and qualification](#authoring-and-qualification) for what still needs work.
+
+## Local CRM walkthrough
+
+Use SQLcl 26.3.0.260.1620 and the repository's 26.2 CRM blueprint. Run the commands from a built checkout with a new or empty `.apexrest/demo` directory.
+
+```sh
+node dist/runtime/apexrest.mjs project init .apexrest/demo --profile 26.2 --alias composer-fixture
+cp resources/blueprints/crm-26.2.yaml .apexrest/demo/app.blueprint.yaml
+node dist/runtime/apexrest.mjs compose workflow --project .apexrest/demo --intent local-generation --outcome preview --json
+```
+
+The foreground CLI serves the local preview until interrupted. For source and compiler only, request `compiler-valid`. The equivalent MCP call takes the absolute project directory.
+
+```json
+{"action":"workflow","project":"/absolute/path/to/project","intent":"local-generation","outcome":"preview"}
+```
+
+Use the returned `jobId` with `apexrest_job action:status` while pending. A client timeout stops observation. Explicit cancellation uses the same job ID. A successful result names the exact revision, compiler input digest, operation ID, plan digest, artifact ID, affected pages, local URL and limitations. The CRM workload renders pages 100 and 101. Local SQLite rendering covers neither server execution nor browser interaction.
+
+If materialization succeeds and preview fails, use `apexrest compose resume --project DIR --operation-id UUID` or `action:resume` and the same `operationId`. Resume checks the on-disk workflow and the Composer journal before reusing completed steps. Changed sources require a new review. Resolve an interrupted journal explicitly using the recovery procedure below. To return to separate calls, use the same project and retain its ownership state, lock, bases, journal and history.
 
 ## Plan and materialize
 
@@ -43,6 +63,8 @@ Composer is experimental. See [Authoring and qualification](#authoring-and-quali
    ```
 
 7. Materialized source then follows the normal validate/ship cycle.
+
+For the same steps in MCP, call `apexrest_compose` with `action:plan`, `blueprint` and `out`. Optional `profile` must match the blueprint compatibilityProfile. Only `mode:connected` with an explicit `env` reads metadata. Pass `action:materialize`, the exact `expectedDigest`, and exactly one of `plan` or `artifactId`. Planning for journal recovery uses `recovery:recover-resume` or `recovery:recover-restore`. Each compiler invocation uses a private tree checked against the plan before and after compilation. The artifact and plan digests identify content. The operation and job IDs identify executions.
 
 ### Profiles
 

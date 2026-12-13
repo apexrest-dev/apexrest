@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadProject, type ProjectContext } from '../config.ts';
 import { readFile, readdir } from 'node:fs/promises';
-import { hash, hashFile, PREVIEW_STATE_DIR } from '../fs.ts';
+import { hash, hashFile, PREVIEW_STATE_DIR, inventory } from '../fs.ts';
 import { Fault } from '../result.ts';
 import { APEX_DOWNLOAD_URL, APEX_FULL_VERSION, defaultAssetsDir, loadAssets, setupAssets } from './assets.ts';
 import { loadApplication } from './apexlang.ts';
@@ -92,10 +92,12 @@ function summarize(diagnostics: Diagnostic[]) {
 }
 
 /** Source features the preview never runs (read fresh, so edits after start are included). */
-function gapsFor(sourceDir: string) {
+function gapsFor(sourceDir: string, pages?: string[]) {
   let gaps;
   try {
-    gaps = localGaps(loadApplication(sourceDir));
+    gaps = localGaps(loadApplication(sourceDir)).filter(
+      (gap) => !pages || gap.pageId === '0' || pages.includes(gap.pageId),
+    );
   } catch {
     return {};
   }
@@ -504,24 +506,105 @@ export async function previewCheck(
     sourceDir?: string | undefined;
     assetsDir?: string | undefined;
     pages?: string[] | undefined;
+    expectedRevision?: string | undefined;
     sampleRows?: number | undefined;
     env?: string | undefined;
   },
+  signal?: AbortSignal,
 ) {
+  function checkCancellation() {
+    if (signal?.aborted) throw new Fault('CANCELLED', 'Preview check cancelled.', 6, 'cancelled');
+  }
+  checkCancellation();
   const sourceDir = await resolveSource(root, input.sourceDir);
+  const project = await loadProject(root).catch(() => undefined);
+  const ctx =
+    project && path.resolve(project.root, project.config.application.sourceDir) === sourceDir
+      ? project
+      : undefined;
+  const observe = async () => {
+    const app = revisionOf(await inventory(sourceDir));
+    if (!ctx) return { app, revision: app };
+    const { sourceInventory } = await import('../deploy.ts');
+    return { app, revision: revisionOf(await sourceInventory(ctx)) };
+  };
+  const initial = await observe();
+  const requestedPages = input.pages ?? [];
+  const stale =
+    input.expectedRevision !== undefined &&
+    input.expectedRevision !== initial.revision &&
+    input.expectedRevision !== initial.app;
+  if (
+    requestedPages.some((id) => !/^\d{1,5}$/.test(id)) ||
+    new Set(requestedPages.map(Number)).size !== requestedPages.length
+  )
+    throw new Fault('INVALID_INPUT', 'Give unique numeric page IDs.', 2);
+  const pages =
+    !stale && requestedPages.length && !requestedPages.some((id) => Number(id) === 0)
+      ? requestedPages.map((id) => String(Number(id)))
+      : undefined;
+  const selected = pages ? loadApplication(sourceDir) : undefined;
+  const ambiguous = selected?.ambiguousPages?.find((id) => pages?.includes(id));
+  if (ambiguous) throw new Fault('PAGE_AMBIGUOUS', `Several pages declare ID ${ambiguous}.`, 5, 'conflict');
+  const missing = pages?.filter((id) => !selected!.pages.has(id)) ?? [];
+  const scope = {
+    sourceDir,
+    requestedPages,
+    revision: initial.revision,
+    applicationRevision: initial.app,
+    scope: pages ? 'pages' : 'full',
+    ...(stale
+      ? { fallback: 'stale-revision' }
+      : !pages && requestedPages.length
+        ? { fallback: 'global-page' }
+        : {}),
+  };
+  checkCancellation();
+  if (missing.length) {
+    const errors = missing.map((id) => ({ id, name: id, bytes: 0, error: `Page ${id} does not exist.` }));
+    return {
+      ...scope,
+      status: 'missing-pages',
+      checkedPages: [] as string[],
+      pages: errors,
+      ...summarize(
+        errors.map((p) => ({ level: 'error', page: p.id, message: p.error, code: 'PAGE_NOT_FOUND' })),
+      ),
+      ...gapsFor(sourceDir, []),
+    };
+  }
   await assetsReady(input.assetsDir);
-  const oracle = input.env ? await connectOracle(root, input.env) : undefined;
   const { seedDirs } = await projectData(root, sourceDir);
+  checkCancellation();
+  const oracle = input.env ? await connectOracle(root, input.env) : undefined;
   const result = checkApplication({
     sourceDir,
     ...(oracle ? { oracle } : {}),
     ...(seedDirs ? { seedDirs } : {}),
     ...(input.assetsDir ? { assetsDir: input.assetsDir } : {}),
-    ...(input.pages ? { pages: input.pages } : {}),
+    ...(pages ? { pages } : {}),
     ...(input.sampleRows === undefined ? {} : { sampleRows: input.sampleRows }),
     toolbar: false,
   });
-  return { sourceDir, pages: result.pages, ...summarize(result.diagnostics), ...gapsFor(sourceDir) };
+  const checkedPages = result.pages.filter((p) => !p.error).map((p) => p.id);
+  const gaps = gapsFor(sourceDir, checkedPages);
+  const current = await observe();
+  checkCancellation();
+  if (initial.app !== current.app || initial.revision !== current.revision)
+    throw new Fault(
+      'SOURCE_DRIFT',
+      'Source changed during preview. Repeat the check on the new revision.',
+      5,
+      'conflict',
+    );
+  return {
+    ...scope,
+    status: result.diagnostics.some((d) => d.level === 'error') ? 'findings' : 'checked',
+    checkedPages,
+    pages: result.pages,
+    ...summarize(result.diagnostics),
+    ...gaps,
+  };
 }
 
 /** Review comments of the project the preview runs for (`.apexrest/review/comments.json`). */
@@ -621,7 +704,12 @@ async function previewResolve(
 }
 
 /** Routes the composite MCP tool and the granular CLI commands. */
-export async function previewDispatch(operation: string, parsed: Record<string, unknown>, root: string) {
+export async function previewDispatch(
+  operation: string,
+  parsed: Record<string, unknown>,
+  root: string,
+  signal?: AbortSignal,
+) {
   const { action, ...input } = parsed as Record<string, never> & { action?: string };
   const selected = operation === 'preview' ? String(action) : operation.slice('preview.'.length);
   if ((input as { commit?: boolean }).commit && selected !== 'start')
@@ -631,8 +719,16 @@ export async function previewDispatch(operation: string, parsed: Record<string, 
       return previewSetup(input);
     case 'start':
       return previewStart(root, input);
-    case 'check':
-      return previewCheck(root, input);
+    case 'check': {
+      const result = await previewCheck(root, input, signal);
+      if (result.status === 'missing-pages')
+        throw new Fault('PAGE_NOT_FOUND', result.pages.map((p) => p.error).join(' '), 2, 'failed', {
+          requestedPages: result.requestedPages,
+          revision: result.revision,
+          checkedPages: [],
+        });
+      return result;
+    }
     case 'stop':
       return previewStop(root, input);
     case 'comments':

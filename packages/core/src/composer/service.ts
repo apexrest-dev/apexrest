@@ -10,7 +10,7 @@ import { atomicWrite, writeJson, exists, inventory, withLock } from '../fs.ts';
 import { Fault } from '../result.ts';
 import { blueprintSchema, digest, instanceSchema } from './schemas.ts';
 import { snapshot, planComposition } from './planner.ts';
-import { stagePlan, freeze, readPlan, materialize, recoveryPlan, journal } from './materializer.ts';
+import { withStagedPlan, freeze, readPlan, materialize, recoveryPlan, journal } from './materializer.ts';
 import { readDocument, safePath, semanticDigest, validate, canonical } from './formats.ts';
 import { bundledBlueprintProfiles, loadCatalog } from './catalog.ts';
 import { expression, predicateColumnNames, type MetadataSnapshot } from './binding.ts';
@@ -20,6 +20,7 @@ export const composePlanInput = z.strictObject({
   project: z.string().min(1).max(4096).optional(),
   blueprint: relativePath.default('app.blueprint.yaml'),
   out: relativePath,
+  profile: z.string().min(1).max(128).optional(),
   mode: z.enum(['offline', 'connected']).default('offline'),
   env: refName.optional(),
   validation: z.enum(['compiler', 'source-only']).default('compiler'),
@@ -223,6 +224,13 @@ export async function composePlan(
           ...(metadata ? { metadata } : {}),
         })
       : null;
+  if (request.profile && request.profile !== input?.blueprint.application.compatibilityProfile)
+    throw new Fault(
+      'PROFILE_COMPILER_MISMATCH',
+      'Requested profile differs from the blueprint.',
+      5,
+      'conflict',
+    );
   const plan = input
     ? planComposition(input)
     : await recoveryPlan(ctx, request.action === 'recover-resume' ? 'resume' : 'restore');
@@ -232,8 +240,7 @@ export async function composePlan(
   };
   let compilerValidated = false;
   if (plan.status === 'materializable' && request.action === 'compose' && request.validation === 'compiler') {
-    const staged = await stagePlan(ctx, plan);
-    compiler = await oracle.validate(staged.directory, signal);
+    compiler = await withStagedPlan(ctx, plan, (directory) => oracle.validate(directory, signal), signal);
     const actual = compiler as { mmd: { mmdVersion: string }; compiler: { version: string } };
     const profile = input!.blueprint.application.compatibilityProfile;
     try {
@@ -246,6 +253,7 @@ export async function composePlan(
     }
     compilerValidated = true;
   }
+  if (signal?.aborted) throw new Fault('CANCELLED', 'Composer plan cancelled.', 6, 'cancelled');
   if (metadata)
     await writeJson(
       await safePath(ctx.root, `.apexrest/composer/contexts/${plan.contextDigest}.json`),
@@ -260,6 +268,7 @@ export async function composePlan(
   return {
     status: plan.status,
     kind: plan.kind,
+    profile: plan.lock?.compatibilityProfile,
     plan: request.out,
     planDigest: plan.digest,
     artifactId,
@@ -290,8 +299,16 @@ export async function composeMaterialize(
         'utf8',
       ),
     ) as { digest: string; file: string };
-    if (ref.digest !== request.expectedDigest)
+    if (
+      ref.digest !== request.expectedDigest ||
+      ref.file !== `.apexrest/composer/plans/${request.expectedDigest}.json`
+    )
       throw new Fault('PLAN_TAMPERED', 'Artifact and expected plan digest differ.', 5);
+    await new ArtifactService(ctx).verifyJson(
+      request.artifactId,
+      'composition-plan',
+      await readPlan(ctx, ref.file, request.expectedDigest),
+    );
     file = ref.file;
   }
   return materialize(ctx, await readPlan(ctx, file!, request.expectedDigest), signal ? { signal } : {});

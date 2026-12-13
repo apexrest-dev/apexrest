@@ -503,3 +503,107 @@ test('project-local drafts are discoverable and review withdrawal invalidates ca
   assert.equal((await loadCatalog(ctx.root, false)).digest, draft.digest);
   await rm(ctx.root, { recursive: true, force: true });
 });
+
+test('equal plans have private stages, a cancelled reader cannot disturb another, dependency drift fails', async (t) => {
+  const { ctx, plan } = await setup('compiler');
+  t.after(() => rm(ctx.root, { recursive: true, force: true }));
+  const { withStagedPlan } = await import('../../packages/core/src/composer/materializer.ts');
+  const { exists } = await import('../../packages/core/src/fs.ts');
+  const controller = new AbortController();
+  let ready!: (directory: string) => void, finish!: () => void;
+  const staged = new Promise<string>((resolve) => {
+    ready = resolve;
+  });
+  const waiting = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const first = withStagedPlan(
+    ctx,
+    plan,
+    async (directory) => {
+      ready(directory);
+      await waiting;
+    },
+    controller.signal,
+  );
+  const a = await staged;
+  await withStagedPlan(ctx, plan, async (directory) => {
+    assert.notEqual(directory, a);
+    assert.deepEqual(await inventory(a), await inventory(directory));
+    controller.abort();
+    finish();
+    await assert.rejects(first, { code: 'CANCELLED' });
+    assert.equal(await exists(a), false);
+    assert.ok(await exists(path.join(directory, 'application.apx')));
+  });
+  await assert.rejects(
+    withStagedPlan(ctx, plan, async (directory) => {
+      await atomicWrite(path.join(directory, 'application.apx'), 'changed during compile');
+    }),
+    { code: 'COMPOSITION_DRIFT' },
+  );
+  await assert.rejects(
+    withStagedPlan(ctx, plan, async () => {
+      await atomicWrite(
+        path.join(ctx.root, ctx.config.application.sourceDir, 'application.apx'),
+        'edited dependency',
+      );
+    }),
+    { code: 'COMPOSITION_DRIFT' },
+  );
+});
+
+test('preview retry uses the exact durable commit, keeps source drift visible and never compiles twice', async (t) => {
+  const { ctx } = await setup('compiler');
+  t.after(() => rm(ctx.root, { recursive: true, force: true }));
+  const { composeWorkflow } = await import('../../packages/core/src/composer/workflow.ts');
+  const { OracleAdapter } = await import('../../packages/core/src/oracle.ts');
+  const { revisionOf } = await import('../../packages/core/src/revision.ts');
+  const { randomUUID } = await import('node:crypto');
+  const oracle = new OracleAdapter();
+  let validates = 0;
+  oracle.validate = async (source) => {
+    validates++;
+    return {
+      status: 'passed',
+      compiler: { version: 'SQLcl Build: 26.1.2.132.1334', helpHash: 'fixture' },
+      mmd: { mmdVersion: '26.1.0+3102' },
+      sourceDigest: revisionOf(await inventory(source)),
+      output: '',
+    };
+  };
+  const operationId = randomUUID();
+  await assert.rejects(
+    composeWorkflow(
+      ctx,
+      { intent: 'local-generation', outcome: 'preview', blueprint: 'app.blueprint.yaml', operationId },
+      oracle,
+      undefined,
+      async () => {
+        throw new Error('forced preview failure');
+      },
+    ),
+    { code: 'PREVIEW_FAILED' },
+  );
+  const src = path.join(ctx.root, ctx.config.application.sourceDir);
+  const expected = await inventory(src);
+  const file = path.join(ctx.root, '.apexrest/composer/workflows', operationId + '.json');
+  const state = JSON.parse(await readFile(file, 'utf8'));
+  delete state.written;
+  await writeJson(file, state);
+  const resume = () =>
+    composeWorkflow(ctx, { operationId }, oracle, undefined, async () => ({
+      url: 'http://127.0.0.1:12345',
+      reused: false,
+      checkedPages: ['100'],
+      counts: { error: 0, warning: 0, info: 0 },
+      limitation: 'fixture',
+    }));
+  const result = await resume();
+  assert.equal(result.materialization, 'reconciled');
+  assert.equal(result.attempts, 2);
+  assert.deepEqual(await inventory(src), expected);
+  await atomicWrite(path.join(src, 'application.apx'), 'foreign edit');
+  await assert.rejects(resume(), { code: 'COMPOSITION_DRIFT' });
+  assert.equal(validates, 1);
+});

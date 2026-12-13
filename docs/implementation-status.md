@@ -2,6 +2,12 @@
 
 The current source and bundled plugin version is **2.9.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
 
+## Local generation and preview (FAST-001–004, 016–017, 037–040)
+
+Starter generation binds the selected build and Oracle MMD before publication. Local SQLcl generated and validated blank starters on 26.1.2.132.1334 and 26.3.0.260.1620. The experimental [Composer route](composer.md#local-crm-walkthrough) uses operation-owned compilation, exact plan inputs and durable workflow checkpoints. Page edits and generation return a versioned advisory manifest. Preview checks report the requested scope, checked pages, global findings and actual revision. The relocated stdio contract covers plan parity, job polling and registered artifact materialization.
+
+The initial local CRM 26.2 pilot and three alternating cold pairs completed with matching application revisions. The scripted CLI plus stdio control took a median 4,526 ms and the composite call 4,486 ms. The paired median gain was zero, with individual gains between −3.8% and +3.6%. All six measured attempts succeeded without retries. Retain the experimental route. This sample measures the local protocol with prewarm disabled, without a model, native discovery, import or browser observation. See the [qualification procedure](testing.md#local-generation-qualification).
+
 ## Experiment 1 fixes: package compile failures and validation defaults (2026-11-28, local)
 
 **[APE-452](https://linear.app/apexrest/issue/APE-452).** A package script that SQLcl ran to its end (the run's completion marker is in the reported output) and that Oracle answered with errors, such as a compilation failure, now fails with `PACKAGE_SCRIPT_FAILED` instead of `outcome_unknown`. The script is not recorded as applied, ownership is released, the working copy stays ready (no import started) and the next plan runs the script again. A migration that ran every statement (marker present, so `WHENEVER SQLERROR EXIT` never fired) but compiled objects with errors fails with `MIGRATION_COMPILED_WITH_ERRORS`: it is recorded as applied, never runs again, and the run is released so the author fixes forward with a new migration. A missing marker, a lost connection and cancellation stay unknown. Verified by `tests/unit/deployment.test.ts`. Not yet observed against a real SQLcl compile failure.

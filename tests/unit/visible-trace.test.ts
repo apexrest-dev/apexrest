@@ -133,3 +133,56 @@ test('a marker shown only in the window title is reported as a title change, not
     globals.requestAnimationFrame = saved.requestAnimationFrame;
   }
 });
+
+import {
+  completionReport,
+  pairedCompletion,
+  type CompletionEvent,
+} from '../../scripts/bench/lib/completion.ts';
+
+test('request completion follows the final revision, retries and missing host observations', () => {
+  const contract = { operationId: op, kind: 'preview', acceptedAt: 100, clock: 'host' } as const;
+  const usage = { process: 'cold', toolCalls: 3 } as const;
+  const event = (stage: CompletionEvent['stage'], endedAt: number, revision = 'r2') => ({
+    stage,
+    operationId: op,
+    revision,
+    startedAt: endedAt - 1,
+    endedAt,
+  });
+  const events = [
+    event('compiler-valid', 110, 'r1'),
+    event('preview-ready', 120, 'r1'),
+    event('failed', 130),
+    event('repair', 140),
+    event('retry', 170),
+    event('compiler-valid', 200),
+    event('complete-source', 210),
+    { ...event('preview-ready', 220), operationId: 'different' },
+  ];
+  assert.equal(completionReport(contract, events, 'r2', 230, usage).outcome, 'failed');
+  events.push(event('preview-ready', 260));
+  const result = completionReport(contract, events, 'r2', 290, usage);
+  assert.equal(result.requestToCompletionMs, 160);
+  assert.equal(result.firstCompilerMs, 10);
+  assert.equal(result.finalCompilerMs, 100);
+  assert.equal(result.retries, 1);
+  assert.equal(result.cachedInputTokens, 'not-observed');
+  const { acceptedAt: _start, ...partial } = contract;
+  assert.equal(completionReport(partial, events, 'r2', 290, usage).elapsedMs, 'not-observed');
+  const cancelled = completionReport(contract, [...events, event('cancelled', 275)], 'r2', 290, usage);
+  assert.equal(cancelled.requestToCompletionMs, 'not-observed');
+  assert.equal(cancelled.outcome, 'cancelled');
+  const summary = pairedCompletion(
+    [
+      { ...result, pair: 1, arm: 'baseline', route: [] },
+      { ...cancelled, pair: 1, arm: 'candidate', route: [] },
+    ],
+    1,
+    0.1,
+  );
+  assert.equal(summary.candidate.outcomes.cancelled, 1);
+  assert.equal(summary.decision, 'reject');
+  assert.equal(summary.comparablePairs, 0);
+  assert.throws(() => completionReport({ ...contract, kind: 'browser-observed' }, events, 'r2', 300, usage));
+});

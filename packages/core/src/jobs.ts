@@ -29,6 +29,9 @@ export type JobExecutor = (
   progress: (phase: JobPhase) => void,
 ) => Promise<unknown>;
 export const jobOperations = [
+  'compose',
+  'compose.workflow',
+  'compose.resume',
   'compose.plan',
   'compose.materialize',
   'apex.sync',

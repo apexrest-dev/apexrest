@@ -167,3 +167,20 @@ test('preview checks missing pages and actual page query errors for both placeme
     assert.equal(rendered.application.pages.has('1'), false);
   }
 });
+
+test('scoped checks render only exact IDs and fall back after an external edit', async (t) => {
+  const two = PAGE.replace('page 1 (', 'page 2 (').replace('alias: HOME', 'alias: TWO');
+  const { app, assets } = await fixture(t, PAGE + two, false);
+  const input = { sourceDir: app, assetsDir: assets, pages: ['1'] };
+  const first = await previewCheck(app, input);
+  assert.deepEqual(first.checkedPages, ['1']);
+  assert.equal(first.scope, 'pages');
+  await writeFile(path.join(app, 'application.apx'), source(PAGE + two.replace('Home', 'Changed'), false));
+  const fresh = await previewCheck(app, { ...input, expectedRevision: first.revision });
+  assert.equal(fresh.scope, 'full');
+  assert.deepEqual(fresh.checkedPages, ['1', '2']);
+  await assert.rejects(previewCheck(app, input, AbortSignal.abort()), { code: 'CANCELLED' });
+  await assert.rejects(previewCheck(app, { ...input, pages: ['1', '01'] }), { code: 'INVALID_INPUT' });
+  await writeFile(path.join(app, 'application.apx'), source(PAGE + PAGE, false));
+  await assert.rejects(previewCheck(app, input), { code: 'PAGE_AMBIGUOUS' });
+});

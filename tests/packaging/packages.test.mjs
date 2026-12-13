@@ -55,6 +55,8 @@ const expectedSkills = [
 ];
 const expectedTools = [
   'apexrest_project',
+  'apexrest_compose',
+  'apexrest_peer_review',
   'apexrest_reference',
   'apexrest_metadata_read',
   'apexrest_apex_validate',

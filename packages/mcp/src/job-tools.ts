@@ -26,7 +26,7 @@ export const jobWaitSeconds = z
   .min(0)
   .max(30)
   .default(25)
-  .describe('Wait for the result or return the existing jobId; default 25 seconds, 0 queues immediately.');
+  .describe('0 returns the jobId immediately.');
 /** apexrest_ship waits longer: validate, plan, backup, import and verify usually finish within a minute. */
 export const shipWaitSeconds = z
   .number()
@@ -34,7 +34,7 @@ export const shipWaitSeconds = z
   .min(0)
   .max(120)
   .default(25)
-  .describe('Wait for the result or return the existing jobId; default 25 seconds, 0 queues immediately.');
+  .describe('0 returns the jobId immediately.');
 
 // Waiting belongs to the MCP request; execution belongs to the durable worker.
 // Never replay or cancel that worker because observation ended or failed.

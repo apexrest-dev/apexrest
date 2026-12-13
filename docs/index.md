@@ -43,7 +43,7 @@ APEXREST is a plugin for Codex and Claude Code that builds, runs, ships and veri
 - [Host integration](codex-integration.md): Codex and Claude Code manifests, ownership and verification scope.
 - [Programmatic automation](codex-automation.md): what each tool executes without a model.
 - [Oracle APEXlang coverage](oracle-apexlang-coverage.md): the pinned Oracle 26.2 inventory.
-- [Composer](composer.md): compose source from experimental blocks (CLI only).
+- [Composer](composer.md): compose source from experimental blocks through the CLI or MCP.
 - [Plugin qualification harness](plugin-qualification-harness.md): how host installations are qualified.
 - [Contributing](../CONTRIBUTING.md): local workflow, validation and review requirements.
 - [Security and privacy](../SECURITY.md): credentials, code trust, reports and recovery.

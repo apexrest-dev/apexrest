@@ -2,7 +2,7 @@
 
 This page lists what each APEXREST tool executes as ordinary program code and what is left to the host model. Read it to understand which steps of a work cycle need no model, how many calls a typical task takes, and how `ship` records authorization.
 
-The plugin targets Codex (desktop and CLI) and Claude Code with the same skills and the same MCP tools. Its [12 MCP tools](../packages/core/src/operations.ts) execute ordinary program code; mechanical compilation, metadata reads, planning, backups, imports and status need no model. The host model supplies task understanding, source changes and assessment in the current conversation.
+The plugin targets Codex (desktop and CLI) and Claude Code with the same skills and the same MCP tools. Its [13 MCP tools](../packages/core/src/operations.ts) execute ordinary program code; mechanical compilation, metadata reads, planning, backups, imports and status need no model. The host model supplies task understanding, source changes and assessment in the current conversation.
 
 ## What runs without AI
 
@@ -33,7 +33,7 @@ The CLI keeps its granular commands:
 - `panel status`
 - `ship` and `status`
 
-Composer and `apex export/generate` are CLI-only.
+The experimental `apexrest_compose` tool supports plan, materialize, workflow and resume. Use the CLI for `apex export/generate`.
 
 ## Round trips
 

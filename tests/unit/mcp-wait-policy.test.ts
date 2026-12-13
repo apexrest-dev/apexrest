@@ -51,7 +51,7 @@ test('Codex advertised and parsed waits agree while CLI and non-Codex semantics 
   assert.equal(schemas.job.parse(request(project, 120).job).waitSeconds, 120);
   const normal = listTools('claude');
   const limited = listTools('codex');
-  assert.equal(limited.length, 12);
+  assert.equal(limited.length, 13);
   for (const tools of [normal, limited]) {
     const bytes = Buffer.byteLength(JSON.stringify({ tools }), 'utf8');
     assert.ok(bytes < 15_500, `catalog is ${bytes} bytes`);

@@ -304,6 +304,7 @@ export async function lovEdit(ctx: ProjectContext, input: LovEditInput) {
     beforeDigest: planned.digest,
     afterDigest: digestOf(planned.result),
     written: outcome.written,
+    manifest: { ...outcome.manifest, affectedPages: pages.slice(0, 20) },
     ...(outcome.change ? { change: outcome.change as SourceChange } : {}),
     lov: describe({ source: planned.result, relative: first.relative, node: planned.node }),
     digest: digestOf(planned.result),

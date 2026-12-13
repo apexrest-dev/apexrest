@@ -350,12 +350,13 @@ test('workers record phases immediately and the composite job tool reads them', 
   assert.equal((cancel.data as { status: string }).status, 'failed');
 });
 
-test('MCP catalog is twelve tools with correct annotations and a bounded footprint', () => {
+test('MCP catalog is thirteen tools with correct annotations and a bounded footprint', () => {
   const tools = listTools();
   assert.deepEqual(
     tools.map((t) => t.name),
     [
       'apexrest_project',
+      'apexrest_compose',
       'apexrest_reference',
       'apexrest_metadata_read',
       'apexrest_apex_validate',
@@ -389,6 +390,7 @@ test('MCP catalog is twelve tools with correct annotations and a bounded footpri
     tools.filter((t) => t.annotations!.openWorldHint).map((t) => t.name),
     [
       'apexrest_project',
+      'apexrest_compose',
       'apexrest_reference',
       'apexrest_metadata_read',
       'apexrest_ship',

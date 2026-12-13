@@ -294,6 +294,11 @@ export class OracleAdapter {
     private executable = process.env.APEXREST_SQLCL ?? 'sql',
     private mcpRunner: (request: SqlclMcpRequest) => Promise<ProcessResult> = runSqlclMcp,
   ) {}
+  private localCompiler?: string;
+  /** A request-scoped selection. A user override always takes precedence. */
+  selectLocalCompiler(executable: string) {
+    this.localCompiler = executable;
+  }
   async settings() {
     const file = path.join(managedHome(), 'runtime.json');
     const state = (await exists(file)) ? ((await readJson(file)) as { sqlcl?: string; java?: string }) : {};
@@ -301,7 +306,7 @@ export class OracleAdapter {
     const transport = await (this.selectedTransport ??= sqlclConfig());
     return {
       ...transport,
-      executable: process.env.APEXREST_SQLCL ?? state.sqlcl ?? this.executable,
+      executable: process.env.APEXREST_SQLCL ?? this.localCompiler ?? state.sqlcl ?? this.executable,
       javaHome:
         process.env.APEXREST_JAVA_HOME ??
         (state.java ? path.dirname(path.dirname(state.java)) : process.env.JAVA_HOME),
@@ -876,24 +881,29 @@ export class OracleAdapter {
       await this.discardStage(stage);
     }
   }
-  async generate(name: string, alias: string) {
-    const compiler = await this.requireCapability('generate');
+  async generate(name: string, alias: string, signal?: AbortSignal) {
+    const compiler = await this.requireCapability('generate', signal);
     const stage = await this.stage();
-    const result = await this.session(
-      `apex generate -name ${sqlclToken(name)} -alias ${sqlclToken(parse(refName, alias))} -dir ${sqlclToken(stage)}`,
-      undefined,
-      false,
-      undefined,
-      stage,
-      'text',
-      undefined,
-      // SQLcl 26.3 rejects freshly generated MMD when generation and validation
-      // share a JVM. The cause is in the vendor process state. Keep
-      // generation disposable; do not close pools used by other callers.
-      /Release 26\.3\./.test(compiler.version),
-    );
-    const directory = await this.findApplication(stage);
-    return { directory, compiler, output: result.output, files: await inventory(directory) };
+    try {
+      const result = await this.session(
+        `apex generate -name ${sqlclToken(name)} -alias ${sqlclToken(parse(refName, alias))} -dir ${sqlclToken(stage)}`,
+        undefined,
+        false,
+        signal,
+        stage,
+        'text',
+        undefined,
+        // SQLcl 26.3 rejects freshly generated MMD when generation and validation
+        // share a JVM. The cause is in the vendor process state. Keep
+        // generation disposable; do not close pools used by other callers.
+        /Release 26\.3\./.test(compiler.version),
+      );
+      const directory = await this.findApplication(stage);
+      return { directory, compiler, output: result.output, files: await inventory(directory), stage };
+    } catch (error) {
+      await this.discardStage(stage);
+      throw error;
+    }
   }
   async findApplication(root: string): Promise<string> {
     if (await exists(path.join(root, 'application.apx'))) return root;
@@ -1485,13 +1495,14 @@ export class OracleAdapter {
     return rows.map((row) => Number(row.application_id)).filter((id) => Number.isFinite(id));
   }
   /** Fresh identity and versions share one read-only SQLcl session. */
-  async versionedTarget(env: Environment, connection: Connection) {
+  async versionedTarget(env: Environment, connection: Connection, signal?: AbortSignal) {
     const [identity, versions] = await this.jsonQueryBatch(
       [
         { sql: targetIdentitySql, bindings: { p_workspace: env.workspace, p_app_id: env.applicationId } },
         { sql: targetVersionSql },
       ],
       connection,
+      signal,
     );
     return {
       target: await this.verifyTarget(env, connection, identity!),

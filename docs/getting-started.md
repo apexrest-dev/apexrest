@@ -227,7 +227,7 @@ Name a new or empty directory and a template:
 
 > Use APEXREST to create a blank application in a new `sales-app` project. Configure the identified test target, add a dashboard using real source measures, then ship it to that target and verify it in the browser.
 
-The agent calls `apexrest_project` `action:init` with `directory` and `template` (`blank-app` or `customer-crm`). Initialization generates real Oracle sources and rejects nonempty directories.
+The agent calls `apexrest_project` `action:init` with `directory` and `template` (`blank-app` or `customer-crm`). For a new starter pass `profile` (`26.1` or `26.2`). CLI example — `apexrest project init crm --profile 26.2`. Without it, an explicit reference project and environment select the verified target release. Offline init defaults to the installed supported SQLcl build. The result names the selected profile, provenance, compiler and Oracle-generated MMD. A conflicting override or nonempty directory blocks publication. Existing-app adoption keeps the original metadata.
 
 ### Existing application
 

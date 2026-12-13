@@ -295,7 +295,7 @@ apexrest connection test dev-read --json
 <blockquote>
 <p>Use APEXREST to create a blank application in a new <code>sales-app</code> project. Configure the identified test target, add a dashboard using real source measures, then ship it to that target and verify it in the browser.</p>
 </blockquote>
-<p>The agent calls <code>apexrest_project</code> <code>action:init</code> with <code>directory</code> and <code>template</code> (<code>blank-app</code> or <code>customer-crm</code>). Initialization generates real Oracle sources and rejects nonempty directories.</p>
+<p>The agent calls <code>apexrest_project</code> <code>action:init</code> with <code>directory</code> and <code>template</code> (<code>blank-app</code> or <code>customer-crm</code>). For a new starter pass <code>profile</code> (<code>26.1</code> or <code>26.2</code>). CLI example — <code>apexrest project init crm --profile 26.2</code>. Without it, an explicit reference project and environment select the verified target release. Offline init defaults to the installed supported SQLcl build. The result names the selected profile, provenance, compiler and Oracle-generated MMD. A conflicting override or nonempty directory blocks publication. Existing-app adoption keeps the original metadata.</p>
 <h3 id="existing-application">Existing application</h3>
 <blockquote>
 <p>Use APEXREST to initialize an existing-app project in a new <code>sales-app</code> directory and adopt the identified test application as a working copy. Preserve all Oracle IDs, <code>.apex</code> metadata, unrelated pages, shared components and authentication. Add the requested dashboard, ship it into that same app and verify the result.</p>

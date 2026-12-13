@@ -15,6 +15,7 @@ import {
 } from './fs.ts';
 import { environment, parse, type ProjectContext } from './config.ts';
 import { Fault } from './result.ts';
+import { applicationManifest } from './change-manifest.ts';
 import { sourceRelease } from './partial-import.ts';
 import { get, parseApexLang } from './preview/apexlang.ts';
 import { scaffoldObservationsSql } from './scaffold-observations.ts';
@@ -439,10 +440,12 @@ export async function scaffoldSpec(
       state.files[name] = hash(value);
     }
     await writeJson(stateFile, state);
+    const after = await inventory(root);
     return {
+      manifest: await applicationManifest(ctx, before, after, path.basename(stage)),
       files: Object.keys(writes),
       pages: spec.pages.map((p) => ({ id: p.id, name: p.name })),
-      sourceDigest: hash(canonical(await inventory(root))),
+      sourceDigest: hash(canonical(after)),
       specDigest,
       compilerValidation: 'required-by-ship',
       nextAction: 'apexrest_ship mode:apply',

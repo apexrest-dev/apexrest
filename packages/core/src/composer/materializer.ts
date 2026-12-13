@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { relativePath } from '../config.ts';
 import path from 'node:path';
-import { readFile, mkdir, cp, rm, open } from 'node:fs/promises';
+import { readFile, mkdir, mkdtemp, cp, rm, open } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { hash, inventory, exists, atomicWrite, withLock } from '../fs.ts';
-import { type ProjectContext } from '../config.ts';
+import { hash, inventory, exists, atomicWrite, withLock, withoutPreviewState } from '../fs.ts';
+import { loadProject, type ProjectContext } from '../config.ts';
 import { Fault } from '../result.ts';
 import {
   planSchema,
@@ -26,6 +26,7 @@ import {
 } from './formats.ts';
 import { loadCatalog } from './catalog.ts';
 import { blueprintSchema } from './schemas.ts';
+import { applicationManifest } from '../change-manifest.ts';
 import { verifySharedLovs } from './shared-lovs.ts';
 
 const activeJournal = '.apexrest/composer/journal.json';
@@ -219,6 +220,7 @@ async function checkPreconditions(ctx: ProjectContext, plan: CompositionPlan) {
   if (
     plan.projectId !== ctx.config.projectId ||
     plan.configurationDigest !== semanticDigest(ctx.config) ||
+    plan.configurationDigest !== semanticDigest((await loadProject(ctx.root)).config) ||
     plan.toolchainDigest !== hash(await readFile(await safePath(ctx.root, ctx.config.toolchain.lockFile))) ||
     semanticDigest(sources) !== semanticDigest(plan.sourceInventory) ||
     (state ? semanticDigest(state) : null) !== plan.stateDigest ||
@@ -248,21 +250,65 @@ async function checkPreconditions(ctx: ProjectContext, plan: CompositionPlan) {
       throw new Fault('COMPOSITION_DRIFT', 'Planned preimage or postimage changed.', 5);
   }
 }
-export async function stagePlan(ctx: ProjectContext, plan: CompositionPlan) {
-  const relative = `.apexrest/composer/staging/${plan.digest}`,
-    base = await safePath(ctx.root, relative);
-  await mkdir(base, { recursive: true, mode: 0o700 });
-  const application = path.join(base, 'application');
-  await rm(application, { recursive: true, force: true });
-  await cp(await safePath(ctx.root, ctx.config.application.sourceDir), application, { recursive: true });
-  for (const op of plan.operations.filter((op) =>
-    op.path.startsWith(ctx.config.application.sourceDir + '/'),
-  )) {
-    const file = await safePath(application, op.path.slice(ctx.config.application.sourceDir.length + 1));
-    if (op.content === null) await rm(file, { force: true });
-    else await atomicWrite(file, op.content);
+export function effectiveInventory(ctx: ProjectContext, plan: CompositionPlan) {
+  const sources = { ...plan.sourceInventory };
+  const prefix = ctx.config.application.sourceDir + '/';
+  for (const op of plan.operations) {
+    if (!op.path.startsWith(prefix)) continue;
+    const file = op.path.slice(prefix.length);
+    if (op.after === null) delete sources[file];
+    else sources[file] = op.after;
   }
-  return { directory: application, sourceDigest: semanticDigest(await inventory(application)) };
+  return sources;
+}
+
+/** The digest names content. Only this call owns the temporary directory and its cleanup. */
+export async function withStagedPlan<T>(
+  ctx: ProjectContext,
+  plan: CompositionPlan,
+  compile: (directory: string) => Promise<T>,
+  signal?: AbortSignal,
+) {
+  const checkCancelled = () => {
+    if (signal?.aborted) throw new Fault('CANCELLED', 'Composer validation cancelled.', 6, 'cancelled');
+  };
+  checkCancelled();
+  await checkPreconditions(ctx, plan);
+  const source = await safePath(ctx.root, ctx.config.application.sourceDir);
+  const parent = await safePath(ctx.root, '.apexrest/composer/staging');
+  await mkdir(parent, { recursive: true, mode: 0o700 });
+  const base = await mkdtemp(path.join(parent, 'plan-'));
+  const directory = path.join(base, 'application');
+  const expected = semanticDigest(effectiveInventory(ctx, plan));
+  async function checkInput() {
+    checkCancelled();
+    if (semanticDigest(await inventory(directory)) !== expected)
+      throw new Fault(
+        'COMPOSITION_DRIFT',
+        'Staged compiler input differs from the effective plan.',
+        5,
+        'conflict',
+      );
+    await checkPreconditions(ctx, plan);
+    checkCancelled();
+  }
+  try {
+    await cp(source, directory, { recursive: true, filter: withoutPreviewState(source) });
+    if (semanticDigest(await inventory(directory)) !== semanticDigest(plan.sourceInventory))
+      throw new Fault('COMPOSITION_DRIFT', 'Source changed while copying the compiler input.', 5, 'conflict');
+    for (const op of plan.operations) {
+      if (!op.path.startsWith(ctx.config.application.sourceDir + '/')) continue;
+      const file = await safePath(directory, op.path.slice(ctx.config.application.sourceDir.length + 1));
+      if (op.content === null) await rm(file, { force: true });
+      else await atomicWrite(file, op.content);
+    }
+    await checkInput();
+    const result = await compile(directory);
+    await checkInput();
+    return result;
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
 }
 export async function freeze(ctx: ProjectContext, plan: CompositionPlan, out: string) {
   const text = documentText(validate(planSchema, plan));
@@ -335,6 +381,8 @@ export async function materialize(
         5,
       );
     await checkPreconditions(ctx, plan);
+    if (options.signal?.aborted)
+      throw new Fault('CANCELLED', 'Composition cancelled before committing.', 6, 'cancelled');
     if (!plan.state || !plan.lock)
       throw new Fault('PLAN_BLOCKED', 'Materializable plan lacks durable state.', 5);
     const stateText = documentText(plan.state),
@@ -372,6 +420,7 @@ export async function materialize(
         await durable(ctx, receiptFile, documentText(receipt));
       return {
         status: 'no-op',
+        manifest: await applicationManifest(ctx, plan.sourceInventory, plan.sourceInventory),
         generationDigest: plan.state.generationDigest,
         stateDigest: semanticDigest(plan.state),
         changedFiles: [],
@@ -395,6 +444,16 @@ export async function materialize(
     };
     for (const entry of requested) {
       const preimage = await bytes(ctx, entry.path);
+      if (
+        (preimage ? hash(preimage) : null) !== entry.before ||
+        (preimage && !Buffer.from(preimage.toString('utf8')).equals(preimage))
+      )
+        throw new Fault(
+          'COMPOSITION_DRIFT',
+          'Expected exact UTF-8 preimages before journal preparation.',
+          5,
+          'conflict',
+        );
       record.records.push({ ...entry, preimage: preimage?.toString('utf8') ?? null });
     }
     await durable(ctx, activeJournal, JSON.stringify(record, null, 2) + '\n');
@@ -427,13 +486,7 @@ export async function materialize(
         await durable(ctx, activeJournal, JSON.stringify(record, null, 2) + '\n');
         await options.boundary?.('checkpoint', entry.path);
       }
-      const expectedSources = { ...plan.sourceInventory };
-      for (const op of plan.operations)
-        if (op.path.startsWith(ctx.config.application.sourceDir + '/')) {
-          const file = op.path.slice(ctx.config.application.sourceDir.length + 1);
-          if (op.after === null) delete expectedSources[file];
-          else expectedSources[file] = op.after;
-        }
+      const expectedSources = effectiveInventory(ctx, plan);
       const checkPostimages = async () => {
         for (const entry of record.records) {
           const after = await bytes(ctx, entry.path);
@@ -458,7 +511,12 @@ export async function materialize(
         throw new Fault('RECOVERY_REQUIRED', 'Composition receipt changed before completion.', 5);
       record.phase = 'completed';
       await durable(ctx, activeJournal, JSON.stringify(record, null, 2) + '\n');
-      return { status: 'materialized', ...receipt, changedFiles: record.records.map((e) => e.path) };
+      return {
+        status: 'materialized',
+        ...receipt,
+        manifest: await applicationManifest(ctx, plan.sourceInventory, expectedSources, record.id),
+        changedFiles: record.records.map((e) => e.path),
+      };
     } catch (error) {
       if (error instanceof Fault && error.code === 'RECOVERY_REQUIRED') throw error;
       throw new Fault(

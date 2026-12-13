@@ -46,7 +46,8 @@ async function measure(directory) {
 }
 const baseline = await measure(before),
   current = await measure(after);
-assert.equal(current.toolNames.length, 18);
+assert.equal(current.toolNames.length, 13);
+assert.ok(current.toolNames.includes('apexrest_compose'));
 assert.ok(current.toolNames.every((name) => !/^apexrest_(team|work)_/.test(name)));
 assert.equal(current.skills['apexrest-team'], undefined);
 const removedTools = baseline.toolNames.filter((name) => !current.toolNames.includes(name));

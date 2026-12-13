@@ -28,6 +28,7 @@ export const environmentSchema = z.strictObject({
   allowedOrigins: z.array(z.url()).default([]),
   expectedMarker: z.string().min(1).optional(),
 });
+export const toolchainProfile = z.enum(['26.1', '26.2']);
 export const projectSchema = z.strictObject({
   schemaVersion: z.literal(1),
   projectId: refName,
@@ -36,7 +37,7 @@ export const projectSchema = z.strictObject({
     migrationsDir: relativePath,
     packagesDir: relativePath,
   }),
-  toolchain: z.strictObject({ lockFile: relativePath, profile: z.enum(['26.1', '26.2']).optional() }),
+  toolchain: z.strictObject({ lockFile: relativePath, profile: toolchainProfile.optional() }),
   environments: z.record(refName, environmentSchema),
   // Legacy local coordination is now the default; retained for old project files.
   deploymentControl: z.literal('local').optional(),

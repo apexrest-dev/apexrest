@@ -2,7 +2,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { readFile, readdir, rm, mkdir } from 'node:fs/promises';
 import { z } from 'zod';
-import { contained, exists, readJson, writeJson, atomicWrite, hash } from './fs.ts';
+import { contained, exists, readJson, writeJson, atomicWrite, hash, canonical } from './fs.ts';
 import type { ProjectContext } from './config.ts';
 import { parse, managedHome } from './config.ts';
 import { Fault, redact, sanitized, artifactPage } from './result.ts';
@@ -13,6 +13,33 @@ export class ArtifactService {
   }
   async saveJson(value: unknown, kind: string) {
     return this.persist(JSON.stringify(sanitized(value)), kind, 'json');
+  }
+  /** Only a project-bound managed result with matching registered bytes can stand in for a plan. */
+  async verifyJson(id: string, kind: string, expected: unknown) {
+    parse(z.uuid(), id);
+    const directory = await this.resultDirectory();
+    if (!directory || !(await exists(directory)))
+      throw new Fault('ARTIFACT_NOT_FOUND', 'Unregistered result.', 2);
+    const metadata = (await readJson(await contained(directory, id + '.json'))) as {
+      id: string;
+      kind: string;
+      sha256: string;
+      format: string;
+      expiresAt: string;
+    };
+    if (
+      metadata.id !== id ||
+      metadata.kind !== kind ||
+      metadata.format !== 'json' ||
+      !(Date.parse(metadata.expiresAt) >= Date.now())
+    )
+      throw new Fault('ARTIFACT_CHANGED', 'Result type, identity or retention differs.', 5);
+    const content = await readFile(await contained(directory, id + '.txt'), 'utf8');
+    if (
+      hash(content) !== metadata.sha256 ||
+      canonical(JSON.parse(content)) !== canonical(sanitized(expected))
+    )
+      throw new Fault('ARTIFACT_CHANGED', 'Result bytes differ from the frozen plan.', 5);
   }
   private async resultDirectory(create = false) {
     const home = managedHome();

@@ -270,6 +270,7 @@ export interface ApxApplication {
   root: string;
   app: ApxComponent;
   pages: Map<string, ApxComponent>;
+  ambiguousPages?: string[];
   shared: ApxComponent[];
   substitutions: Record<string, string>;
   files: string[];
@@ -333,6 +334,7 @@ export function loadApplication(
     : walk(root).sort();
   const parsedFiles: string[] = [];
   const pages = new Map<string, ApxComponent>();
+  const ambiguousPages = new Set<string>();
   const shared: ApxComponent[] = [];
   let app: ApxComponent | undefined;
   // Component files use '/' on every platform; diagnostics and lint messages print them. Each
@@ -352,8 +354,10 @@ export function loadApplication(
     }
     for (const component of parsed) {
       if (component.type === 'app') app = component;
-      else if (component.type === 'page') pages.set(component.id, component);
-      else shared.push(component);
+      else if (component.type === 'page') {
+        if (pages.has(component.id)) ambiguousPages.add(component.id);
+        pages.set(component.id, component);
+      } else shared.push(component);
     }
   }
   if (cache) for (const relative of [...cache.keys()]) if (!present.has(relative)) cache.delete(relative);
@@ -361,8 +365,20 @@ export function loadApplication(
   // Oracle also permits pages directly inside the app. Keep their original AST ownership;
   // index them once, after root pages so existing root-page precedence is unchanged.
   for (const child of app.children)
-    if (child.type === 'page' && !pages.has(child.id)) pages.set(child.id, child);
-  return { root, app, pages, shared, substitutions, files, ...(cache ? { parsedFiles } : {}) };
+    if (child.type === 'page') {
+      if (pages.has(child.id)) ambiguousPages.add(child.id);
+      else pages.set(child.id, child);
+    }
+  return {
+    root,
+    app,
+    pages,
+    shared,
+    substitutions,
+    files,
+    ...(ambiguousPages.size ? { ambiguousPages: [...ambiguousPages] } : {}),
+    ...(cache ? { parsedFiles } : {}),
+  };
 }
 
 /** A file's size:mtime signature (the parse-cache and source-index identity). */

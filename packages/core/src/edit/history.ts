@@ -5,6 +5,7 @@ import type { ProjectContext } from '../config.ts';
 import { atomicWrite, contained, exists, withLock } from '../fs.ts';
 import { Fault } from '../result.ts';
 import { sourceInventory } from '../deploy.ts';
+import { changeManifest } from '../change-manifest.ts';
 import { sourceChange } from '../revision.ts';
 import { digestOf } from './apexlang-edit.ts';
 
@@ -159,6 +160,7 @@ async function step(ctx: ProjectContext, direction: 'undo' | 'redo') {
       history.undo.push(entry);
     }
     await save(ctx, history);
+    const change = sourceChange(before, after, ctx.config.application.sourceDir);
     return {
       [direction === 'undo' ? 'undone' : 'redone']: { id: entry.id, summary: entry.summary },
       file: entry.file,
@@ -166,7 +168,8 @@ async function step(ctx: ProjectContext, direction: 'undo' | 'redo') {
       beforeDigest: digestOf(current),
       afterDigest: digestOf(result),
       written: true,
-      change: sourceChange(before, after, ctx.config.application.sourceDir),
+      change,
+      manifest: await changeManifest(ctx, change, { before, after }),
       remaining: { undo: history.undo.length, redo: history.redo.length },
       next: 'Local source only; a deployed application is not reverted. Validate or ship to deploy this state.',
     };

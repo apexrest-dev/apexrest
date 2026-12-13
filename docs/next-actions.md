@@ -1,5 +1,10 @@
 # Next actions and verification limits
 
+## Local generation qualification
+
+- Repeat the CRM 26.2 experiment in a fresh native host before promoting the experimental route. Keep host acceptance, model, effort, cache counters, exact bundle identity, final revision and every started attempt.
+- Verify connected profile selection and deployment recovery on the separately authorized disposable instance. Use the existing release gates for publication.
+
 ## Reviewed reconciliation (2026-11-28)
 
 - Give a held run that reached the application import and also ran database scripts a recovery path; today `deploy reconcile` keeps its working copy held and `mode:recover` refuses with `DATABASE_RECOVERY_REQUIRED` ([APE-451](https://linear.app/apexrest/issue/APE-451)).

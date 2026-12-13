@@ -27,6 +27,14 @@ function preview(value: unknown, depth = 0): unknown {
   for (const key of [
     'id',
     'jobId',
+    'artifactId',
+    'operationId',
+    'operationCount',
+    'qualification',
+    'profile',
+    'outcome',
+    'evidence',
+    'materialization',
     'projectId',
     'project',
     'root',
@@ -139,7 +147,8 @@ function preview(value: unknown, depth = 0): unknown {
   if (depth < 2 && data.plan && typeof data.plan === 'object') result.plan = preview(data.plan, depth + 1);
   if (depth < 2 && data.result && typeof data.result === 'object')
     result.result = preview(data.result, depth + 1);
-  if (data.operation === 'deploy.plan' && data.data && depth < 2) result.data = preview(data.data, depth + 1);
+  if (['deploy.plan', 'compose'].includes(String(data.operation)) && data.data && depth < 3)
+    result.data = preview(data.data, depth + 1);
   const plan =
     ['full-application-import', 'selected-file-import'].includes(String(data.scope)) &&
     typeof data.digest === 'string';

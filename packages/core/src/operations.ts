@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { browserModeSchema } from './browser-preferences.ts';
 import { JOB_WAIT_MAX_SECONDS } from './jobs.ts';
+import { workflowInput, resumeInput } from './composer/workflow.ts';
 import { composePlanInput, composeMaterializeInput } from './composer/service.ts';
 import { metadataInputSchema } from './metadata.ts';
-import { refName, relativePath } from './config.ts';
+import { refName, relativePath, toolchainProfile } from './config.ts';
 import { savedConnectionName, ordsUrl, ordsUsername } from './connections.ts';
 import { sqlclMode, sqlclRestriction, databaseTransport } from './sqlcl-config.ts';
 const project = z.string().min(1).max(4096).optional(),
@@ -156,6 +157,12 @@ export const schemas = {
     directory: z.string().min(1),
     template: z.enum(['blank-app', 'customer-crm', 'existing-app']).default('blank-app'),
     alias: refName.optional(),
+    profile: toolchainProfile
+      .optional()
+      .describe('Starter APEX release. Defaults to verified env, then installed SQLcl.'),
+    env: env
+      .optional()
+      .describe('Read the target release from this environment of --project. Omit for offline init.'),
   }),
   'project.adopt': z.strictObject({
     ...base,
@@ -508,6 +515,8 @@ export const schemas = {
     saved: z.boolean().default(false),
   }),
   'connection.remove': z.strictObject({ ...base, name: refName }),
+  'compose.workflow': workflowInput,
+  'compose.resume': resumeInput,
   'compose.plan': composePlanInput,
   'compose.materialize': composeMaterializeInput,
   'docs.search': z.strictObject({
@@ -644,6 +653,10 @@ export const schemas = {
     ...previewSource,
     ...previewRun,
     pages: z.array(z.string().min(1).max(255)).min(1).max(500).optional(),
+    expectedRevision: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
   }),
   'preview.stop': z.strictObject({ ...previewSelect, all: z.boolean().default(false) }),
   'preview.comments': z.strictObject({
@@ -703,6 +716,9 @@ export const schemas = {
     directory: z.string().min(1).optional().describe('init: new or empty directory for the project'),
     template: z.enum(['blank-app', 'customer-crm', 'existing-app']).optional(),
     alias: refName.optional(),
+    profile: toolchainProfile
+      .optional()
+      .describe('init: explicit release, else verified env or installed SQLcl'),
     env: env.optional(),
     appId: z.number().int().positive().optional(),
     workingCopy: z.boolean().optional(),
@@ -726,6 +742,23 @@ export const schemas = {
       .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
       .optional(),
     saved: z.boolean().default(false),
+  }),
+  compose: z.strictObject({
+    ...base,
+    action: z.enum(['plan', 'materialize', 'workflow', 'resume']),
+    blueprint: relativePath.optional(),
+    profile: composePlanInput.shape.profile,
+    out: relativePath.optional(),
+    mode: z.enum(['offline', 'connected']).optional(),
+    env: env.optional(),
+    validation: z.enum(['compiler', 'source-only']).optional(),
+    recovery: z.enum(['recover-resume', 'recover-restore']).optional(),
+    plan: relativePath.optional(),
+    artifactId: z.uuid().optional(),
+    expectedDigest: composeMaterializeInput.shape.expectedDigest.optional(),
+    intent: workflowInput.shape.intent.optional(),
+    outcome: workflowInput.shape.outcome.optional(),
+    operationId: z.uuid().optional(),
   }),
   reference: z.strictObject({
     ...base,
@@ -841,6 +874,10 @@ export const schemas = {
     port: z.number().int().min(0).max(65535).optional(),
     reset: z.boolean().optional(),
     pages: z.array(z.string().min(1).max(255)).min(1).max(500).optional(),
+    expectedRevision: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
     ids: z.array(z.string()).optional(),
     note: z.string().max(2000).optional(),
   }),
@@ -849,6 +886,7 @@ export type Operation = keyof typeof schemas;
 /** Operations reachable only through the MCP catalog or the job worker; the CLI keeps granular commands. */
 export const internalOperations: Operation[] = [
   'project',
+  'compose',
   'reference',
   'ship.apply',
   'ship.intent',
@@ -876,6 +914,15 @@ export const toolCatalog: {
     readOnly: false,
     destructive: false,
     openWorld: true,
+  },
+  {
+    name: 'apexrest_compose',
+    operation: 'compose',
+    readOnly: false,
+    openWorld: true,
+    long: true,
+    description:
+      'Experimental. Plan to out with local SQLcl or connected metadata + env. Materialize local files by plan/artifactId + expectedDigest. Workflow needs intent and outcome. Resume by operationId. No import.',
   },
   {
     name: 'apexrest_reference',
@@ -914,7 +961,7 @@ export const toolCatalog: {
     name: 'apexrest_apex_sync',
     operation: 'apex.sync',
     description:
-      'Single-editor dev/test working copy: init, local status, changes (read-only server diff), explicit refresh/invalidate. Reconcile blocked outcomes.',
+      'Single-editor dev/test sync. Status is local, changes reads the server. Reconcile before refresh.',
     readOnly: false,
     destructive: false,
     long: true,
@@ -923,8 +970,7 @@ export const toolCatalog: {
   {
     name: 'apexrest_browser_open',
     operation: 'browser.open',
-    description:
-      'Return the configured APEX URL for the host in-app browser (codex/host). Inspect affected pages with host browser controls; opening is not verification.',
+    description: 'Return the configured APEX URL. Verify behavior separately with host browser controls.',
     readOnly: false,
     destructive: false,
     openWorld: true,
@@ -942,7 +988,7 @@ export const toolCatalog: {
     name: 'apexrest_peer_review',
     operation: 'peer',
     description:
-      'Other-vendor CLI (codex or claude) reviews a saved ship plan or, without plan, local sources, read-only; plan verdict gates required apply. status: CLI/sign-in. Never deploys.',
+      'Read-only peer CLI review of a saved plan or local source. Required verdict gates apply. Status checks sign-in.',
     readOnly: false,
     destructive: false,
     long: true,
@@ -951,8 +997,7 @@ export const toolCatalog: {
   {
     name: 'apexrest_job',
     operation: 'job',
-    description:
-      'Read status and phase by jobId. See the tool schema for waits. Action cancel requests cancellation. The database outcome can remain unknown.',
+    description: 'Status or cancel by jobId. Wait per tool schema. Cancellation cannot confirm rollback.',
     readOnly: false,
     destructive: true,
   },
@@ -965,8 +1010,7 @@ export const toolCatalog: {
   {
     name: 'apexrest_status',
     operation: 'status',
-    description:
-      'doctor inspects tools without downloads; project reads settings, connections, sync, jobs, deployments and grants. No database call.',
+    description: 'Local tools, settings, connections, sync, jobs, deployments and grants.',
     readOnly: true,
   },
 ];

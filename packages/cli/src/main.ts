@@ -402,7 +402,8 @@ try {
       }
     }
     // This process exists only to serve the preview, so other processes may stop it (preview stop).
-    if (selectedOp.op === 'preview.start') setPreviewOwner('cli');
+    const servesPreview = ['preview.start', 'compose.workflow', 'compose.resume'].includes(selectedOp.op);
+    if (servesPreview) setPreviewOwner('cli');
     // A one-shot ship apply goes to a running development broker (resident compiler) when there
     // is one; otherwise this process prepares and applies it ("cold CLI").
     let result =
@@ -422,7 +423,11 @@ try {
     console.log(JSON.stringify(result, null, argv.includes('--json') ? 0 : 2));
     process.exitCode = result.exitCode;
     // The preview server keeps this process alive until it is interrupted.
-    if (selectedOp.op === 'preview.start' && result.ok)
+    if (
+      result.ok &&
+      servesPreview &&
+      (selectedOp.op === 'preview.start' || (result.data as { preview?: unknown })?.preview)
+    )
       process.stderr.write('Preview running. Press Ctrl+C to stop.\n');
   }
 } catch (e) {

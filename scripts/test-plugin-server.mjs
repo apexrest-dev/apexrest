@@ -175,7 +175,7 @@ try {
       return client.listTools();
     },
     (r) => {
-      assert.equal(r.tools.length, 12);
+      assert.equal(r.tools.length, 13);
       assert.equal(new Set(r.tools.map((t) => t.name)).size, r.tools.length);
     },
   );
