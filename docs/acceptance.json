@@ -1372,6 +1372,8 @@
         "packages/core/src/coalesce.ts",
         "packages/core/src/broker.ts",
         "packages/core/src/ship-intent.ts",
+        "packages/core/src/jobs.ts",
+        "tests/unit/broker-jobs.test.ts",
         "tests/unit/ship-coalesce.test.ts"
       ],
       "blocker": "Repository fixtures with an in-process broker; coalescing under rapid native edits was not measured."

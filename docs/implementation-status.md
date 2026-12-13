@@ -14,7 +14,7 @@ An additional stdio search comparison used the repository plugin before these ch
 
 ## Preview and local recovery
 
-Preview now resolves both the selected application and the configured directory using the native path resolver used by project loading. Local regression tests exercise an alias with a different spelling, a separate directory and an interrupted source journal accessed through an external directory alias. A native Windows run of the updated checkout is still required.
+Preview now resolves both the selected application and the configured directory using the native path resolver used by project loading. Local regression tests exercise an alias with a different spelling, a separate directory and an interrupted source journal accessed through an external directory alias. The [Windows CI job](https://github.com/apexrest-dev/apexrest/actions/runs/49124015080/job/151111532846) passed both previously failing preview revision checks and the alias and journal regressions on Node.js 24.21.0. That job failed a separate broker test. Native agent sessions remain unverified.
 
 ## Connected qualification of the authoring path
 
@@ -353,6 +353,8 @@ Every other ship still runs, oldest first. A ship a runner already claimed is ne
 - a ship claimed by a detached worker is left to that runner.
 
 These are repository fixtures. The broker's `runBroker` takes an injectable exit for in-process tests.
+
+The Windows run observed a broker job still marked `running` after its expected completion. A local test reproduced that state by interrupting one atomic rename of the final `state.json`. The original runner did not report the underlying filesystem error. After an exclusive claim, a busy state-file replacement now gets up to five retries with bounded backoff. Only the local state write repeats. The executor and the job claim run once. `tests/unit/broker-jobs.test.ts` covers transient contention, permanent errors and preservation of `outcome_unknown`.
 
 **D04 preparation against the latest confirmed checkpoint ([APE-435](https://linear.app/apexrest/issue/APE-435)).** A ship intent now plans only after every earlier ship of its environment has a known outcome. Before preparing, it checks two things. First, the target's deployment owner: a live owner is waited for, and an owner left in its writing phase by a dead runner blocks with `PREDECESSOR_OUTCOME_UNKNOWN` and keeps its ownership. Second, earlier intents of the same environment: one that is preparing, planned or applying (within the 15-minute job bound) is waited for, and one with an unknown outcome blocks. Recovery (`apexrest_ship mode:recover`) must settle a blocked predecessor first, and nothing is replayed. An intent that ended with an unknown outcome is now recorded as `outcome_unknown`, distinct from a known failure. The fresh plan therefore binds the checkpoint the predecessor left, together with the intent's own captured revision (checked as in D02). It receives its own one-attempt, plan-bound grant and its own risk evaluation; intents carry no confirmation, so an old confirmation can never authorize it. External edits found by observation remain the existing explicit drift or conflict errors. A predecessor that failed with a known outcome (Oracle rejected the import with the target unchanged) lets the next intent prepare normally. The result reports how long it waited (`intent.predecessor.waitedMs`). Verified by `tests/unit/ship-intent.test.ts`:
 

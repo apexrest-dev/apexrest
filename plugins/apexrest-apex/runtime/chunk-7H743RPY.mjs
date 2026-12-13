@@ -16,7 +16,7 @@ import {
   planRepairEdit,
   ruleId,
   storeReport
-} from "./chunk-RI2QUUY4.mjs";
+} from "./chunk-FZFACEHR.mjs";
 import {
   checkReadSet,
   commitWrites,
@@ -36,7 +36,7 @@ import {
 import {
   composeWorkflow,
   schemas
-} from "./chunk-7N56DO7O.mjs";
+} from "./chunk-5CYSEHVA.mjs";
 import {
   browserPreferences
 } from "./chunk-VMU4C57R.mjs";
@@ -122,11 +122,11 @@ import {
   brokerStatus,
   startBroker,
   stopBroker
-} from "./chunk-L5U367UD.mjs";
+} from "./chunk-LISS3QZV.mjs";
 import {
   JobService,
   jobToolResult
-} from "./chunk-QA735MKW.mjs";
+} from "./chunk-XTEYG6V2.mjs";
 import {
   recordRevision,
   revisionOf,
@@ -8263,17 +8263,17 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       case "setup":
       case "plugin.install":
       case "plugin.update": {
-        const { setup } = await import("./chunk-REFKMSXG.mjs");
+        const { setup } = await import("./chunk-VKTR6ZGR.mjs");
         data = await setup(parsed);
         break;
       }
       case "plugin.validate": {
-        const { validateNative } = await import("./chunk-REFKMSXG.mjs");
+        const { validateNative } = await import("./chunk-VKTR6ZGR.mjs");
         data = await validateNative(text3("from"));
         break;
       }
       case "plugin.uninstall": {
-        const { uninstallNative } = await import("./chunk-REFKMSXG.mjs");
+        const { uninstallNative } = await import("./chunk-VKTR6ZGR.mjs");
         data = await uninstallNative(text3("home") ?? managedHome(), Boolean(parsed.keepRuntime), {
           ...text3("codex") ? { codex: text3("codex") } : {}
         });
@@ -8385,7 +8385,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         } catch (error) {
           if (bound && error instanceof Fault && error.code === "VALIDATION_FAILED") {
             try {
-              await (await import("./chunk-LIP5C6JI.mjs")).annotateCompilerFault(await loadProject(bound.root), error);
+              await (await import("./chunk-DRQUUICS.mjs")).annotateCompilerFault(await loadProject(bound.root), error);
             } catch {
               error.details = { ...error.details, repairReport: "unavailable" };
             }
@@ -8649,7 +8649,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           }
           case "ship.intent": {
-            const { runShipIntent } = await import("./chunk-IZGBP7AJ.mjs");
+            const { runShipIntent } = await import("./chunk-5M3JM4YG.mjs");
             data = await runShipIntent(ctx, text3("intent"), deployment, parseDiagnostics, signal, progress);
             break;
           }

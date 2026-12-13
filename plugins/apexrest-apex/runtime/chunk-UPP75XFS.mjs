@@ -10,8 +10,9 @@ import {
   jobOperations,
   jobOutcome,
   jobToolResult,
-  settleInlineJobs
-} from "./chunk-QA735MKW.mjs";
+  settleInlineJobs,
+  writeClaimedJobState
+} from "./chunk-XTEYG6V2.mjs";
 import "./chunk-52HCGAV7.mjs";
 import "./chunk-7QJOGEEY.mjs";
 import "./chunk-75ASIGH2.mjs";
@@ -29,5 +30,6 @@ export {
   jobOperations,
   jobOutcome,
   jobToolResult,
-  settleInlineJobs
+  settleInlineJobs,
+  writeClaimedJobState
 };

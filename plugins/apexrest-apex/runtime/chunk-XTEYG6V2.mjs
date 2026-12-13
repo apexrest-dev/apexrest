@@ -97,7 +97,7 @@ var JobService = class {
    */
   async submit(operation, input, execute) {
     const id = await this.enqueue(operation, input);
-    const { submitToBroker } = await import("./chunk-GSDBJ5FE.mjs");
+    const { submitToBroker } = await import("./chunk-P5KTPOEQ.mjs");
     if (await submitToBroker(this.ctx.root, id).catch(() => false))
       return { jobId: id, runner: "broker" };
     try {
@@ -112,7 +112,7 @@ var JobService = class {
   }
   async start(operation, input, runtime) {
     const id = await this.enqueue(operation, input);
-    const { submitToBroker } = await import("./chunk-GSDBJ5FE.mjs");
+    const { submitToBroker } = await import("./chunk-P5KTPOEQ.mjs");
     if (await submitToBroker(this.ctx.root, id).catch(() => false))
       return {
         jobId: id,
@@ -239,6 +239,20 @@ async function claimJob(root, runner) {
   }
   return true;
 }
+async function writeClaimedJobState(root, state) {
+  const file = path.join(root, "state.json");
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await writeJson(file, state);
+      return;
+    } catch (error) {
+      const e = error;
+      if (attempt >= 5 || e?.syscall !== "rename" || e.dest !== file && e.dest !== path.toNamespacedPath(file) || !["EPERM", "EACCES", "EBUSY"].includes(e.code ?? ""))
+        throw error;
+      await delay(10 * 2 ** attempt);
+    }
+  }
+}
 async function executeJob(ctx, id, execute, runner = "detached-worker") {
   parse(external_exports.uuid(), id);
   const root = await contained(ctx.root, ".apexrest/jobs/" + id);
@@ -253,7 +267,7 @@ async function executeJob(ctx, id, execute, runner = "detached-worker") {
     if (done) return;
     if (await exists(path.join(root, "cancel.json"))) controller.abort();
     if (!done)
-      await writeJson(path.join(root, "state.json"), {
+      await writeClaimedJobState(root, {
         id,
         operation: request.operation,
         status: "running",
@@ -302,7 +316,7 @@ async function executeJob(ctx, id, execute, runner = "detached-worker") {
     clearInterval(timer);
     clearTimeout(timeout);
     await pending;
-    await writeJson(path.join(root, "state.json"), {
+    await writeClaimedJobState(root, {
       id,
       operation: request.operation,
       status: jobOutcome(result),
@@ -417,6 +431,7 @@ export {
   jobOutcome,
   HEARTBEAT_FAILURE_LIMIT,
   claimJob,
+  writeClaimedJobState,
   executeJob,
   jobToolResult
 };

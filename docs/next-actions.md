@@ -2,9 +2,11 @@
 
 ## Local generation qualification
 
+- If a broker job stalls again on Windows, capture the filesystem error and the claim and heartbeat times. The injected busy rename reproduces the symptom. The original CI log only reported the observed state.
+
 - Exercise supported 26.1 full imports on a matching target, and check a 26.2 mismatch in the opposite direction. Keep the two release reports separate. Have another author review expected inventory IDs, especially the distinction between an email template and the processes using it. Keep independent evaluation queries separate from tuning examples.
 
-- Run the updated preview revision and journal tests on Windows, including a project under a temporary path with a short directory name. The local alias regression covers the resolver mismatch but does not establish a Windows result.
+- Exercise a native agent session on Windows under a temporary path with a short directory name. The hosted runner passed the preview and journal tests, including the alias cases.
 
 - The two-title CLI exchange cost more than serial execution. Measure larger tasks and account for retries before considering a different default. Keep the exchange opt-in until an approved multi-host workload and authenticated transport justify testing it across machines. Retain one coordinator and verify lost-owner rejection and the final committed inventory.
 

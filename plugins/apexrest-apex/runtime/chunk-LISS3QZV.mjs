@@ -2,8 +2,9 @@ import { createRequire as __createRequire } from 'node:module'; const require = 
 import {
   claimJob,
   executeJob,
-  failQueuedJob
-} from "./chunk-QA735MKW.mjs";
+  failQueuedJob,
+  writeClaimedJobState
+} from "./chunk-XTEYG6V2.mjs";
 import {
   revisionOf
 } from "./chunk-Q7JTHMRV.mjs";
@@ -38,7 +39,7 @@ async function pendingShip(ctx, jobId) {
     );
     const input = request2.input ?? {};
     if (request2.operation === "ship.intent") {
-      const { readShipIntent } = await import("./chunk-IZGBP7AJ.mjs");
+      const { readShipIntent } = await import("./chunk-5M3JM4YG.mjs");
       const intent = await readShipIntent(ctx, String(input.intent ?? ""));
       return {
         jobId,
@@ -363,10 +364,10 @@ async function supersede(ctx, id, by, covered) {
   const state = await readJson(path2.join(root, "state.json"));
   if (state.operation === "ship.intent") {
     const request2 = await readJson(path2.join(root, "request.json"));
-    const { markIntentSuperseded } = await import("./chunk-IZGBP7AJ.mjs");
+    const { markIntentSuperseded } = await import("./chunk-5M3JM4YG.mjs");
     await markIntentSuperseded(ctx, String(request2.input?.intent ?? ""), by).catch(() => void 0);
   }
-  await writeJson(path2.join(root, "state.json"), {
+  await writeClaimedJobState(root, {
     id,
     operation: state.operation ?? "ship.apply",
     status: "superseded",

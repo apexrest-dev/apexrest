@@ -2,15 +2,15 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   dispatch
-} from "./chunk-AHU2APVU.mjs";
+} from "./chunk-7H743RPY.mjs";
 import "./chunk-4PHSVIIL.mjs";
-import "./chunk-RI2QUUY4.mjs";
+import "./chunk-FZFACEHR.mjs";
 import "./chunk-3JGR7LJU.mjs";
 import {
   internalOperations,
   schemas,
   toolCatalog
-} from "./chunk-7N56DO7O.mjs";
+} from "./chunk-5CYSEHVA.mjs";
 import "./chunk-VMU4C57R.mjs";
 import "./chunk-R2UONZLV.mjs";
 import {
@@ -23,11 +23,11 @@ import "./chunk-CTPWFUZ5.mjs";
 import "./chunk-MS5UFQ6V.mjs";
 import "./chunk-ZGPXJTUF.mjs";
 import "./chunk-ENSHKJHL.mjs";
-import "./chunk-L5U367UD.mjs";
+import "./chunk-LISS3QZV.mjs";
 import {
   executeJob,
   failQueuedJob
-} from "./chunk-QA735MKW.mjs";
+} from "./chunk-XTEYG6V2.mjs";
 import "./chunk-Q7JTHMRV.mjs";
 import "./chunk-25MYLAQT.mjs";
 import "./chunk-6BXMD5K2.mjs";
@@ -339,12 +339,12 @@ try {
     }
   } else if (argv[0] === "--broker") {
     if (argv.length !== 2) throw new Fault("INVALID_INPUT", "Invalid internal broker request.", 2);
-    const { runBroker } = await import("./chunk-GSDBJ5FE.mjs");
+    const { runBroker } = await import("./chunk-P5KTPOEQ.mjs");
     await runBroker(await loadProject(argv[1]), dispatch);
     await new Promise(() => void 0);
   } else if (argv[0] === "mcp") {
     if (argv.length !== 1) throw new Fault("INVALID_INPUT", "mcp accepts no arguments.", 2);
-    const { startMcp } = await import("./chunk-HISIPQQG.mjs");
+    const { startMcp } = await import("./chunk-RET47PQ3.mjs");
     await startMcp();
   } else {
     const selectedOp = argv[0] === "--version" ? { op: "version", start: 1 } : selected;
@@ -392,7 +392,7 @@ try {
     }
     const servesPreview = ["preview.start", "compose.workflow", "compose.resume"].includes(selectedOp.op);
     if (servesPreview) setPreviewOwner("cli");
-    let result = selectedOp.op === "ship" ? await (await import("./chunk-IZGBP7AJ.mjs")).shipThroughBroker(input, dispatch) : void 0;
+    let result = selectedOp.op === "ship" ? await (await import("./chunk-5M3JM4YG.mjs")).shipThroughBroker(input, dispatch) : void 0;
     if (!result) {
       result = await dispatch(selectedOp.op, input);
       if (selectedOp.op === "ship" && input.mode === "apply" && result.data && typeof result.data === "object")

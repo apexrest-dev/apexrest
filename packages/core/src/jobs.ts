@@ -270,6 +270,30 @@ export async function claimJob(root: string, runner: string): Promise<boolean> {
   }
   return true;
 }
+/**
+ * Only the claim owner writes these records. A reader can temporarily block the
+ * atomic replacement on Windows, including the final update after heartbeats stop.
+ * Retry just that file write. Never re-enter the executor or claim the job again.
+ */
+export async function writeClaimedJobState(root: string, state: Record<string, unknown>) {
+  const file = path.join(root, 'state.json');
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await writeJson(file, state);
+      return;
+    } catch (error) {
+      const e = error as NodeJS.ErrnoException & { dest?: string };
+      if (
+        attempt >= 5 ||
+        e?.syscall !== 'rename' ||
+        (e.dest !== file && e.dest !== path.toNamespacedPath(file)) ||
+        !['EPERM', 'EACCES', 'EBUSY'].includes(e.code ?? '')
+      )
+        throw error;
+      await delay(10 * 2 ** attempt);
+    }
+  }
+}
 export async function executeJob(
   ctx: ProjectContext,
   id: string,
@@ -293,7 +317,7 @@ export async function executeJob(
     if (done) return;
     if (await exists(path.join(root, 'cancel.json'))) controller.abort();
     if (!done)
-      await writeJson(path.join(root, 'state.json'), {
+      await writeClaimedJobState(root, {
         id,
         operation: request.operation,
         status: 'running',
@@ -355,7 +379,7 @@ export async function executeJob(
     clearInterval(timer);
     clearTimeout(timeout);
     await pending;
-    await writeJson(path.join(root, 'state.json'), {
+    await writeClaimedJobState(root, {
       id,
       operation: request.operation,
       status: jobOutcome(result),

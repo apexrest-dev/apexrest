@@ -5,14 +5,14 @@ import {
   prewarmCompiler,
   shutdownOracle,
   waitsForCompilerPrewarm
-} from "./chunk-AHU2APVU.mjs";
+} from "./chunk-7H743RPY.mjs";
 import "./chunk-4PHSVIIL.mjs";
-import "./chunk-RI2QUUY4.mjs";
+import "./chunk-FZFACEHR.mjs";
 import "./chunk-3JGR7LJU.mjs";
 import {
   schemas,
   toolCatalog
-} from "./chunk-7N56DO7O.mjs";
+} from "./chunk-5CYSEHVA.mjs";
 import "./chunk-VMU4C57R.mjs";
 import "./chunk-R2UONZLV.mjs";
 import "./chunk-LI5MEBXW.mjs";
@@ -24,12 +24,12 @@ import {
   ArtifactService
 } from "./chunk-ZGPXJTUF.mjs";
 import "./chunk-ENSHKJHL.mjs";
-import "./chunk-L5U367UD.mjs";
+import "./chunk-LISS3QZV.mjs";
 import {
   JobService,
   jobToolResult,
   settleInlineJobs
-} from "./chunk-QA735MKW.mjs";
+} from "./chunk-XTEYG6V2.mjs";
 import "./chunk-Q7JTHMRV.mjs";
 import "./chunk-25MYLAQT.mjs";
 import "./chunk-6BXMD5K2.mjs";
@@ -1173,11 +1173,11 @@ async function startMcp() {
       if (project && waitsForCompilerPrewarm(tool.operation, input)) await compilerPrewarmed(project);
       if (tool.long && !inProcess) {
         const jobs = new JobService(await loadProject(String(input.project)));
-        const { liveBroker } = await import("./chunk-GSDBJ5FE.mjs");
+        const { liveBroker } = await import("./chunk-P5KTPOEQ.mjs");
         const resident = tool.operation === "ship" && input.mode === "apply" && typeof input.plan !== "string" && !!await liveBroker((await loadProject(String(input.project))).root);
         if (resident) {
           const { waitSeconds } = input;
-          const { captureShipIntent } = await import("./chunk-IZGBP7AJ.mjs");
+          const { captureShipIntent } = await import("./chunk-5M3JM4YG.mjs");
           const ctx = await loadProject(String(input.project));
           const intent = await captureShipIntent(ctx, {
             env: String(input.env),

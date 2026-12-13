@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import type { ProjectContext } from './config.ts';
 import { coverage, pendingShip, type Coverage } from './coalesce.ts';
 import { contained, exists, readJson, withLock, writeJson } from './fs.ts';
-import { claimJob, executeJob, failQueuedJob, type JobExecutor } from './jobs.ts';
+import { claimJob, executeJob, failQueuedJob, writeClaimedJobState, type JobExecutor } from './jobs.ts';
 import { Fault } from './result.ts';
 import { VERSION } from './version.ts';
 
@@ -363,7 +363,7 @@ async function supersede(ctx: ProjectContext, id: string, by: string, covered?: 
     const { markIntentSuperseded } = await import('./ship-intent.ts');
     await markIntentSuperseded(ctx, String(request.input?.intent ?? ''), by).catch(() => undefined);
   }
-  await writeJson(path.join(root, 'state.json'), {
+  await writeClaimedJobState(root, {
     id,
     operation: state.operation ?? 'ship.apply',
     status: 'superseded',

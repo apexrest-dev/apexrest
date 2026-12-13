@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, rm } from 'node:fs/promises';
+import fsPromises, { readFile, rm } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import path from 'node:path';
 import { fixture } from '../fixtures/project.ts';
 import {
@@ -25,6 +26,88 @@ async function queued(t: import('node:test').TestContext) {
     },
   );
   return { ctx, id, root: path.join(ctx.root, '.apexrest/jobs', id) };
+}
+
+// Fail only the atomic replacement of this job's state, never the job or its claim.
+function interceptState(t: test.TestContext, root: string, fault: (status: string) => string | undefined) {
+  const rename = fsPromises.rename;
+  const spy = t.mock.method(fsPromises, 'rename', async (...args: Parameters<typeof rename>) => {
+    const [from, dest] = args;
+    if (dest === path.join(root, 'state.json')) {
+      const code = fault(JSON.parse(await readFile(from, 'utf8')).status);
+      if (code)
+        throw Object.assign(new Error('Injected job state rename failure'), {
+          code,
+          syscall: 'rename',
+          dest,
+        });
+    }
+    return rename(...args);
+  });
+  syncBuiltinESMExports();
+  t.after(() => {
+    spy.mock.restore();
+    syncBuiltinESMExports();
+  });
+}
+
+test('a busy job state file is retried without repeating the claimed operation', async (t) => {
+  const { ctx, id, root } = await queued(t);
+  const attempts: string[] = [];
+  const failures = ['EPERM', undefined, 'EACCES', 'EBUSY'];
+  interceptState(t, root, (status) => {
+    attempts.push(status);
+    return failures.shift();
+  });
+  let executions = 0;
+  const execute = async () => ({ ok: true, submission: ++executions });
+  await executeJob(ctx, id, execute, 'broker');
+  const state = JSON.parse(await readFile(path.join(root, 'state.json'), 'utf8'));
+  assert.equal(state.status, 'completed');
+  assert.deepEqual(state.result, { ok: true, submission: 1 });
+  assert.deepEqual(attempts, ['running', 'running', 'completed', 'completed', 'completed']);
+  await assert.rejects(executeJob(ctx, id, execute), { code: 'JOB_ALREADY_CLAIMED' });
+  assert.equal(executions, 1);
+});
+
+test('retrying the final rename preserves an unknown deployment outcome', async (t) => {
+  const { ctx, id, root } = await queued(t);
+  let writes = 0;
+  interceptState(t, root, (status) => (status === 'outcome_unknown' && ++writes === 1 ? 'EPERM' : undefined));
+  let executions = 0;
+  const result = { ok: false, status: 'outcome_unknown', operation: 'ship.apply' };
+  await executeJob(ctx, id, async () => {
+    executions++;
+    return result;
+  });
+  const state = JSON.parse(await readFile(path.join(root, 'state.json'), 'utf8'));
+  assert.equal(state.status, 'outcome_unknown');
+  assert.deepEqual(state.result, result);
+  assert.equal(executions, 1);
+  assert.equal(writes, 2);
+});
+
+for (const [code, expected] of [
+  ['EIO', 1],
+  ['EPERM', 6],
+] as const) {
+  test(`persistent ${code} on the final state write stops without another submission`, async (t) => {
+    const { ctx, id, root } = await queued(t);
+    let writes = 0;
+    interceptState(t, root, (status) => {
+      if (status !== 'completed') return;
+      writes++;
+      return code;
+    });
+    let executions = 0;
+    const execute = async () => ({ ok: true, submission: ++executions });
+    await assert.rejects(executeJob(ctx, id, execute, 'broker'), { code });
+    assert.equal(writes, expected);
+    assert.equal(await failQueuedJob(ctx.root, id, new Error('state not recorded')), false);
+    assert.equal((await new JobService(ctx).status(id)).status, 'running');
+    await assert.rejects(executeJob(ctx, id, execute), { code: 'JOB_ALREADY_CLAIMED' });
+    assert.equal(executions, 1);
+  });
 }
 
 test('a job runs in at most one runner: the claim is exclusive and the loser changes nothing', async (t) => {
