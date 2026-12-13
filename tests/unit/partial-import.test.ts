@@ -204,6 +204,58 @@ test('26.1 remains full and automatic ineligible changes expose reasons while ex
   assert.deepEqual(f.imports, []);
 });
 
+test('incompatible fresh 26.1 sources are rejected before creating an Oracle export', async (t) => {
+  const f = await initialized(t);
+  const state = (await f.store.read())!;
+  await f.store.write({ ...state, status: 'invalidated', revision: state.revision + 1 });
+  f.ctx.config.toolchain.profile = '26.1';
+  await writeJson(path.join(f.local, '.apex/apexlang.json'), { mmdVersion: '26.1.0+3102' });
+  const readVersions = t.mock.method(f.oracle, 'targetVersions');
+  await assert.rejects(f.service.plan(f.ctx, 'dev'), { code: 'APEX_VERSION_MISMATCH' });
+  assert.equal(readVersions.mock.callCount(), 1);
+  assert.deepEqual(
+    f.calls.filter((call) => call.startsWith('export:')),
+    [],
+  );
+  assert.deepEqual(f.imports, []);
+});
+
+test('a configured source release cannot be bypassed with an unreadable MMD', async (t) => {
+  const f = await initialized(t);
+  await writeJson(path.join(f.local, '.apex/apexlang.json'), {});
+  await assert.rejects(f.service.plan(f.ctx, 'dev', { importMode: 'full' }), {
+    code: 'APEX_PROFILE_MISMATCH',
+  });
+  assert.deepEqual(f.calls, []);
+});
+
+test('full preflight always disposes its own export on compiler failure or server drift', async (t) => {
+  const f = await initialized(t);
+  const stages: string[] = [];
+  const cleaned: string[] = [];
+  const original = f.oracle.exportApplication.bind(f.oracle);
+  f.oracle.exportApplication = async (...args) => {
+    const data = await original(...args);
+    const stage = 'export-' + stages.length;
+    stages.push(stage);
+    return { ...data, stage };
+  };
+  f.oracle.discardStage = async (stage) => {
+    if (stage) cleaned.push(stage);
+  };
+  const fail = t.mock.method(f.oracle, 'validate', async () => {
+    throw new Fault('COMPILER_FAILED', 'Fixture compiler failure.', 1);
+  });
+  await assert.rejects(f.service.plan(f.ctx, 'dev', { importMode: 'full' }), { code: 'COMPILER_FAILED' });
+  fail.mock.restore();
+  await f.edit(page, 'different server work', true);
+  await assert.rejects(f.service.plan(f.ctx, 'dev', { importMode: 'full' }), { code: 'SYNC_SERVER_CHANGED' });
+  assert.equal(stages.length, 2);
+  assert.deepEqual(cleaned, stages);
+  assert.deepEqual(f.imports, []);
+  assert.ok((await f.store.read())?.baseline);
+});
+
 test('a late upgrade blocks a 26.1 working copy at the final prewrite barrier', async (t) => {
   const f = await initialized(t);
   await writeJson(path.join(f.local, '.apex/apexlang.json'), { mmdVersion: '26.1.0+3102' });

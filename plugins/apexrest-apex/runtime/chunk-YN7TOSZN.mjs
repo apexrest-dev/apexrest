@@ -5059,6 +5059,13 @@ async function generatedSourceNormalizations(localRoot, serverRoot, local, serve
 async function importRelease(ctx, directory) {
   const release = await sourceRelease(directory);
   const profile = ctx.config.toolchain.profile;
+  if (profile && !release)
+    throw new Fault(
+      "APEX_PROFILE_MISMATCH",
+      `Cannot identify the Oracle source release for the configured APEX ${profile} profile. Restore the original Oracle export.`,
+      3,
+      "blocked"
+    );
   if (release && profile && release !== profile)
     throw new Fault(
       "APEX_PROFILE_MISMATCH",
@@ -5689,9 +5696,11 @@ var DeploymentService = class {
       return null;
     }
   }
-  async fingerprint(env, connection, selection, observed, includeVersions = false) {
-    const inspection = observed ?? ((selection || includeVersions) && this.oracle.versionedTarget ? await this.oracle.versionedTarget(env, connection) : null);
+  async fingerprint(env, connection, selection, observed, expectedRelease = null) {
+    const inspection = observed ?? ((selection || expectedRelease) && this.oracle.versionedTarget ? await this.oracle.versionedTarget(env, connection) : null);
     const target = inspection?.target ?? await this.oracle.verifyTarget(env, connection);
+    const versions = inspection?.versions ?? (expectedRelease ? await this.oracle.targetVersions(connection) : null);
+    if (expectedRelease && versions) assertImportRelease(expectedRelease, versions);
     const history = await this.history(env, connection);
     const selectedExport = async (scope2) => {
       const run = () => this.oracle.exportSelection(
@@ -5722,7 +5731,7 @@ var DeploymentService = class {
       target,
       history,
       exported,
-      versions: inspection?.versions ?? null,
+      versions,
       fingerprint: hash(canonical({ target, history, exportDigest: exported?.digest ?? null }))
     };
   }
@@ -6267,7 +6276,6 @@ var DeploymentService = class {
         { root: await syncPath(ctx, effective.directory), files: effective.files },
         { root: await syncPath(ctx, before.directory), files: before.files }
       ) ? ["authentication-or-authorization-change"] : [];
-      await this.keepPlanObservation(ctx, id, current.exported.directory);
       const createdAt = Date.now();
       const plan = {
         schemaVersion: 4,
@@ -6339,9 +6347,12 @@ var DeploymentService = class {
             5
           );
         bound.digest = planDigest2(bound);
-        return { plan: planV5Schema.parse(bound), reasons: [] };
+        const reviewed = planV5Schema.parse(bound);
+        await this.keepPlanObservation(ctx, id, current.exported.directory);
+        return { plan: reviewed, reasons: [] };
       }
       plan.digest = planDigest2(plan);
+      await this.keepPlanObservation(ctx, id, current.exported.directory);
       return { plan, reasons: [] };
     } finally {
       await this.oracle.discardStage?.(current.exported?.stage);
@@ -6380,27 +6391,27 @@ var DeploymentService = class {
     if (restore && stored && ["importing", "outcome_unknown"].includes(stored.status))
       throw new Fault("SYNC_BLOCKED", "Reconcile interrupted writes before restore planning.", 5);
     const [targetCheck, sourceCheck, aliasCheck] = await Promise.allSettled([
-      working && !fresh ? this.workingFingerprint(ctx, name4, working, connection, !!release) : this.fingerprint(env, connection, void 0, observed, !!release),
+      working && !fresh ? this.workingFingerprint(ctx, name4, working, connection, !!release) : this.fingerprint(env, connection, void 0, observed, release),
       (async () => {
-        const sources2 = await sourceInventory(ctx);
+        const sources = await sourceInventory(ctx);
         const startedAt = (/* @__PURE__ */ new Date()).toISOString();
-        const validation2 = await validateEffective(
+        const validation = await validateEffective(
           ctx,
           this.oracle,
           await contained(ctx.root, ctx.config.application.sourceDir),
           "full",
           void 0,
-          hash(canonical(applicationFiles(ctx, sources2)))
+          hash(canonical(applicationFiles(ctx, sources)))
         );
         await recordRevision(ctx.root, "validated", {
-          revision: revisionOf(sources2),
+          revision: revisionOf(sources),
           startedAt,
           finishedAt: (/* @__PURE__ */ new Date()).toISOString()
         }).catch(() => false);
-        const lock2 = await contained(ctx.root, ctx.config.toolchain.lockFile);
-        if (!await exists(lock2))
+        const lock = await contained(ctx.root, ctx.config.toolchain.lockFile);
+        if (!await exists(lock))
           throw new Fault("TOOLCHAIN_LOCK_REQUIRED", "The project needs its pinned toolchain lock.", 3);
-        return { sources: sources2, validation: validation2, lock: lock2 };
+        return { sources, validation, lock };
       })(),
       // APEX imports an application whose alias another workspace application already uses
       // under a changed alias, which then fails post-import verification. Refuse it here.
@@ -6409,79 +6420,85 @@ var DeploymentService = class {
       applicationImport && !working && alias && typeof this.oracle.aliasHolders === "function" ? this.oracle.aliasHolders(env, connection, alias).catch(() => []) : Promise.resolve([])
     ]);
     if (targetCheck.status === "rejected") throw targetCheck.reason;
-    if (release)
-      assertImportRelease(
-        release,
-        targetCheck.value.versions ?? observed?.versions ?? await this.oracle.targetVersions(connection)
-      );
-    if (sourceCheck.status === "rejected") throw sourceCheck.reason;
-    if (aliasCheck.status === "rejected") throw aliasCheck.reason;
-    if (aliasCheck.value.length)
-      throw new Fault(
-        "APPLICATION_ALIAS_IN_USE",
-        `Alias ${alias} is already used by application ${aliasCheck.value.join(", ")} in workspace ${env.workspace}. APEX would import application ${env.applicationId} under a changed alias and the deployment would fail verification. Choose an unused alias, set it in apexrest.json (application.alias) and in application.apx (alias), then plan again.`,
-        5,
-        "conflict",
-        { alias, usedBy: aliasCheck.value }
-      );
-    const current = targetCheck.value, { sources, validation, lock } = sourceCheck.value, risks = [];
-    if (fresh && working && current.exported) {
-      const changed = changedFiles(checkpoint(working).files, current.exported.files);
-      const canonicalOnly = await canonicalOnlyChanges(ctx, checkpoint(working), current.exported, changed);
-      const remoteChanges = changed.filter((file) => !canonicalOnly.has(file));
-      if (remoteChanges.some((file) => applicationFiles(ctx, sources)[file] !== current.exported.files[file]))
-        throw new Fault(
-          "SYNC_SERVER_CHANGED",
-          "A full import would overwrite remote changes. Reconcile the full export first.",
-          5
+    const current = targetCheck.value;
+    const ownsExport = !working || fresh;
+    try {
+      if (release)
+        assertImportRelease(
+          release,
+          current.versions ?? observed?.versions ?? await this.oracle.targetVersions(connection)
         );
-    }
-    if (working && validation.compiler.version !== working.compilerVersion)
-      throw new Fault(
-        "SYNC_COMPILER_CHANGED",
-        "SQLcl compiler version changed. Explicit working-copy refresh is required.",
-        5
-      );
-    const operations = [];
-    const history = new Map(current.history.map((row) => [String(row.version), row]));
-    if (current.history.some((row) => row.status !== "succeeded"))
-      throw new Fault(
-        "MIGRATION_HISTORY_CONFLICT",
-        "An earlier migration has an unresolved outcome. Reconcile it before any new deployment.",
-        5
-      );
-    checkMigrations(ctx, sources, current.history);
-    const packageHistory = await new LocalDeploymentControl(env).packages(ctx.config.projectId);
-    for (const [file, sha256] of Object.entries(sources)) {
-      const migration = file.startsWith(ctx.config.database.migrationsDir + "/");
-      const pkg = file.startsWith(ctx.config.database.packagesDir + "/");
-      if (!migration && !pkg) continue;
-      if (!file.endsWith(".sql"))
-        throw new Fault("UNSUPPORTED_DB_SOURCE", "Database execution directories accept .sql files only.", 3);
-      const sql = await readFile11(await contained(ctx.root, file), "utf8");
-      const runs = migration ? !history.has(path9.basename(file)) : packageHistory[file] !== sha256;
-      if (runs) risks.push(...migrationRisk(sql).map((r) => `${r}:${file}`));
-      if (migration) {
-        const version2 = path9.basename(file);
-        if (!/^\d{4,}__[A-Za-z0-9_-]+\.sql$/.test(version2))
+      if (sourceCheck.status === "rejected") throw sourceCheck.reason;
+      if (aliasCheck.status === "rejected") throw aliasCheck.reason;
+      if (aliasCheck.value.length)
+        throw new Fault(
+          "APPLICATION_ALIAS_IN_USE",
+          `Alias ${alias} is already used by application ${aliasCheck.value.join(", ")} in workspace ${env.workspace}. APEX would import application ${env.applicationId} under a changed alias and the deployment would fail verification. Choose an unused alias, set it in apexrest.json (application.alias) and in application.apx (alias), then plan again.`,
+          5,
+          "conflict",
+          { alias, usedBy: aliasCheck.value }
+        );
+      const { sources, validation, lock } = sourceCheck.value, risks = [];
+      if (fresh && working && current.exported) {
+        const changed = changedFiles(checkpoint(working).files, current.exported.files);
+        const canonicalOnly = await canonicalOnlyChanges(ctx, checkpoint(working), current.exported, changed);
+        const remoteChanges = changed.filter((file) => !canonicalOnly.has(file));
+        if (remoteChanges.some((file) => applicationFiles(ctx, sources)[file] !== current.exported.files[file]))
           throw new Fault(
-            "INVALID_MIGRATION_NAME",
-            "Use ordered immutable migration names such as 0001__customers.sql.",
-            2
-          );
-        const previous = history.get(version2);
-        if (previous && (previous.checksum !== sha256 || previous.status !== "succeeded"))
-          throw new Fault(
-            "MIGRATION_HISTORY_CONFLICT",
-            "An existing migration changed checksum or has an unresolved outcome.",
+            "SYNC_SERVER_CHANGED",
+            "A full import would overwrite remote changes. Reconcile the full export first.",
             5
           );
-        if (!previous) operations.push({ kind: "migration", file, sha256 });
-      } else if (runs) operations.push({ kind: "package", file, sha256 });
-    }
-    const id = randomUUID5();
-    if (current.exported) {
-      try {
+      }
+      if (working && validation.compiler.version !== working.compilerVersion)
+        throw new Fault(
+          "SYNC_COMPILER_CHANGED",
+          "SQLcl compiler version changed. Explicit working-copy refresh is required.",
+          5
+        );
+      const operations = [];
+      const history = new Map(current.history.map((row) => [String(row.version), row]));
+      if (current.history.some((row) => row.status !== "succeeded"))
+        throw new Fault(
+          "MIGRATION_HISTORY_CONFLICT",
+          "An earlier migration has an unresolved outcome. Reconcile it before any new deployment.",
+          5
+        );
+      checkMigrations(ctx, sources, current.history);
+      const packageHistory = await new LocalDeploymentControl(env).packages(ctx.config.projectId);
+      for (const [file, sha256] of Object.entries(sources)) {
+        const migration = file.startsWith(ctx.config.database.migrationsDir + "/");
+        const pkg = file.startsWith(ctx.config.database.packagesDir + "/");
+        if (!migration && !pkg) continue;
+        if (!file.endsWith(".sql"))
+          throw new Fault(
+            "UNSUPPORTED_DB_SOURCE",
+            "Database execution directories accept .sql files only.",
+            3
+          );
+        const sql = await readFile11(await contained(ctx.root, file), "utf8");
+        const runs = migration ? !history.has(path9.basename(file)) : packageHistory[file] !== sha256;
+        if (runs) risks.push(...migrationRisk(sql).map((r) => `${r}:${file}`));
+        if (migration) {
+          const version2 = path9.basename(file);
+          if (!/^\d{4,}__[A-Za-z0-9_-]+\.sql$/.test(version2))
+            throw new Fault(
+              "INVALID_MIGRATION_NAME",
+              "Use ordered immutable migration names such as 0001__customers.sql.",
+              2
+            );
+          const previous = history.get(version2);
+          if (previous && (previous.checksum !== sha256 || previous.status !== "succeeded"))
+            throw new Fault(
+              "MIGRATION_HISTORY_CONFLICT",
+              "An existing migration changed checksum or has an unresolved outcome.",
+              5
+            );
+          if (!previous) operations.push({ kind: "migration", file, sha256 });
+        } else if (runs) operations.push({ kind: "package", file, sha256 });
+      }
+      const id = randomUUID5();
+      if (current.exported) {
         if (await securityChanged(
           {
             root: await contained(ctx.root, ctx.config.application.sourceDir),
@@ -6490,51 +6507,51 @@ var DeploymentService = class {
           { root: path9.resolve(ctx.root, current.exported.directory), files: current.exported.files }
         ))
           risks.push("authentication-or-authorization-change");
-        if (!working || fresh)
-          await this.keepPlanObservation(ctx, id, path9.resolve(ctx.root, current.exported.directory));
-      } finally {
-        if (!working || fresh)
-          await this.oracle.discardStage?.(current.exported.stage);
       }
+      operations.sort(operationOrder);
+      operations.push({ kind: "import" }, { kind: "verify" });
+      const createdAt = Date.now();
+      const plan = {
+        schemaVersion: 2,
+        mode: working ? "working-copy" : "full-export",
+        backupStrategy: working && !fresh ? "initial-backup" : "fresh-export",
+        workingCopy: working ? this.syncBinding(working) : null,
+        id,
+        projectId: ctx.config.projectId,
+        projectRoot: ctx.root,
+        environment: name4,
+        createdAt: new Date(createdAt).toISOString(),
+        expiresAt: new Date(createdAt + PLAN_LIFETIME_MS).toISOString(),
+        sourceDigest: hash(canonical(sources)),
+        sources,
+        configurationDigest: hash(canonical(ctx.config)),
+        toolchainDigest: hash(await readFile11(lock)),
+        compiler: validation.compiler.version,
+        ...validation.validationReceipt?.reference ? { validationReceipt: validation.validationReceipt.reference } : {},
+        targetDigest: targetDigest(env),
+        target: current.target,
+        fingerprint: current.fingerprint,
+        migrationHistory: current.history,
+        packageHistory,
+        coordination: coordination(env),
+        scope: "full-application-import",
+        operations,
+        risks: [...new Set(risks)],
+        approval: "task-authorized",
+        backupRequired: !!current.target.application,
+        digest: "0".repeat(64)
+      };
+      const composer = await deploymentBinding(ctx);
+      plan.databaseReview = await this.databaseReview(ctx, plan);
+      const bound = composer ? { ...plan, schemaVersion: 3, composer } : plan;
+      bound.digest = planDigest2(bound);
+      if (ownsExport && current.exported && (applicationImport || operations.some((op) => op.kind === "migration" || op.kind === "package")))
+        await this.keepPlanObservation(ctx, id, path9.resolve(ctx.root, current.exported.directory));
+      return bound;
+    } finally {
+      if (ownsExport && current.exported)
+        await this.oracle.discardStage?.(current.exported.stage);
     }
-    operations.sort(operationOrder);
-    operations.push({ kind: "import" }, { kind: "verify" });
-    const createdAt = Date.now();
-    const plan = {
-      schemaVersion: 2,
-      mode: working ? "working-copy" : "full-export",
-      backupStrategy: working && !fresh ? "initial-backup" : "fresh-export",
-      workingCopy: working ? this.syncBinding(working) : null,
-      id,
-      projectId: ctx.config.projectId,
-      projectRoot: ctx.root,
-      environment: name4,
-      createdAt: new Date(createdAt).toISOString(),
-      expiresAt: new Date(createdAt + PLAN_LIFETIME_MS).toISOString(),
-      sourceDigest: hash(canonical(sources)),
-      sources,
-      configurationDigest: hash(canonical(ctx.config)),
-      toolchainDigest: hash(await readFile11(lock)),
-      compiler: validation.compiler.version,
-      ...validation.validationReceipt?.reference ? { validationReceipt: validation.validationReceipt.reference } : {},
-      targetDigest: targetDigest(env),
-      target: current.target,
-      fingerprint: current.fingerprint,
-      migrationHistory: current.history,
-      packageHistory,
-      coordination: coordination(env),
-      scope: "full-application-import",
-      operations,
-      risks: [...new Set(risks)],
-      approval: "task-authorized",
-      backupRequired: !!current.target.application,
-      digest: "0".repeat(64)
-    };
-    const composer = await deploymentBinding(ctx);
-    plan.databaseReview = await this.databaseReview(ctx, plan);
-    const bound = composer ? { ...plan, schemaVersion: 3, composer } : plan;
-    bound.digest = planDigest2(bound);
-    return bound;
   }
   syncBinding(state) {
     return {
@@ -6817,7 +6834,7 @@ var DeploymentService = class {
       if (working && !selection && !fresh)
         return this.workingFingerprint(ctx, plan.environment, working, readConnection, !!release);
       const kept = fresh ? await this.planObservation(ctx, plan, env, readConnection, !!selection || !!release) : null;
-      return kept ?? this.fingerprint(env, readConnection, scoped, void 0, !!release);
+      return kept ?? this.fingerprint(env, readConnection, scoped, void 0, release);
     })();
     const observing = openSpan("targetObservation");
     const [deployTargetCheck, fingerprintCheck, capabilityCheck] = await Promise.allSettled([
@@ -7098,7 +7115,7 @@ var DeploymentService = class {
           working,
           sameConnection ? deployConnection : readConnection,
           !!release
-        ) : await this.fingerprint(env, readConnection, scoped, void 0, !!release);
+        ) : await this.fingerprint(env, readConnection, scoped, void 0, release);
         try {
           if (release) {
             const currentVersions = observation.versions ?? await this.oracle.targetVersions(readConnection);

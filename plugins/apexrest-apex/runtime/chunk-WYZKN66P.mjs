@@ -32,14 +32,14 @@ import {
   sharedThemeIndex,
   templateOptions,
   text
-} from "./chunk-MAN2ZBEB.mjs";
-import "./chunk-E6BP6M3Y.mjs";
+} from "./chunk-7OUDB7C7.mjs";
+import "./chunk-S2OQ4JIM.mjs";
 import {
   redoEdit,
   undoEdit
-} from "./chunk-WBYISN3A.mjs";
+} from "./chunk-MHXOKPSI.mjs";
 import "./chunk-74V4GX6S.mjs";
-import "./chunk-DY2UPIJB.mjs";
+import "./chunk-YN7TOSZN.mjs";
 import {
   affectedPages,
   apxSignatures,
@@ -34386,7 +34386,7 @@ async function previewCheck(root, input, signal) {
   const observe = async () => {
     const app = revisionOf(await inventory(sourceDir));
     if (!ctx) return { app, revision: app };
-    const { sourceInventory } = await import("./chunk-5IHE2BDP.mjs");
+    const { sourceInventory } = await import("./chunk-LFXPH4EJ.mjs");
     return { app, revision: revisionOf(await sourceInventory(ctx)) };
   };
   const initial = await observe();

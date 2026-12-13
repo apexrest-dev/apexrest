@@ -26,6 +26,8 @@ Target identity records capture workspace identifiers as exact decimal text. An 
 
 After upgrading an older profile, regenerate saved plans. A clean working copy with a numeric workspace baseline can establish a fresh exact baseline through `apexrest apex sync --env dev --action refresh --json`, using its actual environment name. Dirty working copies remain protected. Explicit full read-only replanning on 26.2 observes a fresh exact identity without rewriting the old sync record. Reconcile held or unknown-outcome runs through their original runtime before upgrading; a mixed-format identity never releases their coordination or enables SQL replay.
 
+A configured APEX profile requires readable Oracle source release metadata. The source and live APEX release must agree for application import. A fresh observation checks that release before exporting the application. Apply checks again before submission. A matching plan alone cannot authorize an import after a target upgrade.
+
 ### How a target becomes production
 
 Production takes precedence over locality. A target is production when any of these is true:
