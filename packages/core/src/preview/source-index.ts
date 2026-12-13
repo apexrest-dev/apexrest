@@ -1,9 +1,10 @@
 import fs from 'node:fs';
+import { hash } from '../fs.ts';
 import path from 'node:path';
 import { isObject, isRef, type ApxApplication, type ApxComponent, type ApxValue } from './apexlang.ts';
 
 /**
- * Source index of a previewed application: one signature per `.apx` file (size and mtime), the
+ * Source index of a previewed application: one signature per `.apx` file (size, mtime and digest), the
  * files that changed between two loads, and the pages a change affects. Page files affect their
  * own page; a shared component file affects the pages that reference one of its components; the
  * application, the global page, a theme or anything unrecognized affects every page.
@@ -11,7 +12,7 @@ import { isObject, isRef, type ApxApplication, type ApxComponent, type ApxValue 
 
 export type Signatures = Map<string, string>;
 
-/** Every `.apx` file (relative, '/'-separated) with its size and modification time. */
+/** Every `.apx` file (relative, '/'-separated) with byte identity and file signals. */
 export function apxSignatures(root: string): Signatures {
   const out: Signatures = new Map();
   const visit = (directory: string) => {
@@ -21,7 +22,10 @@ export function apxSignatures(root: string): Signatures {
       if (entry.isDirectory()) visit(full);
       else if (entry.name.endsWith('.apx')) {
         const info = fs.statSync(full);
-        out.set(path.relative(root, full).split(path.sep).join('/'), `${info.size}:${info.mtimeMs}`);
+        out.set(
+          path.relative(root, full).split(path.sep).join('/'),
+          `${info.size}:${info.mtimeMs}:${hash(fs.readFileSync(full))}`,
+        );
       }
     }
   };
@@ -43,7 +47,7 @@ function refsOf(value: ApxValue | undefined, into: Set<string>): void {
   else if (isObject(value)) for (const entry of Object.values(value)) refsOf(entry, into);
 }
 
-function componentRefs(component: ApxComponent, into: Set<string>): Set<string> {
+export function componentRefs(component: ApxComponent, into: Set<string>): Set<string> {
   refsOf(component.props, into);
   for (const child of component.children) componentRefs(child, into);
   return into;

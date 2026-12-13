@@ -16,6 +16,7 @@ import { schemas } from './operations.ts';
 import { assertReadable } from './source-lease.ts';
 import { freezeWrites, planWrites, sha } from './source-journal.ts';
 
+import { behaviorSpec, planBehavior } from './edit/behavior-create.ts';
 const id = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/u);
 const ref = (kind: 'item' | 'lov' | 'region') =>
   z.union([z.string().min(1).max(255), z.strictObject({ handle: id, kind: z.literal(kind) })]);
@@ -25,6 +26,7 @@ const onPage = { ...common, page: z.number().int().min(1).max(99999), expectedDi
 const page = scaffoldSchema.shape.pages.element;
 const newItem = page.shape.items.unwrap().element;
 const action = z.discriminatedUnion('op', [
+  z.strictObject({ ...onPage, op: z.literal('behavior'), spec: behaviorSpec }),
   z.strictObject({
     ...common,
     op: z.literal('staticLov'),
@@ -227,6 +229,7 @@ export async function planChangeSet(ctx: ProjectContext, request: ChangeSet) {
       const file = findPage(op.page);
       if (op.expectedDigest && source[file.slice(prefix.length)] !== op.expectedDigest)
         throw new Fault('SOURCE_DRIFT', 'Page ' + op.page + ' differs from its reviewed digest.', 5);
+      if (op.op === 'behavior') allocate(op.id, file, op.page, op.spec.kind, op.spec.id);
       if (op.op === 'item') allocate(op.id, file, op.page, 'pageItem', op.item.name);
       if (op.op === 'region') {
         if (
@@ -262,6 +265,13 @@ export async function planChangeSet(ctx: ProjectContext, request: ChangeSet) {
     const file = findPage(op.page),
       sourceText = await read(file),
       related = new Map<string, Related>();
+    if (op.op === 'behavior') {
+      const { result, ...facts } = await planBehavior(ctx, file, op.page, op.spec, source, read, profile);
+      virtual.set(file, result);
+      writes[file] = result;
+      operationResults.push({ id: op.id, file, ...facts });
+      continue;
+    }
     let operation: EditOperation;
     if (op.op === 'region') operation = { op: 'insert', components: { regions: [op.region] } };
     else if (op.op === 'item') {

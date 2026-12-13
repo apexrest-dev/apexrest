@@ -8,10 +8,12 @@ import { changeSet, authorSnapshot, changeSetRequest } from './change-set.ts';
 import { repairRequest, repair, assertRepairProof } from './compiler-repair.ts';
 import { Fault } from './result.ts';
 
+import { packRequest, authorPack } from './author-pack.ts';
 const snapshotRequest = z.strictObject({ kind: z.literal('snapshot'), version: z.literal(1) });
 const commitRequest = z.strictObject({ kind: z.literal('commit'), version: z.literal(1), planDigest: sha });
 export const authorRequest = z.union([
   snapshotRequest,
+  packRequest,
   repairRequest,
   commitRequest,
   recoveryRequest,
@@ -26,6 +28,8 @@ export interface AuthorInput {
 /** Keep one small discovery surface. Each adapter owns its complete, strict request contract. */
 export async function author(ctx: ProjectContext, input: AuthorInput, deps: DraftDependencies) {
   switch (input.request.kind) {
+    case 'pack':
+      return authorPack(ctx, parse(packRequest, input.request));
     case 'repair':
       return repair(ctx, parse(repairRequest, input.request), deps.oracle, deps.signal);
     case 'module':

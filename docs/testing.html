@@ -264,4 +264,6 @@
 <li><a href="/apexrest/deployment/">Deployment safety</a>: plans, grants and recovery.</li>
 <li><a href="/apexrest/local-preview/">Local preview</a>: design iteration without a database.</li>
 </ul>
+<h3 id="local-authoring-benchmark">Local authoring benchmark</h3>
+<p>Run <code>node scripts/bench/run.mjs scripts/bench/authoring.ts</code> after building. The benchmark verifies 200 Oracle Strategic Planner page hashes, alternates indexed and disabled passes, edits one copied page per step and compares context, delta, content and parse coverage. It writes local timing samples under ignored <code>docs/evidence/fast/</code>. No Oracle connection or model host is used.</p>
 <p class="source-link"><a href="https://github.com/apexrest-dev/apexrest/blob/main/docs/testing.md">View this page source</a></p></main></div><footer>APEXREST · Apache-2.0 · Source build 2.9.0 · Not an official Oracle or OpenAI product</footer></body></html>

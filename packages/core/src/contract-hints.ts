@@ -31,7 +31,7 @@ let contracts: Promise<Contract[]> | undefined;
 
 const camel = (s: string) => s.replace(/-([a-z])/gu, (_m, c: string) => c.toUpperCase());
 
-function parseContract(text: string, segments: string[]): Contract | undefined {
+export function parseContract(text: string, segments: string[]): Contract | undefined {
   const kind = /^- componentType: `([^`]+)`/mu.exec(text)?.[1];
   if (!kind) return undefined;
   const at = segments.findIndex((s) => s === 'plugin-variants' || s === 'template-component');

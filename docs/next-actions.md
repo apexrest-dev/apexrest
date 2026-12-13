@@ -2,6 +2,8 @@
 
 ## Local generation qualification
 
+- Exercise process, validation and dynamic action execution under authorized and unauthorized users. Review unresolved SQL, JS and shared references. Check the eight Strategic Planner pages outside the bounded structural editor before broadening support.
+
 - Keep the 26.2 repair allowlist narrow. Capture further compiler layouts and ambiguous cases before extending it. Inspect the hidden column and ordering in the separately imported application.
 
 - On the test instance, check map features with duplicate keys across layers, permission changes, invalid geometry and reset. Verify both queue adapters against actual signatures, unrecognized outcomes, concurrent transitions and server rejections.

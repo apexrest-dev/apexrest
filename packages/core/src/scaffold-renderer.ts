@@ -29,7 +29,7 @@ function condition(value: Guards, button?: string) {
   if (value.condition?.type === 'expression') parts.push('language: plsql');
   return parts.length ? g('serverSideCondition', parts.join('\n')) : '';
 }
-function guards(value: Guards, button?: string, securityExtra = '') {
+export function guards(value: Guards, button?: string, securityExtra = '') {
   const security = [
     value.authorizationScheme ? `authorizationScheme: ${ref(value.authorizationScheme)}` : '',
     securityExtra,
@@ -379,6 +379,22 @@ export function renderProcess(value: ScaffoldProcess, mapping: number | string, 
   ]);
 }
 
+type Validation = NonNullable<ScaffoldPage['validations']>[number];
+export function renderValidation(validation: Validation, sequence: number) {
+  return n('validation', validation.id, [
+    `name: ${q(validation.id)}`,
+    g('execution', `sequence: ${sequence}`),
+    g(
+      'validation',
+      `type: functionBodyReturningBoolean\nplsqlFunctionBody:${fence('plsql', validation.plsql)}`,
+    ),
+    g(
+      'error',
+      `errorMessage: ${q(validation.errorMessage)}${validation.item ? '\nassociatedItem: ' + ref(validation.item) : ''}`,
+    ),
+    ...guards(validation, validation.button),
+  ]);
+}
 /** Components generated for editable forms (buttons and their region), by form region id. */
 export function formControls(page: ScaffoldPage) {
   return page.regions.flatMap((region) => {
@@ -703,23 +719,7 @@ export function renderPageBody(
       );
     });
   page.validations?.forEach((validation, i) =>
-    parts.push(
-      indent(
-        n('validation', validation.id, [
-          `name: ${q(validation.id)}`,
-          g('execution', `sequence: ${(i + 1) * 10}`),
-          g(
-            'validation',
-            `type: functionBodyReturningBoolean\nplsqlFunctionBody:${fence('plsql', validation.plsql)}`,
-          ),
-          g(
-            'error',
-            `errorMessage: ${q(validation.errorMessage)}${validation.item ? '\nassociatedItem: ' + ref(validation.item) : ''}`,
-          ),
-          ...guards(validation, validation.button),
-        ]),
-      ),
-    ),
+    parts.push(indent(renderValidation(validation, (i + 1) * 10))),
   );
   page.branches?.forEach((branch, i) =>
     parts.push(

@@ -5,6 +5,7 @@ import type { ProjectContext } from '../config.ts';
 import { atomicWrite, contained, exists } from '../fs.ts';
 import { Fault } from '../result.ts';
 import { sourceInventory } from '../deploy.ts';
+import { committedView } from '../preview/authoring-view.ts';
 import { changeManifest } from '../change-manifest.ts';
 import { sourceChange } from '../revision.ts';
 import { digestOf } from './apexlang-edit.ts';
@@ -161,6 +162,8 @@ async function step(ctx: ProjectContext, direction: 'undo' | 'redo') {
     }
     await save(ctx, history);
     const change = sourceChange(before, after, ctx.config.application.sourceDir);
+    const manifest = await changeManifest(ctx, change, { before, after });
+    committedView(ctx, manifest, [{ path: entry.file, preimage: current, content: result }]);
     return {
       [direction === 'undo' ? 'undone' : 'redone']: { id: entry.id, summary: entry.summary },
       file: entry.file,
@@ -169,7 +172,7 @@ async function step(ctx: ProjectContext, direction: 'undo' | 'redo') {
       afterDigest: digestOf(result),
       written: true,
       change,
-      manifest: await changeManifest(ctx, change, { before, after }),
+      manifest,
       remaining: { undo: history.undo.length, redo: history.redo.length },
       next: 'Local source only; a deployed application is not reverted. Validate or ship to deploy this state.',
     };

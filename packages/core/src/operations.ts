@@ -194,6 +194,7 @@ export const schemas = {
   }),
   'project.context': z.strictObject({
     ...base,
+    request: z.record(z.string(), z.unknown()).optional(),
     page: z
       .string()
       .regex(/^\d{1,5}$/u)

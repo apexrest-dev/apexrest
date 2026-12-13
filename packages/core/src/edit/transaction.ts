@@ -20,6 +20,7 @@ import {
 import { pageFile } from './page-file.ts';
 import { recordEdit } from './history.ts';
 import type { Release } from './columns.ts';
+import { committedView } from '../preview/authoring-view.ts';
 import { contextDelta, contextOf, type ContextDelta, type PageContext } from './context.ts';
 
 /**
@@ -193,7 +194,10 @@ export async function runPageTransaction<T>(
     const mode = input.context ?? 'delta';
     if (mode === 'none') return {};
     return {
-      context: mode === 'full' ? contextOf(result, relative) : contextDelta(source, result, relative),
+      context:
+        mode === 'full'
+          ? contextOf(result, relative, ctx.config.projectId)
+          : contextDelta(source, result, relative, ctx.config.projectId),
     };
   };
   const outcome = await guardedEdit(ctx, {
@@ -315,6 +319,7 @@ export async function guardedEdit<P extends { source: string; digest: string; re
       throw new Fault('TRANSFORM_CONFLICT', 'Source changed immediately after the edit.', 5, 'conflict');
     const change = sourceChange(before, after, ctx.config.application.sourceDir);
     const manifest = await changeManifest(ctx, change, { before, after });
+    committedView(ctx, manifest, [{ path: relative, preimage: planned.source, content: planned.result }]);
     return { planned, written: true, change, manifest };
   });
 }

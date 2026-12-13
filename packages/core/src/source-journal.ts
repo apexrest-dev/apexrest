@@ -16,6 +16,7 @@ import {
 } from './composer/journal-writes.ts';
 import { withSourceWriter, assertReadable, assertSourceLease } from './source-lease.ts';
 import { applicationManifest } from './change-manifest.ts';
+import { committedView } from './preview/authoring-view.ts';
 import { revisionOf } from './revision.ts';
 
 export const sha = z.string().regex(/^[a-f0-9]{64}$/u);
@@ -267,6 +268,7 @@ async function result(ctx: ProjectContext, record: Log, plan: AuthorPlan, reused
     restore ? plan.source : after,
     record.id,
   );
+  if (!reused) committedView(ctx, manifest, plan.records, restore);
   return {
     status: restore ? 'restored' : plan.records.length ? 'materialized' : 'no-op',
     journalId: record.id,

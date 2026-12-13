@@ -1,3 +1,5 @@
+import { sourceUnit } from './authoring-view.ts';
+import { hash } from '../fs.ts';
 import { assertReadableApplication } from '../source-lease.ts';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -311,14 +313,14 @@ function deploymentSubstitutions(root: string, deployment: string): Record<strin
 
 /**
  * Parsed files kept between loads of the same source tree (preview incremental refresh): a file is
- * parsed again only when its size, modification time or the deployment substitutions changed.
+ * parsed again when its bytes, file signals or the deployment substitutions changed.
  * Callers treat the components as read-only.
  */
 export type ApxParseCache = Map<string, { key: string; components: ApxComponent[] }>;
 
 /**
  * Loads an APEXlang source tree (the folder that contains `application.apx`). With `snapshot`
- * (relative path -> size:mtime signature, as `apxSignatures` reads it) the file list and the cache
+ * (relative path -> content signature, as `apxSignatures` reads it) the file list and the cache
  * keys come from that one observation instead of a second walk and per-file stat.
  */
 export function loadApplication(
@@ -345,11 +347,12 @@ export function loadApplication(
   const present = new Set(relatives);
   for (const [index, file] of files.entries()) {
     const relative = relatives[index]!;
-    const signature = cache ? (snapshot?.get(relative) ?? statSignature(file)) : undefined;
+    const raw = fs.readFileSync(file, 'utf8');
+    const signature = cache ? hash(raw) : undefined;
     const key = signature ? `${signature}:${JSON.stringify(substitutions)}` : '';
     const cached = cache?.get(relative);
     const parsed =
-      cached && cached.key === key ? cached.components : parseFile(file, relative, root, substitutions);
+      cached && cached.key === key ? cached.components : parseFile(raw, relative, root, substitutions);
     if (cache && cached?.components !== parsed) {
       cache.set(relative, { key, components: parsed });
       parsedFiles.push(relative);
@@ -384,26 +387,26 @@ export function loadApplication(
   };
 }
 
-/** A file's size:mtime signature (the parse-cache and source-index identity). */
+/** File signals alone cannot distinguish same-size edits with a restored timestamp. */
 export function statSignature(file: string): string {
   const info = fs.statSync(file);
-  return `${info.size}:${info.mtimeMs}`;
+  return `${info.size}:${info.mtimeMs}:${hash(fs.readFileSync(file))}`;
 }
 
-function parseFile(file: string, relative: string, root: string, substitutions: Record<string, string>) {
+function parseFile(raw: string, relative: string, root: string, substitutions: Record<string, string>) {
   {
-    const text = fs
-      .readFileSync(file, 'utf8')
-      .replace(
-        /@([A-Z][A-Z0-9_]*)@/gu,
-        (whole, name: string) =>
-          substitutions[name] ??
-          (name === 'APP_ALIAS'
-            ? path.basename(root).toLowerCase()
-            : name === 'APP_NAME'
-              ? path.basename(root)
-              : whole),
-      );
-    return parseApexLang(text, relative);
+    const text = raw.replace(
+      /@([A-Z][A-Z0-9_]*)@/gu,
+      (whole, name: string) =>
+        substitutions[name] ??
+        (name === 'APP_ALIAS'
+          ? path.basename(root).toLowerCase()
+          : name === 'APP_NAME'
+            ? path.basename(root)
+            : whole),
+    );
+    return text === raw
+      ? structuredClone(sourceUnit(root, relative, raw, undefined, false).parsed)
+      : parseApexLang(text, relative);
   }
 }

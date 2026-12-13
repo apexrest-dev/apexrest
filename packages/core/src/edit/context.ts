@@ -1,5 +1,6 @@
 import { Fault } from '../result.ts';
-import { digestOf, parseApexLang, readProperty } from './apexlang-edit.ts';
+import { behaviorEntries } from './behavior-context.ts';
+import { ApexLangDocument, digestOf, parseApexLang, readProperty } from './apexlang-edit.ts';
 import { columnVisible } from './columns.ts';
 
 /**
@@ -48,12 +49,25 @@ function columnEntries(region: Parsed): ContextEntry[] {
     }));
 }
 
-export function contextOf(source: string, file: string) {
-  const parsed = parseApexLang(source, file).find((c) => c.type === 'page');
+export function contextOf(
+  source: string,
+  file: string,
+  project = 'unscoped',
+  unit?: { page: Parsed; doc: ApexLangDocument | null | undefined },
+) {
+  const parsed = unit?.page ?? parseApexLang(source, file).find((c) => c.type === 'page');
+  let doc = unit?.doc;
+  if (!unit)
+    try {
+      doc = new ApexLangDocument(source);
+    } catch {
+      doc = null;
+    }
   if (!parsed) throw new Fault('TARGET_NOT_FOUND', `No page in ${file}.`, 2);
   return {
     file,
     digest: digestOf(source),
+    behaviors: behaviorEntries(parsed, file, project, doc),
     page: compact({ id: parsed.id, name: text(parsed, 'name'), title: text(parsed, 'title') }),
     regions: parsed.children
       .filter((c) => c.type === 'region')
@@ -109,10 +123,11 @@ function flatten(context: PageContext): Map<string, ContextEntry> {
   }
   for (const item of context.items) entries.set(item.target, item);
   for (const button of context.buttons) entries.set(button.target, button);
+  for (const entry of context.behaviors) entries.set(entry.target, entry);
   return entries;
 }
 /** Line numbers move with any insertion above; they are reported but do not make an entry changed. */
-const comparable = ({ line: _line, ...entry }: ContextEntry) => JSON.stringify(entry);
+const comparable = ({ line: _line, range: _range, ...entry }: ContextEntry) => JSON.stringify(entry);
 
 export interface ContextDelta {
   digest: string;
@@ -125,9 +140,14 @@ export interface ContextDelta {
 }
 
 /** What differs between two versions of one page file, bounded for tool output. */
-export function contextDelta(before: string, after: string, file: string): ContextDelta {
-  const old = flatten(contextOf(before, file));
-  const now = flatten(contextOf(after, file));
+export function contextDelta(
+  before: string,
+  after: string,
+  file: string,
+  project = 'unscoped',
+): ContextDelta {
+  const old = flatten(contextOf(before, file, project));
+  const now = flatten(contextOf(after, file, project));
   const changed: ContextEntry[] = [];
   const inserted: ContextEntry[] = [];
   for (const [target, entry] of now) {

@@ -1,6 +1,5 @@
+import { readPageUnit } from './behavior-context.ts';
 import { assertReadable } from '../source-lease.ts';
-import path from 'node:path';
-import { readFile } from 'node:fs/promises';
 import type { ProjectContext } from '../config.ts';
 import { Fault } from '../result.ts';
 import type { SourceChange } from '../revision.ts';
@@ -366,8 +365,11 @@ export function queryEdits(
 export async function pageContext(ctx: ProjectContext, page: string) {
   assertReadable(ctx.root);
   if (!/^\d{1,5}$/u.test(page)) throw new Fault('INVALID_INPUT', 'page is a page number.', 2);
-  const file = await pageFile(ctx, String(Number(page)));
-  return contextOf(await readFile(file, 'utf8'), path.relative(ctx.root, file).split(path.sep).join('/'));
+  const source = await readPageUnit(ctx, page);
+  return contextOf(source.text, source.full, ctx.config.projectId, {
+    page: source.page,
+    doc: source.unit.document,
+  });
 }
 
 export interface PatchInput {

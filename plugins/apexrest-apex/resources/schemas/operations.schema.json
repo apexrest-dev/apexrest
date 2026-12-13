@@ -595,6 +595,13 @@
         "minLength": 1,
         "maxLength": 4096
       },
+      "request": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      },
       "page": {
         "type": "string",
         "pattern": "^\\d{1,5}$",

@@ -187,3 +187,7 @@ For an unknown write outcome, follow [reconciliation](deployment-safety.md) befo
 - [Troubleshooting](troubleshooting.md): fault codes and what to do for each.
 - [Deployment safety](deployment-safety.md): plans, grants and recovery.
 - [Local preview](local-preview.md): design iteration without a database.
+
+### Local authoring benchmark
+
+Run `node scripts/bench/run.mjs scripts/bench/authoring.ts` after building. The benchmark verifies 200 Oracle Strategic Planner page hashes, alternates indexed and disabled passes, edits one copied page per step and compares context, delta, content and parse coverage. It writes local timing samples under ignored `docs/evidence/fast/`. No Oracle connection or model host is used.

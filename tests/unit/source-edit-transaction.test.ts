@@ -207,7 +207,13 @@ test('a successful edit returns the context delta of the bytes it wrote', async 
   assert.match(String(delta.changed[1]!.query), /status = :P7_STATUS/u);
   assert.deepEqual(
     delta.inserted.map((entry) => entry.target),
-    ['column:orders.STATUS', 'region:filters', 'item:P7_STATUS'],
+    [
+      'column:orders.STATUS',
+      'region:filters',
+      'item:P7_STATUS',
+      'dynamicAction:refresh-1',
+      'action:refresh-1.refresh-1',
+    ],
   );
   assert.deepEqual(delta.removed, []);
   assert.ok(!delta.changed.some((entry) => entry.target === 'item:P7_SEARCH'));

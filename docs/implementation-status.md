@@ -2,6 +2,12 @@
 
 The current source and bundled plugin version is **2.9.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
 
+## Behavior context and incremental parsing (FAST-021–022, 026, 043)
+
+The targeted context uses structural addresses for behaviors and returns dependency reasons, unresolved references and digest-bound continuations. Packs combine pinned contracts with one separately qualified Oracle sample. A two-page change set added a PL/SQL process, a validation and a dynamic action with JavaScript and refresh steps. Full local SQLcl 26.2 validation passed. Repeating produced zero writes. Code execution, permissions and native interactions require target verification.
+
+For the repeated local authoring scan, the initial 200-page trace spent a median 47.41 ms parsing in a 60.45 ms warm pass. That justified a process-local content index. An alternating comparison with the same input and output checks measured 66.38 ms without reuse and 14.98 ms with reuse over 15 warm steps per mode. Cold passes were 86.71 and 85.55 ms respectively. All 200 files were read, with 199 warm parse hits and eight pages outside the lossless edit subset in both modes. These results describe that local scan only. Use `APEXREST_AUTHORING_INDEX=0` to disable reuse. Parser state never certifies a full revision or replaces fresh deployment inventories.
+
 ## Compiler repairs (FAST-018–020)
 
 A project validation can return an actionable report tied to the exact source, metadata, compiler installation and structural addresses. On pinned 26.2 an offline experiment introduced a misplaced sequence and a heading on a hidden classic report column in separate pages. Three SQLcl diagnostics yielded two eligible edits. Reusing the report took one full validation for both fixes. After a journaled commit, an independent full application validation passed. Repository tests cover concurrent staging, digest conflicts, lossless editing, limits and cancellation. Unknown contract conditions and execution mapping changes remain manual.

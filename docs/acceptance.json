@@ -1028,6 +1028,8 @@
         "tests/unit/source-edit-transaction.test.ts",
         "tests/unit/change-set.test.ts",
         "tests/unit/source-journal.test.ts",
+        "tests/unit/behavior-authoring.test.ts",
+        "schemas/task-context.schema.json",
         "tests/unit/source-patch.test.ts",
         "tests/unit/source-insert.test.ts"
       ],

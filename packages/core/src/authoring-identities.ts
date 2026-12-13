@@ -50,9 +50,9 @@ export function scaffoldMapping(page: number, slot: number) {
 }
 
 /** Read decimal tokens directly from the property spans, never from numeric preview values. */
-export function processMappings(source: string) {
+export function processMappings(source: string, document?: ApexLangDocument) {
   const mappings = new Map<string, string>();
-  for (const page of new ApexLangDocument(source).roots) {
+  for (const page of (document ?? new ApexLangDocument(source)).roots) {
     if (page.kind !== 'page') continue;
     for (const node of page.children) {
       if (node.kind !== 'process') continue;

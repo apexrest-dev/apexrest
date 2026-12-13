@@ -28,6 +28,7 @@ import {
 } from './formats.ts';
 import { loadCatalog } from './catalog.ts';
 import { blueprintSchema } from './schemas.ts';
+import { committedView } from '../preview/authoring-view.ts';
 import { applicationManifest } from '../change-manifest.ts';
 import { verifySharedLovs } from './shared-lovs.ts';
 
@@ -459,10 +460,12 @@ export async function materialize(
           throw new Fault('RECOVERY_REQUIRED', 'Composition receipt changed before completion.', 5);
         record.phase = 'completed';
         await durable(ctx, activeJournal, JSON.stringify(record, null, 2) + '\n');
+        const manifest = await applicationManifest(ctx, plan.sourceInventory, expectedSources, record.id);
+        committedView(ctx, manifest, record.records);
         return {
           status: 'materialized',
           ...receipt,
-          manifest: await applicationManifest(ctx, plan.sourceInventory, expectedSources, record.id),
+          manifest,
           changedFiles: record.records.map((e) => e.path),
         };
       } catch (error) {

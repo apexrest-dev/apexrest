@@ -59,7 +59,7 @@ let examples: Promise<{ index: Map<string, Indexed[]>; usage: Map<string, Usage>
 const indent = (line: string) => line.length - line.trimStart().length;
 
 /** The original APEXlang inside a public template document (between its BEGIN/END markers). */
-function sourceOf(document: string): string | undefined {
+export function sourceOf(document: string): string | undefined {
   const begin = document.indexOf('````apexlang\n');
   if (begin < 0) return undefined;
   const end = document.indexOf('\n````', begin + 13);

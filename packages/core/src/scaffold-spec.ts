@@ -28,7 +28,7 @@ export const scaffoldTarget = z.strictObject({
   items: z.record(item, literal).optional(),
   clearCache: z.array(z.number().int().min(1).max(9999)).max(30).optional(),
 });
-const condition = z.discriminatedUnion('type', [
+export const condition = z.discriminatedUnion('type', [
   z.strictObject({ type: z.enum(['always', 'never', 'userIsAuthenticated', 'userIsPublicUser']) }),
   z.strictObject({ type: z.enum(['itemIsNull', 'itemIsNotNull']), item }),
   z.strictObject({ type: z.enum(['item=value', 'item!=value']), item, value: literal }),

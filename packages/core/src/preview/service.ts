@@ -252,7 +252,7 @@ export async function previewRevisionRecorder(root: string, sourceDir: string) {
 const statSafe = (file: string) => {
   try {
     const info = fs.statSync(file);
-    return `${info.size}:${info.mtimeMs}`;
+    return `${info.size}:${info.mtimeMs}:${file.endsWith('.apx') ? hash(fs.readFileSync(file)) : info.ctimeMs}`;
   } catch {
     return undefined;
   }
@@ -260,7 +260,7 @@ const statSafe = (file: string) => {
 
 /**
  * The project source inventory (the same files and digests as `sourceInventory`) for preview
- * status, re-hashing only files whose size or modification time changed since the previous load.
+ * status, checking application component bytes even when size and modification time are unchanged.
  * This is a display record of what the preview rendered, not a deployment guard: plans, backups
  * and imports keep reading fresh bytes through `sourceInventory`.
  */
@@ -273,8 +273,9 @@ async function previewInventory(ctx: ProjectContext, known: Map<string, { signat
     seen.add(relative);
     const previous = known.get(relative);
     const size = Number(signature.split(':')[0]);
-    const sha =
-      previous?.signature === signature
+    const sha = full.endsWith('.apx')
+      ? signature.split(':').at(-1)!
+      : previous?.signature === signature
         ? previous.sha
         : size <= 1024 * 1024
           ? hash(await readFile(full))

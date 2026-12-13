@@ -167,7 +167,7 @@ function routeProject(parsed: Record<string, unknown>) {
         input: pick('project', 'page', 'components', 'expectedDigest', 'context'),
       };
     case 'context':
-      return { operation: 'project.context', input: pick('project', 'page') };
+      return { operation: 'project.context', input: pick('project', 'page', 'request') };
     case 'entities':
       return { operation: 'entity.list', input: pick('project') };
     case 'undo':
@@ -624,7 +624,14 @@ async function dispatchObserved(
             data = await insertComponents(ctx, schemas['project.insert'].parse(parsed));
             break;
           case 'project.context':
-            data = await pageContext(ctx, String(parsed.page));
+            if (parsed.request) {
+              const { taskContextRequest, targetedContext } = await import('./edit/behavior-context.ts');
+              data = await targetedContext(
+                ctx,
+                String(parsed.page),
+                parse(taskContextRequest, parsed.request),
+              );
+            } else data = await pageContext(ctx, String(parsed.page));
             break;
           case 'project.patch':
             data = await patchPage(ctx, schemas['project.patch'].parse(parsed));
