@@ -1,5 +1,11 @@
 # Next actions and verification limits
 
+## Parallel page delivery
+
+- Repeat the single-request workflow in fresh native Codex and Claude Code sessions with the bundled plugin. Keep the original application revision, rendered groups, reviewed file list, job ID, grant cleanup and final server comparison together.
+- Compare paired single-batch and grouped runs on larger 26.2 applications with different link density and SQLcl startup costs. Measure authoring, observation, import and verification separately. Keep the profile specific to its target.
+- Qualify a real network interruption in a controlled environment with independent confirmation that the original Oracle sessions stopped. A withheld request exercises residual planning only.
+
 ## Local generation qualification
 
 - If a broker job stalls again on Windows, capture the filesystem error and the claim and heartbeat times. The injected busy rename reproduces the symptom. The original CI log only reported the observed state.

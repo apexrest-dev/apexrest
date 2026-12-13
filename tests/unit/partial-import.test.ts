@@ -8,12 +8,18 @@ import { deployPlanSchema, planDigest, type DeployPlan } from '../../packages/co
 import { SyncStore, checkpoint } from '../../packages/core/src/sync.ts';
 import { LocalDeploymentControl } from '../../packages/core/src/deployment-control.ts';
 import { node, group, fence } from '../../packages/core/src/apexlang-writer.ts';
-import { shipApply } from '../../packages/core/src/ship.ts';
+import { authorSnapshot, changeSet } from '../../packages/core/src/change-set.ts';
+import { commitWrites } from '../../packages/core/src/source-journal.ts';
+import { schemas } from '../../packages/core/src/operations.ts';
+import { reconcileRun } from '../../packages/core/src/deploy-reconcile.ts';
+import { recoverForShip, shipApply } from '../../packages/core/src/ship.ts';
 import { currentReadScope, withConnectedReads } from '../../packages/core/src/sqlcl-read-scope.ts';
 import { verifyMixedStep } from '../../packages/core/src/mixed-deployment.ts';
 import { OracleAdapter } from '../../packages/core/src/oracle.ts';
 import { evaluatePartialImportCompatibility } from '../../packages/core/src/compatibility.ts';
 import { selectImport } from '../../packages/core/src/partial-import.ts';
+import { pageGroups, taskPageDependencies } from '../../packages/core/src/page-groups.ts';
+import { runPageImports } from '../../packages/core/src/page-imports.ts';
 import { Fault } from '../../packages/core/src/result.ts';
 
 const page = 'pages/p00010-customers.apx';
@@ -21,7 +27,18 @@ const sibling = 'pages/p00020-orders.apx';
 const lov = 'shared-components/lovs/status.apx';
 
 /** Fake Oracle transport only. Real planning, grants, backups, merge and reconciliation run. */
-async function initialized(t: import('node:test').TestContext) {
+const pageFile = (id: number) => 'pages/p' + String(id).padStart(5, '0') + '-test.apx';
+const pageText = (id: number, title = 'Before', body = '') =>
+  'page ' +
+  id +
+  ' (\n    name: Example\n    alias: EXAMPLE-' +
+  id +
+  '\n    title: ' +
+  title +
+  '\n' +
+  body +
+  ')\n';
+async function initialized(t: import('node:test').TestContext, pageIds: number[] = []) {
   const previousHome = process.env.APEXREST_HOME;
   const f = await workingCopyFixture();
   t.after(async () => {
@@ -34,6 +51,7 @@ async function initialized(t: import('node:test').TestContext) {
   f.controls.compilerVersion = 'SQLcl: Release 26.3.0.260.1620 Production';
   for (const source of [local, f.server]) {
     await writeJson(path.join(source, '.apex/apexlang.json'), { mmdVersion: '26.2.0+3479' });
+    for (const id of pageIds) await atomicWrite(path.join(source, pageFile(id)), pageText(id));
     for (const file of [page, sibling, lov]) await atomicWrite(path.join(source, file), 'baseline ' + file);
   }
   const oracle = f.oracle as unknown as OracleAdapter;
@@ -1404,4 +1422,421 @@ test('mixed migration steps require prior package qualification and verify each 
   assert.equal(exists, false);
   assert.equal((await f.control.history())[0]?.checksum, hash(ddl));
   assert.equal(f.imports.length, 2);
+});
+
+async function changedPages(t: test.TestContext, ids = [41, 42, 43, 44]) {
+  const f = await initialized(t, ids);
+  for (const id of ids) await f.edit(pageFile(id), pageText(id, 'After'));
+  return f;
+}
+
+test('multiple existing pages use bounded overlapping SQLcl calls with one lease, backup and readback', async (t) => {
+  const f = await changedPages(t);
+  const plan = await f.service.plan(f.ctx, 'dev'),
+    selection = selected(plan);
+  assert.deepEqual(
+    selection.pageDelivery?.groups,
+    [
+      [41, 43],
+      [42, 44],
+    ].map((group) => group.map(pageFile)),
+  );
+  const real = f.oracle.importApplication,
+    dirs = new Set<string>(),
+    owners = new Set<string>();
+  let start!: () => void;
+  const barrier = new Promise<void>((resolve) => {
+    start = resolve;
+  });
+  let active = 0,
+    peak = 0;
+  f.oracle.importApplication = async (...args) => {
+    const dir = args[3];
+    dirs.add(dir);
+    owners.add((await new LocalDeploymentControl(f.env).owner())!.runId);
+    assert.deepEqual(await inventory(dir), selection.effective!.files);
+    peak = Math.max(peak, ++active);
+    if (active === 2) start();
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        barrier,
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('serialized')), 5000);
+        }),
+      ]);
+      return await real(...args);
+    } finally {
+      clearTimeout(timer);
+      active--;
+    }
+  };
+  const applied = await shipApply(f.ctx, plan, 'Change only these four test pages.', f.service);
+  assert.equal(peak, 2);
+  assert.equal(dirs.size, 2);
+  assert.deepEqual([...owners], [applied.runId]);
+  assert.equal(applied.grant.removed, true);
+  assert.equal(applied.pageResults?.groups.length, 2);
+  assert.deepEqual(f.imports.flat().sort(), selection.files);
+  assert.ok(applied.backupId);
+  assert.deepEqual((await f.service.reconcile(f.ctx, applied.runId)).appliedFiles, selection.files);
+  for (const id of [41, 42, 43, 44]) assert.equal(await f.content(pageFile(id), true), pageText(id, 'After'));
+  assert.equal((await f.store.read())!.revision, 1);
+  assert.equal(await new LocalDeploymentControl(f.env).owner(), undefined);
+});
+
+test('native page groups retain linked pages and bound explicit single-batch delivery', async (t) => {
+  const f = await changedPages(t, [41, 42, 43]);
+  await f.edit(pageFile(41), pageText(41, 'After', '    target: {\n        page: 42\n    }\n'));
+  const plan = await f.service.plan(f.ctx, 'dev', { pageConcurrency: 4 });
+  assert.deepEqual(
+    selected(plan).pageDelivery?.groups,
+    [[41, 42], [43]].map((group) => group.map(pageFile)),
+  );
+  const batch = await f.service.plan(f.ctx, 'dev', { pageConcurrency: 1 });
+  assert.equal(selected(batch).pageDelivery?.strategy, 'batch');
+  await f.apply(batch);
+  assert.deepEqual(f.imports, [selected(batch).files]);
+});
+test('partition tampering, including swapping ownership with a recomputed plan digest, fails before any write', async (t) => {
+  const f = await changedPages(t);
+  const plan = await f.service.plan(f.ctx, 'dev');
+  const delivery = selected(plan).pageDelivery!;
+  delivery.groups[1]![0] = delivery.groups[0]![0]!;
+  assert.equal(deployPlanSchema.safeParse(plan).success, false);
+  delivery.groups = [
+    [41, 42],
+    [43, 44],
+  ].map((g) => g.map(pageFile));
+  plan.digest = planDigest(plan);
+  await assert.rejects(f.apply(plan), { code: 'PLAN_TAMPERED' });
+  assert.equal(f.imports.length, 0);
+});
+test('a late edit in a secondary SQLcl working directory prevents every writer', async (t) => {
+  const f = await changedPages(t);
+  const plan = await f.service.plan(f.ctx, 'dev');
+  await f.grant(plan);
+  let ready = false;
+  const verify = f.oracle.verifyTarget.bind(f.oracle);
+  f.oracle.verifyTarget = async (...args) => {
+    const target = await verify(...args);
+    if (ready) {
+      ready = false;
+      const runs = path.join(f.ctx.root, '.apexrest/deployments');
+      const [run] = await readdir(runs);
+      await atomicWrite(
+        path.join(runs, run!, 'page-imports/2', f.ctx.config.application.sourceDir, pageFile(42)),
+        'unexpected',
+      );
+    }
+    return target;
+  };
+  await assert.rejects(
+    f.service.apply(f.ctx, plan, undefined, (phase) => {
+      if (phase === 'importing') ready = true;
+    }),
+    { code: 'SOURCE_DRIFT' },
+  );
+  assert.equal(f.imports.length, 0);
+});
+
+test('a failed SQLcl call drains its sibling and returns a reviewed plan only for the remaining pages', async (t) => {
+  const f = await changedPages(t);
+  const plan = await f.service.plan(f.ctx, 'dev');
+  const real = f.oracle.importApplication;
+  let runId = '';
+  let completed = false;
+  f.oracle.importApplication = async (...args) => {
+    if (args[5]!.includes(pageFile(42)))
+      throw new Fault('ORACLE_COMMAND_FAILED', 'ORA-20001: fixture rejection');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const result = await real(...args);
+    completed = true;
+    return result;
+  };
+  let residualPath = '';
+  await assert.rejects(shipApply(f.ctx, plan, 'Update these pages.', f.service), (error: Fault) => {
+    assert.equal(completed, true);
+    assert.equal(error.code, 'RESIDUAL_PLAN_REQUIRED');
+    runId = String(error.details?.deploymentRunId);
+    assert.deepEqual(
+      (error.details?.pageResults as Awaited<ReturnType<typeof runPageImports>>).groups[1]?.diagnostics,
+      ['ORA-20001'],
+    );
+    assert.deepEqual(error.details?.appliedFiles, [41, 43].map(pageFile));
+    assert.deepEqual(error.details?.residualFiles, [42, 44].map(pageFile));
+    residualPath = String(error.details?.planPath);
+    return true;
+  });
+  const retry = deployPlanSchema.parse(
+    JSON.parse(await readFile(path.join(f.ctx.root, residualPath), 'utf8')),
+  );
+  assert.deepEqual(selected(retry).files, [42, 44].map(pageFile));
+  await assert.rejects(recoverForShip(f.ctx, runId, f.service, 'dev'), (e: Fault) => {
+    assert.equal(e.code, 'RESIDUAL_PLAN_REQUIRED');
+    assert.equal(e.details?.planPath, residualPath);
+    assert.deepEqual(e.details?.residualFiles, [42, 44].map(pageFile));
+    return true;
+  });
+  assert.equal(f.imports.length, 1);
+  assert.equal((await f.store.read())!.status, 'ready');
+  f.oracle.importApplication = real;
+  await f.apply(retry);
+  assert.deepEqual(
+    f.imports,
+    [
+      [41, 43],
+      [42, 44],
+    ].map((g) => g.map(pageFile)),
+  );
+  await assert.rejects(f.service.plan(f.ctx, 'dev'), { code: 'NO_LOCAL_CHANGES' });
+});
+test('lost SQLcl acknowledgement keeps the schema held even if every page already matches', async (t) => {
+  const f = await changedPages(t);
+  const plan = await f.service.plan(f.ctx, 'dev');
+  const real = f.oracle.importApplication;
+  f.oracle.importApplication = async (...args) => {
+    const result = await real(...args);
+    if (args[5]!.includes(pageFile(41)))
+      throw new Fault('ORACLE_COMMAND_FAILED', 'ORA-03113: end-of-file on communication channel');
+    return result;
+  };
+  let run = '';
+  await assert.rejects(shipApply(f.ctx, plan, 'Update four pages.', f.service), (error: Fault) => {
+    assert.equal(error.code, 'OUTCOME_UNKNOWN');
+    assert.equal(error.details?.automaticRecovery, 'skipped');
+    run = String(error.details?.deploymentRunId);
+    return true;
+  });
+  const observed = await f.service.reconcile(f.ctx, run);
+  assert.equal(observed.importedSourcesMatch, true);
+  assert.equal(observed.executionSettled, false);
+  assert.equal(observed.retryAllowed, false);
+  await assert.rejects(f.service.recover(f.ctx, run), { code: 'ORIGINAL_EXECUTION_UNSETTLED' });
+  assert.equal((await new LocalDeploymentControl(f.env).owner())?.runId, run);
+  await reconcileRun(f.ctx, {
+    env: 'dev',
+    run,
+    statements: [],
+    confirm: run + ':' + plan.digest.slice(0, 12),
+    executionSettled: true,
+    userRequest: 'All simulated sessions ended.',
+  });
+  assert.equal((await f.service.recover(f.ctx, run)).status, 'succeeded');
+  assert.equal(f.imports.length, 2);
+  assert.equal(await new LocalDeploymentControl(f.env).owner(), undefined);
+});
+
+test('unrelated server bytes in one submitted group block residual planning and keep ownership', async (t) => {
+  const f = await changedPages(t);
+  const plan = await f.service.plan(f.ctx, 'dev');
+  const real = f.oracle.importApplication;
+  f.oracle.importApplication = async (...args) => {
+    if (args[5]!.includes(pageFile(42))) {
+      await f.edit(pageFile(42), pageText(42, 'External'), true);
+      throw new Fault('ORACLE_COMMAND_FAILED', 'ORA-20001: rejection');
+    }
+    return real(...args);
+  };
+  let run = '';
+  await assert.rejects(f.apply(plan), (e: Fault) => {
+    run = String(e.details?.deploymentRunId);
+    return e.code === 'OUTCOME_UNKNOWN';
+  });
+  const read = await f.service.reconcile(f.ctx, run);
+  assert.equal(read.recoveryStatus, 'conflict');
+  assert.deepEqual(read.conflictFiles, [pageFile(42)]);
+  assert.equal(read.retryAllowed, false);
+  await assert.rejects(f.service.recover(f.ctx, run), { code: 'TARGET_DRIFT' });
+  assert.equal((await new LocalDeploymentControl(f.env).owner())?.runId, run);
+  assert.equal(await f.content(pageFile(42), true), pageText(42, 'External'));
+});
+
+async function committedTitles(f: Awaited<ReturnType<typeof initialized>>, pages: number[]) {
+  const { profile, sourceRevision } = await authorSnapshot(f.ctx);
+  const planned = await changeSet(f.ctx, {
+    version: 1,
+    kind: 'changeSet',
+    profile,
+    sourceRevision,
+    operations: pages.map((page) => ({
+      op: 'edit',
+      id: 'heading-' + page,
+      page,
+      ...(page === 42 ? { after: ['heading-41'] } : {}),
+      operation: { op: 'set', target: 'page', property: 'title', value: 'Approved ' + page },
+    })),
+  });
+  return commitWrites(f.ctx, planned.planDigest);
+}
+test('commit to ship uses only this authoring revision and retains unrelated local edits', async (t) => {
+  const f = await initialized(t, [41, 42, 43, 44]);
+  await f.edit(pageFile(44), pageText(44, 'Unrelated'));
+  const written = await committedTitles(f, [41, 42, 43]);
+  assert.deepEqual(written.ship, { authorPlan: written.planDigest });
+  const plan = await f.service.plan(f.ctx, 'dev', written.ship);
+  assert.equal(selected(plan).authorPlan, written.planDigest);
+  assert.deepEqual(
+    selected(plan).pageDelivery?.groups,
+    [[41, 42], [43]].map((g) => g.map(pageFile)),
+  );
+  await f.apply(plan);
+  assert.deepEqual(f.imports.flat().sort(), [41, 42, 43].map(pageFile));
+  assert.equal(await f.content(pageFile(44), true), pageText(44));
+  assert.equal(await f.content(pageFile(44)), pageText(44, 'Unrelated'));
+});
+test('a stale commit, extra edits or a pre-existing change to the same page cannot expand a page delivery', async (t) => {
+  const f = await initialized(t, [41, 42, 43]);
+  await f.edit(pageFile(41), pageText(41, 'Unreviewed'));
+  const written = await committedTitles(f, [41, 42]);
+  await assert.rejects(f.service.plan(f.ctx, 'dev', written.ship), { code: 'AUTHOR_BASELINE_MISMATCH' });
+  await assert.rejects(f.service.plan(f.ctx, 'dev', { authorPlan: 'b'.repeat(64) }), {
+    code: 'AUTHOR_REVISION_CHANGED',
+  });
+  await f.edit(pageFile(43), pageText(43, 'External'));
+  await assert.rejects(f.service.plan(f.ctx, 'dev', written.ship), { code: 'SOURCE_DRIFT' });
+  assert.equal(f.imports.length, 0);
+});
+test('ship and deploy plan enforce the same page limits and reject scope overrides', () => {
+  const base = { env: 'dev', userRequest: 'Update the requested pages.', authorPlan: 'b'.repeat(64) };
+  for (const pageConcurrency of [0, 5, 1.5, '1'])
+    assert.equal(schemas.ship.safeParse({ ...base, pageConcurrency }).success, false);
+  for (const extra of [
+    { importMode: 'files', files: [page] },
+    { importMode: 'full' },
+    { mode: 'apply', plan: 'saved.json' },
+    { mode: 'recover', run: 'c62b8063-56fa-4398-a00c-483fa054d298' },
+  ])
+    assert.equal(schemas.ship.safeParse({ ...base, ...extra }).success, false);
+  assert.ok(schemas.ship.safeParse({ ...base, pageConcurrency: 4 }).success);
+  assert.ok(
+    schemas['deploy.plan'].safeParse({
+      env: 'dev',
+      out: 'out.json',
+      authorPlan: base.authorPlan,
+      pageConcurrency: 2,
+    }).success,
+  );
+});
+
+test('task dependencies stay together even through an unselected anchor, without adding files', () => {
+  const edges = taskPageDependencies([
+    { id: 'root', pages: [20, 21, 22], requires: [] },
+    { id: 'depends', pages: [23], requires: ['root'] },
+    { id: 'other', pages: [24], requires: [] },
+  ]);
+  assert.deepEqual(pageGroups([24, 21, 22, 23], edges, 4), [[21, 22, 23], [24]]);
+});
+
+test('static URLs, page binds, unresolved links, mapping changes and identity changes limit partitioning', async (t) => {
+  const f = await changedPages(t);
+  const grouping = async (body: string) => {
+    await f.edit(pageFile(41), pageText(41, 'After', body));
+    return selected(await f.service.plan(f.ctx, 'dev', { pageConcurrency: 4 })).pageDelivery!;
+  };
+  const linked = await grouping('    link: f?p=&APP_ID.:43:&SESSION.\n    comment: :P42_CUSTOMER_ID\n');
+  assert.deepEqual(
+    linked.groups,
+    [[41, 42, 43], [44]].map((group) => group.map(pageFile)),
+  );
+  for (const body of [
+    '    target: {\n        page: 42||:P41_X\n    }\n',
+    '    link: f?p=&APP_ID.:&P41_GO.:&SESSION.\n',
+    '    link: /ords/r/workspace/app/reports\n',
+    '    link: apex_page.get_url(p_page => v_page)\n',
+  ])
+    assert.equal((await grouping(body)).reason, 'unresolved-page-reference');
+  assert.equal(
+    (await grouping('    executionMappingIdentifier: 535\n')).reason,
+    'page-identity-or-mapping-change',
+  );
+  await f.edit(pageFile(41), pageText(41, 'After').replace('EXAMPLE-41', 'REASSIGNED'));
+  assert.equal(selected(await f.service.plan(f.ctx, 'dev')).pageDelivery?.strategy, 'batch');
+  assert.deepEqual(f.imports, []);
+});
+
+test('partial recovery accepts canonical server ordering and never resends those pages', async (t) => {
+  const f = await changedPages(t);
+  const desired = (id: number, normalized: boolean) =>
+    authoredPage('Stable', normalized).replace(
+      'page 10 (',
+      'page ' + id + ' (\n    name: Example\n    alias: EXAMPLE-' + id,
+    );
+  for (const id of [41, 43]) await f.edit(pageFile(id), desired(id, false));
+  const plan = await f.service.plan(f.ctx, 'dev');
+  assert.equal(selected(plan).pageDelivery?.strategy, 'parallel');
+  const real = f.oracle.importApplication;
+  f.oracle.importApplication = async (...args) => {
+    if (args[5]!.includes(pageFile(42)))
+      throw new Fault('ORACLE_COMMAND_FAILED', 'ORA-20001: fixture rejection');
+    const result = await real(...args);
+    for (const id of [41, 43]) await f.edit(pageFile(id), desired(id, true), true);
+    return result;
+  };
+  let residualPath = '';
+  await assert.rejects(shipApply(f.ctx, plan, 'Update these pages.', f.service), (error: Fault) => {
+    assert.equal(error.code, 'RESIDUAL_PLAN_REQUIRED');
+    assert.deepEqual(error.details?.appliedFiles, [41, 43].map(pageFile));
+    assert.deepEqual(error.details?.residualFiles, [42, 44].map(pageFile));
+    residualPath = String(error.details?.planPath);
+    return true;
+  });
+  const retry = deployPlanSchema.parse(
+    JSON.parse(await readFile(path.join(f.ctx.root, residualPath), 'utf8')),
+  );
+  f.oracle.importApplication = real;
+  await f.apply(retry);
+  assert.deepEqual(
+    f.imports,
+    [
+      [41, 43],
+      [42, 44],
+    ].map((g) => g.map(pageFile)),
+  );
+  await assert.rejects(f.service.plan(f.ctx, 'dev'), { code: 'NO_LOCAL_CHANGES' });
+  assert.equal(await f.content(pageFile(41), true), desired(41, true));
+});
+
+test('transport errors remain unsettled and the durable group summary contains no raw SQLcl diagnostics', async () => {
+  for (const text of [
+    'ORA-12170: timeout',
+    'ORA-01013: user requested cancel',
+    'ORA-20001: socket closed',
+    'ORA-17002: connection reset',
+  ]) {
+    const results = await runPageImports(
+      [[pageFile(41)], [pageFile(42)]],
+      new AbortController().signal,
+      async (_, i) => {
+        if (i) throw new Fault('ORACLE_COMMAND_FAILED', text + ' private-fixture-value');
+      },
+    );
+    assert.equal(results.groups[1]!.status, 'unknown');
+    assert.ok(!JSON.stringify(results).includes('private-fixture-value'));
+  }
+});
+
+test('a missing or altered group receipt cannot settle an interrupted page wave', async (t) => {
+  const f = await changedPages(t);
+  const plan = await f.service.plan(f.ctx, 'dev');
+  f.oracle.importApplication = async () => {
+    throw new Fault('PROCESS_TIMEOUT', 'Client disconnected', 6, 'outcome_unknown');
+  };
+  await assert.rejects(f.apply(plan), { code: 'OUTCOME_UNKNOWN' });
+  const run = (await new LocalDeploymentControl(f.env).owner())!.runId;
+  const journal = path.join(f.ctx.root, '.apexrest/deployments', run, 'journal.jsonl');
+  const lines = (await readFile(journal, 'utf8'))
+    .trimEnd()
+    .split('\n')
+    .map((l) => JSON.parse(l));
+  const result = lines.find((line) => line.pageResults);
+  assert.ok(result?.pageProof);
+  result.pageResults.groups[0].status = 'confirmed';
+  await atomicWrite(journal, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+  await assert.rejects(f.service.reconcile(f.ctx, run), { code: 'RECOVERY_JOURNAL_INVALID' });
+  delete result.pageResults;
+  delete result.pageProof;
+  await atomicWrite(journal, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+  await assert.rejects(f.service.recover(f.ctx, run), { code: 'ORIGINAL_EXECUTION_UNSETTLED' });
+  assert.equal((await new LocalDeploymentControl(f.env).owner())?.runId, run);
 });

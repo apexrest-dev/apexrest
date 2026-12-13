@@ -1766,6 +1766,59 @@
               },
               "additionalProperties": {}
             },
+            "pageDelivery": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "number",
+                  "const": 1
+                },
+                "strategy": {
+                  "type": "string",
+                  "enum": [
+                    "parallel",
+                    "batch"
+                  ]
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "groups": {
+                  "minItems": 1,
+                  "maxItems": 4,
+                  "type": "array",
+                  "items": {
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1024
+                    }
+                  }
+                }
+              },
+              "required": [
+                "version",
+                "strategy",
+                "limit",
+                "reason",
+                "groups"
+              ],
+              "additionalProperties": false
+            },
+            "authorPlan": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
             "readbackPolicy": {
               "type": "string",
               "enum": [
@@ -2405,6 +2458,59 @@
                 "type": "string"
               },
               "additionalProperties": {}
+            },
+            "pageDelivery": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "number",
+                  "const": 1
+                },
+                "strategy": {
+                  "type": "string",
+                  "enum": [
+                    "parallel",
+                    "batch"
+                  ]
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "groups": {
+                  "minItems": 1,
+                  "maxItems": 4,
+                  "type": "array",
+                  "items": {
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1024
+                    }
+                  }
+                }
+              },
+              "required": [
+                "version",
+                "strategy",
+                "limit",
+                "reason",
+                "groups"
+              ],
+              "additionalProperties": false
+            },
+            "authorPlan": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
             },
             "readbackPolicy": {
               "type": "string",

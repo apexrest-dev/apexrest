@@ -30,6 +30,8 @@ export interface PendingShip {
   createdAt: number;
   confirmed: boolean;
   toolchain?: string;
+  pageConcurrency?: number;
+  authorPlan?: string;
 }
 export type Coverage =
   | {
@@ -60,6 +62,8 @@ export async function pendingShip(ctx: ProjectContext, jobId: string): Promise<P
         configuration: intent.configuration,
         requested: intent.importMode === 'none' ? 'full' : intent.importMode,
         files: intent.files ?? [],
+        pageConcurrency: intent.pageConcurrency ?? 1,
+        ...(intent.authorPlan ? { authorPlan: intent.authorPlan } : {}),
         inventory: intent.inventory,
         ...(intent.changedFiles ? { changedFiles: intent.changedFiles } : {}),
         revision: intent.revision,
@@ -77,7 +81,12 @@ export async function pendingShip(ctx: ProjectContext, jobId: string): Promise<P
       sourceDigest?: string;
       createdAt?: string;
       risks?: string[];
-      importSelection?: { requestedMode?: string; files?: string[] };
+      importSelection?: {
+        requestedMode?: string;
+        files?: string[];
+        authorPlan?: string;
+        pageDelivery?: { limit?: number };
+      };
     };
     const requested = plan.importSelection?.requestedMode;
     const createdAt = Date.parse(String(plan.createdAt ?? ''));
@@ -92,6 +101,8 @@ export async function pendingShip(ctx: ProjectContext, jobId: string): Promise<P
       requested: requested === 'auto' || requested === 'files' ? requested : 'full',
       files: requested === 'files' ? (plan.importSelection?.files ?? []) : [],
       inventory: plan.sources,
+      pageConcurrency: plan.importSelection?.pageDelivery?.limit ?? 1,
+      ...(plan.importSelection?.authorPlan ? { authorPlan: plan.importSelection.authorPlan } : {}),
       revision: plan.sourceDigest ?? revisionOf(plan.sources),
       createdAt,
       // A separately confirmed risky plan is authorized for itself only.
@@ -108,6 +119,10 @@ export function coverage(older: PendingShip | undefined, newer: PendingShip | un
   if (older.targetDigest !== newer.targetDigest) return { covered: false, reason: 'different target' };
   if (older.configuration !== newer.configuration)
     return { covered: false, reason: 'different configuration' };
+  if (older.authorPlan !== newer.authorPlan)
+    return { covered: false, reason: 'different committed page selection' };
+  if (older.pageConcurrency !== newer.pageConcurrency)
+    return { covered: false, reason: 'different page concurrency' };
   if (older.toolchain !== newer.toolchain) return { covered: false, reason: 'different toolchain' };
   if (older.confirmed || newer.confirmed)
     return { covered: false, reason: 'separately confirmed authorization' };

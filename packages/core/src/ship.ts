@@ -1,4 +1,6 @@
 import path from 'node:path';
+import type { PageResults } from './page-imports.ts';
+import { previewPageDelivery } from './page-delivery.ts';
 import { validateEffective } from './validation-receipts.ts';
 import { contained, exists, writeJson } from './fs.ts';
 import {
@@ -242,6 +244,12 @@ export function planPreview(ctx: ProjectContext, plan: DeployPlan, options?: Dep
       requestedMode: selection.requestedMode,
       resolvedMode: selection.resolvedMode,
       fileCount: selection.files.length,
+      ...(plan.schemaVersion === 4 && plan.importSelection.authorPlan
+        ? { authorPlan: plan.importSelection.authorPlan }
+        : {}),
+      ...((plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.pageDelivery
+        ? { pageDelivery: previewPageDelivery(plan.importSelection.pageDelivery) }
+        : {}),
       files: selection.files.slice(0, 50),
       filesTruncated: selection.files.length > 50,
       dependencies: selection.dependencies.slice(0, 50),
@@ -419,6 +427,35 @@ const CLIENT_STOPPED_CAUSES = new Set([
   'SCRIPT_INCOMPLETE',
 ]);
 
+/** Both explicit and automatic recovery must stop before any residual page submission. */
+export async function recoverForShip(
+  ctx: ProjectContext,
+  runId: string,
+  deployment: DeploymentService,
+  environment?: string,
+  backupId?: unknown,
+) {
+  const recovered = await deployment.recover(ctx, runId, environment);
+  if (recovered.status === 'replan_required' && recovered.reconciliation.residualFiles !== undefined) {
+    const { appliedFiles, residualFiles, pageResults } = recovered.reconciliation;
+    throw new Fault(
+      'RESIDUAL_PLAN_REQUIRED',
+      'Review the saved plan for only the pages still at baseline. No imports were retried.',
+      5,
+      'blocked',
+      {
+        deploymentRunId: runId,
+        planPath: recovered.planPath,
+        appliedFiles,
+        residualFiles,
+        pageResults,
+        ...(typeof backupId === 'string' ? { backupId } : {}),
+      },
+    );
+  }
+  return recovered;
+}
+
 export async function shipApply(
   ctx: ProjectContext,
   planValue: unknown,
@@ -488,6 +525,7 @@ async function shipApplyTraced(
     directory: string;
     backupId?: string;
     recovered?: boolean;
+    pageResults?: PageResults;
   };
   setup.end();
   try {
@@ -500,6 +538,17 @@ async function shipApplyTraced(
     });
   } catch (error) {
     const runId = error instanceof Fault ? error.details?.deploymentRunId : undefined;
+    if (
+      error instanceof Fault &&
+      error.code === 'OUTCOME_UNKNOWN' &&
+      error.details?.parallel &&
+      !(error.details.pageResults as PageResults | undefined)?.groups.every((g) => g.status !== 'unknown')
+    ) {
+      error.message +=
+        ' Verify that all original Oracle calls stopped. Record deploy reconcile --execution-settled for this run, then use ship mode recover. No page was replayed.';
+      error.details = { ...error.details, automaticRecovery: 'skipped' };
+      throw error;
+    }
     if (
       error instanceof Fault &&
       error.code === 'OUTCOME_UNKNOWN' &&
@@ -525,21 +574,42 @@ async function shipApplyTraced(
     ) {
       let recovered: Awaited<ReturnType<DeploymentService['recover']>>;
       try {
-        recovered = await deployment.recover(ctx, runId);
+        recovered = await recoverForShip(
+          ctx,
+          runId,
+          deployment,
+          undefined,
+          (error as Fault).details?.backupId,
+        );
       } catch (recoveryError) {
         // The interrupted run keeps its identity: the agent needs it for
         // apexrest_ship mode:recover and deploy status --run.
-        if (recoveryError instanceof Fault) {
+        if (recoveryError instanceof Fault && recoveryError.code !== 'RESIDUAL_PLAN_REQUIRED') {
           recoveryError.details = {
             ...recoveryError.details,
             deploymentRunId: runId,
             originalCode: (error as Fault).code,
+            ...((error as Fault).details?.parallel
+              ? {
+                  pageResults: (error as Fault).details?.pageResults,
+                  backupId: (error as Fault).details?.backupId,
+                }
+              : {}),
           };
           recoveryError.message = `${recoveryError.message} Interrupted deployment run: ${runId}.`;
         }
         throw recoveryError;
       }
-      if (recovered.status === 'succeeded') applied = recovered;
+      if (recovered.status === 'succeeded')
+        applied = {
+          ...recovered,
+          ...(recovered.reconciliation.pageResults
+            ? { pageResults: recovered.reconciliation.pageResults }
+            : {}),
+          ...(typeof (error as Fault).details?.backupId === 'string'
+            ? { backupId: String((error as Fault).details?.backupId) }
+            : {}),
+        };
       else if (recovered.reconciliation.databaseOperations)
         throw new Fault(
           'RESIDUAL_PLAN_REQUIRED',
@@ -582,6 +652,8 @@ async function shipApplyTraced(
     phases,
     ...(correlationId() ? { correlationId: correlationId()!, operations: traceReport() } : {}),
     ...(applied.recovered ? { recovery: 'server-readback-confirmed' } : {}),
+    ...(applied.pageResults ? { pageResults: applied.pageResults } : {}),
+    ...(applied.backupId ? { backupId: applied.backupId } : {}),
     verification: { identity: 'confirmed', state: applied.state, directory: applied.directory },
     grant: { recorded: true, removed: grantRemoved, expiresAt: grant.expiresAt, planDigest: plan.digest },
     nextActions: grantRemoved

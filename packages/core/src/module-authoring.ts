@@ -8,6 +8,7 @@ import { loadEntity } from './entities.ts';
 import { prepareScaffold } from './scaffold.ts';
 import { scaffoldSchema, type ScaffoldPage } from './scaffold-spec.ts';
 import { planRecipeAllocations, resolveScaffoldLovs } from './recipe-catalog.ts';
+import { taskPageDependencies } from './page-groups.ts';
 import { planWrites, freezeWrites, sha } from './source-journal.ts';
 import { bytes } from './composer/journal-writes.ts';
 
@@ -295,6 +296,10 @@ export async function planModule(ctx: ProjectContext, input: Module, env?: strin
       allocations: allocations.entries,
       dependencies,
       pages: pages.map((p) => p.id),
+      pageDependencies: [
+        ...taskPageDependencies(instances),
+        ...input.links.map((link) => [initial.get(link.from)!.id, initial.get(link.to)!.id]),
+      ],
       contracts: input.entities,
       next: 'Review the diff, commit this plan and validate the resulting source revision.',
     },

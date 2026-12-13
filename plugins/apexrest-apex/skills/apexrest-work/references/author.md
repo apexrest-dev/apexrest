@@ -2,7 +2,37 @@
 
 Use `apexrest project author --project . --request '{"version":1,"kind":"snapshot"}' --json` or MCP `apexrest_project` with `action:"author"` and the same JSON object as `request`. Keep the resolved profile and sourceRevision. For metadata-driven entity drafts see [scaffold](scaffold.md).
 
-## Change a set of existing pages
+## Change several pages of one application
+
+Use one `apexrest_project` author request per step in a synced APEX 26.2 project. For example, a user asks to retitle Customers and Orders and relabel the Create button on the first page.
+
+1. Request `{"version":1,"kind":"snapshot"}`. Inspect the requested pages and targets with `action:"context"`. Use the actual profile, revision and file digests.
+2. Submit one request with all the edits. The coordinator keeps each page on one thread. Use `after` to declare dependencies, including across pages.
+
+```json
+{
+  "version": 1,
+  "kind": "changeSet",
+  "profile": "profile:apex262-ut262-mmd3479",
+  "sourceRevision": "<snapshot SHA-256>",
+  "operations": [
+    {"id":"customers","op":"edit","page":30,"operation":{"op":"set","target":"page","property":"title","value":"Active customers"}},
+    {"id":"create","op":"edit","page":30,"operation":{"op":"set","target":"button:create-customer","property":"label","value":"Add customer"}},
+    {"id":"orders","op":"edit","page":42,"operation":{"op":"set","target":"page","property":"title","value":"Open orders"}}
+  ]
+}
+```
+
+3. Inspect the complete diff, reading a paged artifact when returned. Commit once with `{"version":1,"kind":"commit","planDigest":"<reviewed plan SHA-256>"}`. Use the returned `revision` as `expectedRevision` for preview checks on the affected pages.
+4. For an authorized deployment pass the returned `ship.authorPlan` value as the top-level `authorPlan` on **one** `apexrest_ship` call with `project`, `env`, the literal `userRequest` and `mode:"apply"`. Use `mode:"plan"` for review and apply the resulting saved plan by path. Omit `files`, `importMode` and other scope overrides. A stale digest or a prior unsynced edit on a selected page needs a fresh review. Unrelated local pages stay outside this import.
+
+The local `changeSet.pageConcurrency` limit defaults to 4 (range 1–8). It controls isolated renderers. Shared LOV creation and app-wide process mapping checks use the coordinator. A failed renderer leaves the app unchanged.
+
+Ship uses up to 2 SQLcl sessions by default (range 1–4). It groups linked pages and keeps uncertain dependencies, shared components and sensitive changes in one import. Use `pageConcurrency:1` on ship for one native batch when the edits must travel together. Review `importSelection.pageDelivery` for the actual groups. Each group can commit independently. Keep the same job ID. Never launch competing ship jobs for the same app.
+
+On `RESIDUAL_PLAN_REQUIRED`, inspect the saved plan for the remaining pages and the applied list before proceeding. On an uncertain outcome, keep ownership and follow the exact run's settlement instructions before recovery. Never replay the original change set.
+
+## Add a shared list and a page filter
 
 In a pinned 26.2 project, adapt the page, region and operations to the inspected sources. Use the actual profile and source revision from snapshot. A changeSet request freezes a reviewable diff without changing the application.
 

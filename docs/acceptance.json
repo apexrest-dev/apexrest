@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "asOf": "2026-11-17",
+  "asOf": "2026-12-13",
   "release": "2.9.0",
   "overall": "partial-local",
   "statusSemantics": {
@@ -1494,6 +1494,23 @@
         "docs/implementation-status.md"
       ],
       "blocker": "Verified with deterministic local executors, including isolated project copies. Cross-machine transport and independent host qualification remain outside this evidence."
+    },
+    {
+      "id": "PAGE-PARALLEL",
+      "criterion": "One reviewed change set can render independent pages of one application concurrently and deploy its existing 26.2 pages in bounded SQLcl groups under one lease. Reconciliation preserves completed pages.",
+      "implementation": "implemented",
+      "verification": "partial",
+      "evidence": [
+        "packages/core/src/page-authoring.ts",
+        "packages/core/src/page-delivery.ts",
+        "packages/core/src/page-imports.ts",
+        "tests/unit/change-set.test.ts",
+        "tests/unit/partial-import.test.ts",
+        "tests/unit/partial-export.test.ts",
+        "tests/contracts/author.test.mjs",
+        "docs/implementation-status.md"
+      ],
+      "blocker": "One ATP TEST application and local transport fixtures. Native host sessions, additional target versions and independent managed homes remain outside this verification."
     }
   ]
 }

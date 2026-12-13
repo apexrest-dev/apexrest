@@ -306,3 +306,46 @@ test('a first validation with dozens of hinted diagnostics travels inline', asyn
   assert.equal(inline.data?.output, undefined);
   assert.ok(response.content[0]!.text.length < 32768);
 });
+
+test('a large ship job keeps the original run and the residual plan for settled page groups', async (t) => {
+  const { ctx } = await isolated(t);
+  const run = randomUUID();
+  const result = failure(
+    'ship.apply',
+    new Fault('RESIDUAL_PLAN_REQUIRED', 'Inspect remaining pages.', 5, 'blocked', {
+      deploymentRunId: run,
+      appliedFiles: ['pages/p00031-test.apx'],
+      residualFiles: Array.from(
+        { length: 500 },
+        (_, i) => 'pages/p' + String(i + 32).padStart(5, '0') + '-test.apx',
+      ),
+      planPath: '.apexrest/plans/recovery-test.json',
+      pageResults: {
+        startedAt: new Date().toISOString(),
+        elapsedMs: 100,
+        groups: [
+          { startedMs: 0, elapsedMs: 70, files: ['pages/p00031-test.apx'], status: 'confirmed' },
+          {
+            startedMs: 0,
+            elapsedMs: 98,
+            files: ['pages/p00032-test.apx'],
+            status: 'command-failed',
+            diagnostics: ['ORA-20001'],
+          },
+        ],
+      },
+    }),
+  );
+  const r = await toolOutput(
+    success('jobs.status', { id: randomUUID(), status: 'completed', result }),
+    ctx.root,
+  );
+  const data = JSON.parse(r.content[0]!.text).data;
+  assert.ok(data.output.artifactId);
+  assert.equal(data.result.ok, false);
+  assert.equal(data.result.data.deploymentRunId, run);
+  assert.equal(data.result.data.planPath, '.apexrest/plans/recovery-test.json');
+  assert.equal(data.result.data.residualFilesCount, 500);
+  assert.deepEqual(data.result.data.pageResults.groups[1].diagnostics, ['ORA-20001']);
+  assert.ok(r.content[0]!.text.length <= 8192);
+});

@@ -110,6 +110,16 @@ test('configuration refusals stay immediate and write no intent', async (t) => {
     }),
     { code: 'PARTIAL_IMPORT_UNSUPPORTED' },
   );
+  for (const [options, code] of [
+    [{ pageConcurrency: 0 }, 'INVALID_INPUT'],
+    [{ pageConcurrency: 5 }, 'INVALID_INPUT'],
+    [{ authorPlan: '' }, 'INVALID_INPUT'],
+    [{ authorPlan: 'a'.repeat(64) }, 'AUTHOR_REVISION_CHANGED'],
+    [{ authorPlan: 'a'.repeat(64), importMode: 'full' }, 'INVALID_INPUT'],
+  ] as const)
+    await assert.rejects(captureShipIntent(f.ctx, { env: 'dev', userRequest: 'Deploy', ...options }), {
+      code,
+    });
   await assert.rejects(captureShipIntent(f.ctx, { env: 'missing', userRequest: 'Deploy' }));
   const intents = path.join(f.ctx.root, '.apexrest/intents');
   assert.equal(await readFile(intents).catch((error: NodeJS.ErrnoException) => error.code), 'ENOENT');

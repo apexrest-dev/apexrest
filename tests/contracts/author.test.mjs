@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
-test('an offline 26.2 worker packet can cross paged MCP, CLI and the coordinator without changing the app', async (t) => {
+test('26.2 paged MCP and CLI keep worker handoffs separate from a single parallel page commit', async (t) => {
   const project = await realpath(await mkdtemp(path.join(tmpdir(), 'apexrest-host-contract-')));
   const env = {
     ...process.env,
@@ -46,6 +46,8 @@ test('an offline 26.2 worker packet can cross paged MCP, CLI and the coordinator
     ).join('') +
     ')\n';
   await writeFile(file, page);
+  const second = path.join(project, 'app/pages/p00032-test.apx');
+  await writeFile(second, page.replace('page 31 (', 'page 32 ('));
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
@@ -126,4 +128,31 @@ test('an offline 26.2 worker packet can cross paged MCP, CLI and the coordinator
   assert.equal(accepted.tasks[0].status, 'completed');
   assert.equal(cli({ kind, action: 'abort', session }).status, 'aborted');
   assert.equal(await readFile(file, 'utf8'), page);
+
+  const ship = (await client.listTools()).tools.find((tool) => tool.name === 'apexrest_ship');
+  assert.ok(ship.inputSchema.properties.authorPlan);
+  assert.equal(ship.inputSchema.properties.pageConcurrency.maximum, 4);
+  const change = {
+    kind: 'changeSet',
+    profile,
+    sourceRevision,
+    operations: [31, 32].map((page) => ({
+      op: 'edit',
+      id: 'heading-' + page,
+      page,
+      operation: { op: 'set', target: 'page', property: 'title', value: 'Reviewed ' + page },
+    })),
+  };
+  const parallel = await mcp(change);
+  assert.equal(parallel.execution.strategy, 'worker-threads');
+  assert.equal(parallel.execution.groups.length, 2);
+  assert.equal(parallel.planDigest, cli({ ...change, pageConcurrency: 1 }).planDigest);
+  assert.equal(cli(change).planDigest, parallel.planDigest);
+  assert.equal(await readFile(file, 'utf8'), page);
+  const committed = await mcp({ kind: 'commit', planDigest: parallel.planDigest });
+  assert.equal(committed.ship.authorPlan, parallel.planDigest);
+  assert.equal(committed.revision, parallel.plannedRevision);
+  assert.deepEqual((await mcp({ kind: 'snapshot' })).sourceRevision, parallel.plannedRevision);
+  assert.match(await readFile(file, 'utf8'), /title: Reviewed 31/u);
+  assert.match(await readFile(second, 'utf8'), /title: Reviewed 32/u);
 });

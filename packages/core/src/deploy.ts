@@ -3,6 +3,7 @@ import { withSqlclTimings, sqlclTimings } from './sqlcl-timings.ts';
 import {
   appendJournal,
   writeJournal,
+  parallelGroups,
   readDeploymentJournal,
   readAttestation,
   scriptEvidence,
@@ -33,6 +34,16 @@ import {
 import type { ProjectContext, Environment } from './config.ts';
 import { resolveConnection } from './connections.ts';
 import type { Connection } from './connections.ts';
+import {
+  pageRoots,
+  together,
+  checkPageDirectories,
+  runPageImports,
+  connectionLost as CONNECTION_LOST,
+  type PageResults,
+} from './page-imports.ts';
+import { committedPages } from './source-journal.ts';
+import { planPageDelivery } from './page-delivery.ts';
 import { recordRevision, revisionOf } from './revision.ts';
 import { Fault } from './result.ts';
 import { OracleAdapter, SCRIPT_RESTRICT_LEVEL, sqlclToken } from './oracle.ts';
@@ -123,8 +134,6 @@ const planObservationDirectory = (planId: string) => '.apexrest/plans/' + planId
  * Oracle errors after which the database session's fate is not known to the client (lost or
  * killed connection). An import that failed this way is never classified as rejected.
  */
-const CONNECTION_LOST =
-  /ORA-(?:03113|03114|03135|00028|01012|125\d\d|17002|17008)|not connected|closed connection|IO Error|broken pipe/i;
 const digestSchema = z.string().regex(/^[a-f0-9]{64}$/);
 const filesSchema = z.record(z.string(), digestSchema);
 const legacyPlanSchema = z.strictObject({
@@ -250,6 +259,38 @@ function checkSelection(
   ctx: z.RefinementCtx,
 ) {
   const partial = plan.importSelection.resolvedMode === 'files';
+  const delivery = plan.importSelection.pageDelivery;
+  if (
+    plan.importSelection.authorPlan &&
+    (!partial ||
+      plan.importSelection.requestedMode !== 'files' ||
+      plan.restore ||
+      plan.operations.some((o) => o.kind === 'migration' || o.kind === 'package'))
+  )
+    ctx.addIssue({
+      code: 'custom',
+      message: 'An author plan can bind only a page selection without database operations.',
+    });
+  if (
+    delivery &&
+    (!partial ||
+      plan.restore ||
+      !plan.backupRequired ||
+      !plan.importSelection.readbackPolicy ||
+      !plan.importSelection.exportScope ||
+      plan.importSelection.files.length < 2 ||
+      delivery.groups.length > delivery.limit ||
+      (delivery.strategy === 'parallel') !== delivery.groups.length > 1 ||
+      canonical(delivery.groups.flat().sort()) !== canonical([...plan.importSelection.files].sort()) ||
+      (delivery.strategy === 'parallel' &&
+        (plan.risks.length ||
+          plan.importSelection.dependencies.length ||
+          !plan.importSelection.capabilities.supported)))
+  )
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Concurrent page groups must partition one reviewed, supported page import.',
+    });
   if (
     (partial && !!plan.restore && plan.restore.format !== 'APEXLANG') ||
     (plan.importSelection.requestedMode === 'files' && !partial) ||
@@ -970,6 +1011,7 @@ export class DeploymentService {
       source: string;
       knownFiles: Record<string, string>;
       exportScope?: 'selected' | 'full';
+      pageConcurrency?: number;
       monitor?: { ctx: ProjectContext; apexVersion: string; compilerVersion: string; target: unknown };
     },
     observed?: {
@@ -999,6 +1041,8 @@ export class DeploymentService {
           scope.source,
           scope.knownFiles,
           scope.exportScope,
+          undefined,
+          scope.pageConcurrency,
         );
       const watch = scope.monitor;
       if (!watch || canonical(watch.target) !== canonical(target)) return run();
@@ -1388,7 +1432,11 @@ export class DeploymentService {
       name && Object.hasOwn(ctx.config.environments, name) ? ctx.config.environments[name] : undefined;
     if (configured) await refuseProductionDeployment(configured, name);
     if (typeof options === 'boolean') return this.legacyPlan(ctx, name, options);
-    const requested = importOptions(options);
+    const input = importOptions(options);
+    const authored = input.authorPlan ? await committedPages(ctx, input.authorPlan) : undefined;
+    const requested = authored
+      ? importOptions({ importMode: 'files', files: authored.files, pageConcurrency: input.pageConcurrency })
+      : input;
     if (requested.importMode === 'none') return this.databasePlan(ctx, name);
     const source = await contained(ctx.root, ctx.config.application.sourceDir);
     const release = await importRelease(ctx, source);
@@ -1407,6 +1455,16 @@ export class DeploymentService {
       await new SyncStore(ctx, environment(ctx, name), name).validate(stored);
       const sources = await sourceInventory(ctx);
       const local = applicationFiles(ctx, sources);
+      if (authored) {
+        if (revisionOf(local) !== authored.revision)
+          throw new Fault('SOURCE_DRIFT', 'The committed application revision changed before planning.', 5);
+        if (authored.files.some((file) => checkpoint(stored).files[file] !== authored.source[file]))
+          throw new Fault(
+            'AUTHOR_BASELINE_MISMATCH',
+            'A selected page already had local edits before this request. Review the combined diff and select its files explicitly.',
+            5,
+          );
+      }
       const candidates =
         requested.importMode === 'files' ? requested.files : changedFiles(checkpoint(stored).files, local);
       if (!candidates.length || candidates.every((file) => local[file] === checkpoint(stored).files[file])) {
@@ -1457,7 +1515,16 @@ export class DeploymentService {
       requested.importMode === 'full'
         ? { reasons: ['full-import-requested'] }
         : await this.planFiles(ctx, name, requested, versions, undefined, observed);
-    if ('plan' in partial && partial.plan) return partial.plan;
+    if ('plan' in partial && partial.plan) {
+      const plan = partial.plan;
+      if (authored && input.authorPlan) {
+        if (plan.schemaVersion !== 4 || revisionOf(applicationFiles(ctx, plan.sources)) !== authored.revision)
+          throw new Fault('SOURCE_DRIFT', 'The authored source changed during planning.', 5);
+        plan.importSelection.authorPlan = input.authorPlan;
+        plan.digest = planDigest(plan);
+      }
+      return plan;
+    }
     if (requested.importMode === 'files')
       throw new Fault('PARTIAL_IMPORT_UNSUPPORTED', partial.reasons.join('; '), 3, 'blocked', {
         reasons: partial.reasons,
@@ -1539,6 +1606,7 @@ export class DeploymentService {
         source: desiredSource ?? source,
         knownFiles: checkpoint(working).files,
         exportScope,
+        pageConcurrency: desiredSource ? 1 : options.pageConcurrency,
         monitor: {
           ctx,
           target: working.target,
@@ -1712,6 +1780,19 @@ export class DeploymentService {
               ? ['shared-components-require-full-apexlang-observation']
               : [],
           dependencies: selected.files.filter((file) => file.startsWith('shared-components/')),
+          ...(!desiredSource && !mixed && selected.files.length > 1 && selected.files.length <= 1000
+            ? {
+                pageDelivery: await planPageDelivery(
+                  ctx,
+                  selected.files,
+                  before,
+                  effective,
+                  local,
+                  risks,
+                  options.pageConcurrency,
+                ),
+              }
+            : {}),
           before,
           effective,
           capabilities,
@@ -2220,6 +2301,38 @@ export class DeploymentService {
         throw new Fault('PLAN_TAMPERED', 'Selected-import artifacts must belong to this plan.', 5);
       await checkSnapshot(ctx, selection.before!);
       await checkSnapshot(ctx, selection.effective!);
+      if (selection.authorPlan) {
+        const authored = await committedPages(ctx, selection.authorPlan),
+          local = applicationFiles(ctx, plan.sources);
+        if (
+          revisionOf(local) !== authored.revision ||
+          authored.files.some((file) => checkpoint(working!).files[file] !== authored.source[file]) ||
+          canonical(authored.files.filter((file) => local[file] !== selection.before!.files[file])) !==
+            canonical(selection.files)
+        )
+          throw new Fault(
+            'PLAN_TAMPERED',
+            'The selected page set differs from the committed author plan.',
+            5,
+          );
+      }
+      if (selection.pageDelivery) {
+        const actual = await planPageDelivery(
+          ctx,
+          selection.files,
+          selection.before!,
+          selection.effective!,
+          applicationFiles(ctx, plan.sources),
+          plan.risks,
+          selection.pageDelivery.limit,
+        );
+        if (canonical(actual) !== canonical(selection.pageDelivery))
+          throw new Fault(
+            'PLAN_TAMPERED',
+            'Page grouping no longer matches the reviewed sources and dependencies.',
+            5,
+          );
+      }
       const selected = selectImport(
         checkpoint(working!).files,
         plan.restore?.format === 'APEXLANG'
@@ -2327,6 +2440,7 @@ export class DeploymentService {
             source: await syncPath(ctx, selection.effective!.directory),
             knownFiles: selection.before!.files,
             exportScope: selection.exportScope,
+            pageConcurrency: selection.pageDelivery?.groups.length ?? 1,
           }
         : undefined;
     const fresh = plan.schemaVersion !== 1 && plan.backupStrategy === 'fresh-export';
@@ -2341,27 +2455,38 @@ export class DeploymentService {
     const prepare =
       (!plan.restore || !!selection) && plan.scope !== 'database-only' && !!this.oracle.prepareImport;
     const runDir = path.join(ctx.root, '.apexrest/deployments', runId);
-    const importDirectory =
-      prepare && selection ? path.join(runDir, 'snapshot', ctx.config.application.sourceDir) : undefined;
-    if (importDirectory) await mkdir(importDirectory, { recursive: true, mode: 0o700 });
-    // Compiler preparation runs alongside target observation: a background span, never sequential.
-    const preparing = prepare ? openSpan('compilerPreparation', undefined, { background: true }) : undefined;
-    const warmImport = prepare
-      ? await this.oracle.prepareImport!(
-          await contained(ctx.root, ctx.config.application.sourceDir),
-          deployConnection,
-          importDirectory,
-        ).catch(() => undefined)
-      : undefined;
-    const ready = warmImport?.ready;
-    if (!warmImport) preparing?.end({ prepared: false });
-    else if (ready)
-      void ready.then(
-        (usable) => preparing?.end({ prepared: usable !== false }),
-        (error: unknown) => preparing?.fail(error),
+    const roots = pageRoots(runDir, selection?.pageDelivery);
+    const directories =
+      prepare && selection
+        ? (roots.length ? roots : [path.join(runDir, 'snapshot')]).map((root) =>
+            path.join(root, ctx.config.application.sourceDir),
+          )
+        : [];
+    const warmImports: { close: () => Promise<void> }[] = [];
+    // Each selected import gets a dedicated JVM and CWD. Loading overlaps live observation.
+    const prepareOne = async (source: string, directory?: string) => {
+      const preparing = openSpan('compilerPreparation', undefined, { background: true });
+      const warm = await this.oracle.prepareImport!(source, deployConnection, directory).catch(
+        () => undefined,
       );
-    else preparing?.end({ prepared: true });
+      if (warm) warmImports.push(warm);
+      if (!warm) preparing.end({ prepared: false });
+      else if (warm.ready)
+        void warm.ready.then(
+          (usable) => preparing.end({ prepared: usable !== false }),
+          (error: unknown) => preparing.fail(error),
+        );
+      else preparing.end({ prepared: true });
+    };
     try {
+      if (prepare) {
+        const source = await contained(ctx.root, ctx.config.application.sourceDir);
+        for (const dir of directories)
+          await mkdir(await syncPath(ctx, dir), { recursive: true, mode: 0o700 });
+        await together(
+          directories.length ? directories.map((dir) => prepareOne(source, dir)) : [prepareOne(source)],
+        );
+      }
       return await this.applyPrepared(
         ctx,
         plan,
@@ -2376,19 +2501,20 @@ export class DeploymentService {
         applyTimingStart,
       );
     } finally {
-      await warmImport?.close().catch(() => {});
+      await Promise.allSettled(warmImports.map(async (prepared) => prepared.close()));
       // A run that stopped before freezing its sources leaves no empty run directory behind.
-      for (
-        let directory = importDirectory;
-        directory && directory.startsWith(runDir);
-        directory = path.dirname(directory)
-      ) {
-        try {
-          await rmdir(directory);
-        } catch {
-          break;
+      for (const importDirectory of directories)
+        for (
+          let directory = importDirectory;
+          directory && directory.startsWith(runDir);
+          directory = path.dirname(directory)
+        ) {
+          try {
+            await rmdir(directory);
+          } catch {
+            break;
+          }
         }
-      }
     }
   }
   private async applyPrepared(
@@ -2403,6 +2529,7 @@ export class DeploymentService {
           source: string;
           knownFiles: Record<string, string>;
           exportScope: 'selected' | 'full';
+          pageConcurrency: number;
         }
       | undefined,
     fresh: boolean,
@@ -2564,6 +2691,9 @@ export class DeploymentService {
     let sqlPending = false,
       apexSubmitted = false;
     let freshBackupId: string | null = null;
+    const roots = pageRoots(runDir, selection?.pageDelivery);
+    const directories = roots.map((root) => path.join(root, ctx.config.application.sourceDir));
+    let pageResults: PageResults | undefined;
     const controller = new AbortController();
     const abort = () => controller.abort();
     signal?.addEventListener('abort', abort, { once: true });
@@ -2725,7 +2855,17 @@ export class DeploymentService {
       }
       // Execute a frozen copy. A later working-tree edit cannot alter reviewed bytes.
       const snapshot = path.join(runDir, 'snapshot');
-      await freezeSources(ctx, snapshot, plan.sources, selection?.effective ?? undefined, controller.signal);
+      await together(
+        (roots.length ? roots : [snapshot]).map((root, i) =>
+          freezeSources(
+            ctx,
+            root,
+            i === 0 ? plan.sources : {},
+            selection?.effective ?? undefined,
+            controller.signal,
+          ),
+        ),
+      );
       if (plan.sourceDigest !== hash(canonical(await sourceInventory(ctx))))
         throw new Fault('SOURCE_DRIFT', 'Reviewed sources changed during freeze.', 5);
       if (controller.signal.aborted)
@@ -3115,29 +3255,64 @@ export class DeploymentService {
         }
         if (controller.signal.aborted)
           throw new Fault('CANCELLED', 'Deployment cancelled before import.', 6, 'cancelled');
+        const delivery = selection?.pageDelivery;
+        if (delivery?.strategy === 'parallel') {
+          if (!freshBackupId)
+            throw new Fault('BACKUP_INVALID', 'Concurrent page imports require a fresh backup.', 5);
+          await this.lease(env, runId, false);
+          await authorizePlan(ctx, plan, env);
+          await checkPageDirectories(directories, selection!.effective!.files);
+          if (controller.signal.aborted)
+            throw new Fault('CANCELLED', 'Cancelled before page imports.', 6, 'cancelled');
+        }
         await writes.submit({ kind: 'import' });
         apexSubmitted = true;
         writeStarted = true;
         const importTimings = sqlclTimings().length;
         const importing = openSpan('importSubmission', { kind: selection ? 'selected-files' : 'full' });
         try {
-          await this.oracle.importApplication(
-            plan.restore && !selection
-              ? {
-                  ...ctx,
-                  config: { ...ctx.config, application: { ...ctx.config.application, alias: expectedAlias } },
-                }
-              : ctx,
-            env,
-            deployConnection,
-            importSource,
-            controller.signal,
-            selection?.files,
-          );
+          if (delivery?.strategy === 'parallel') {
+            pageResults = await runPageImports(delivery.groups, controller.signal, (files, i) =>
+              this.oracle.importApplication(
+                ctx,
+                env,
+                deployConnection,
+                directories[i]!,
+                controller.signal,
+                files,
+              ),
+            );
+            importing.set({ sessions: delivery.groups.length });
+            if (pageResults.groups.some((g) => g.status !== 'confirmed'))
+              throw new Fault(
+                'PAGE_IMPORT_INCOMPLETE',
+                'One or more page imports require live reconciliation.',
+                6,
+                'outcome_unknown',
+              );
+          } else
+            await this.oracle.importApplication(
+              plan.restore && !selection
+                ? {
+                    ...ctx,
+                    config: {
+                      ...ctx.config,
+                      application: { ...ctx.config.application, alias: expectedAlias },
+                    },
+                  }
+                : ctx,
+              env,
+              deployConnection,
+              importSource,
+              controller.signal,
+              selection?.files,
+            );
           // Connection and execution of the import itself, from its SQLcl timing record.
-          const timing = sqlclTimings()
-            .slice(importTimings)
-            .find((entry) => entry.label === 'import');
+          const timing = pageResults
+            ? undefined
+            : sqlclTimings()
+                .slice(importTimings)
+                .find((entry) => entry.label === 'import');
           importing.end(
             timing
               ? {
@@ -3178,7 +3353,7 @@ export class DeploymentService {
           );
         }
       }
-      await writes.finish('confirmed');
+      await writes.finish('confirmed', pageResults);
       importConfirmed = true;
       // A full import of the local sources (not a restore or a selected-file import) leaves a
       // post-import record that lets sync init recognise Oracle's rewrites of those sources.
@@ -3228,6 +3403,8 @@ export class DeploymentService {
                 scoped.source,
                 selection.effective!.files,
                 scoped.exportScope,
+                undefined,
+                scoped.pageConcurrency,
               )
             : await this.oracle.exportApplication(env, readConnection, 'APEXLANG');
           try {
@@ -3334,7 +3511,13 @@ export class DeploymentService {
         }
       }
       await record('succeeded');
-      return { runId, state, directory: runDir, ...(freshBackupId ? { backupId: freshBackupId } : {}) };
+      return {
+        runId,
+        state,
+        directory: runDir,
+        ...(freshBackupId ? { backupId: freshBackupId } : {}),
+        ...(pageResults ? { pageResults } : {}),
+      };
     } catch (error) {
       if (mixed && committedScripts.length && !apexSubmitted && !sqlPending) importRejected = true;
       if (mixed && committedScripts.length && error instanceof Fault) {
@@ -3349,7 +3532,7 @@ export class DeploymentService {
           ' Database steps were completed. The selected APEX backup does not restore schema or business data.';
       }
       // A failure to persist the terminal event leaves the durable submission unresolved.
-      await writes.finish('unknown').catch(() => {});
+      await writes.finish('unknown', pageResults).catch(() => {});
       const unknown =
         writeStarted &&
         !importRejected &&
@@ -3392,7 +3575,11 @@ export class DeploymentService {
           `Deployment ${runId} requires reconciliation before retry.`,
           6,
           'outcome_unknown',
-          { deploymentRunId: runId, cause: error instanceof Fault ? error.code : 'UNEXPECTED_FAILURE' },
+          {
+            deploymentRunId: runId,
+            cause: error instanceof Fault ? error.code : 'UNEXPECTED_FAILURE',
+            ...(roots.length ? { parallel: true, pageResults, backupId: freshBackupId } : {}),
+          },
         );
       if (error instanceof Fault) error.details = { ...error.details, deploymentRunId: runId };
       throw error;
@@ -3510,6 +3697,7 @@ export class DeploymentService {
           (s) => !s.applied && !attestation?.statements.some((d) => d.file === s.file && !d.applied),
         ));
     const needsSettlement =
+      !!parallelGroups(plan) ||
       mixed ||
       [
         'TIMEOUT',
@@ -3553,6 +3741,7 @@ export class DeploymentService {
             source: await syncPath(ctx, selection.effective!.directory),
             knownFiles: selection.before!.files,
             exportScope: selection.exportScope,
+            pageConcurrency: selection.pageDelivery?.groups.length ?? 1,
           }
         : undefined;
     const plannedVersion =
@@ -3643,6 +3832,7 @@ export class DeploymentService {
         }),
       );
       let unchanged = normalized === plan.fingerprint;
+      const parallel = !!parallelGroups(plan);
       if (before && current.exported && !comparison?.equivalent) {
         const prior = await compareApplicationExports(
           await syncPath(ctx, before.directory),
@@ -3652,15 +3842,29 @@ export class DeploymentService {
           allowed,
         );
         unchanged = prior.equivalent;
-        if (!unchanged) conflictFiles = [...new Set([...conflictFiles, ...prior.mismatchedFiles])];
+        // With independent commits, a page already at its reviewed result is not a conflict.
+        // Only a third, unreviewed value blocks the residual scope.
+        if (!unchanged && !parallel)
+          conflictFiles = [...new Set([...conflictFiles, ...prior.mismatchedFiles])];
       }
       // After a confirmed import, a later restore can exactly match its baseline.
       // Report current differences without suggesting replay of a completed run.
       if (setup.journal.succeeded && !comparison?.equivalent) {
         if (comparison) conflictFiles = [...comparison.mismatchedFiles];
-      } else if (unchanged) conflictFiles = [];
+      } else if (unchanged && comparison) conflictFiles = [];
       if (mixed && comparison?.equivalent && setup.scripts.known.some((d) => !d.applied))
         conflictFiles.push('unapplied-database-predecessor');
+      const appliedFiles =
+        parallel && comparison
+          ? selection!.files.filter((file) => !comparison!.mismatchedFiles.includes(file))
+          : [];
+      const residualFiles =
+        parallel && comparison
+          ? selection!.files.filter(
+              (file) => comparison!.mismatchedFiles.includes(file) && !conflictFiles.includes(file),
+            )
+          : [];
+      const partial = appliedFiles.length > 0 && residualFiles.length > 0;
       const blocked = databasePending || !!plan.restore;
       const result = {
         runId,
@@ -3674,12 +3878,13 @@ export class DeploymentService {
         executionSettled: settled,
         unresolvedScripts: setup.scripts.unknown.map((op) => ({ file: op.file, checksum: op.sha256 })),
         importedSourcesMatch: comparison?.equivalent ?? false,
+        ...(parallel ? { appliedFiles, residualFiles, pageResults: setup.journal.pageResults } : {}),
         history: current.history,
         retryAllowed:
           !setup.journal.succeeded &&
           settled &&
           !blocked &&
-          unchanged &&
+          (unchanged || partial) &&
           !conflictFiles.length &&
           !comparison?.equivalent,
         recoveryStatus: blocked
@@ -3690,7 +3895,9 @@ export class DeploymentService {
               ? 'conflict'
               : comparison?.equivalent
                 ? 'already-applied'
-                : 'safe-to-replan',
+                : partial
+                  ? 'partially-applied'
+                  : 'safe-to-replan',
         conflictFiles,
         readbackComparison: comparison,
         ...(selection ? { importMode: 'files', selectedFiles: selection.files } : { importMode: 'full' }),
@@ -3842,6 +4049,16 @@ export class DeploymentService {
             'Server content differs from both reviewed desired and baseline sources. Preserve the server snapshot and resolve these files: ' +
               result.conflictFiles.join(', '),
             5,
+            'failed',
+            result.pageResults
+              ? {
+                  deploymentRunId: runId,
+                  conflictFiles: result.conflictFiles,
+                  appliedFiles: result.appliedFiles,
+                  residualFiles: result.residualFiles,
+                  pageResults: result.pageResults,
+                }
+              : undefined,
           );
         if (
           plan.configurationDigest !== hash(canonical(ctx.config)) ||
@@ -3863,6 +4080,7 @@ export class DeploymentService {
                 source: await syncPath(ctx, selection.effective!.directory),
                 knownFiles: selection.before!.files,
                 exportScope: selection.exportScope,
+                pageConcurrency: selection.pageDelivery?.groups.length ?? 1,
               }
             : undefined;
         if (plan.schemaVersion === 5) {
@@ -3954,11 +4172,16 @@ export class DeploymentService {
             const merged = server.directory + '-context';
             await overlaySelection(
               await syncPath(ctx, selection!.before!.directory),
-              raw,
-              scoped.files,
+              // A partial recovery retains the verified reviewed bytes for completed pages.
+              // Oracle may normalize them. Keeping the same author revision avoids replay on auto.
+              result.recoveryStatus === 'partially-applied'
+                ? await syncPath(ctx, selection!.effective!.directory)
+                : raw,
+              result.recoveryStatus === 'partially-applied' ? result.appliedFiles! : scoped.files,
               await syncPath(ctx, merged),
             );
-            await rm(raw, { recursive: true });
+            if (result.recoveryStatus === 'partially-applied') await rename(raw, raw + '-observed');
+            else await rm(raw, { recursive: true });
             await rename(await syncPath(ctx, merged), raw);
             const mergedFiles = await inventory(raw);
             server = {
@@ -4008,10 +4231,12 @@ export class DeploymentService {
             reconciliation: result,
           };
         else {
+          const residualFiles = result.residualFiles ?? selection?.files;
           const options = selection
             ? {
                 importMode: 'files' as const,
-                files: selection.files,
+                files: residualFiles!,
+                ...(selection.pageDelivery ? { pageConcurrency: 1 } : {}),
                 ...(plan.schemaVersion === 5 ? { mixedFile: plan.mixed.file } : {}),
               }
             : { importMode: 'full' as const };
@@ -4032,7 +4257,7 @@ export class DeploymentService {
             retryPlan.scope !== plan.scope ||
             (selection &&
               ((retryPlan.schemaVersion !== 4 && retryPlan.schemaVersion !== 5) ||
-                canonical(retryPlan.importSelection.files) !== canonical(selection.files)))
+                canonical(retryPlan.importSelection.files) !== canonical(residualFiles)))
           )
             throw new Fault(
               'RECOVERY_SCOPE_CHANGED',

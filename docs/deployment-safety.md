@@ -162,9 +162,18 @@ Full application plans compare the APEX release in Oracle source metadata with t
 - Eligible partial plans bind an exact page/shared-component file list, baseline, fresh server snapshot and validated effective tree.
 - Pages use native selected export unless the reviewed cost profile selects extraction from a full export. Only the selected files count as verified in either case.
 - Oracle 26.2 rejects native APEXlang LOV/list export selectors, so shared-component imports explicitly bind a full APEXlang source observation while retaining backups and readback comparisons only for the selected files.
-- The runtime reuses the plan's kept observation as the backup source, freezes sources and executes one SQLcl `apex import -files` call.
+- The runtime checks the retained observation against live state and freezes the effective source. A single coordinator holds the schema lease and verifies the backup before any group starts.
 - It never silently expands an explicit file import to a full import.
 - A page file is the import unit; this does not claim child-region granularity.
+
+### Independent page groups
+
+A supported version 4 file plan can partition existing pages of one 26.2 application. The plan digest includes the exact partition. The default allows two concurrent SQLcl sessions. Set `pageConcurrency` to 1 for a single native batch or up to 4 for independent groups. A saved plan fixes the choice. Plans without a partition retain a single import.
+
+- An `authorPlan` selection requires the current completed local commit, the same source revision and unchanged preimages in the sync baseline. It excludes other edits. Never widen a rejected selection.
+- Declared task dependencies, known links and item binds join related pages. Keep changes that depend on dynamic business logic together explicitly. Unresolved page targets, shared files, global/login pages, mapping or identity changes, risk flags and restore cannot fan out. SQL scripts and migrations never run in a page group.
+- Each group has a private source copy and working directory. Before dispatch the coordinator verifies every copy, checks the grant and lease and journals the whole partition. It waits for every SQLcl call. There is one final verification and one working-copy checkpoint on success.
+- **Each group can commit independently.** A cancelled client, a rejected group or a timeout cannot roll back its siblings. Use a single native batch when the changes must travel together. The managed-home boundary still applies.
 
 ### Readback and conflicts
 
@@ -189,11 +198,22 @@ An interrupted/lost response is initially `outcome_unknown`. The runtime first r
 | The desired result is already present             | Records recovered success without reimport.                                                                                                                                    |
 | Still the baseline or a compatible partial result | Preserves evidence, reconciles the working checkpoint, releases only the stopped run's ownership and creates a fresh exact plan for the required remaining application import. |
 
-The ship worker makes at most one automatic retry per attempt.
+For a single import the ship worker makes at most one automatic retry per attempt. Parallel page imports never replay automatically.
+
+### Interrupted page groups
+
+Group results record the selected files, timings, SQLcl outcome and bounded error codes. Fresh comparisons against both the intended version and the backup determine which pages are applied, still at baseline or conflicting. If execution is known to have ended, recovery compares two fresh observations before publishing the decision.
+
+- All pages match the desired source. Record success without another import.
+- Some or all remain at baseline. Keep the confirmed pages, inspect `appliedFiles` and `residualFiles`, and review the new, single-batch plan at `planPath`. Ship reports `RESIDUAL_PLAN_REQUIRED`. Apply only that exact reviewed plan.
+- A page matches neither source. Stop with the target held and resolve the conflict.
+- A session disappeared or its terminal result is missing. Keep ownership, confirm that every original Oracle execution has stopped, then record settlement for that run and plan as described below. Never infer settlement from a matching export.
+
+Use the deployment run ID for reconciliation. A single backup covers the reviewed selection. Restoring it is a separate reviewed action and can undo already applied pages.
 
 ### An import Oracle rejects
 
-When SQLcl runs the import to its end and reports an Oracle or compiler error, the batch has stopped and rolled back. The runtime does not rely on that: it exports the target again and compares it with the plan (allowing only this run's own completed migrations).
+After a definitive Oracle or compiler error on a single import, the runtime exports the target again and compares it with the plan, allowing only this run's own completed migrations.
 
 | Fresh read after the error                    | Result                                                                                              |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------- |

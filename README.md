@@ -38,6 +38,8 @@ Starting from scratch? Follow the [project setup guide](https://apexrest-dev.git
 
 APEXREST deploys only to **DEV, QA and TEST**. Asking the agent to change a specific app in one of these environments [authorizes the import](https://apexrest-dev.github.io/apexrest/deployment/). The plugin uses Java 21 and SQLcl to validate the source, checks for conflicts and backs up the app before import.
 
+For several existing pages in one 26.2 app, describe the changes together. APEXREST prepares independent pages in parallel and imports eligible groups through separate SQLcl sessions under one deployment. Each group can commit independently. Ask for one batch if the changes must stay together. See [parallel page changes](docs/apex-26.2.md#change-several-pages-together).
+
 ---
 
 [Verification status](https://apexrest-dev.github.io/apexrest/implementation-status/) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/apexrest-dev/apexrest/issues) · [Security](SECURITY.md) · [Apache 2.0](LICENSE)

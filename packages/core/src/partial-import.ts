@@ -12,7 +12,17 @@ export interface ImportOptions {
   importMode?: 'auto' | 'full' | 'files' | 'none';
   files?: string[];
   mixedFile?: string;
+  pageConcurrency?: number;
+  authorPlan?: string;
 }
+export const pageDeliverySchema = z.strictObject({
+  version: z.literal(1),
+  strategy: z.enum(['parallel', 'batch']),
+  limit: z.number().int().min(1).max(4),
+  reason: z.string().min(1).max(80),
+  groups: z.array(z.array(relativePath).min(1).max(1000)).min(1).max(4),
+});
+export type PageDelivery = z.infer<typeof pageDeliverySchema>;
 export const importSelectionSchema = z.strictObject({
   requestedMode: z.enum(['auto', 'full', 'files']),
   resolvedMode: z.enum(['full', 'files']),
@@ -22,6 +32,11 @@ export const importSelectionSchema = z.strictObject({
   before: snapshotSchema.nullable(),
   effective: snapshotSchema.nullable(),
   capabilities: z.record(z.string(), z.unknown()),
+  pageDelivery: pageDeliverySchema.optional(),
+  authorPlan: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/u)
+    .optional(),
   readbackPolicy: z.enum(APEXLANG_EQUIVALENCE_POLICIES).optional(),
   exportScope: z.enum(['selected', 'full']).optional(),
   /** Why that observation was chosen and from which measurement (export-strategy.ts). */
@@ -36,8 +51,18 @@ export const importSelectionSchema = z.strictObject({
 export type ImportSelection = z.infer<typeof importSelectionSchema>;
 export function importOptions(
   value: ImportOptions = {},
-): Required<Omit<ImportOptions, 'mixedFile'>> & Pick<ImportOptions, 'mixedFile'> {
+): Required<Omit<ImportOptions, 'mixedFile' | 'authorPlan'>> &
+  Pick<ImportOptions, 'mixedFile' | 'authorPlan'> {
   const mode = value.importMode ?? 'auto';
+  const pageConcurrency = value.pageConcurrency ?? 2;
+  if (value.authorPlan !== undefined && (!/^[a-f0-9]{64}$/u.test(value.authorPlan) || mode !== 'auto'))
+    throw new Fault(
+      'INVALID_INPUT',
+      'Use the exact author plan digest without overriding its file selection.',
+      2,
+    );
+  if (!Number.isInteger(pageConcurrency) || pageConcurrency < 1 || pageConcurrency > 4)
+    throw new Fault('INVALID_INPUT', 'Page concurrency must be an integer from 1 to 4.', 2);
   if ((value.files?.length ?? 0) > 1000)
     throw new Fault('INVALID_INPUT', 'Select at most 1000 files in one import.', 2);
   if (!['auto', 'full', 'files', 'none'].includes(mode))
@@ -70,8 +95,10 @@ export function importOptions(
     throw new Fault('INVALID_INPUT', 'Mixed deployment requires exactly one explicit file.', 2);
   return {
     importMode: mode,
+    pageConcurrency,
     files: files.sort(),
     ...(value.mixedFile ? { mixedFile: value.mixedFile } : {}),
+    ...(value.authorPlan ? { authorPlan: value.authorPlan } : {}),
   };
 }
 export async function sourceRelease(root: string): Promise<string | null> {

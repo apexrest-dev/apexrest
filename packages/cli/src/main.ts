@@ -57,6 +57,7 @@ const booleans = new Set([
   'all',
 ]);
 const numbers = new Set([
+  'pageConcurrency',
   'appId',
   'offset',
   'limit',
@@ -169,8 +170,10 @@ function help() {
       '',
       'Use --project PATH --request JSON. Start with {"version":1,"kind":"snapshot"}.',
       'The bundled resources/schemas/author.schema.json covers draft/finalize, pack, changeSet, module, repair, commit and recover.',
+      'Multi-page changeSet requests render independent pages in worker threads (pageConcurrency 1..8, default 4).',
+      'Review and commit the digest, then pass the returned ship.authorPlan to ship --author-plan.',
       'Experimental workers action plan accepts a module or changeSet planDigest. Review contractDigest before run.',
-      'Concurrency defaults to 1. Only commit:true writes the validated revision. Exchange is an offline coordinator protocol.',
+      'Experimental workers concurrency defaults to 1. Only commit:true writes the validated revision. Exchange is an offline coordinator protocol.',
       'See the work skill references/author.md for examples and boundaries. Shipping remains separate.',
     );
   if (key === 'apex.sync')
@@ -221,6 +224,8 @@ function help() {
   if (key === 'ship' || key === 'deploy.plan')
     lines.push(
       '',
+      '--author-plan DIGEST selects only the pages from the last local author commit at that exact revision.',
+      '--page-concurrency 1..4 bounds concurrent imports for independent APEX 26.2 pages (default 2). Use 1 for one native batch.',
       '--import-mode auto|full|files|none defaults to auto: select eligible changed APEXlang files, or review full-import reasons.',
       'full forces whole-application import. files requires --files PATH1 PATH2; paths are relative to the application source directory.',
       'none deploys only pending migrations and changed package scripts, without backup or application import.',

@@ -44,6 +44,7 @@ import { importUsage, observeUsage, usageStatus } from './usage.ts';
 import { peerReview, peerReviewGate, peerStatus, type PeerVendor } from './peer-review.ts';
 import {
   fallbackCompilerDiagnostics,
+  recoverForShip,
   shipApply,
   shipPlan,
   validateApplication,
@@ -783,7 +784,7 @@ async function dispatchObserved(
             if (parsed.mode === 'recover') {
               if (!parsed.run)
                 throw new Fault('INVALID_INPUT', 'Recover requires the original deployment run UUID.', 2);
-              const recovered = await deployment.recover(ctx, text('run'), text('env'));
+              const recovered = await recoverForShip(ctx, text('run'), deployment, text('env'));
               data =
                 recovered.status === 'succeeded' || recovered.reconciliation.databaseOperations
                   ? recovered
@@ -814,6 +815,10 @@ async function dispatchObserved(
               : await shipPlan(ctx, text('env'), deployment, parseDiagnostics, progress, {
                   importMode: parsed.importMode as 'auto' | 'full' | 'files',
                   ...(parsed.files ? { files: parsed.files as string[] } : {}),
+                  ...(typeof parsed.pageConcurrency === 'number'
+                    ? { pageConcurrency: parsed.pageConcurrency }
+                    : {}),
+                  ...(parsed.authorPlan ? { authorPlan: text('authorPlan') } : {}),
                   ...(parsed.mixedFile ? { mixedFile: text('mixedFile') } : {}),
                 });
             if (parsed.mode !== 'apply') {
@@ -902,6 +907,10 @@ async function dispatchObserved(
             const plan = await deployment.plan(ctx, text('env'), {
               importMode: parsed.importMode as 'auto' | 'full' | 'files',
               ...(parsed.files ? { files: parsed.files as string[] } : {}),
+              ...(typeof parsed.pageConcurrency === 'number'
+                ? { pageConcurrency: parsed.pageConcurrency }
+                : {}),
+              ...(parsed.authorPlan ? { authorPlan: text('authorPlan') } : {}),
               ...(parsed.mixedFile ? { mixedFile: text('mixedFile') } : {}),
             });
             await writeJson(await contained(ctx.root, text('out')), plan);

@@ -2,6 +2,7 @@ import path from 'node:path';
 import { open, readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { canonical, hash, exists, readJson, writeJson } from './fs.ts';
+import { pageProof, pageResultsSchema, type PageResults } from './page-imports.ts';
 import { correlationId } from './spans.ts';
 import { Fault } from './result.ts';
 import type { DeployPlan } from './deploy.ts';
@@ -51,10 +52,14 @@ function operationBinding(plan: DeployPlan, operation: RunOperation) {
     checksum: operation.sha256 ?? selected ?? plan.sourceDigest,
   };
 }
+export function parallelGroups(plan: DeployPlan) {
+  const delivery = plan.schemaVersion === 4 ? plan.importSelection.pageDelivery : undefined;
+  return delivery?.strategy === 'parallel' ? delivery.groups : undefined;
+}
 /** A submitted record is write-ahead. Without completion evidence it stays ambiguous even after a crash. */
 export function writeJournal(directory: string, runId: string, plan: DeployPlan) {
   let active: RunOperation | undefined;
-  async function record(operation: RunOperation, status: Phase) {
+  async function record(operation: RunOperation, status: Phase, pageResults?: PageResults) {
     await appendJournal(
       directory,
       {
@@ -62,6 +67,10 @@ export function writeJournal(directory: string, runId: string, plan: DeployPlan)
         state: 'operation',
         at: new Date().toISOString(),
         operation: operationBinding(plan, operation),
+        ...(operation.kind === 'import' && status === 'submitted' && parallelGroups(plan)
+          ? { pageGroups: parallelGroups(plan) }
+          : {}),
+        ...(pageResults ? { pageResults, pageProof: pageProof(plan.digest, runId, pageResults) } : {}),
         status,
       },
       false,
@@ -74,8 +83,8 @@ export function writeJournal(directory: string, runId: string, plan: DeployPlan)
       for (const op of plan.operations) if (op.kind !== 'verify') await record(op, 'prepared');
     },
     submit: (op: RunOperation) => record(op, 'submitted'),
-    finish: async (status: 'confirmed' | 'rejected' | 'unknown') => {
-      if (active) await record(active, status);
+    finish: async (status: 'confirmed' | 'rejected' | 'unknown', pageResults?: PageResults) => {
+      if (active) await record(active, status, pageResults);
     },
   };
 }
@@ -125,6 +134,8 @@ export async function readDeploymentJournal(directory: string, runId: string, pl
       settling = false,
       reconciled = false;
     let lastCode: string | undefined;
+    const groups = parallelGroups(plan);
+    let pageResults: PageResults | undefined;
     const transitions: Record<string, string[]> = {
       approved: ['backing_up'],
       backing_up: ['migrating'],
@@ -207,6 +218,20 @@ export async function readDeploymentJournal(directory: string, runId: string, pl
           .some((item) => phases.get(operationKey(item)) !== 'confirmed')
       )
         throw journalError();
+      if (groups && key === 'import') {
+        if (next === 'submitted' && canonical(event.pageGroups) !== canonical(groups)) throw journalError();
+        if (event.pageResults !== undefined) {
+          if (!['unknown', 'confirmed'].includes(next) || pageResults) throw journalError();
+          pageResults = pageResultsSchema.parse(event.pageResults);
+          if (
+            event.pageProof !== pageProof(plan.digest, runId, pageResults) ||
+            canonical(pageResults.groups.map((g) => g.files)) !== canonical(groups) ||
+            (next === 'confirmed' && pageResults.groups.some((g) => g.status !== 'confirmed'))
+          )
+            throw journalError();
+        }
+        if (next === 'rejected' || (next === 'confirmed' && !pageResults)) throw journalError();
+      } else if (event.pageGroups !== undefined || event.pageResults !== undefined) throw journalError();
       phases.set(key, next);
     }
     if (!previous || (phases.size && phases.size !== operations.length)) throw journalError();
@@ -217,10 +242,12 @@ export async function readDeploymentJournal(directory: string, runId: string, pl
     )
       throw journalError();
     const importPhase = phases.get('import');
+    if (groups && (verified || previous === 'succeeded') && importPhase !== 'confirmed') throw journalError();
     const reachedImport = importStarted && importPhase !== 'prepared';
     const submittedUnknown = [...phases.values()].some((p) => ['submitted', 'unknown'].includes(p));
     return {
       phases,
+      ...(pageResults ? { pageResults } : {}),
       verified,
       importStarted: reachedImport,
       settling,
@@ -232,10 +259,12 @@ export async function readDeploymentJournal(directory: string, runId: string, pl
         previous === 'succeeded' || (state.state === 'succeeded' && state.details?.reconciled === true),
       submittedUnknown,
       executionSettled:
-        verified ||
-        importPhase === 'confirmed' ||
-        importPhase === 'rejected' ||
-        (!submittedUnknown && !reachedImport && phases.size > 0),
+        groups && reachedImport
+          ? !!pageResults && pageResults.groups.every((g) => g.status !== 'unknown')
+          : verified ||
+            importPhase === 'confirmed' ||
+            importPhase === 'rejected' ||
+            (!submittedUnknown && !reachedImport && phases.size > 0),
     };
   } catch {
     throw journalError();

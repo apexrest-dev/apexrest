@@ -2,50 +2,50 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   dispatch
-} from "./chunk-7H743RPY.mjs";
-import "./chunk-4PHSVIIL.mjs";
-import "./chunk-FZFACEHR.mjs";
-import "./chunk-3JGR7LJU.mjs";
+} from "./chunk-SHKZ66LX.mjs";
+import "./chunk-MYUNQA7Z.mjs";
+import "./chunk-EFVKUWZF.mjs";
+import "./chunk-3MAFI3BR.mjs";
+import "./chunk-N5Q6CZLJ.mjs";
 import {
   internalOperations,
   schemas,
   toolCatalog
-} from "./chunk-5CYSEHVA.mjs";
-import "./chunk-VMU4C57R.mjs";
-import "./chunk-R2UONZLV.mjs";
-import {
-  setPreviewOwner
-} from "./chunk-NNGEJKZX.mjs";
-import "./chunk-LI5MEBXW.mjs";
-import "./chunk-XGF66TAH.mjs";
-import "./chunk-5SF5WBVS.mjs";
-import "./chunk-CTPWFUZ5.mjs";
-import "./chunk-MS5UFQ6V.mjs";
-import "./chunk-ZGPXJTUF.mjs";
-import "./chunk-ENSHKJHL.mjs";
-import "./chunk-LISS3QZV.mjs";
+} from "./chunk-SGSOHXUZ.mjs";
 import {
   executeJob,
   failQueuedJob
-} from "./chunk-XTEYG6V2.mjs";
-import "./chunk-Q7JTHMRV.mjs";
-import "./chunk-25MYLAQT.mjs";
-import "./chunk-6BXMD5K2.mjs";
-import "./chunk-MR7A4SP3.mjs";
-import "./chunk-52HCGAV7.mjs";
+} from "./chunk-VG3JQHSJ.mjs";
+import "./chunk-F6PTAGL6.mjs";
+import "./chunk-U4KGQSD7.mjs";
+import {
+  setPreviewOwner
+} from "./chunk-KOUDEQPP.mjs";
+import "./chunk-5RGJISV5.mjs";
+import "./chunk-KCBUL3J5.mjs";
+import "./chunk-DTBJBVAF.mjs";
+import "./chunk-KVNAYGPR.mjs";
+import "./chunk-ZXUMJFDI.mjs";
+import "./chunk-CO74TYS4.mjs";
+import "./chunk-PIKUUMXX.mjs";
+import "./chunk-7AKZWTZF.mjs";
+import "./chunk-RHLDJTQT.mjs";
+import "./chunk-2XKFDLPG.mjs";
+import "./chunk-OBHVSH6H.mjs";
+import "./chunk-JRGK6WYA.mjs";
+import "./chunk-QL57K2RI.mjs";
 import {
   loadProject
-} from "./chunk-7QJOGEEY.mjs";
+} from "./chunk-DQ2WU5IS.mjs";
 import "./chunk-4GRGGAQV.mjs";
-import "./chunk-VKXXQE53.mjs";
-import "./chunk-COHMSTCP.mjs";
-import "./chunk-AVRWY5P6.mjs";
-import "./chunk-75ASIGH2.mjs";
-import "./chunk-FUA5Z5NI.mjs";
+import "./chunk-ELBCFJAW.mjs";
+import "./chunk-L7VI7WG7.mjs";
+import "./chunk-6BX6RAMZ.mjs";
+import "./chunk-YSSMCZW6.mjs";
 import {
   Fault,
   failure
-} from "./chunk-4JGF2OWO.mjs";
+} from "./chunk-RF4ZZK6P.mjs";
 import "./chunk-NNKK245H.mjs";
 
 // packages/cli/src/main.ts
@@ -92,6 +92,7 @@ var booleans = /* @__PURE__ */ new Set([
   "all"
 ]);
 var numbers = /* @__PURE__ */ new Set([
+  "pageConcurrency",
   "appId",
   "offset",
   "limit",
@@ -167,8 +168,10 @@ function help() {
       "",
       'Use --project PATH --request JSON. Start with {"version":1,"kind":"snapshot"}.',
       "The bundled resources/schemas/author.schema.json covers draft/finalize, pack, changeSet, module, repair, commit and recover.",
+      "Multi-page changeSet requests render independent pages in worker threads (pageConcurrency 1..8, default 4).",
+      "Review and commit the digest, then pass the returned ship.authorPlan to ship --author-plan.",
       "Experimental workers action plan accepts a module or changeSet planDigest. Review contractDigest before run.",
-      "Concurrency defaults to 1. Only commit:true writes the validated revision. Exchange is an offline coordinator protocol.",
+      "Experimental workers concurrency defaults to 1. Only commit:true writes the validated revision. Exchange is an offline coordinator protocol.",
       "See the work skill references/author.md for examples and boundaries. Shipping remains separate."
     );
   if (key === "apex.sync")
@@ -219,6 +222,8 @@ function help() {
   if (key === "ship" || key === "deploy.plan")
     lines.push(
       "",
+      "--author-plan DIGEST selects only the pages from the last local author commit at that exact revision.",
+      "--page-concurrency 1..4 bounds concurrent imports for independent APEX 26.2 pages (default 2). Use 1 for one native batch.",
       "--import-mode auto|full|files|none defaults to auto: select eligible changed APEXlang files, or review full-import reasons.",
       "full forces whole-application import. files requires --files PATH1 PATH2; paths are relative to the application source directory.",
       "none deploys only pending migrations and changed package scripts, without backup or application import.",
@@ -339,12 +344,12 @@ try {
     }
   } else if (argv[0] === "--broker") {
     if (argv.length !== 2) throw new Fault("INVALID_INPUT", "Invalid internal broker request.", 2);
-    const { runBroker } = await import("./chunk-P5KTPOEQ.mjs");
+    const { runBroker } = await import("./chunk-KUICUXAX.mjs");
     await runBroker(await loadProject(argv[1]), dispatch);
     await new Promise(() => void 0);
   } else if (argv[0] === "mcp") {
     if (argv.length !== 1) throw new Fault("INVALID_INPUT", "mcp accepts no arguments.", 2);
-    const { startMcp } = await import("./chunk-RET47PQ3.mjs");
+    const { startMcp } = await import("./chunk-Q7QGHAN7.mjs");
     await startMcp();
   } else {
     const selectedOp = argv[0] === "--version" ? { op: "version", start: 1 } : selected;
@@ -392,7 +397,7 @@ try {
     }
     const servesPreview = ["preview.start", "compose.workflow", "compose.resume"].includes(selectedOp.op);
     if (servesPreview) setPreviewOwner("cli");
-    let result = selectedOp.op === "ship" ? await (await import("./chunk-5M3JM4YG.mjs")).shipThroughBroker(input, dispatch) : void 0;
+    let result = selectedOp.op === "ship" ? await (await import("./chunk-BTKDEO3H.mjs")).shipThroughBroker(input, dispatch) : void 0;
     if (!result) {
       result = await dispatch(selectedOp.op, input);
       if (selectedOp.op === "ship" && input.mode === "apply" && result.data && typeof result.data === "object")

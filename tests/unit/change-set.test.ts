@@ -138,3 +138,65 @@ test('an occupied path or changed input after planning prevents all replacements
   const after = await inventory(s.root);
   for (const [file, before] of Object.entries(s.source)) assert.equal(after[file], before);
 });
+
+const pageTitle = (page: number) => ({
+  id: 'title-' + page,
+  op: 'edit',
+  page,
+  operation: { op: 'set', target: 'page', property: 'title', value: 'Example ' + page },
+});
+test('one multi-page request renders in separate threads and yields the serial digest and one journal', async (t) => {
+  const { ctx, request } = await setup(t);
+  const changes = { ...request, operations: [pageTitle(30), pageTitle(1)] };
+  const parallel = await changeSet(ctx, changes);
+  const serial = await changeSet(ctx, {
+    ...changes,
+    pageConcurrency: 1,
+    operations: [...changes.operations].reverse(),
+  });
+  assert.equal(parallel.execution.strategy, 'worker-threads');
+  assert.equal(new Set(parallel.execution.timings.map((r) => r.threadId)).size, 2);
+  assert.deepEqual(parallel.execution.groups, [[1], [30]]);
+  assert.equal(serial.execution.strategy, 'coordinator');
+  assert.equal(parallel.planDigest, serial.planDigest);
+  assert.deepEqual(parallel.diff, serial.diff);
+  assert.equal((await authorSnapshot(ctx)).sourceRevision, request.sourceRevision);
+  const written = await commitWrites(ctx, parallel.planDigest);
+  assert.equal(written.changedFiles.length, 2);
+  assert.equal(written.revision, parallel.plannedRevision);
+  assert.equal((await commitWrites(ctx, serial.planDigest)).reused, true);
+});
+test('page ordering edges and global allocations stay in one ordered change set', async (t) => {
+  const { ctx, request } = await setup(t);
+  const dependent = await changeSet(ctx, {
+    ...request,
+    operations: [pageTitle(30), { ...pageTitle(1), after: ['title-30'] }],
+  });
+  assert.equal(dependent.execution.reason, 'linked-pages');
+  assert.deepEqual(dependent.details.pageDependencies, [[30, 1]]);
+  const shared = await changeSet(ctx, request);
+  assert.equal(shared.execution.reason, 'shared-allocation');
+});
+test('a stale, conflicting or cancelled thread cannot publish a subset', async (t) => {
+  const { ctx, request } = await setup(t);
+  const pair = [pageTitle(1), pageTitle(30)];
+  for (const pageConcurrency of [0, 1.1, 9])
+    await assert.rejects(changeSet(ctx, { ...request, operations: pair, pageConcurrency }), {
+      code: 'INVALID_INPUT',
+    });
+  await assert.rejects(
+    changeSet(ctx, { ...request, operations: [...pair, { ...pageTitle(1), id: 'twice' }] }),
+    { code: 'TRANSFORM_CONFLICT' },
+  );
+  await assert.rejects(
+    changeSet(ctx, {
+      ...request,
+      operations: [pageTitle(1), { ...pageTitle(30), expectedDigest: '0'.repeat(64) }],
+    }),
+    { code: 'SOURCE_DRIFT' },
+  );
+  await assert.rejects(changeSet(ctx, { ...request, operations: pair }, AbortSignal.abort()), {
+    code: 'CANCELLED',
+  });
+  assert.equal((await authorSnapshot(ctx)).sourceRevision, request.sourceRevision);
+});

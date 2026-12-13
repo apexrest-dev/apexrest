@@ -6,21 +6,18 @@ import { recipeProfile } from './recipe-catalog.ts';
 import { Fault } from './result.ts';
 import { safePath } from './composer/formats.ts';
 import { bytes, currentHash } from './composer/journal-writes.ts';
-import { sharedEnumValuesSupported, enumLovSource } from './composer/shared-lovs.ts';
-import { declarationIdentity } from './authoring-identities.ts';
-import { parseApexLang } from './preview/apexlang.ts';
-import { editGroups, type EditOperation } from './edit/page-edit.ts';
-import { transformPage, type Related } from './edit/transaction.ts';
 import { scaffoldSchema } from './scaffold-spec.ts';
 import { schemas } from './operations.ts';
 import { assertReadable } from './source-lease.ts';
 import { freezeWrites, planWrites, sha } from './source-journal.ts';
 
-import { behaviorSpec, planBehavior } from './edit/behavior-create.ts';
+import { behaviorSpec, behaviorContext } from './edit/behavior-create.ts';
+import { changeEdges, pageWork, renderPageGroups, checkAuthorSignal } from './page-authoring.ts';
+import { renderChanges } from './page-transforms.ts';
 const id = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/u);
 const ref = (kind: 'item' | 'lov' | 'region') =>
   z.union([z.string().min(1).max(255), z.strictObject({ handle: id, kind: z.literal(kind) })]);
-type Ref = z.infer<ReturnType<typeof ref>>;
+export type Ref = z.infer<ReturnType<typeof ref>>;
 const common = { id, after: z.array(id).max(32).default([]) };
 const onPage = { ...common, page: z.number().int().min(1).max(99999), expectedDigest: sha.optional() };
 const page = scaffoldSchema.shape.pages.element;
@@ -62,13 +59,14 @@ const action = z.discriminatedUnion('op', [
     operation: schemas['project.edit'].shape.operations.element,
   }),
 ]);
-type Action = z.infer<typeof action>;
+export type Action = z.infer<typeof action>;
 export const changeSetRequest = z.strictObject({
   version: z.literal(1),
   kind: z.literal('changeSet'),
   profile: z.string(),
   sourceRevision: sha,
   operations: z.array(action).min(1).max(50),
+  pageConcurrency: z.number().int().min(1).max(8).optional(),
 });
 type ChangeSet = z.infer<typeof changeSetRequest>;
 export async function authorSnapshot(ctx: ProjectContext) {
@@ -136,7 +134,10 @@ function ordered(ops: Action[]) {
   for (const key of [...byId.keys()].sort()) visit(key);
   return order;
 }
-export async function planChangeSet(ctx: ProjectContext, request: ChangeSet) {
+
+async function buildChangeSet(ctx: ProjectContext, request: ChangeSet, signal?: AbortSignal) {
+  checkAuthorSignal(signal);
+  const started = performance.now();
   const snapshot = await authorSnapshot(ctx),
     { source, profile, readSet } = snapshot;
   if (snapshot.release !== '26.2' || request.profile !== profile)
@@ -145,14 +146,16 @@ export async function planChangeSet(ctx: ProjectContext, request: ChangeSet) {
     throw new Fault('SOURCE_DRIFT', 'The source revision has changed.', 5, 'conflict');
   const order = ordered(request.operations),
     prefix = ctx.config.application.sourceDir + '/';
-  const virtual = new Map<string, string>(),
-    writes: Record<string, string> = {},
-    claims = new Set<string>(),
-    handles = new Map<string, string>();
-  const allocations: ReturnType<typeof declarationIdentity>[] = [];
-  const operationResults: { id: string; file: string; targets: string[]; warnings: string[] }[] = [];
+
+  const { pages, groups, reason } = pageWork(order, request.pageConcurrency ?? 4);
+  const input = {
+    project: ctx.config.projectId,
+    prefix,
+    source,
+    order,
+    ...(order.some((op) => op.op === 'behavior') ? { behavior: behaviorContext(ctx, profile) } : {}),
+  };
   const read = async (file: string) => {
-    if (virtual.has(file)) return virtual.get(file)!;
     const original = await bytes(ctx, file);
     if (
       !original ||
@@ -160,182 +163,32 @@ export async function planChangeSet(ctx: ProjectContext, request: ChangeSet) {
       !Buffer.from(original.toString('utf8')).equals(original)
     )
       throw new Fault('SOURCE_DRIFT', 'Expected the exact UTF-8 snapshot of ' + file, 5);
-    virtual.set(file, original.toString('utf8'));
-    readSet[file] = hash(original);
-    return virtual.get(file)!;
+    return original.toString('utf8');
   };
-  const findPage = (n: number) => {
-    const matches = Object.keys(source).filter(
-      (f) => /^pages\/p\d+[^/]*\.apx$/u.test(f) && Number(/^pages\/p(\d+)/u.exec(f)?.[1]) === n,
-    );
-    if (matches.length !== 1)
-      throw new Fault(
-        matches.length ? 'TARGET_AMBIGUOUS' : 'TARGET_NOT_FOUND',
-        'Expected one page file for ' + n,
-        5,
-      );
-    return prefix + matches[0];
-  };
-  const lovFiles = Object.keys(source)
-    .filter((f) => /^shared-components\/lovs\/[^/]+\.apx$/u.test(f))
-    .map((f) => prefix + f);
-  const lovs: Related[] = [];
-  if (
-    order.some(
-      (op) =>
-        op.op === 'staticLov' || op.op === 'bind' || (op.op === 'edit' && op.operation.op === 'bindLov'),
-    )
-  ) {
-    for (const file of lovFiles) {
-      const text = await read(file);
-      const parsed = parseApexLang(text, file).filter((c) => c.type === 'lov');
-      if (parsed.length > 1)
-        throw new Fault('LAYOUT_UNSUPPORTED', 'Shared LOV needs a single declaration: ' + file, 5);
-      if (parsed[0]) lovs.push({ parsed: parsed[0], file, digest: hash(text) });
-    }
-  }
-  const matchesLov = (key: string) =>
-    lovs.filter(({ parsed: c }) =>
-      [c.id, c.props.name].some((v) => String(v ?? '').toUpperCase() === key.toUpperCase()),
-    );
-  const claim = (key: string) => {
-    const identity = key.toUpperCase();
-    if (claims.has(identity))
-      throw new Fault('TRANSFORM_CONFLICT', 'Conflicting writes to ' + key, 5, 'conflict');
-    claims.add(identity);
-  };
-  const allocate = (operation: string, file: string, page: number | null, kind: string, key: string) => {
-    const identity = declarationIdentity(ctx.config.projectId, file, page, [], kind, key);
-    claim(identity.identity);
-    allocations.push(identity);
-    handles.set(operation, key);
-  };
-  // Allocate the declarations before rendering any virtual writes.
-  for (const op of order) {
-    if (op.op === 'staticLov') {
-      const file = prefix + 'shared-components/lovs/' + op.identity + '.apx';
-      if (!sharedEnumValuesSupported(op.values) || op.values.some((v) => !v.trim()))
-        throw new Fault('ENUM_LOV_LITERAL_UNSUPPORTED', 'Use distinct ordered literal text values.', 2);
-      if (
-        matchesLov(op.identity).length ||
-        matchesLov(op.name).length ||
-        Object.hasOwn(source, file.slice(prefix.length))
-      )
-        throw new Fault('TARGET_EXISTS', 'Existing LOV identity cannot be adopted.', 5);
-      for (const name of new Set([op.identity.toUpperCase(), op.name])) claim('lov:' + name);
-      allocate(op.id, file, null, 'lov', op.identity);
-      readSet[file] = null;
-    } else {
-      const file = findPage(op.page);
-      if (op.expectedDigest && source[file.slice(prefix.length)] !== op.expectedDigest)
-        throw new Fault('SOURCE_DRIFT', 'Page ' + op.page + ' differs from its reviewed digest.', 5);
-      if (op.op === 'behavior') allocate(op.id, file, op.page, op.spec.kind, op.spec.id);
-      if (op.op === 'item') allocate(op.id, file, op.page, 'pageItem', op.item.name);
-      if (op.op === 'region') {
-        if (
-          !op.region.id ||
-          op.region.type === 'form' ||
-          (op.region.type === 'interactiveGrid' && op.region.edit) ||
-          ('refreshOnDialogClose' in op.region && op.region.refreshOnDialogClose)
-        )
-          throw new Fault(
-            'OPERATION_UNSUPPORTED',
-            'New regions need an explicit ID and no implicit processes or dialog actions.',
-            2,
-          );
-        allocate(op.id, file, op.page, 'region', op.region.id);
-      }
-    }
-  }
-  const resolve = (ref: Ref) => (typeof ref === 'string' ? ref : handles.get(ref.handle)!);
-  const pendingBindings = new Set<string>();
-  for (const op of order) {
-    if (op.op === 'staticLov') {
-      const file = prefix + 'shared-components/lovs/' + op.identity + '.apx';
-      const text = enumLovSource({ identity: op.identity, name: op.name, values: op.values });
-      const parsed = parseApexLang(text, file)[0]!;
-      if (parsed.id !== op.identity || parsed.children.length !== op.values.length)
-        throw new Fault('TRANSFORM_INVALID', 'LOV did not read back.', 5);
-      virtual.set(file, text);
+  const { rendered, timings } =
+    groups.length > 1
+      ? await renderPageGroups(input, groups, read, signal)
+      : { rendered: [await renderChanges(input, read)], timings: [] };
+  checkAuthorSignal(signal);
+  const writes: Record<string, string> = {},
+    handles: Record<string, string> = {};
+  for (const part of rendered) {
+    for (const [file, text] of Object.entries(part.writes)) {
+      if (Object.hasOwn(writes, file))
+        throw new Fault('TRANSFORM_CONFLICT', 'More than one owner for ' + file, 5);
       writes[file] = text;
-      lovs.push({ file, parsed, digest: hash(text) });
-      operationResults.push({ id: op.id, file, targets: ['lov:' + op.identity], warnings: [] });
-      continue;
     }
-    const file = findPage(op.page),
-      sourceText = await read(file),
-      related = new Map<string, Related>();
-    if (op.op === 'behavior') {
-      const { result, ...facts } = await planBehavior(ctx, file, op.page, op.spec, source, read, profile);
-      virtual.set(file, result);
-      writes[file] = result;
-      operationResults.push({ id: op.id, file, ...facts });
-      continue;
-    }
-    let operation: EditOperation;
-    if (op.op === 'region') operation = { op: 'insert', components: { regions: [op.region] } };
-    else if (op.op === 'item') {
-      if (op.item.type === 'selectList' && !op.item.lov) pendingBindings.add(file + '#' + op.item.name);
-      if ((op.item.lov && op.item.type !== 'selectList') || op.item.primaryKey || op.item.sourceColumn)
-        throw new Fault(
-          'OPERATION_UNSUPPORTED',
-          'Use a supported filter item. Form mappings require a reviewed form.',
-          2,
-        );
-      operation = { op: 'insert', components: { items: [{ ...op.item, region: resolve(op.item.region) }] } };
-    } else if (op.op === 'refresh') {
-      const spec = { items: op.items.map(resolve), regions: op.regions.map(resolve) };
-      claim(file + '#refresh:' + canonical(spec));
-      operation = { op: 'insert', components: { refreshes: [spec] } };
-    } else if (op.op === 'bind')
-      operation = {
-        op: 'bindLov',
-        item: resolve(op.item),
-        lov: resolve(op.lov),
-        expectedLovDigest: op.expectedLovDigest,
-        nullValue: op.nullValue,
-        displayExtraValues: op.displayExtraValues,
-      };
-    else {
-      if (op.operation.op === 'insert')
-        throw new Fault('OPERATION_UNSUPPORTED', 'Use the typed item, region and refresh operations.', 2);
-      operation = op.operation;
-    }
-    if (operation.op === 'bindLov') {
-      claim(file + '#item:' + operation.item + ':lov');
-      const matches = matchesLov(operation.lov);
-      if (matches.length !== 1)
-        throw new Fault(
-          matches.length ? 'TARGET_AMBIGUOUS' : 'TARGET_NOT_FOUND',
-          'Expected exactly one LOV ' + operation.lov,
-          5,
-        );
-      related.set('lov:' + operation.lov, matches[0]!);
-      pendingBindings.delete(file + '#' + operation.item.toUpperCase());
-    } else if (operation.op === 'addDialogAction') {
-      const n = operation.target.page,
-        modal = findPage(n),
-        text = await read(modal);
-      const parsed = parseApexLang(text, modal).filter((c) => c.type === 'page' && Number(c.id) === n);
-      if (parsed.length !== 1) throw new Fault('TARGET_AMBIGUOUS', 'Expected exactly one dialog page.', 5);
-      related.set('page:' + n, { file: modal, digest: hash(text), parsed: parsed[0]! });
-    } else if (operation.op === 'set') claim(file + '#' + operation.target + ':' + operation.property);
-    const transformed = transformPage(sourceText, String(op.page), editGroups([operation]), '26.2', related);
-    if (op.op === 'edit' && operation.op !== 'set' && operation.op !== 'bindLov')
-      for (const target of transformed.targets) claim(file + '#' + target + ':' + operation.op);
-    if (op.op === 'refresh') {
-      const actionId = transformed.targets
-        .find((t) => t.startsWith('dynamicAction:'))!
-        .slice('dynamicAction:'.length);
-      allocate(op.id, file, op.page, 'dynamicAction', actionId);
-    }
-    virtual.set(file, transformed.result);
-    writes[file] = transformed.result;
-    operationResults.push({ id: op.id, file, targets: transformed.targets, warnings: transformed.warnings });
+    Object.assign(readSet, part.readSet);
+    Object.assign(handles, part.handles);
   }
-  if (pendingBindings.size)
-    throw new Fault('CHANGESET_REFERENCE', 'Unbound list item: ' + [...pendingBindings].join(', '), 2);
-  return planWrites(ctx, {
+  // Restore topological order, independent of partitioning, timing or worker count.
+  const positions = new Map(order.map((op, i) => [op.id, i + (op.op === 'refresh' ? order.length : 0)]));
+  const allocations = rendered
+    .flatMap((p) => p.allocations)
+    .sort((a, b) => positions.get(a.operation)! - positions.get(b.operation)!)
+    .map((a) => a.allocation);
+  const results = new Map(rendered.flatMap((p) => p.operationResults).map((r) => [r.id, r]));
+  const plan = await planWrites(ctx, {
     kind: 'changeSet',
     profile,
     source,
@@ -343,13 +196,30 @@ export async function planChangeSet(ctx: ProjectContext, request: ChangeSet) {
     writes,
     details: {
       operations: order,
-      results: operationResults,
+      results: order.map((op) => results.get(op.id)!),
       allocations,
-      handles: Object.fromEntries(handles),
-      affectedPages: [...new Set(order.flatMap((o) => ('page' in o ? [o.page] : [])))].sort((a, b) => a - b),
+      handles,
+      affectedPages: pages,
+      pageDependencies: changeEdges(order),
     },
   });
+  return {
+    plan,
+    execution: {
+      strategy: groups.length > 1 ? 'worker-threads' : 'coordinator',
+      reason,
+      groups,
+      timings,
+      elapsedMs: performance.now() - started,
+    },
+  };
 }
-export async function changeSet(ctx: ProjectContext, raw: unknown) {
-  return freezeWrites(ctx, await planChangeSet(ctx, parse(changeSetRequest, raw)));
+/** Called inside existing worker assignments. Do not start nested pools. */
+export async function planChangeSet(ctx: ProjectContext, request: ChangeSet) {
+  return (await buildChangeSet(ctx, { ...request, pageConcurrency: 1 })).plan;
+}
+export async function changeSet(ctx: ProjectContext, raw: unknown, signal?: AbortSignal) {
+  const { plan, execution } = await buildChangeSet(ctx, parse(changeSetRequest, raw), signal);
+  checkAuthorSignal(signal);
+  return { ...(await freezeWrites(ctx, plan)), execution };
 }

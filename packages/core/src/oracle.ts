@@ -31,7 +31,7 @@ import type { ProcessRequest, ProcessResult } from './process.ts';
 import { sqlclConfig, type SqlclConfig } from './sqlcl-config.ts';
 import { runSqlclMcp, type SqlclMcpRequest } from './sqlcl-mcp.ts';
 import { runPooledSqlcl } from './sqlcl-session.ts';
-import { currentReadScope } from './sqlcl-read-scope.ts';
+import { currentReadScope, pageExportReader } from './sqlcl-read-scope.ts';
 import { extractSelected } from './export-strategy.ts';
 import { ScriptSession, scriptSessionDisabled, WarmImportServer, warmImportDisabled } from './sqlcl-warm.ts';
 import { runOrdsBridge, type OrdsBridgeJob } from './ords.ts';
@@ -1115,7 +1115,10 @@ export class OracleAdapter {
     knownFiles: Record<string, string> = {},
     exportScope: 'selected' | 'full' = 'selected',
     signal?: AbortSignal,
+    pageConcurrency = 1,
   ) {
+    if (!Number.isInteger(pageConcurrency) || pageConcurrency < 1 || pageConcurrency > 4)
+      throw new Fault('INVALID_INPUT', 'Expected one to four page readers.', 2);
     if (
       !selected.length ||
       new Set(selected).size !== selected.length ||
@@ -1199,7 +1202,8 @@ export class OracleAdapter {
       // APEX 26.2 APEXlang export accepts one component per call: a space-separated
       // list fails with ORA-20987 (even for existing pages) and a comma list with
       // ORA-20001. Each component therefore gets its own call and directory.
-      for (const [index, mapping] of mappings.entries()) {
+      const exportOne = async (index: number) => {
+        const mapping = mappings[index]!;
         const exportDirectory = path.join(stage, 'component-' + (index + 1));
         await mkdir(exportDirectory, { mode: 0o700 });
         const result = await this.session(
@@ -1213,7 +1217,7 @@ export class OracleAdapter {
           false,
           'export',
         );
-        outputs.push(result.output);
+        outputs[index] = result.output;
         const emitted = await inventory(exportDirectory);
         for (const [file] of Object.entries(emitted)) {
           if (!file.endsWith('.apx'))
@@ -1240,7 +1244,25 @@ export class OracleAdapter {
           await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
           await cp(await contained(exportDirectory, file), target);
         }
-      }
+      };
+      // Keep native output and component validation ordered, drain readers before discarding the stage.
+      let cursor = 0,
+        stopped = false;
+      const readers = Array.from({ length: Math.min(pageConcurrency, mappings.length) }, (_, index) =>
+        pageExportReader(index, async () => {
+          try {
+            while (!stopped && cursor < mappings.length) {
+              if (signal?.aborted) throw new Fault('CANCELLED', 'Page export cancelled.', 6, 'cancelled');
+              await exportOne(cursor++);
+            }
+          } catch (error) {
+            stopped = true;
+            throw error;
+          }
+        }),
+      );
+      for (const result of await Promise.allSettled(readers))
+        if (result.status === 'rejected') throw result.reason;
       if (outputs.length) output = outputs.join('\n');
       const files = await inventory(directory);
       return {
@@ -1698,7 +1720,8 @@ export class OracleAdapter {
       await this.discardStage(path.dirname(config));
     }
   }
-  private warmImport: { source: string; server: WarmImportServer; importDirectory?: string } | undefined;
+  // A prepared process belongs to exactly one import directory, never a shared SQLcl session.
+  private warmImports = new Map<string, WarmImportServer>();
   /**
    * Start loading the APEXlang compiler for an import of `source` that this
    * deployment is about to run (sqlcl-warm.ts). Returns nothing when the transport
@@ -1715,7 +1738,8 @@ export class OracleAdapter {
     connection: Connection,
     importDirectory?: string,
   ): Promise<{ ready?: Promise<boolean>; close: () => Promise<void> } | undefined> {
-    if (warmImportDisabled() || this.runner !== runProcess || this.warmImport) return undefined;
+    const key = importDirectory ? path.resolve(importDirectory) : '';
+    if (warmImportDisabled() || this.runner !== runProcess || this.warmImports.has(key)) return undefined;
     const settings = await this.settings();
     if (settings.mode !== 'cli' || (settings.databaseTransport ?? 'direct') !== 'direct') return undefined;
     const selected = await this.selectedConnection(connection);
@@ -1734,6 +1758,7 @@ export class OracleAdapter {
     // The compiler loads while the target is exported; keep that background work
     // from taking the cores the export needs. The import itself is short.
     env.JAVA_TOOL_OPTIONS = '-XX:ActiveProcessorCount=2';
+    if (this.warmImports.has(key)) return undefined;
     const server = new WarmImportServer({
       executable: settings.executable,
       cwd: importDirectory ?? (await this.sessionHome()),
@@ -1741,16 +1766,11 @@ export class OracleAdapter {
       restrictLevel: SCRIPT_RESTRICT_LEVEL,
       warmup: `apex validate -input ${sqlclToken(source)}`,
     });
-    const entry = {
-      source: path.resolve(source),
-      server,
-      ...(importDirectory ? { importDirectory: path.resolve(importDirectory) } : {}),
-    };
-    this.warmImport = entry;
+    this.warmImports.set(key, server);
     return {
       ready: server.readiness,
       close: async () => {
-        if (this.warmImport === entry) this.warmImport = undefined;
+        if (this.warmImports.get(key) === server) this.warmImports.delete(key);
         await server.close();
       },
     };
@@ -1790,11 +1810,10 @@ export class OracleAdapter {
    * prepared for the other kind is left for its owner to close.
    */
   private takeWarmImport(source: string, selected: boolean) {
-    const entry = this.warmImport;
-    if (!entry || selected !== !!entry.importDirectory) return undefined;
-    if (selected && entry.importDirectory !== path.resolve(source)) return undefined;
-    this.warmImport = undefined;
-    return entry.server;
+    const key = selected ? path.resolve(source) : '';
+    const server = this.warmImports.get(key);
+    this.warmImports.delete(key);
+    return server;
   }
   private async importWith(
     env: Environment,

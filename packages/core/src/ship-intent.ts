@@ -8,6 +8,7 @@ import { atomicWrite, canonical, contained, exists, hash, readJson } from './fs.
 import { Fault } from './result.ts';
 import { sourceInventory, type DeploymentService } from './deploy.ts';
 import { importOptions, sourceRelease, type ImportOptions } from './partial-import.ts';
+import { committedPages } from './source-journal.ts';
 import { sourceRevision } from './revision.ts';
 import { shipApply, shipPlan, type DiagnosticParser } from './ship.ts';
 import type { JobPhase } from './jobs.ts';
@@ -31,6 +32,8 @@ export interface ShipIntent {
   configuration: string;
   inventory: Record<string, string>;
   importMode: NonNullable<ImportOptions['importMode']>;
+  pageConcurrency?: number;
+  authorPlan?: string;
   files?: string[];
   /**
    * Files this intent changed relative to the previous intent of the same environment (absent for
@@ -71,7 +74,9 @@ export async function checkShipRequest(ctx: ProjectContext, name: string, option
   const configured = Object.hasOwn(ctx.config.environments, name) ? ctx.config.environments[name] : undefined;
   if (configured) await refuseProductionDeployment(configured, name);
   const requested = importOptions(options);
-  if (requested.importMode === 'files') {
+  // Bind the journal before queueing. Planning and apply recheck the same commit under the lease.
+  if (requested.authorPlan) await committedPages(ctx, requested.authorPlan);
+  if (requested.importMode === 'files' || requested.authorPlan) {
     const release = await sourceRelease(await contained(ctx.root, ctx.config.application.sourceDir));
     if (release !== '26.2')
       throw new Fault(
@@ -89,12 +94,16 @@ export async function captureShipIntent(
     env: string;
     userRequest: string;
     importMode?: ImportOptions['importMode'];
+    pageConcurrency?: number;
+    authorPlan?: string;
     files?: string[];
     client?: 'cli' | 'mcp';
   },
 ): Promise<ShipIntent> {
   const { env, requested } = await checkShipRequest(ctx, input.env, {
     importMode: input.importMode ?? 'auto',
+    ...(input.authorPlan !== undefined ? { authorPlan: input.authorPlan } : {}),
+    ...(input.pageConcurrency !== undefined ? { pageConcurrency: input.pageConcurrency } : {}),
     ...(input.files ? { files: input.files } : {}),
   });
   const inventory = await sourceInventory(ctx);
@@ -115,6 +124,8 @@ export async function captureShipIntent(
     configuration,
     inventory,
     importMode: requested.importMode,
+    pageConcurrency: requested.pageConcurrency,
+    ...(requested.authorPlan ? { authorPlan: requested.authorPlan } : {}),
     ...(input.files ? { files: [...input.files] } : {}),
     ...(changedFiles ? { changedFiles } : {}),
     toolchain: await toolchainIdentity(),
@@ -225,6 +236,8 @@ async function prepareAndApply(
     await setIntentStatus(ctx, id, 'preparing');
     const planned = await shipPlan(ctx, intent.env, deployment, parseDiagnostics, progress, {
       importMode: intent.importMode,
+      pageConcurrency: intent.pageConcurrency ?? 1,
+      ...(intent.authorPlan ? { authorPlan: intent.authorPlan } : {}),
       ...(intent.files ? { files: intent.files } : {}),
     });
     for (const [file, sha] of Object.entries(planned.plan.sources))
@@ -371,6 +384,8 @@ export async function shipThroughBroker(
     env: String(input.env),
     userRequest: String(input.userRequest),
     ...(input.importMode ? { importMode: input.importMode as 'auto' | 'full' | 'files' } : {}),
+    ...(typeof input.authorPlan === 'string' ? { authorPlan: input.authorPlan } : {}),
+    ...(typeof input.pageConcurrency === 'number' ? { pageConcurrency: input.pageConcurrency } : {}),
     ...(Array.isArray(input.files) ? { files: input.files as string[] } : {}),
     client: 'cli',
   });

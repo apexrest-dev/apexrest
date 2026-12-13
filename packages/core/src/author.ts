@@ -48,7 +48,7 @@ export async function author(ctx: ProjectContext, input: AuthorInput, deps: Draf
       parse(snapshotRequest, input.request);
       return authorSnapshot(ctx);
     case 'changeSet':
-      return changeSet(ctx, input.request);
+      return changeSet(ctx, input.request, deps.signal);
     case 'commit':
       return commitWrites(ctx, parse(commitRequest, input.request).planDigest, {
         signal: deps.signal,

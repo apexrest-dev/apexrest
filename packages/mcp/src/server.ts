@@ -207,6 +207,8 @@ export async function startMcp() {
             env: String(input.env),
             userRequest: String(input.userRequest),
             ...(input.importMode ? { importMode: input.importMode as 'auto' | 'full' | 'files' } : {}),
+            ...(typeof input.authorPlan === 'string' ? { authorPlan: input.authorPlan } : {}),
+            ...(typeof input.pageConcurrency === 'number' ? { pageConcurrency: input.pageConcurrency } : {}),
             ...(Array.isArray(input.files) ? { files: input.files as string[] } : {}),
             client: 'mcp',
           });

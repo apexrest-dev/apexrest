@@ -9,7 +9,10 @@ await mkdir(root, { recursive: true });
 const files = (await readdir(`tests/${suite}`)).filter((f) => f.endsWith('.test.ts'));
 if (!files.length) throw new Error('No tests discovered');
 await build({
-  entryPoints: files.map((f) => `tests/${suite}/${f}`),
+  entryPoints: {
+    ...Object.fromEntries(files.map((f) => [f.slice(0, -3), `tests/${suite}/${f}`])),
+    'page-author-worker': 'packages/core/src/page-author-worker.ts',
+  },
   outdir: root,
   outExtension: { '.js': '.mjs' },
   bundle: true,

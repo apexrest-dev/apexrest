@@ -366,3 +366,39 @@ test('Oracle 26.2 omits submitPage on exported native DML buttons but redirects 
     await assert.rejects(request(), { code: 'BEHAVIOR_CONFLICT' });
   }
 });
+
+test('page-local validations and actions share pinned schemes across independent renderers', async (t) => {
+  const { ctx, app, request } = await setup(t);
+  await atomicWrite(
+    path.join(app, 'pages/p00065.apx'),
+    page.replaceAll('P64_', 'P65_').replace('page 64 (', 'page 65 ('),
+  );
+  const other = operations.slice(1).map((op) => ({
+    ...JSON.parse(JSON.stringify(op).replaceAll('P64_', 'P65_')),
+    page: 65,
+    id: op.id + '-other',
+  }));
+  const edits = [...operations.slice(1), ...other];
+  const parallel = await request(edits);
+  const snapshot = await authorSnapshot(ctx);
+  const serial = await changeSet(ctx, {
+    version: 1,
+    kind: 'changeSet',
+    sourceRevision: snapshot.sourceRevision,
+    profile: snapshot.profile,
+    operations: edits,
+    pageConcurrency: 1,
+  });
+  assert.equal(parallel.execution.strategy, 'worker-threads');
+  assert.equal(parallel.planDigest, serial.planDigest);
+  assert.deepEqual(parallel.diff, serial.diff);
+  assert.equal((await request([...operations, ...other])).execution.reason, 'shared-allocation');
+  await assert.rejects(
+    request([
+      ...edits.slice(0, -1),
+      { ...other[1], spec: { ...other[1]!.spec, authorizationScheme: 'unknown-scheme' } },
+    ]),
+    { code: 'BEHAVIOR_CONFLICT' },
+  );
+  assert.equal((await authorSnapshot(ctx)).sourceRevision, snapshot.sourceRevision);
+});

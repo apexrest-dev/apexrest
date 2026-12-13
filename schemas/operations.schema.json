@@ -2481,6 +2481,17 @@
         "minLength": 1,
         "maxLength": 1024
       },
+      "authorPlan": {
+        "description": "Commit digest for its pages only.",
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "pageConcurrency": {
+        "description": "Import limit. Default 2, single batch 1.",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4
+      },
       "mixedFile": {
         "type": "string",
         "minLength": 1,
@@ -2497,7 +2508,7 @@
         ]
       },
       "files": {
-        "description": "files mode: explicit file paths relative to the application source directory",
+        "description": "Application-relative paths for files mode.",
         "minItems": 1,
         "maxItems": 1000,
         "type": "array",
@@ -3438,6 +3449,17 @@
         ],
         "additionalProperties": false
       },
+      "authorPlan": {
+        "description": "Commit digest for its pages only.",
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "pageConcurrency": {
+        "description": "Import limit. Default 2, single batch 1.",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4
+      },
       "mixedFile": {
         "type": "string",
         "minLength": 1,
@@ -3454,7 +3476,7 @@
         ]
       },
       "files": {
-        "description": "files mode: explicit file paths relative to the application source directory",
+        "description": "Application-relative paths for files mode.",
         "minItems": 1,
         "maxItems": 1000,
         "type": "array",

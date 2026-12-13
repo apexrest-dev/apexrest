@@ -52,7 +52,8 @@ await build({
   entryPoints: {
     apexrest: 'packages/cli/src/main.ts',
     mcp: 'packages/mcp/src/main.ts',
-    // Worker thread of the connected preview (preview/oracle/bridge.ts resolves it beside the chunks).
+    // Both worker entry points resolve beside the shared runtime chunks.
+    'page-author-worker': 'packages/core/src/page-author-worker.ts',
     'preview-oracle-worker': 'packages/core/src/preview/oracle/worker.ts',
   },
   outdir: 'dist/runtime',

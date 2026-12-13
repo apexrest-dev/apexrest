@@ -10,7 +10,7 @@ The `apexrest-work` skill (`$apexrest-work` in Codex, `/apexrest:apexrest-work` 
 
 1. Inspect the project (`apexrest_project`) or create it from a template. No folder trust list is required; see [getting started](../../docs/getting-started.md#create-or-adopt-a-project).
 2. Read at most three references (`apexrest_reference`).
-3. Edit the `.apx` sources, preserving Oracle IDs and `.apex` metadata.
+3. Preserve Oracle IDs and `.apex` metadata. For [multiple existing 26.2 pages](../../docs/apex-26.2.md#change-several-pages-together), review one author `changeSet`, commit it once and pass the returned `ship.authorPlan` value to ship as `authorPlan`.
 4. Validate with the real Oracle compiler (`apexrest_apex_validate`) until there are no diagnostics.
 5. Plan against the named environment (`apexrest_ship` `mode:plan`) and review risks, sources, target and `importSelection`. For qualified 26.2 apps, choose automatic or explicit partial import; see the [partial-import guide](../../docs/apex-26.2.md).
 6. Apply with your explicit request as the authorization (`apexrest_ship` `mode:apply`); backup, identity and drift checks run first.

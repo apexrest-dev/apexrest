@@ -35,9 +35,11 @@ Change a page and its shared list of values, then import only those `.apx` files
 - **Explicit file selection** keeps the import limited to your list.
 - A three-way comparison preserves remote-only changes and blocks conflicts.
 - A scoped APEXlang backup and readback surround each partial import.
-- Pages use native partial exports; shared files disclose full APEXlang observation through the same Codex and Claude Code runtime.
+- Page exports use bounded readers. Shared components or a matching measured profile can require a full export, with verification scoped to selected files.
 
 > **Available since the 2.4.0 source bundle.** Requires an existing development/test app, a trusted sync baseline, 26.2 sources/target and reviewed SQLcl 26.3 using a direct connection. The APEXREST CLI and MCP tool both support it; 26.1 keeps full imports.
+
+In the current source, [one change set can update several pages](../../docs/apex-26.2.md#change-several-pages-together). APEXREST prepares independent pages in parallel and deploys eligible groups under a single plan. Groups can commit separately. Choose a single batch when pages must travel together.
 
 [Get started with partial imports](../../docs/apex-26.2.md#quick-start-from-an-updated-checkout) · [Compare import modes](../../docs/apex-26.2.md#choose-an-import-mode)
 

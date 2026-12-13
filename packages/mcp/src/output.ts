@@ -67,6 +67,10 @@ function preview(value: unknown, depth = 0): unknown {
     'serverFreshness',
     'backupId',
     'importingRunId',
+    'deploymentRunId',
+    'recoveryStatus',
+    'executionSettled',
+    'automaticRecovery',
     'phase',
     'runner',
     'planId',
@@ -106,7 +110,40 @@ function preview(value: unknown, depth = 0): unknown {
             )
           : String(entry).slice(0, 300),
       );
-  for (const key of ['application', 'grant', 'verification', 'sources'])
+  if (data.execution && typeof data.execution === 'object') {
+    const execution = data.execution as Record<string, unknown>;
+    if (Array.isArray(execution.groups))
+      result.execution = {
+        strategy: execution.strategy,
+        reason: execution.reason,
+        elapsedMs: execution.elapsedMs,
+        groupCount: execution.groups.length,
+        groups: execution.groups.slice(0, 8).map((group) => (Array.isArray(group) ? group.slice(0, 50) : [])),
+      };
+  }
+  if (data.pageResults && typeof data.pageResults === 'object') {
+    const pages = data.pageResults as Record<string, unknown>;
+    if (Array.isArray(pages.groups))
+      result.pageResults = {
+        elapsedMs: pages.elapsedMs,
+        groups: pages.groups.slice(0, 4).map((g) => ({
+          status: g.status,
+          code: g.code,
+          diagnostics: g.diagnostics,
+          startedMs: g.startedMs,
+          elapsedMs: g.elapsedMs,
+          fileCount: g.files?.length,
+        })),
+      };
+  }
+  for (const key of ['appliedFiles', 'residualFiles', 'conflictFiles']) {
+    const files = data[key];
+    if (Array.isArray(files)) {
+      result[key + 'Count'] = files.length;
+      result[key] = files.slice(0, 8).map((f) => String(f).slice(0, 120));
+    }
+  }
+  for (const key of ['application', 'grant', 'verification', 'sources', 'ship'])
     if (data[key] && typeof data[key] === 'object' && JSON.stringify(data[key]).length <= 1200)
       result[key] = data[key];
   if (Array.isArray(data.phases) && JSON.stringify(data.phases).length <= 1200) result.phases = data.phases;
@@ -145,7 +182,20 @@ function preview(value: unknown, depth = 0): unknown {
       shown.push(file);
     }
     const count = typeof selection.fileCount === 'number' ? selection.fileCount : files.length;
+    const delivery = selection.pageDelivery as Record<string, unknown> | undefined;
     result.importSelection = {
+      ...(delivery && typeof delivery.strategy === 'string'
+        ? {
+            pageDelivery: {
+              strategy: delivery.strategy,
+              reason: delivery.reason,
+              limit: delivery.limit,
+              sessions: Array.isArray(delivery.groups) ? delivery.groups.length : delivery.sessions,
+              atomicity: delivery.atomicity,
+            },
+          }
+        : {}),
+      ...(typeof selection.authorPlan === 'string' ? { authorPlan: selection.authorPlan } : {}),
       requestedMode: selection.requestedMode,
       resolvedMode: selection.resolvedMode,
       ...(typeof selection.readbackPolicy === 'string' ? { readbackPolicy: selection.readbackPolicy } : {}),
@@ -157,10 +207,18 @@ function preview(value: unknown, depth = 0): unknown {
         : [],
     };
   }
+  if (depth < 2 && data.reconciliation && typeof data.reconciliation === 'object')
+    result.reconciliation = preview(data.reconciliation, depth + 1);
   if (depth < 2 && data.plan && typeof data.plan === 'object') result.plan = preview(data.plan, depth + 1);
   if (depth < 2 && data.result && typeof data.result === 'object')
     result.result = preview(data.result, depth + 1);
-  if (['deploy.plan', 'compose'].includes(String(data.operation)) && data.data && depth < 3)
+  if (
+    ['deploy.plan', 'compose', 'ship.intent', 'ship.apply', 'ship.recover', 'project.author'].includes(
+      String(data.operation),
+    ) &&
+    data.data &&
+    depth < 3
+  )
     result.data = preview(data.data, depth + 1);
   const plan =
     ['full-application-import', 'selected-file-import'].includes(String(data.scope)) &&
@@ -264,6 +322,15 @@ export async function toolOutput(original: Result, project?: string) {
           'planPath',
           'planDigest',
           'importSelection',
+          'execution',
+          'ship',
+          'deploymentRunId',
+          'backupId',
+          'automaticRecovery',
+          'appliedFilesCount',
+          'residualFilesCount',
+          'conflictFilesCount',
+          'pageResults',
           'output',
           'compilerReport',
           'reportDigest',
@@ -283,6 +350,26 @@ export async function toolOutput(original: Result, project?: string) {
             .filter((field) => ['string', 'number', 'boolean'].includes(typeof nested[field]))
             .map((field) => [field, nested[field]]),
         );
+        const details = nested.data;
+        if (
+          details &&
+          typeof details === 'object' &&
+          ('pageResults' in details || 'deploymentRunId' in details)
+        ) {
+          const essential = [
+            'runId',
+            'deploymentRunId',
+            'backupId',
+            'planPath',
+            'automaticRecovery',
+            'appliedFilesCount',
+            'residualFilesCount',
+            'conflictFilesCount',
+            'pageResults',
+          ];
+          const kept = (result.data as Record<string, unknown>).result as Record<string, unknown>;
+          kept.data = Object.fromEntries(Object.entries(details).filter(([key]) => essential.includes(key)));
+        }
       }
       if (JSON.stringify(result).length > inlineLimit)
         result.diagnostics = result.diagnostics.map((d) => ({

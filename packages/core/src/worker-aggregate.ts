@@ -11,6 +11,7 @@ import { safePath } from './composer/formats.ts';
 import { type Boundary, currentHash } from './composer/journal-writes.ts';
 import { canonical, hash, atomicWrite, publishOnce } from './fs.ts';
 import { type AuthorPlan, sha, planWrites, freezeWrites, projected, commitWrites } from './source-journal.ts';
+import { taskPageDependencies } from './page-groups.ts';
 import { Fault } from './result.ts';
 import {
   type WorkerGraph,
@@ -242,6 +243,9 @@ export async function aggregate(
         readSet: plan.readSet,
         writes,
         details: {
+          pageDependencies: taskPageDependencies(
+            scope.tasks.map((t) => ({ id: t.id, requires: t.requires, pages: t.outputs.map((o) => o.page) })),
+          ),
           originDigest: scope.planDigest,
           contractDigest: graph.contractDigest,
           runId: run.runId,

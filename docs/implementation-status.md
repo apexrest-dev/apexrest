@@ -2,6 +2,14 @@
 
 The current source and bundled plugin version is **2.9.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
 
+## Parallel editing and delivery of existing pages
+
+A 26.2 `changeSet` assigns independent pages to at most four local threads by default. A single coordinator commits the reviewed diff. Ship can consume that commit's exact selection with `authorPlan` and uses up to two concurrent SQLcl imports by default. Linked groups stay together. The local and deployment limits are independent. See [parallel page changes](apex-26.2.md#change-several-pages-together) and [recovery](deployment-safety.md#interrupted-page-groups).
+
+On 2026-12-13 one TEST application on Oracle Autonomous Database with APEX 26.2.1 and SQLcl 26.3 was exercised through the CLI and an MCP stdio test client. Eight existing page titles changed and were restored. The four-group run showed overlapping SQLcl sessions on the target. Each full audit compared all 40 source files with the intended revision. A separate exercise submitted one two-page group to Oracle and withheld the other in the test adapter. A live export matched the two applied pages. Only the two remaining pages appeared in the recovery plan. Applying that reviewed plan produced the intended revision. A final restoration matched the original source.
+
+Repository tests cover single-thread equivalence, failed rendering, dependencies, isolated import directories, one schema owner, drift, damaged receipts and unknown outcomes. Transport-level tests do not establish native-host or browser behavior. The withheld group simulates a rejection. A real network outage, independent managed homes and other server/toolchain combinations remain unqualified.
+
 ## Release boundary and reference search
 
 The Cloud TEST target exposed an asymmetric release check. With a genuine 26.1 project and compiler, the older full-import path produced a plan against 26.2.1. That plan was never applied. The corrected CLI and stdio MCP now return `APEX_VERSION_MISMATCH` after the control compiles successfully. Matching 26.2 full planning succeeded. Local tests also check an upgrade after review and another just before submission.

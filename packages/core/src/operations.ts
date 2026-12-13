@@ -19,6 +19,18 @@ const selectedImportPath = relativePath.refine(
   'Use normalized application-relative paths without globs or command flags',
 );
 const importOptions = {
+  authorPlan: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/u)
+    .optional()
+    .describe('Commit digest for its pages only.'),
+  pageConcurrency: z
+    .number()
+    .int()
+    .min(1)
+    .max(4)
+    .optional()
+    .describe('Import limit. Default 2, single batch 1.'),
   mixedFile: relativePath.optional(),
   importMode: z.enum(['auto', 'full', 'files', 'none']).default('auto'),
   files: z
@@ -26,17 +38,38 @@ const importOptions = {
     .min(1)
     .max(1000)
     .optional()
-    .describe('files mode: explicit file paths relative to the application source directory'),
+    .describe('Application-relative paths for files mode.'),
 };
 function checkImportOptions(
   value: {
     importMode: string;
     files?: string[] | undefined;
     mixedFile?: string | undefined;
+    pageConcurrency?: number | undefined;
+    authorPlan?: string | undefined;
+    plan?: string | undefined;
     mode?: string | undefined;
   },
   ctx: z.RefinementCtx,
 ) {
+  if (
+    value.authorPlan &&
+    (value.plan || value.mode === 'recover' || value.importMode !== 'auto' || value.files || value.mixedFile)
+  )
+    ctx.addIssue({
+      code: 'custom',
+      path: ['authorPlan'],
+      message: 'Author delivery selects its own files. Do not combine with another scope, plan or recovery.',
+    });
+  if (
+    value.pageConcurrency !== undefined &&
+    (value.plan || value.mode === 'recover' || value.mixedFile || ['none', 'full'].includes(value.importMode))
+  )
+    ctx.addIssue({
+      code: 'custom',
+      path: ['pageConcurrency'],
+      message: 'Set pageConcurrency only when creating an auto or files plan.',
+    });
   if (
     value.mixedFile &&
     (value.importMode !== 'files' || value.files?.length !== 1 || (value.mode && value.mode !== 'plan'))
@@ -972,7 +1005,7 @@ export const toolCatalog: {
     name: 'apexrest_project',
     operation: 'project',
     description:
-      'App init/adopt/inspect/scaffold. Native 26.1/26.2. Author requests use version + kind (work reference). Connections add/list/test via private passwordFile/envFile.',
+      'Init/adopt/inspect/scaffold. Use one author v1 changeSet for multiple 26.2 pages. Private passwordFile/envFile for connections.',
     readOnly: false,
     destructive: false,
     openWorld: true,
@@ -1012,7 +1045,7 @@ export const toolCatalog: {
     name: 'apexrest_ship',
     operation: 'ship',
     description:
-      'Plan, apply or recover on DEV/QA/TEST with backup/drift/identity checks. importMode:auto selects eligible files or explains full import; full forces whole app; files uses explicit paths. Apply binds and revokes the userRequest grant. No production; plan never writes Oracle.',
+      'Plan/apply/recover on DEV/QA/TEST only. Pass authorPlan once for parallel page groups with separate commits. Backup, drift and identity checks. Temporary userRequest grant.',
     readOnly: false,
     destructive: true,
     long: true,

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { closeSqlclReadScope } from './sqlcl-session.ts';
 
 /**
- * One connected SQLcl server for the read-only batches of one operation.
+ * One connected SQLcl server per operation, plus bounded sibling readers for page exports.
  *
  * Planning and applying a deployment read the target many times (identity,
  * versions, metadata, exports). Each read used to start its own SQLcl JVM and
@@ -19,6 +19,7 @@ import { closeSqlclReadScope } from './sqlcl-session.ts';
  */
 interface ReadScope {
   id: string;
+  siblings: Map<number, string>;
 }
 const storage = new AsyncLocalStorage<ReadScope>();
 
@@ -28,12 +29,19 @@ export function connectedReadsDisabled() {
 /** Nested calls share the outer scope; the outermost call closes the server. */
 export async function withConnectedReads<T>(action: () => Promise<T>): Promise<T> {
   if (storage.getStore() || connectedReadsDisabled()) return action();
-  const scope: ReadScope = { id: randomUUID() };
+  const scope: ReadScope = { id: randomUUID(), siblings: new Map() };
   try {
     return await storage.run(scope, action);
   } finally {
-    await closeSqlclReadScope(scope.id);
+    await Promise.all([scope.id, ...scope.siblings.values()].map((id) => closeSqlclReadScope(id)));
   }
+}
+/** Extra readers are private to the outer operation. They never accept an import or a script. */
+export async function pageExportReader<T>(index: number, run: () => Promise<T>) {
+  const parent = storage.getStore();
+  if (!parent || index === 0) return run();
+  if (!parent.siblings.has(index)) parent.siblings.set(index, randomUUID());
+  return storage.run({ ...parent, id: parent.siblings.get(index)! }, run);
 }
 /** Recovery starts independently of an interrupted caller, even inside a shared ship intent.
  * Subsequent observations in this operation still issue separate, reset SQLcl batches. */

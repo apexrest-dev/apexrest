@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { pageResultFile, pageResultsSchema } from './page-results.ts';
 export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export interface Diagnostic {
   severity: 'error' | 'warning' | 'info';
@@ -65,6 +66,12 @@ export const faultNextActions: Record<string, string> = {
     'The compiler returned no success marker. Read the diagnostics, fix the source and rerun apexrest_apex_validate.',
   IMPORT_REJECTED:
     'Oracle rejected the import and a fresh read confirmed the target is unchanged. Fix the source named in the message, rerun apexrest_apex_validate, then apexrest_ship mode:apply. No recovery is needed.',
+  RESIDUAL_PLAN_REQUIRED:
+    'Inspect planPath and the remaining scope. Apply that reviewed plan explicitly. Never restart the original deployment.',
+  AUTHOR_REVISION_CHANGED:
+    'Use the latest completed author commit from this project, or review the current source and prepare a fresh change set.',
+  AUTHOR_BASELINE_MISMATCH:
+    'Review prior local edits on these pages and the sync baseline. Only deploy the combined change by explicit file selection after review.',
   SOURCE_DRIFT: 'Sources changed after review. Rerun apexrest_ship with mode:plan, review it, then apply.',
   TARGET_DRIFT:
     'The target changed after review. Rerun apexrest_ship with mode:plan and review the new plan.',
@@ -244,7 +251,7 @@ export function failure(operation: string, error: unknown): Result {
     ...(faultNextActions[e.code] ? [faultNextActions[e.code]!] : []),
   ];
   // Plain values a caller needs to act on the failure (deploymentRunId for ship mode:recover,
-  // conflicting aliases, plan digests). Objects stay internal; strings are redacted.
+  // conflicting aliases, plan digests). The only structured exception is a validated page receipt.
   const plain = (value: unknown): value is string | number | boolean =>
     ['string', 'number', 'boolean'].includes(typeof value);
   const facts = Object.fromEntries(
@@ -262,6 +269,22 @@ export function failure(operation: string, error: unknown): Result {
             : value,
       ]),
   );
+  if (e.details?.pageResults) {
+    const checked = pageResultsSchema.safeParse(e.details.pageResults);
+    if (checked.success) {
+      facts.pageResults = checked.data;
+      // Preserve a large reviewed selection for the MCP artifact, with bounded inline summaries.
+      for (const field of ['appliedFiles', 'residualFiles', 'conflictFiles']) {
+        const files = e.details[field];
+        if (
+          Array.isArray(files) &&
+          files.length <= 1000 &&
+          files.every((f) => pageResultFile.safeParse(f).success)
+        )
+          facts[field] = files.map((f) => redact(f));
+      }
+    }
+  }
   const data = {
     ...facts,
     ...(structured.length > DIAGNOSTIC_LIMIT

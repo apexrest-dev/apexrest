@@ -17,6 +17,27 @@
 - The requirement to use **direct SQLcl CLI** describes how APEXREST connects to Oracle; it does not prevent using the feature through Codex or Claude Code's APEXREST MCP tools.
 - SQLcl's own `mcp` execution mode and the ORDS transport are separate options and do not support partial import in this implementation.
 
+## Change several pages together
+
+> In TEST, change the title of the Customers page, rename its Create button to Add customer, and update the headings of Orders and Accounts. Preserve all other pages.
+
+Use one [author change set](../plugins/apexrest-apex/skills/apexrest-work/references/author.md#change-several-pages-of-one-application) with the inspected targets and a single source revision. APEXREST renders independent pages in local worker threads. Edits to the same page follow dependency order. A conflict or failed worker prevents the whole local commit. The resulting plan digest is independent of the number of threads. The default local limit is four. Set `pageConcurrency` in the change set to an integer from 1 to 8 to adjust it.
+
+After review, commit once. For changes to existing pages the commit returns `ship.authorPlan`. Pass that digest to a single ship request. It binds the changed pages to the last completed author commit and checks their preimages against the sync checkpoint. Other dirty pages are excluded.
+
+```sh
+apexrest ship --project /abs/project --env test --mode plan \
+  --user-request "$USER_REQUEST" --author-plan "$AUTHOR_PLAN" --json
+apexrest ship --project /abs/project --env test --mode apply \
+  --user-request "$USER_REQUEST" --plan "$PLAN_PATH" --json
+```
+
+Use the original task instruction and the returned plan path. For a direct authorized apply, pass the author digest with `--mode apply` instead of a saved plan. MCP accepts the same inputs as `userRequest`, `authorPlan` and `plan`. With an author digest, omit `files` and `importMode`. A stale journal, an intervening edit or a changed baseline stops delivery.
+
+The plan reports `importSelection.pageDelivery` for eligible multi-file selections. Direct SQLcl defaults to at most two concurrent imports. Set `--page-concurrency 1` (MCP `pageConcurrency: 1`) when all edits should share one native batch. Values up to 4 bound parallel work. Choose this when creating a plan. The saved plan fixes the partition and the limit. Existing `auto` and `files` requests also use this grouping.
+
+**Groups commit independently.** Declared dependencies, page links and item references keep related pages together. Unresolved targets, shared components, global or login pages, creation, identity and mapping changes, restore, database operations and reviewed risks retain their existing single-import or refusal paths. Declare dependencies hidden in business logic or use a single batch. Each parallel import runs the documented [SQLcl file import](https://docs.oracle.com/en/database/oracle/apex/26.2/apxdc/using-sqlcl-apexlang.html) in a private frozen copy. Oracle can serialize database work internally.
+
 ## Generate routine pages
 
 For supported reports, cards, charts, calendars, query forms and native page behavior on an Oracle-generated 26.1 or 26.2 Universal Theme starter, use one JSON specification containing verified queries, PL/SQL, column aliases/types and labels. `project scaffold` emits native APEXlang and navigation together. See the [specification guide](../plugins/apexrest-apex/skills/apexrest-work/references/scaffold.md). Partial import described on this page remains specific to 26.2.
@@ -148,7 +169,7 @@ Review `importSelection.requestedMode`, `resolvedMode`, `files`, supporting-comp
 
 ### Exports and backups
 
-- Page-only plan/apply uses native `apex export -expComponents` in the selected scope and never exports the complete application.
+- Page-only plan/apply uses one native `apex export -expComponents` per page with bounded readers. An explicit matching cost profile can select a full export and extract only the selected pages.
 - Shared-component selections use the explicitly recorded full APEXlang observation; their retained snapshots and import scope remain selected.
 - Existing pages need a selected export; new pages have a live ID collision check and no export when absent.
 - The pre-apply selected export is also the backup source, avoiding a separate backup round trip.
@@ -158,14 +179,14 @@ Review `importSelection.requestedMode`, `resolvedMode`, `files`, supporting-comp
 
 ### Apply and concurrency
 
-- Apply acquires managed-home schema ownership before the fresh drift comparison, freezes the effective tree and runs one SQLcl `apex import -files` command.
+- Apply acquires managed-home schema ownership before the fresh drift comparison. It verifies all frozen copies, records the submission and runs one SQLcl `apex import -files` command per planned group. The coordinator waits for all results before checking the application.
 - Same-component changes after planning block; different-page edits do not.
 - Independent homes/machines still require external serialization.
 - There is no claim of a distributed atomic compare-and-import protocol.
 
 ### Readback verification
 
-- After page imports, only selected APEXlang sources are exported and compared.
+- After page imports, the planned observation strategy runs again. Only selected APEXlang sources are compared.
 - Shared-component imports use a full APEXlang observation and compare only selected files; the observation scope is recorded separately.
 - Qualified Oracle 26.2 default elision covers native select-list/region start-new-row, checksum page protection and bar-chart type; uniquely identified regions with explicit unique layout sequences and native chart axes/series may be reordered.
 - Scalar strings, fenced code, nondefault security values and ambiguous identities stay strict.
@@ -178,7 +199,7 @@ Review `importSelection.requestedMode`, `resolvedMode`, `files`, supporting-comp
 - Concurrent local edits are retained and require reconciliation.
 - A confirmed import with failed readback is a verification failure; an unconfirmed write is `outcome_unknown`.
 - Recovery reads only the original scope before deciding whether the result is already applied or needs a fresh plan.
-- It does not blindly retry or roll back Oracle.
+- For parallel imports, `pageResults` reports SQLcl outcomes per group. Only a fresh comparison establishes which pages reached the desired version. If a group failed, inspect `appliedFiles`, `residualFiles` and the new plan at `planPath`. A third version blocks recovery. A missing response requires explicit settlement. See [interrupted imports](deployment-safety.md#interrupted-imports-and-recovery).
 
 ### Restore
 

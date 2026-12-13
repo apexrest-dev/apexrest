@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { canonical, hash, inventory } from '../../packages/core/src/fs.ts';
 import { OracleAdapter } from '../../packages/core/src/oracle.ts';
+import { currentReadScope, withConnectedReads } from '../../packages/core/src/sqlcl-read-scope.ts';
 import type { Environment } from '../../packages/core/src/config.ts';
 
 const connection = { kind: 'sqlcl-store' as const, name: 'fixture' };
@@ -231,4 +232,54 @@ test('multi-page selection exports one component per call (APEX 26.2 rejects com
   assert.deepEqual(calls, ['PAGE:103', 'PAGE:104']);
   assert.deepEqual(Object.keys(result.files).sort(), selected);
   assert.match(result.output, /PAGE:103[\s\S]*PAGE:104/);
+  const known = Object.fromEntries(selected.map((s) => [s, 'known']));
+  const submit = oracle.session.bind(oracle);
+  const readers = new Set<string | undefined>();
+  let active = 0,
+    peak = 0;
+  oracle.session = async (...args) => {
+    readers.add(currentReadScope());
+    peak = Math.max(peak, ++active);
+    try {
+      if (args[0].includes('PAGE:103')) await new Promise((resolve) => setTimeout(resolve, 30));
+      return await submit(...args);
+    } finally {
+      active--;
+    }
+  };
+  await withConnectedReads(async () => {
+    const parent = currentReadScope();
+    const concurrent = await oracle.exportSelection(
+      env,
+      connection,
+      selected,
+      root,
+      known,
+      'selected',
+      undefined,
+      2,
+    );
+    assert.deepEqual(concurrent.files, result.files);
+    assert.equal(concurrent.output, result.output);
+    assert.equal(peak, 2);
+    assert.equal(readers.size, parent ? 2 : 1);
+    assert.equal(currentReadScope(), parent);
+  });
+  let drained = false;
+  oracle.session = async (...args) => {
+    if (args[0].includes('PAGE:103')) throw new Error('one reader failed');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const reply = await submit(...args);
+    drained = true;
+    return reply;
+  };
+  await assert.rejects(
+    oracle.exportSelection(env, connection, selected, root, known, 'selected', undefined, 2),
+    /one reader failed/u,
+  );
+  assert.equal(drained, true);
+  await assert.rejects(
+    oracle.exportSelection(env, connection, selected, root, known, 'selected', undefined, 5),
+    { code: 'INVALID_INPUT' },
+  );
 });

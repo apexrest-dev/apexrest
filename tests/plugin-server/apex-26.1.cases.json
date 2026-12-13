@@ -2125,6 +2125,22 @@
       ],
       "evidence": ["profile and diagnostic codes", "before and after inventories"],
       "budgetMs": null
+    },
+    {
+      "id": "A261-106",
+      "title": "Keep parallel page imports outside the 26.1 profile",
+      "acceptance": ["PAGE-PARALLEL"],
+      "execution": "manual",
+      "surface": "cli",
+      "authorization": "read-only-or-local",
+      "steps": [
+        "On a genuine 26.1 source tree, request a files plan with two page paths and --page-concurrency 2. Try --author-plan with a digest from another project."
+      ],
+      "expected": [
+        "Both plans are refused locally. No page group starts, no full import is substituted and no deployment grant is recorded."
+      ],
+      "evidence": ["diagnostics", "SQLcl call counts", "source and grant inventories"],
+      "budgetMs": null
     }
   ],
   "metrics": "quality-performance.json"

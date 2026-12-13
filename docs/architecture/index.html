@@ -213,9 +213,9 @@
 </tr>
 </tbody></table>
 </div>
-<p>Two exceptions apply to deployment planning and apply on a saved connection in <code>cli</code> mode:</p>
+<p>Deployment planning and apply can reuse SQLcl processes on a saved connection in <code>cli</code> mode.</p>
 <ul>
-<li><strong>Operation read scope</strong> (<code>sqlcl-read-scope.ts</code>). The read-only batches of one plan or one apply (identity, versions, metadata, exports) share one connected server.<ul>
+<li><strong>Operation read scope</strong> (<code>sqlcl-read-scope.ts</code>). The read-only batches of one plan or one apply share a connected server. Concurrent page exports use additional read-only servers within the same operation, bounded by the page limit.<ul>
 <li>Each observation is still a new query at the moment it is requested.</li>
 <li>Every batch starts with <code>ROLLBACK</code>, a package-state reset and the session user&#39;s schema.</li>
 <li>The server belongs to that operation only and closes with it; a failed batch closes it at once.</li>
@@ -225,12 +225,12 @@
 </li>
 <li><strong>Prepared import server</strong> (<code>sqlcl-warm.ts</code>). A full or selected-file APEXlang import runs on a server started at the beginning of apply with the same restriction level as the import process (<code>-R 2 -mcp</code>).<ul>
 <li>It loads the compiler with an offline <code>apex validate</code> while the target is observed and backed up.</li>
-<li>It runs the one import with the import process&#39;s fail-stop preamble, an explicit <code>COMMIT</code> and the completion marker, and is closed.</li>
+<li>It handles one native import with the fail-stop preamble, explicit <code>COMMIT</code> and completion marker, then closes. Parallel groups have separate servers keyed by their frozen working directories.</li>
 <li>Each start proves that the SQLcl build refuses <code>HOST</code> in server mode. When that proof, the warm-up or the connection fails, nothing has been submitted and the ordinary import process runs.</li>
 <li>A selected-file import names its files relative to SQLcl&#39;s working directory, so its server starts in the run&#39;s frozen source directory, which is created empty and then filled in place.</li>
 <li>SQL restores, database scripts, ORDS and <code>mcp</code> mode keep the import process.</li>
 <li><code>APEXREST_WARM_IMPORT=0</code> disables it.</li>
-<li>Its JVM starts while the target is observed, so it costs no time on the critical path (spawn 0 ms measured locally). It is not kept across imports: a server stays bound to one frozen import directory.</li>
+<li>JVM startup overlaps live observation. Its cost depends on the host and number of groups.</li>
 </ul>
 </li>
 <li><strong>Database scripts of one apply</strong> (<code>sqlcl-warm.ts</code> ScriptSession). When an apply has more than one migration or package script, they share one restricted server (<code>-R 2 -mcp</code>) on the saved direct connection.<ul>
@@ -341,6 +341,7 @@
 <li>Explicit selection never silently widens, and a conflict never causes fallback.</li>
 </ul>
 <h3 id="how-a-partial-plan-is-computed">How a partial plan is computed</h3>
+<p>An author change set uses one source snapshot. <code>page-authoring.ts</code> partitions the dependency graph and gives local worker threads immutable inputs. The parent checks disjoint outputs, restores operation order and publishes one reviewable plan. One journaled commit can hand its exact page selection to ship via <code>authorPlan</code>. Worker threads have no connection configuration or deploy grant.</p>
 <p><code>partial-import.ts</code> compares the saved baseline, local intent and freshly selected server content.</p>
 <ul>
 <li>It stages selected local files over retained dependency context and compiles that whole effective tree once.</li>
@@ -352,7 +353,7 @@
 <ol>
 <li>Apply acquires local schema ownership before checking live drift.</li>
 <li>The fresh pre-apply APEXlang export supplies the scoped backup.</li>
-<li>Frozen sources reach one <code>apex import -files</code> call.</li>
+<li>Each group uses a separate frozen copy and one <code>apex import -files</code> call. For independent existing pages of one 26.2 app, <code>page-delivery.ts</code> binds a bounded partition to the plan. <code>page-imports.ts</code> drains the wave even on failure. Other eligible selections use a single call.</li>
 <li>Selected readback records exact hashes, qualified normalization and verified scope; unselected server content is not claimed as freshly verified.</li>
 <li>The checkpoint retains dependency context and verified selected sources, preserving unselected local work.</li>
 </ol>
@@ -363,7 +364,7 @@
 <li>Selected restore uses a separate exact plan and the same scope.</li>
 <li>Creation backups record absence and do not masquerade as a deletion rollback.</li>
 <li>Explicit old SQL backups remain restore-compatible.</li>
-<li>Recovery reads original scope before resolving unknown outcomes.</li>
+<li>Recovery reads the original scope before resolving unknown outcomes. An interrupted group can leave other groups applied. Reconciliation isolates any remaining baseline pages for a new plan and holds uncertain runs until settlement. See <a href="/apexrest/deployment/#interrupted-page-groups">parallel import recovery</a>.</li>
 <li>Exact-plan grants, identity, compiler, backup integrity and production refusal remain mandatory.</li>
 </ul>
 <p>See <a href="/apexrest/deployment/#apex-262-partial-imports">partial-import safeguards</a>.</p>

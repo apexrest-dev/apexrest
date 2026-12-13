@@ -260,6 +260,62 @@ async function existing(ctx: ProjectContext): Promise<Log | null> {
     throw new Fault('JOURNAL_CORRUPT', 'Authoring journal needs manual inspection.', 5);
   }
 }
+function pageScope(ctx: ProjectContext, plan: AuthorPlan) {
+  const prefix = pathFor(ctx, '');
+  const records = plan.records.filter((r) => r.path.startsWith(prefix));
+  if (
+    !records.length ||
+    records.some(
+      (r) => !r.before || !r.after || !/^pages\/p\d{5}[-\w]*\.apx$/u.test(r.path.slice(prefix.length)),
+    )
+  )
+    return;
+  return records.map((r) => r.path.slice(prefix.length)).sort();
+}
+
+/** Resolve one committed author result, never the whole dirty working tree. */
+export async function committedPages(ctx: ProjectContext, digest: string) {
+  const record = await existing(ctx);
+  if (!record || record.phase !== 'completed' || record.action === 'restore' || record.planDigest !== digest)
+    throw new Fault('AUTHOR_REVISION_CHANGED', 'Expected the last completed author plan on this project.', 5);
+  const plan = await readAuthorPlan(ctx, digest),
+    files = pageScope(ctx, plan);
+  if (!files)
+    throw new Fault(
+      'AUTHOR_SCOPE_INVALID',
+      'A page delivery requires changes to existing page files only.',
+      5,
+    );
+  const state = await inspect(ctx, plan, 'after').catch((error: unknown) => {
+    if (error instanceof Fault && error.code === 'RECOVERY_CONFLICT')
+      throw new Fault(
+        'SOURCE_DRIFT',
+        'Sources changed since the author commit. Review a new page change set.',
+        5,
+        'conflict',
+      );
+    throw error;
+  });
+  if (state.revision !== record.revision)
+    throw new Fault('AUTHOR_REVISION_CHANGED', 'The completed author revision changed.', 5);
+  return { files, source: plan.source, revision: state.revision };
+}
+
+/** Only a completed authoring journal on the exact application revision can supply ordering hints. */
+export async function currentAuthorPlan(ctx: ProjectContext, files: Record<string, string>) {
+  const record = await existing(ctx);
+  if (
+    !record ||
+    record.phase !== 'completed' ||
+    record.action === 'restore' ||
+    record.revision !== revisionOf(files)
+  )
+    return;
+  const plan = await readAuthorPlan(ctx, record.planDigest);
+  if (canonical(projected(ctx, plan)) !== canonical(files))
+    throw new Fault('SOURCE_DRIFT', 'Completed authoring revision differs from its plan.', 5);
+  return plan;
+}
 async function writeLog(ctx: ProjectContext, record: Log) {
   await durable(ctx, active, JSON.stringify(record, null, 2) + '\n');
 }
@@ -281,6 +337,7 @@ async function result(ctx: ProjectContext, record: Log, plan: AuthorPlan, reused
     reused,
     revision: record.revision,
     changedFiles: record.completed,
+    ...(!restore && pageScope(ctx, plan) ? { ship: { authorPlan: record.planDigest } } : {}),
     observed: record.observed,
     manifest: { ...manifest, readSet: plan.readSet },
     databaseEffects: [],

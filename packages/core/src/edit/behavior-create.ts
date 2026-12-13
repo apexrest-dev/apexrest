@@ -151,19 +151,24 @@ function localReferences(page: ApxComponent, input: Spec, profile: string) {
     for (const m of code.matchAll(/:(P\d+_[A-Z0-9_$#]+)\b/giu)) requireOne('pageItem', m[1]!);
   return [...new Set(used)];
 }
+export const authorizationFile = (name: string) =>
+  /^shared-components\/authorizations(?:\.apx|\/[^/]+\.apx)$/u.test(name);
+
+/** A cache namespace, never the project configuration or its connection references. */
+export function behaviorContext(ctx: ProjectContext, profile: string) {
+  const prefix = ctx.config.application.sourceDir + '/';
+  return { prefix, root: path.join(ctx.root, prefix), key: authoringKey(ctx, profile), profile };
+}
+
 /** Reads use the virtual sources of earlier operations. The enclosing change set freezes the full read set. */
 export async function planBehavior(
-  ctx: ProjectContext,
+  { prefix, root, key, profile }: ReturnType<typeof behaviorContext>,
   file: string,
   pageId: number,
   input: Spec,
   source: Record<string, string>,
   read: (file: string) => Promise<string>,
-  profile: string,
 ) {
-  const prefix = ctx.config.application.sourceDir + '/',
-    root = path.join(ctx.root, prefix),
-    key = authoringKey(ctx, profile);
   const text = await read(file),
     unit = sourceUnit(root, file.slice(prefix.length), text, key, true, source[file.slice(prefix.length)]),
     doc = unit.document;
@@ -172,9 +177,7 @@ export async function planBehavior(
   const page =
     unit.parsed.find((c) => c.type === 'page' && c.id === String(pageId)) ??
     fail('Page declaration differs from ' + pageId);
-  const authFiles = Object.keys(source).filter((name) =>
-    /^shared-components\/authorizations(?:\.apx|\/[^/]+\.apx)$/u.test(name),
-  );
+  const authFiles = Object.keys(source).filter(authorizationFile);
   const authorizations = [];
   for (const relative of authFiles) {
     const auth = sourceUnit(root, relative, await read(prefix + relative), key, false);

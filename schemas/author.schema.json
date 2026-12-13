@@ -924,6 +924,11 @@
         },
         "operations": {
           "$ref": "#/$defs/__schema79"
+        },
+        "pageConcurrency": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
         }
       },
       "required": [

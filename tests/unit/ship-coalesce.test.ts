@@ -61,6 +61,12 @@ test('targets, configuration, authorization and explicit selections are never me
   assert.equal(refused({ ...base, confirmed: true }, newer({})), 'separately confirmed authorization');
   assert.equal(refused(base, newer({ confirmed: true })), 'separately confirmed authorization');
   assert.equal(refused(base, newer({ createdAt: 0 })), 'captured earlier');
+  assert.match(refused({ ...base, authorPlan: 'a'.repeat(64) }, newer({})), /committed page selection/u);
+  assert.match(refused({ ...base, pageConcurrency: 1 }, newer({ pageConcurrency: 2 })), /page concurrency/u);
+  assert.match(
+    refused({ ...base, authorPlan: 'a'.repeat(64) }, newer({ authorPlan: 'b'.repeat(64) })),
+    /committed page selection/u,
+  );
   const filesA = { ...base, requested: 'files' as const, files: ['pages/a.apx'] };
   // A later explicit selection of B does not contain the earlier selection of A.
   assert.match(refused(filesA, newer({ requested: 'files', files: ['pages/b.apx'] })), /scope/u);
