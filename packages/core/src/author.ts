@@ -3,9 +3,20 @@ import { parse, environment } from './config.ts';
 import { draftRequest, entityDraft, type DraftDependencies } from './entity-draft.ts';
 import { commitWrites, sha, recoverWrites, recoveryRequest } from './source-journal.ts';
 import { z } from 'zod';
-import { changeSet, authorSnapshot } from './change-set.ts';
+import { planModule, moduleRequest } from './module-authoring.ts';
+import { changeSet, authorSnapshot, changeSetRequest } from './change-set.ts';
 import { Fault } from './result.ts';
 
+const snapshotRequest = z.strictObject({ kind: z.literal('snapshot'), version: z.literal(1) });
+const commitRequest = z.strictObject({ kind: z.literal('commit'), version: z.literal(1), planDigest: sha });
+export const authorRequest = z.union([
+  snapshotRequest,
+  commitRequest,
+  recoveryRequest,
+  changeSetRequest,
+  moduleRequest,
+  draftRequest,
+]);
 export interface AuthorInput {
   request: Record<string, unknown>;
   env?: string | undefined;
@@ -13,20 +24,15 @@ export interface AuthorInput {
 /** Keep one small discovery surface. Each adapter owns its complete, strict request contract. */
 export async function author(ctx: ProjectContext, input: AuthorInput, deps: DraftDependencies) {
   switch (input.request.kind) {
+    case 'module':
+      return planModule(ctx, parse(moduleRequest, input.request), input.env);
     case 'snapshot':
-      parse(z.strictObject({ kind: z.literal('snapshot'), version: z.literal(1) }), input.request);
+      parse(snapshotRequest, input.request);
       return authorSnapshot(ctx);
     case 'changeSet':
       return changeSet(ctx, input.request);
     case 'commit':
-      return commitWrites(
-        ctx,
-        parse(
-          z.strictObject({ kind: z.literal('commit'), version: z.literal(1), planDigest: sha }),
-          input.request,
-        ).planDigest,
-        { signal: deps.signal },
-      );
+      return commitWrites(ctx, parse(commitRequest, input.request).planDigest, { signal: deps.signal });
     case 'recover':
       return recoverWrites(ctx, parse(recoveryRequest, input.request), { signal: deps.signal });
     case 'draft':

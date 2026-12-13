@@ -268,6 +268,7 @@ function propose(observation: Observed, all: Observed[], env: Environment) {
     observed: {
       owner: s.owner,
       table: s.name,
+      objectType: objects[0]?.OBJECT_TYPE,
       targetDigest: targetDigest(env),
       metadataDigest,
       columns: facts,

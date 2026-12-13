@@ -1156,6 +1156,8 @@
         "packages/core/src/recipes.ts",
         "packages/core/src/scaffold.ts",
         "tests/unit/recipes.test.ts",
+        "tests/unit/business-recipes.test.ts",
+        "tests/unit/module-authoring.test.ts",
         "docs/evidence/fast-dev/recipes-compiler-2026-11-25.json"
       ],
       "blocker": "report-form pages compiled, imported and worked on local APEX 26.2 (report rows, row link to the generated form). filtered-dashboard was not imported natively."

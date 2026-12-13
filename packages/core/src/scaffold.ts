@@ -11,7 +11,7 @@ import { planWrites, freezeWrites, commitWrites } from './source-journal.ts';
 import { currentHash } from './composer/journal-writes.ts';
 import { safePath } from './composer/formats.ts';
 import { sourceRelease } from './partial-import.ts';
-import { get, parseApexLang } from './preview/apexlang.ts';
+import { get, ref, parseApexLang } from './preview/apexlang.ts';
 import { scaffoldObservationsSql } from './scaffold-observations.ts';
 import { scaffoldSchema, type ScaffoldSpec } from './scaffold-spec.ts';
 import {
@@ -30,6 +30,7 @@ const stateSchema = z.strictObject({
   files: z.record(z.string(), z.string()),
   shells: z.record(z.string(), z.string()),
   navigation: z.record(z.string(), z.string()).optional(),
+  modules: z.record(z.string(), z.string()).optional(),
 });
 const q = (value: string) => JSON.stringify(value);
 const slug = (value: string) =>
@@ -73,7 +74,7 @@ export async function scaffold(ctx: ProjectContext, specFile: string, name?: str
   );
 }
 
-export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec) {
+export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec, moduleOwner?: string) {
   assertReadable(ctx.root);
   const resolved = await resolveScaffoldLovs(ctx, spec);
   spec = resolved.spec;
@@ -90,7 +91,7 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec) {
 
   const stateFile = await safePath(ctx.root, '.apexrest/scaffold.json');
   const stateDigest = await currentHash(ctx, '.apexrest/scaffold.json');
-  const state = (await exists(stateFile))
+  const state: z.infer<typeof stateSchema> = (await exists(stateFile))
     ? parse(stateSchema, await readJson(stateFile))
     : {
         version: 1 as const,
@@ -173,6 +174,12 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec) {
           .replace(/\.apx$/, '')
     )
       throw conflict('Changing a page alias requires an explicit source rename.');
+    if (
+      (state.modules?.[name] && state.modules[name] !== moduleOwner) ||
+      (moduleOwner && files[0] && state.modules?.[name] !== moduleOwner)
+    )
+      throw conflict('Different owner for ' + name);
+    if (moduleOwner) (state.modules ??= {})[name] = moduleOwner;
     const mappings =
       files[0] && state.files[name]
         ? processMappings(await readFile(await contained(root, name), 'utf8'))
@@ -299,6 +306,11 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec) {
       )
         throw conflict(`${navFile} entry ${entry.id}`);
       if (!/^        label: .+$/m.test(old)) throw conflict(navFile);
+      if (
+        (page.navigationParent || moduleOwner) &&
+        ref(entry.props, 'layout.parentEntry') !== page.navigationParent
+      )
+        throw conflict('Changing a navigation parent requires explicit review.');
       const content = old.replace(/^        label: .+$/m, () => '        label: ' + q(page.name));
       navText = editSpans(navText, [
         {
@@ -316,7 +328,11 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec) {
         `entry ${id}`,
         [
           property('label', q(page.name), 2),
-          group('layout', property('sequence', String(page.id + 10), 3)),
+          group(
+            'layout',
+            property('sequence', String(page.id + 10), 3) +
+              (page.navigationParent ? '\n' + property('parentEntry', '@' + page.navigationParent, 3) : ''),
+          ),
           group('link', group('target:', property('page', String(page.id), 4), 3)),
         ].join('\n'),
       );
@@ -418,7 +434,7 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec) {
     'apexrest.json': await currentHash(ctx, 'apexrest.json'),
     [ctx.config.toolchain.lockFile]: await currentHash(ctx, ctx.config.toolchain.lockFile),
   };
-  return { root, before, writes, planned, release, resolved, readSet, inputs };
+  return { root, before, writes, planned, release, resolved, readSet, inputs, state };
 }
 /**
  * Generates a parsed specification from a file or an expanded recipe. `raw` is the exact input

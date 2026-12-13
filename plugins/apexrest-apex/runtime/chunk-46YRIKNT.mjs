@@ -20,14 +20,14 @@ import {
   safePath,
   semanticDigest,
   sourceInventory
-} from "./chunk-JU3ASC7D.mjs";
+} from "./chunk-S5KUDS7T.mjs";
 import {
   recordRevision,
   revisionOf
 } from "./chunk-35LYSOZU.mjs";
 import {
   JOB_WAIT_MAX_SECONDS
-} from "./chunk-CDR5A4B4.mjs";
+} from "./chunk-SDAD4SIW.mjs";
 import {
   correlationId,
   spanned
@@ -123,7 +123,7 @@ async function checkFinal(ctx, plan, operation) {
   return revision;
 }
 async function startLocal(ctx, pages, signal) {
-  const { previewCheck, previewStart } = await import("./chunk-WIUYGFQ7.mjs");
+  const { previewCheck, previewStart } = await import("./chunk-6ADI7KBA.mjs");
   const check = await previewCheck(ctx.root, pages ? { pages } : {}, signal);
   if (check.counts.error || check.pages.length === 0 || check.pages.some((page) => page.error || !page.bytes))
     throw new Fault("PREVIEW_RENDER_FAILED", "The local preview did not render the requested pages.", 1);
@@ -603,7 +603,9 @@ var schemas = {
   }),
   "project.recipe": external_exports.strictObject({
     ...base,
-    request: external_exports.record(external_exports.string(), external_exports.unknown()).describe("JSON: {recipe: report-form|filtered-dashboard, entity, entityDigest?, pages, overrides?}"),
+    request: external_exports.record(external_exports.string(), external_exports.unknown()).describe(
+      "JSON recipe: report-form, filtered-dashboard, master-detail, editable-grid, faceted-search or event-calendar with entity and exact page bindings."
+    ),
     env: env.optional(),
     dryRun: external_exports.boolean().default(false)
   }),

@@ -12,6 +12,10 @@ import { Fault } from './result.ts';
 
 export const recipeVersion = '1.0.0';
 export const recipeFamilies: Record<string, string[]> = {
+  'master-detail': ['interactiveGrid', 'process'],
+  'editable-grid': ['interactiveGrid', 'process'],
+  'faceted-search': ['facetedSearch', 'classicReport'],
+  'event-calendar': ['calendar', 'form', 'pageItem', 'process', 'dynamicAction'],
   'report-form': ['interactiveReport', 'form', 'pageItem', 'process'],
   'filtered-dashboard': ['cards', 'chart', 'pageItem', 'dynamicAction'],
 };
@@ -58,7 +62,7 @@ export function recipeDescriptor(id: string, profile: string, version = recipeVe
     id,
     version,
     profile,
-    inputSchema: 'recipe/' + id + '@' + version,
+    inputSchema: 'resources/schemas/recipe.schema.json',
     componentFamilies: families,
     prerequisites: [
       'reviewed entity digests',
@@ -220,7 +224,10 @@ export async function planRecipeAllocations(ctx: ProjectContext, spec: ScaffoldS
         existing.set(owner, mapping);
       }
   }
-  const entries: (ReturnType<typeof declarationIdentity> & { executionMappingIdentifier?: string })[] = [];
+  const entries: (ReturnType<typeof declarationIdentity> & {
+    executionMappingIdentifier?: string;
+    savedReportMappingIdentifier?: string;
+  })[] = [];
   const seen = new Set<string>();
   for (const page of spec.pages) {
     allocatePage(used, page.id);
@@ -264,6 +271,8 @@ export async function planRecipeAllocations(ctx: ProjectContext, spec: ScaffoldS
     page.regions.forEach((region, i) => {
       const id = region.id ?? 'r' + (i + 1);
       add('region', id);
+      if (region.type === 'interactiveGrid' && region.savedReportMappingIdentifier)
+        entries.at(-1)!.savedReportMappingIdentifier = region.savedReportMappingIdentifier;
       if ('columns' in region)
         for (const col of region.columns ?? []) add('column', col.name, ['region:' + id]);
       if ('refreshOnDialogClose' in region && region.refreshOnDialogClose)

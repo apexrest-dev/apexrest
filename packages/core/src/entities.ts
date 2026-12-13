@@ -106,12 +106,16 @@ export const entityContractV2Schema = entityContractV1Schema.extend({
     .strictObject({
       order: z.array(identifier).max(256).optional(),
       labels: z.record(identifier, text).optional(),
+      calendar: z
+        .strictObject({ title: identifier, start: identifier, end: identifier.optional() })
+        .optional(),
     })
     .optional(),
   observed: z
     .strictObject({
       owner: identifier,
       table: identifier,
+      objectType: z.enum(['TABLE', 'VIEW']).optional(),
       targetDigest: checksum,
       metadataDigest: checksum,
       columns: z.record(
@@ -286,6 +290,9 @@ export function checkEntity(contract: EntityContract): EntityDiagnostic[] {
   if (contract.schemaVersion === 2) {
     for (const [key, columns] of Object.entries({
       keyGeneration: Object.keys(contract.keyGeneration),
+      'presentation.calendar': Object.values(contract.presentation?.calendar ?? {}).filter(
+        (value): value is string => !!value,
+      ),
       'presentation.order': contract.presentation?.order ?? [],
       'presentation.labels': Object.keys(contract.presentation?.labels ?? {}),
       'observed.columns': Object.keys(contract.observed?.columns ?? {}),

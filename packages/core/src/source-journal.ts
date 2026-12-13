@@ -99,7 +99,9 @@ export async function planWrites(
   const { kind, profile, source, details } = options;
   const readSet: Record<string, string | null> = { ...options.readSet };
   const records: WriteEntry[] = [];
-  for (const file of Object.keys(options.writes).sort()) {
+  for (const file of Object.keys(options.writes).sort(
+    (a, b) => Number(a.startsWith('.apexrest/')) - Number(b.startsWith('.apexrest/')) || a.localeCompare(b),
+  )) {
     const content = options.writes[file]!,
       after = content === null ? null : hash(content);
     const before = file.startsWith(pathFor(ctx, ''))

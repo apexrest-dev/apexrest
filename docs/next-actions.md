@@ -2,6 +2,8 @@
 
 ## Local generation qualification
 
+- On the test instance, use distinct read and write users for both grids, check the saved-parent restriction and concurrent versions, open two records with the same first key part, test DATE end handling and clear each facet.
+
 - Exercise journal durability across a real process termination on each supported filesystem. Check the new multi-page LOV and refresh actions after an authorized import.
 
 - Compare metadata drafts to dictionary views on the test instance. Include an inaccessible owner, two owners with the same table name, a multi-column foreign key and an unsupported editor type.

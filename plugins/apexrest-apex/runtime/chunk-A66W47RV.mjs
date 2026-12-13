@@ -1,7 +1,7 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   lovContext
-} from "./chunk-JZFDF4QK.mjs";
+} from "./chunk-DIB5VUHS.mjs";
 import {
   pageGuards,
   renderPageBody,
@@ -9,7 +9,7 @@ import {
   scaffoldSchema,
   sharedLovLines,
   validateSpec
-} from "./chunk-ZGR4ICZL.mjs";
+} from "./chunk-STN25VAK.mjs";
 import {
   COMPOSER_262_PROFILE,
   allocatePage,
@@ -26,10 +26,11 @@ import {
   parseApexLang,
   prepareEntry,
   processMappings,
+  ref,
   safePath,
   scaffoldMapping,
   writeEntry
-} from "./chunk-JU3ASC7D.mjs";
+} from "./chunk-S5KUDS7T.mjs";
 import {
   revisionOf
 } from "./chunk-35LYSOZU.mjs";
@@ -118,7 +119,9 @@ async function planWrites(ctx, options) {
   const { kind, profile, source, details } = options;
   const readSet = { ...options.readSet };
   const records = [];
-  for (const file of Object.keys(options.writes).sort()) {
+  for (const file of Object.keys(options.writes).sort(
+    (a, b) => Number(a.startsWith(".apexrest/")) - Number(b.startsWith(".apexrest/")) || a.localeCompare(b)
+  )) {
     const content = options.writes[file], after = content === null ? null : hash(content);
     const before = file.startsWith(pathFor(ctx, "")) ? source[file.slice(pathFor(ctx, "").length)] ?? null : readSet[file];
     if (before === void 0 || Object.hasOwn(readSet, file) && before !== readSet[file])
@@ -442,6 +445,10 @@ import { readFile as readFile2 } from "node:fs/promises";
 import path2 from "node:path";
 var recipeVersion = "1.0.0";
 var recipeFamilies = {
+  "master-detail": ["interactiveGrid", "process"],
+  "editable-grid": ["interactiveGrid", "process"],
+  "faceted-search": ["facetedSearch", "classicReport"],
+  "event-calendar": ["calendar", "form", "pageItem", "process", "dynamicAction"],
   "report-form": ["interactiveReport", "form", "pageItem", "process"],
   "filtered-dashboard": ["cards", "chart", "pageItem", "dynamicAction"]
 };
@@ -478,7 +485,7 @@ function recipeDescriptor(id, profile, version = recipeVersion) {
     id,
     version,
     profile,
-    inputSchema: "recipe/" + id + "@" + version,
+    inputSchema: "resources/schemas/recipe.schema.json",
     componentFamilies: families,
     prerequisites: [
       "reviewed entity digests",
@@ -496,22 +503,22 @@ async function resolveScaffoldLovs(ctx, source) {
   const resources = /* @__PURE__ */ new Map();
   for (const page of spec.pages)
     for (const item of page.items ?? []) {
-      const ref = item.lov;
-      if (!ref || Array.isArray(ref) || !("shared" in ref)) continue;
+      const ref2 = item.lov;
+      if (!ref2 || Array.isArray(ref2) || !("shared" in ref2)) continue;
       const fail = (reason) => new Fault("SHARED_LOV_UNSUPPORTED", item.name + ": " + reason, 5, "blocked", {
         item: item.name,
-        lov: ref.shared
+        lov: ref2.shared
       });
       if (item.type !== "selectList" || item.primaryKey || item.dataType === "date" || item.dataType === "timestamp")
         throw fail("Expected a writable non-key string or number select list.");
-      if (item.required && ref.nullable || ref.nullDisplay && !(ref.nullable ?? !item.required))
+      if (item.required && ref2.nullable || ref2.nullDisplay && !(ref2.nullable ?? !item.required))
         throw fail("Null display settings contradict the field contract.");
       const { profile, release } = await recipeProfile(ctx);
       if (release !== "26.2") throw fail("Shared list bindings require the pinned 26.2 profile.");
-      let resource = resources.get(ref.shared);
+      let resource = resources.get(ref2.shared);
       if (!resource) {
         try {
-          resource = await lovContext(ctx, ref.shared);
+          resource = await lovContext(ctx, ref2.shared);
         } catch (error) {
           if (error instanceof Fault)
             throw new Fault(error.code, item.name + ": " + error.message, error.exitCode, error.status, {
@@ -520,10 +527,10 @@ async function resolveScaffoldLovs(ctx, source) {
             });
           throw error;
         }
-        resources.set(ref.shared, resource);
+        resources.set(ref2.shared, resource);
       }
       const { lov, file, digest: digest2 } = resource;
-      if (ref.digest && ref.digest !== digest2)
+      if (ref2.digest && ref2.digest !== digest2)
         throw new Fault("SOURCE_DRIFT", item.name + ": reviewed shared LOV changed.", 5);
       if (hash(await readFile2(await syncPath(ctx, file))) !== digest2)
         throw fail("Shared LOV preimage changed.");
@@ -536,8 +543,8 @@ async function resolveScaffoldLovs(ctx, source) {
           throw fail("Expected distinct typed returns and display values.");
       } else if (!lov.query || !lov.display || !lov.return || lov.type !== "sqlQuery" || lov.location !== "localDatabase")
         throw fail("Expected a static or mapped local SQL LOV.");
-      ref.shared = lov.id;
-      ref.digest = digest2;
+      ref2.shared = lov.id;
+      ref2.digest = digest2;
       dependencies.push({
         item: item.name,
         type: "selectList",
@@ -620,6 +627,8 @@ async function planRecipeAllocations(ctx, spec) {
     page.regions.forEach((region, i) => {
       const id = region.id ?? "r" + (i + 1);
       add("region", id);
+      if (region.type === "interactiveGrid" && region.savedReportMappingIdentifier)
+        entries.at(-1).savedReportMappingIdentifier = region.savedReportMappingIdentifier;
       if ("columns" in region)
         for (const col of region.columns ?? []) add("column", col.name, ["region:" + id]);
       if ("refreshOnDialogClose" in region && region.refreshOnDialogClose)
@@ -654,7 +663,8 @@ var stateSchema = external_exports.strictObject({
   version: external_exports.literal(1),
   files: external_exports.record(external_exports.string(), external_exports.string()),
   shells: external_exports.record(external_exports.string(), external_exports.string()),
-  navigation: external_exports.record(external_exports.string(), external_exports.string()).optional()
+  navigation: external_exports.record(external_exports.string(), external_exports.string()).optional(),
+  modules: external_exports.record(external_exports.string(), external_exports.string()).optional()
 });
 var q = (value) => JSON.stringify(value);
 var slug = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "page";
@@ -693,7 +703,7 @@ async function scaffold(ctx, specFile, name) {
     { [path3.relative(ctx.root, file).split(path3.sep).join("/")]: specDigest }
   );
 }
-async function prepareScaffold(ctx, spec) {
+async function prepareScaffold(ctx, spec, moduleOwner) {
   assertReadable(ctx.root);
   const resolved = await resolveScaffoldLovs(ctx, spec);
   spec = resolved.spec;
@@ -760,6 +770,9 @@ async function prepareScaffold(ctx, spec) {
     );
     if (files[0] && page.alias && !state.shells[name] && page.alias.toLowerCase() !== path3.basename(name).replace(/^p\d+-/, "").replace(/\.apx$/, ""))
       throw conflict("Changing a page alias requires an explicit source rename.");
+    if (state.modules?.[name] && state.modules[name] !== moduleOwner || moduleOwner && files[0] && state.modules?.[name] !== moduleOwner)
+      throw conflict("Different owner for " + name);
+    if (moduleOwner) (state.modules ??= {})[name] = moduleOwner;
     const mappings = files[0] && state.files[name] ? processMappings(await readFile3(await contained(root, name), "utf8")) : /* @__PURE__ */ new Map();
     const body = renderPageBody(page, release, { mappings });
     if ((state.shells[name] || page.id === 1 && files[0] && !state.files[name]) && (page.condition || page.authorizationScheme || page.buildOption))
@@ -835,6 +848,8 @@ async function prepareScaffold(ctx, spec) {
       if (!ownedNavigation[entry.id] && state.files[navFile] && state.files[navFile] !== before[navFile] && entry.props.label !== page.name)
         throw conflict(`${navFile} entry ${entry.id}`);
       if (!/^        label: .+$/m.test(old)) throw conflict(navFile);
+      if ((page.navigationParent || moduleOwner) && ref(entry.props, "layout.parentEntry") !== page.navigationParent)
+        throw conflict("Changing a navigation parent requires explicit review.");
       const content = old.replace(/^        label: .+$/m, () => "        label: " + q(page.name));
       navText = editSpans(navText, [
         {
@@ -852,7 +867,10 @@ async function prepareScaffold(ctx, spec) {
         `entry ${id}`,
         [
           property("label", q(page.name), 2),
-          group("layout", property("sequence", String(page.id + 10), 3)),
+          group(
+            "layout",
+            property("sequence", String(page.id + 10), 3) + (page.navigationParent ? "\n" + property("parentEntry", "@" + page.navigationParent, 3) : "")
+          ),
           group("link", group("target:", property("page", String(page.id), 4), 3))
         ].join("\n")
       );
@@ -933,7 +951,7 @@ async function prepareScaffold(ctx, spec) {
     "apexrest.json": await currentHash(ctx, "apexrest.json"),
     [ctx.config.toolchain.lockFile]: await currentHash(ctx, ctx.config.toolchain.lockFile)
   };
-  return { root, before, writes, planned, release, resolved, readSet, inputs };
+  return { root, before, writes, planned, release, resolved, readSet, inputs, state };
 }
 async function scaffoldSpec(ctx, spec, raw, name, recheck, dependencies = {}) {
   const target = name ? environment(ctx, name) : void 0;

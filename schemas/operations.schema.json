@@ -1480,7 +1480,7 @@
           "type": "string"
         },
         "additionalProperties": {},
-        "description": "JSON: {recipe: report-form|filtered-dashboard, entity, entityDigest?, pages, overrides?}"
+        "description": "JSON recipe: report-form, filtered-dashboard, master-detail, editable-grid, faceted-search or event-calendar with entity and exact page bindings."
       },
       "env": {
         "type": "string",

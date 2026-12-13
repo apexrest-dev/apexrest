@@ -458,7 +458,9 @@ export const schemas = {
     ...base,
     request: z
       .record(z.string(), z.unknown())
-      .describe('JSON: {recipe: report-form|filtered-dashboard, entity, entityDigest?, pages, overrides?}'),
+      .describe(
+        'JSON recipe: report-form, filtered-dashboard, master-detail, editable-grid, faceted-search or event-calendar with entity and exact page bindings.',
+      ),
     env: env.optional(),
     dryRun: z.boolean().default(false),
   }),

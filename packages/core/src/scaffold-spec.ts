@@ -62,6 +62,8 @@ const edit = z.strictObject({
     .min(1)
     .max(3),
   rowVersionColumn: column.optional(),
+  authorizationScheme: id.optional(),
+  keyColumns: z.array(column).min(2).max(8).optional(),
 });
 const gridColumn = z.strictObject({
   name: column,
@@ -70,6 +72,9 @@ const gridColumn = z.strictObject({
   primaryKey: z.boolean().optional(),
   hidden: z.boolean().optional(),
   queryOnly: z.boolean().optional(),
+  editor: z.enum(['numberField', 'textField', 'datePicker', 'displayOnly']).optional(),
+  required: z.boolean().optional(),
+  maxLength: z.number().int().positive().max(32767).optional(),
   /** Detail grids: the master grid column this column joins to. */
   masterColumn: column.optional(),
 });
@@ -132,6 +137,7 @@ const regions = z.discriminatedUnion('type', [
     endDateColumn: column.optional(),
     keyColumn: column.optional(),
     showTime: z.boolean().optional(),
+    refreshOnDialogClose: z.boolean().optional(),
     initialDate: z.iso.date().optional(),
     link: scaffoldTarget.optional(),
   }),
@@ -146,6 +152,10 @@ const regions = z.discriminatedUnion('type', [
   z.strictObject({
     ...region,
     type: z.literal('interactiveGrid'),
+    savedReportMappingIdentifier: z
+      .string()
+      .regex(/^[1-9]\d{0,37}$/u)
+      .optional(),
     table,
     columns: z.array(gridColumn).min(1).max(100),
     edit: edit.optional(),
@@ -194,6 +204,7 @@ export const scaffoldSchema = z.strictObject({
         /** modalDialog pages leave the navigation menu unless navigation is true. */
         mode: z.enum(['normal', 'modalDialog']).optional(),
         navigation: z.boolean().optional(),
+        navigationParent: id.optional(),
         ...guards,
         regions: z.array(regions).min(1).max(30),
         items: z
@@ -211,6 +222,8 @@ export const scaffoldSchema = z.strictObject({
               ]),
               region: id,
               label: text.optional(),
+              showTime: z.boolean().optional(),
+              maxLength: z.number().int().positive().max(32767).optional(),
               required: z.boolean().optional(),
               defaultValue: literal.optional(),
               formatMask: text.optional(),

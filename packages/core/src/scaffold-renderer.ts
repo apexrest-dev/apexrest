@@ -133,6 +133,15 @@ export function renderRegion(
   }
   if (region.type === 'interactiveGrid') {
     parts.push(tableSource(region.table), editGroup(region.edit));
+    if (region.savedReportMappingIdentifier)
+      parts.push(g('advanced', 'savedReportMappingIdentifier: ' + region.savedReportMappingIdentifier));
+    if (region.edit?.authorizationScheme)
+      parts.push(
+        g(
+          'editAuthorization',
+          region.edit.operations.map((op) => op + ': ' + ref(region.edit!.authorizationScheme!)).join('\n'),
+        ),
+      );
     // Without explicit controls the grid toolbar has no search, actions menu or Save button.
     const controls = [
       'searchCol',
@@ -146,7 +155,18 @@ export function renderRegion(
     region.columns.forEach((column, i) =>
       parts.push(
         n('column', column.name, [
-          `type: ${column.hidden ? 'hidden' : 'textField'}`,
+          `type: ${column.hidden ? 'hidden' : (column.editor ?? 'textField')}`,
+          !column.hidden && (column.required || column.maxLength)
+            ? g(
+                'validation',
+                [
+                  column.required ? 'valueRequired: true' : '',
+                  column.maxLength ? 'maxLength: ' + column.maxLength : '',
+                ]
+                  .filter(Boolean)
+                  .join('\n'),
+              )
+            : '',
           column.hidden ? '' : g('heading', `heading: ${q(column.heading ?? column.name)}`),
           g('layout', `sequence: ${(i + 1) * 10}`),
           g(
@@ -329,8 +349,10 @@ export function formControls(page: ScaffoldPage) {
   return page.regions.flatMap((region) => {
     if (region.type !== 'form' || !region.edit) return [];
     const form = regionId(page, region);
-    const key = page.items?.find((item) => item.region === form && item.primaryKey && item.sourceColumn);
-    return [{ form, region, key: key?.name, buttons: `${form}-buttons` }];
+    const keys = (page.items ?? [])
+      .filter((item) => item.region === form && item.primaryKey && item.sourceColumn)
+      .map((item) => item.name);
+    return [{ form, region, keys, key: keys[0], buttons: `${form}-buttons` }];
   });
 }
 const modal = (page: ScaffoldPage) => page.mode === 'modalDialog';
@@ -370,6 +392,9 @@ export function renderPageBody(
     const hidden = item.type === 'hidden';
     const fields = [
       `type: ${item.type}`,
+      item.type === 'datePicker' && item.showTime !== undefined
+        ? g('settings', 'showTime: ' + item.showTime)
+        : '',
       hidden ? '' : g('label', `label: ${q(item.label ?? item.name)}`),
       g('layout', `sequence: ${(i + 1) * 10}\nregion: ${ref(item.region)}\nslot: regionBody`),
       hidden
@@ -380,7 +405,11 @@ export function renderPageBody(
           ),
       hidden || item.type === 'displayOnly'
         ? ''
-        : g('validation', `valueRequired: ${item.required ?? false}`),
+        : g(
+            'validation',
+            `valueRequired: ${item.required ?? false}` +
+              (item.maxLength ? '\nmaxLength: ' + item.maxLength : ''),
+          ),
       ...guards(item, undefined, hidden ? 'sessionStateProtection: checksumRequiredSessionLevel' : ''),
     ];
     if (item.defaultValue !== undefined)
@@ -461,7 +490,18 @@ export function renderPageBody(
         'close',
       ]);
     const keyCondition = (type: string) =>
-      control.key ? g('serverSideCondition', `type: ${type}\nitem: ${control.key}`) : '';
+      control.keys.length > 1
+        ? condition({
+            condition: {
+              type: 'expression',
+              plsqlExpression: control.keys
+                .map((key) => ':' + key + (type === 'itemIsNull' ? ' is null' : ' is not null'))
+                .join(' and '),
+            },
+          })
+        : control.key
+          ? g('serverSideCondition', `type: ${type}\nitem: ${control.key}`)
+          : '';
     if (ops.includes('delete'))
       buttons.push([
         `delete-${control.form}`,
@@ -510,6 +550,9 @@ export function renderPageBody(
             ),
             behavior!,
             condition!,
+            name !== 'CANCEL' && control.region.edit?.authorizationScheme
+              ? g('security', 'authorizationScheme: ' + ref(control.region.edit.authorizationScheme))
+              : '',
           ]),
         ),
       ),
@@ -565,6 +608,9 @@ export function renderPageBody(
         n('process', `process-${control.form}`, [
           `name: ${q('Process form ' + control.region.name)}`,
           'type: formAutoRowProcessing',
+          control.region.edit?.authorizationScheme
+            ? g('security', 'authorizationScheme: ' + ref(control.region.edit.authorizationScheme))
+            : '',
           `formRegion: ${ref(control.form)}`,
           g('advanced', `executionMappingIdentifier: ${mapping('process-' + control.form, 200 + i)}`),
           g('execution', 'sequence: 10\npoint: processing'),
@@ -593,6 +639,9 @@ export function renderPageBody(
           n('process', `save-${regionId(page, region)}`, [
             `name: ${q('Save ' + region.name)}`,
             'type: interactiveGridAutoRowProcessing',
+            region.type === 'interactiveGrid' && region.edit?.authorizationScheme
+              ? g('security', 'authorizationScheme: ' + ref(region.edit.authorizationScheme))
+              : '',
             `editableRegion: ${ref(regionId(page, region))}`,
             g(
               'advanced',
@@ -780,7 +829,7 @@ export function validateSpec(spec: ScaffoldSpec) {
       const where = `Page ${page.id} region ${regionId(page, region)}`;
       // Write contract: explicit authorization, one key, lost-update detection, native DML.
       if ((region.type === 'form' || region.type === 'interactiveGrid') && region.edit) {
-        if (!region.authorizationScheme && !page.authorizationScheme)
+        if (!region.authorizationScheme && !page.authorizationScheme && !region.edit.authorizationScheme)
           invalid(`${where} edits data: give it (or its page) an authorizationScheme.`);
         if (new Set(region.edit.operations).size !== region.edit.operations.length)
           invalid(`${where} lists an edit operation twice.`);
@@ -791,7 +840,13 @@ export function validateSpec(spec: ScaffoldSpec) {
         if (region.edit) {
           const id = regionId(page, region);
           const own = (page.items ?? []).filter((item) => item.region === id && item.sourceColumn);
-          if (own.filter((item) => item.primaryKey).length !== 1)
+          const parts = own.filter((item) => item.primaryKey).map((item) => item.sourceColumn);
+          if (
+            region.edit.keyColumns
+              ? JSON.stringify(parts) !== JSON.stringify(region.edit.keyColumns) ||
+                region.edit.operations.includes('add')
+              : parts.length !== 1
+          )
             invalid(`${where} edits data and needs exactly one primaryKey item.`);
           if (
             region.edit.rowVersionColumn &&
@@ -804,7 +859,13 @@ export function validateSpec(spec: ScaffoldSpec) {
         const names = region.columns.map((column) => column.name);
         unique(names, 'Grid columns');
         if (region.edit) {
-          if (region.columns.filter((column) => column.primaryKey).length !== 1)
+          const parts = region.columns.filter((column) => column.primaryKey).map((column) => column.name);
+          if (
+            region.edit.keyColumns
+              ? JSON.stringify(parts) !== JSON.stringify(region.edit.keyColumns) ||
+                region.edit.operations.includes('add')
+              : parts.length !== 1
+          )
             invalid(`${where} edits data and needs exactly one primaryKey column.`);
           if (region.edit.rowVersionColumn && !names.includes(region.edit.rowVersionColumn))
             invalid(`${where} rowVersionColumn must be one of its columns.`);

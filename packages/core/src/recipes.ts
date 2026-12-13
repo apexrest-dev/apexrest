@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { businessRequest, expandBusiness, type Expansion } from './business-recipes.ts';
 import { type ProjectContext, environment, targetDigest } from './config.ts';
 import { Fault } from './result.ts';
 import { scaffoldSchema, type ScaffoldSpec } from './scaffold-spec.ts';
@@ -38,6 +39,7 @@ const label = z.string().trim().min(1).max(240);
 export const recipeRequestSchema = z.discriminatedUnion('recipe', [
   z.strictObject({
     recipe: z.literal('report-form'),
+    keyBinding: z.literal('composite').optional(),
     version: z.string().optional(),
     expectedPlanDigest: z
       .string()
@@ -107,7 +109,7 @@ function fieldOf(contract: EntityContract, name: string) {
   return entry;
 }
 /** Rows of the entity: its table, or its reviewed SQL as an inline view. */
-function source(contract: EntityContract, columns: string[]) {
+export function source(contract: EntityContract, columns: string[]) {
   const list = columns.join(', ');
   if ('table' in contract.read)
     return `select ${list} from ${contract.read.owner ? `${contract.read.owner}.` : ''}${contract.read.table}`;
@@ -139,16 +141,25 @@ export function expandRecipe(
   if (request.recipe === 'report-form') {
     const { report, form } = request.pages;
     if (report === form) throw new Fault('INVALID_INPUT', 'The report and form need two different pages.', 2);
-    if (keys.length !== 1)
+    const composite = request.keyBinding === 'composite';
+    if (
+      composite
+        ? contract.schemaVersion !== 2 || keys.length < 2 || contract.write?.operations.includes('insert')
+        : keys.length !== 1
+    )
       throw new Fault(
         'RECIPE_UNSUPPORTED',
-        'report-form links rows by a single key column; this contract has a composite key.',
+        'Use reviewed v2 composite binding for full keys and update/delete or read-only forms. Composite inserts are unsupported.',
         2,
       );
     const key = keys[0]!;
     const shown = (request.overrides.columns ?? all).map((name) => fieldOf(contract, name).name);
     if (new Set(shown).size !== shown.length) throw new Fault('INVALID_INPUT', 'Report columns repeat.', 2);
-    const columns = shown.includes(key) ? shown : [key, ...shown];
+    const columns = composite
+      ? [...keys, ...shown.filter((n) => !keys.includes(n))]
+      : shown.includes(key)
+        ? shown
+        : [key, ...shown];
     const writable = contract.write;
     if (contract.schemaVersion === 2 && writable) {
       checkWritableFields(contract, request.recipe);
@@ -173,7 +184,7 @@ export function expandRecipe(
     }
     const reportId = `${contract.id}-report`;
     const formId = `${contract.id}-form`;
-    const items = all.map((name) => {
+    const items = (composite ? [...keys, ...all.filter((n) => !keys.includes(n))] : all).map((name) => {
       const { definition } = fieldOf(contract, name);
       const isKey = keys.includes(name);
       const type = writable ? itemType(definition, isKey) : isKey ? 'hidden' : 'displayOnly';
@@ -193,6 +204,9 @@ export function expandRecipe(
                   ? definition.lov.values
                   : { shared: definition.lov.shared, nullable: !definition.required, ...explicit.get(name) },
             }
+          : {}),
+        ...(definition.maxLength && type === 'textField' && contract.schemaVersion === 2
+          ? { maxLength: definition.maxLength }
           : {}),
         sourceColumn: name,
         dataType: definition.type,
@@ -222,7 +236,15 @@ export function expandRecipe(
                 dataType: definition.type,
                 ...(definition.formatMask ? { formatMask: definition.formatMask } : {}),
                 ...(name === key
-                  ? { link: { page: form, items: { [`P${form}_${key}`]: `#${key}#` }, clearCache: [form] } }
+                  ? {
+                      link: {
+                        page: form,
+                        items: Object.fromEntries(
+                          keys.map((part) => ['P' + form + '_' + part, '#' + part + '#']),
+                        ),
+                        clearCache: [form],
+                      },
+                    }
                   : {}),
               };
             }),
@@ -258,6 +280,9 @@ export function expandRecipe(
                 table: writable.table,
                 edit: {
                   operations,
+                  ...(composite
+                    ? { keyColumns: keys, authorizationScheme: contract.authorization.write!.scheme }
+                    : {}),
                   ...(typeof writable.lostUpdate === 'object'
                     ? { rowVersionColumn: upper(writable.lostUpdate.rowVersion) }
                     : {}),
@@ -267,7 +292,10 @@ export function expandRecipe(
                 id: formId,
                 type: 'form',
                 name: request.overrides.formTitle ?? contract.label,
-                sql: `${source(contract, all)} where ${key} = :P${form}_${key}`,
+                sql:
+                  source(contract, all) +
+                  ' where ' +
+                  keys.map((part) => part + ' = :P' + form + '_' + part).join(' and '),
               },
         ],
         items,
@@ -362,7 +390,13 @@ export async function runRecipe(
   ctx: ProjectContext,
   input: { request: unknown; env?: string | undefined; dryRun?: boolean | undefined },
 ) {
-  const parsed = recipeRequestSchema.safeParse(input.request);
+  const parsed =
+    input.request &&
+    typeof input.request === 'object' &&
+    'recipe' in input.request &&
+    !['report-form', 'filtered-dashboard'].includes(String(input.request.recipe))
+      ? businessRequest.safeParse(input.request)
+      : recipeRequestSchema.safeParse(input.request);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     throw new Fault('INVALID_INPUT', `Recipe request ${issue?.path.join('.')}: ${issue?.message}`, 2);
@@ -393,23 +427,91 @@ export async function runRecipe(
     entity.contract.observed.targetDigest !== targetDigest(environment(ctx, input.env))
   )
     throw new Fault('TARGET_CHANGED', 'Check this entity against the selected environment first.', 5);
-  const profile = await recipeProfile(ctx, !input.dryRun);
+  const profile = await recipeProfile(ctx, !input.dryRun || 'instance' in request);
+  const detail = request.recipe === 'master-detail' ? await loadEntity(ctx, request.detail) : undefined;
+  if (detail && request.recipe === 'master-detail') {
+    if (request.detailDigest && request.detailDigest !== detail.digest)
+      throw new Fault('TRANSFORM_CONFLICT', detail.file + ' changed since review.', 5, 'conflict');
+    if (detail.diagnostics.length)
+      throw new Fault(
+        'ENTITY_INVALID',
+        detail.file + ': ' + detail.diagnostics.map((d) => d.message).join(', '),
+        2,
+      );
+    if (
+      input.env &&
+      detail.contract.schemaVersion === 2 &&
+      detail.contract.observed &&
+      detail.contract.observed.targetDigest !== targetDigest(environment(ctx, input.env))
+    )
+      throw new Fault('TARGET_CHANGED', 'Recheck the detail against the current target.', 5);
+  }
+  if ('instance' in request) {
+    if (profile.release !== '26.2')
+      throw new Fault('RECIPE_PROFILE_MISMATCH', 'Business recipes require the pinned 26.2 profile.', 5);
+    const sources =
+      request.recipe === 'master-detail'
+        ? [request.master.source, request.child.source]
+        : 'source' in request && request.source
+          ? [request.source]
+          : [];
+    if (
+      input.env &&
+      sources.some(
+        (source) =>
+          source.parsingSchema.toUpperCase() !== environment(ctx, input.env).parsingSchema.toUpperCase(),
+      )
+    )
+      throw new Fault(
+        'GRID_SOURCE_UNSUPPORTED',
+        'The selected parsing schema differs from the table review.',
+        5,
+      );
+  }
+  if (request.recipe === 'report-form' && request.keyBinding && profile.release !== '26.2')
+    throw new Fault('RECIPE_PROFILE_MISMATCH', 'Composite form keys require 26.2.', 5);
   const descriptor = recipeDescriptor(request.recipe, profile.profile, request.version);
-  const { spec: expanded, warnings } = expandRecipe(request, entity.contract);
+  const expansion: Expansion =
+    'instance' in request
+      ? await expandBusiness(ctx, request, entity, detail)
+      : {
+          ...expandRecipe(request, entity.contract),
+          binding: {
+            keys: entity.contract.key,
+            operations: request.recipe === 'report-form' ? (entity.contract.write?.operations ?? []) : [],
+            relationship: 'not-used',
+            read: entity.contract.authorization.read,
+          },
+        };
+  const { spec: expanded, warnings, binding } = expansion;
   const { spec, dependencies } = await resolveScaffoldLovs(ctx, expanded);
   const allocations = await planRecipeAllocations(ctx, spec);
   const readSet = Object.fromEntries([
     [entity.file, entity.fileDigest],
+    ...(detail
+      ? [[detail.file, detail.fileDigest], ...detail.dependencies.map((d) => [d.file, d.fileDigest])]
+      : []),
+    ...Object.entries(expansion.readSet ?? {}),
     [ctx.config.toolchain.lockFile, profile.lockDigest],
     ...entity.dependencies.map((d) => [d.file, d.fileDigest]),
     ...dependencies.map((d) => [d.file, d.digest]),
   ]);
-  const plan = { descriptor, profile, readSet, dependencies, allocations, specDigest: hash(canonical(spec)) };
+  const plan = {
+    descriptor,
+    profile,
+    readSet,
+    dependencies,
+    allocations,
+    binding,
+    specDigest: hash(canonical(spec)),
+  };
   const raw = JSON.stringify(spec, null, 2) + '\n';
   const base = {
     recipe: request.recipe,
     entity: entity.id,
     entityDigest: entity.digest,
+    binding,
+    ...(detail ? { detailDigest: detail.digest } : {}),
     descriptor,
     profile,
     dependencies,
@@ -448,5 +550,5 @@ export async function runRecipe(
     },
     readSet,
   );
-  return { ...base, written: true, scaffold: result };
+  return { ...base, written: true, noOp: result.manifest.count === 0, scaffold: result };
 }

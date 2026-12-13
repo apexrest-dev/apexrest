@@ -2,6 +2,10 @@
 
 The current source and bundled plugin version is **2.9.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
 
+## Native business pages and modules (FAST-009–012, 015, 041)
+
+A reviewed 26.2 module combines recipe instances, navigation and links with a single journaled plan. Grid, faceted search, DATE calendar and ordered composite-key adapters are covered by repository tests. Local SQLcl validated all nine fixture pages 42–50 together and a three-page module with a linked report, modal form and two grids. The unchanged module repeated with zero writes. Distinct authorization schemes are checked in source fixtures. The offline compiler fixture used the blank starter's authorization reference. Native data handling and visible behavior require a separate instance.
+
 ## Local journals and change sets (FAST-024–025)
 
 The bounded 26.2 planner resolves typed dependencies in memory. An offline CLI run added a static shared list and bound and refreshed items on pages 1 and 30. SQLcl 26.3.0.260.1620 validated that application without compiler diagnostics. The repository tests exercise concurrent writers, unknown bytes, lease loss, cancellation boundaries, interrupted journal detection and explicit resume or restore. Composer retains its original plan and receipt format. Local source generation and import remain separate operations.

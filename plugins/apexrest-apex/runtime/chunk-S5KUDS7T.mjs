@@ -15851,6 +15851,7 @@ export {
   readProperty,
   allocatePage,
   declarationIdentity,
+  executionMapping,
   scaffoldMapping,
   processMappings,
   oracleType,

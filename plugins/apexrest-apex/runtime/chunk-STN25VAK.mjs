@@ -10,7 +10,7 @@ import {
   refreshAction,
   scaffoldMapping,
   scalarText
-} from "./chunk-JU3ASC7D.mjs";
+} from "./chunk-S5KUDS7T.mjs";
 import {
   Fault,
   external_exports
@@ -57,7 +57,9 @@ var reportColumn = external_exports.strictObject({
 var table = column;
 var edit = external_exports.strictObject({
   operations: external_exports.array(external_exports.enum(["add", "update", "delete"])).min(1).max(3),
-  rowVersionColumn: column.optional()
+  rowVersionColumn: column.optional(),
+  authorizationScheme: id.optional(),
+  keyColumns: external_exports.array(column).min(2).max(8).optional()
 });
 var gridColumn = external_exports.strictObject({
   name: column,
@@ -66,6 +68,9 @@ var gridColumn = external_exports.strictObject({
   primaryKey: external_exports.boolean().optional(),
   hidden: external_exports.boolean().optional(),
   queryOnly: external_exports.boolean().optional(),
+  editor: external_exports.enum(["numberField", "textField", "datePicker", "displayOnly"]).optional(),
+  required: external_exports.boolean().optional(),
+  maxLength: external_exports.number().int().positive().max(32767).optional(),
   /** Detail grids: the master grid column this column joins to. */
   masterColumn: column.optional()
 });
@@ -125,6 +130,7 @@ var regions = external_exports.discriminatedUnion("type", [
     endDateColumn: column.optional(),
     keyColumn: column.optional(),
     showTime: external_exports.boolean().optional(),
+    refreshOnDialogClose: external_exports.boolean().optional(),
     initialDate: external_exports.iso.date().optional(),
     link: scaffoldTarget.optional()
   }),
@@ -139,6 +145,7 @@ var regions = external_exports.discriminatedUnion("type", [
   external_exports.strictObject({
     ...region,
     type: external_exports.literal("interactiveGrid"),
+    savedReportMappingIdentifier: external_exports.string().regex(/^[1-9]\d{0,37}$/u).optional(),
     table,
     columns: external_exports.array(gridColumn).min(1).max(100),
     edit: edit.optional(),
@@ -180,6 +187,7 @@ var scaffoldSchema = external_exports.strictObject({
       /** modalDialog pages leave the navigation menu unless navigation is true. */
       mode: external_exports.enum(["normal", "modalDialog"]).optional(),
       navigation: external_exports.boolean().optional(),
+      navigationParent: id.optional(),
       ...guards,
       regions: external_exports.array(regions).min(1).max(30),
       items: external_exports.array(
@@ -196,6 +204,8 @@ var scaffoldSchema = external_exports.strictObject({
           ]),
           region: id,
           label: text.optional(),
+          showTime: external_exports.boolean().optional(),
+          maxLength: external_exports.number().int().positive().max(32767).optional(),
           required: external_exports.boolean().optional(),
           defaultValue: literal.optional(),
           formatMask: text.optional(),
@@ -528,6 +538,15 @@ slot: ${slot}`),
   }
   if (region2.type === "interactiveGrid") {
     parts.push(tableSource(region2.table), editGroup(region2.edit));
+    if (region2.savedReportMappingIdentifier)
+      parts.push(g("advanced", "savedReportMappingIdentifier: " + region2.savedReportMappingIdentifier));
+    if (region2.edit?.authorizationScheme)
+      parts.push(
+        g(
+          "editAuthorization",
+          region2.edit.operations.map((op) => op + ": " + ref(region2.edit.authorizationScheme)).join("\n")
+        )
+      );
     const controls = [
       "searchCol",
       "searchField",
@@ -542,7 +561,14 @@ ${indent(controls.join("\n"))}
     region2.columns.forEach(
       (column2, i) => parts.push(
         n("column", column2.name, [
-          `type: ${column2.hidden ? "hidden" : "textField"}`,
+          `type: ${column2.hidden ? "hidden" : column2.editor ?? "textField"}`,
+          !column2.hidden && (column2.required || column2.maxLength) ? g(
+            "validation",
+            [
+              column2.required ? "valueRequired: true" : "",
+              column2.maxLength ? "maxLength: " + column2.maxLength : ""
+            ].filter(Boolean).join("\n")
+          ) : "",
           column2.hidden ? "" : g("heading", `heading: ${q(column2.heading ?? column2.name)}`),
           g("layout", `sequence: ${(i + 1) * 10}`),
           g(
@@ -716,8 +742,8 @@ function formControls(page) {
   return page.regions.flatMap((region2) => {
     if (region2.type !== "form" || !region2.edit) return [];
     const form = regionId(page, region2);
-    const key = page.items?.find((item2) => item2.region === form && item2.primaryKey && item2.sourceColumn);
-    return [{ form, region: region2, key: key?.name, buttons: `${form}-buttons` }];
+    const keys = (page.items ?? []).filter((item2) => item2.region === form && item2.primaryKey && item2.sourceColumn).map((item2) => item2.name);
+    return [{ form, region: region2, keys, key: keys[0], buttons: `${form}-buttons` }];
   });
 }
 var modal = (page) => page.mode === "modalDialog";
@@ -745,6 +771,7 @@ slot: ${modal(page) ? "dialogFooter" : "body"}`
     const hidden = item2.type === "hidden";
     const fields = [
       `type: ${item2.type}`,
+      item2.type === "datePicker" && item2.showTime !== void 0 ? g("settings", "showTime: " + item2.showTime) : "",
       hidden ? "" : g("label", `label: ${q(item2.label ?? item2.name)}`),
       g("layout", `sequence: ${(i + 1) * 10}
 region: ${ref(item2.region)}
@@ -754,7 +781,10 @@ slot: regionBody`),
         `template: @/${item2.required ? "required-floating" : "optional-floating"}
 templateOptions: #DEFAULT#${item2.formatMask ? "\nformatMask: " + q(item2.formatMask) : ""}`
       ),
-      hidden || item2.type === "displayOnly" ? "" : g("validation", `valueRequired: ${item2.required ?? false}`),
+      hidden || item2.type === "displayOnly" ? "" : g(
+        "validation",
+        `valueRequired: ${item2.required ?? false}` + (item2.maxLength ? "\nmaxLength: " + item2.maxLength : "")
+      ),
       ...guards2(item2, void 0, hidden ? "sessionStateProtection: checksumRequiredSessionLevel" : "")
     ];
     if (item2.defaultValue !== void 0)
@@ -830,7 +860,12 @@ slot: ${release === "26.1" ? "next" : "NEXT"}`
         "",
         "close"
       ]);
-    const keyCondition = (type) => control.key ? g("serverSideCondition", `type: ${type}
+    const keyCondition = (type) => control.keys.length > 1 ? condition2({
+      condition: {
+        type: "expression",
+        plsqlExpression: control.keys.map((key) => ":" + key + (type === "itemIsNull" ? " is null" : " is not null")).join(" and ")
+      }
+    }) : control.key ? g("serverSideCondition", `type: ${type}
 item: ${control.key}`) : "";
     if (ops.includes("delete"))
       buttons.push([
@@ -880,7 +915,8 @@ slot: ${release === "26.1" ? slot2 : slot2 === "next" ? "NEXT" : slot2 === "clos
 templateOptions: #DEFAULT#`
             ),
             behavior,
-            condition3
+            condition3,
+            name !== "CANCEL" && control.region.edit?.authorizationScheme ? g("security", "authorizationScheme: " + ref(control.region.edit.authorizationScheme)) : ""
           ])
         )
       )
@@ -935,6 +971,7 @@ point: beforeHeader`)
         n("process", `process-${control.form}`, [
           `name: ${q("Process form " + control.region.name)}`,
           "type: formAutoRowProcessing",
+          control.region.edit?.authorizationScheme ? g("security", "authorizationScheme: " + ref(control.region.edit.authorizationScheme)) : "",
           `formRegion: ${ref(control.form)}`,
           g("advanced", `executionMappingIdentifier: ${mapping("process-" + control.form, 200 + i)}`),
           g("execution", "sequence: 10\npoint: processing"),
@@ -963,6 +1000,7 @@ value: ${requests}`)
         n("process", `save-${regionId(page, region2)}`, [
           `name: ${q("Save " + region2.name)}`,
           "type: interactiveGridAutoRowProcessing",
+          region2.type === "interactiveGrid" && region2.edit?.authorizationScheme ? g("security", "authorizationScheme: " + ref(region2.edit.authorizationScheme)) : "",
           `editableRegion: ${ref(regionId(page, region2))}`,
           g(
             "advanced",
@@ -1143,7 +1181,7 @@ function validateSpec(spec) {
         invalid("Linked calendars require a keyColumn.");
       const where = `Page ${page.id} region ${regionId(page, region2)}`;
       if ((region2.type === "form" || region2.type === "interactiveGrid") && region2.edit) {
-        if (!region2.authorizationScheme && !page.authorizationScheme)
+        if (!region2.authorizationScheme && !page.authorizationScheme && !region2.edit.authorizationScheme)
           invalid(`${where} edits data: give it (or its page) an authorizationScheme.`);
         if (new Set(region2.edit.operations).size !== region2.edit.operations.length)
           invalid(`${where} lists an edit operation twice.`);
@@ -1154,7 +1192,8 @@ function validateSpec(spec) {
         if (region2.edit) {
           const id2 = regionId(page, region2);
           const own = (page.items ?? []).filter((item2) => item2.region === id2 && item2.sourceColumn);
-          if (own.filter((item2) => item2.primaryKey).length !== 1)
+          const parts = own.filter((item2) => item2.primaryKey).map((item2) => item2.sourceColumn);
+          if (region2.edit.keyColumns ? JSON.stringify(parts) !== JSON.stringify(region2.edit.keyColumns) || region2.edit.operations.includes("add") : parts.length !== 1)
             invalid(`${where} edits data and needs exactly one primaryKey item.`);
           if (region2.edit.rowVersionColumn && !own.some((item2) => item2.sourceColumn === region2.edit.rowVersionColumn))
             invalid(`${where} rowVersionColumn needs an item with that sourceColumn.`);
@@ -1164,7 +1203,8 @@ function validateSpec(spec) {
         const names = region2.columns.map((column2) => column2.name);
         unique(names, "Grid columns");
         if (region2.edit) {
-          if (region2.columns.filter((column2) => column2.primaryKey).length !== 1)
+          const parts = region2.columns.filter((column2) => column2.primaryKey).map((column2) => column2.name);
+          if (region2.edit.keyColumns ? JSON.stringify(parts) !== JSON.stringify(region2.edit.keyColumns) || region2.edit.operations.includes("add") : parts.length !== 1)
             invalid(`${where} edits data and needs exactly one primaryKey column.`);
           if (region2.edit.rowVersionColumn && !names.includes(region2.edit.rowVersionColumn))
             invalid(`${where} rowVersionColumn must be one of its columns.`);

@@ -661,6 +661,28 @@
                 "minLength": 1,
                 "maxLength": 255
               }
+            },
+            "calendar": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+                },
+                "start": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+                }
+              },
+              "required": [
+                "title",
+                "start"
+              ],
+              "additionalProperties": false
             }
           },
           "additionalProperties": false
@@ -675,6 +697,13 @@
             "table": {
               "type": "string",
               "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+            },
+            "objectType": {
+              "type": "string",
+              "enum": [
+                "TABLE",
+                "VIEW"
+              ]
             },
             "targetDigest": {
               "type": "string",

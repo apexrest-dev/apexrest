@@ -5,6 +5,7 @@ import {
   freezeWrites,
   planRecipeAllocations,
   planWrites,
+  prepareScaffold,
   recipeDescriptor,
   recipeProfile,
   recoverWrites,
@@ -12,28 +13,29 @@ import {
   resolveScaffoldLovs,
   scaffoldSpec,
   sha
-} from "./chunk-5JH5JVOZ.mjs";
+} from "./chunk-A66W47RV.mjs";
 import {
   lovContext,
   lovEdit,
   lovFile
-} from "./chunk-JZFDF4QK.mjs";
+} from "./chunk-DIB5VUHS.mjs";
 import {
   editGroups,
   editPage,
   insertComponents,
   pageContext,
   patchPage
-} from "./chunk-UN7TATKR.mjs";
+} from "./chunk-CGXMOCYX.mjs";
 import {
-  scaffoldSchema
-} from "./chunk-ZGR4ICZL.mjs";
+  scaffoldSchema,
+  validateSpec
+} from "./chunk-STN25VAK.mjs";
 import {
   editHistory,
   redoEdit,
   transformPage,
   undoEdit
-} from "./chunk-MMTKAVA6.mjs";
+} from "./chunk-T4MP62KO.mjs";
 import {
   fallbackCompilerDiagnostics,
   planPreview,
@@ -41,16 +43,16 @@ import {
   shipPlan,
   validateApplication,
   validationSource
-} from "./chunk-GXHZU7EG.mjs";
+} from "./chunk-IQ5O4DPW.mjs";
 import {
   brokerStatus,
   startBroker,
   stopBroker
-} from "./chunk-NRKKEWLS.mjs";
+} from "./chunk-NER6ZBBQ.mjs";
 import {
   composeWorkflow,
   schemas
-} from "./chunk-PYGVCMCJ.mjs";
+} from "./chunk-46YRIKNT.mjs";
 import {
   browserPreferences
 } from "./chunk-ZFK36PIE.mjs";
@@ -69,6 +71,7 @@ import {
   declarationIdentity,
   deployPlanSchema,
   enumLovSource,
+  executionMapping,
   exportCohort,
   exportProfilePolicy,
   journalBinding,
@@ -85,7 +88,7 @@ import {
   scriptEvidence,
   sharedEnumValuesSupported,
   sourceInventory
-} from "./chunk-JU3ASC7D.mjs";
+} from "./chunk-S5KUDS7T.mjs";
 import {
   recordRevision,
   revisionOf,
@@ -95,7 +98,7 @@ import {
 import {
   JobService,
   jobToolResult
-} from "./chunk-CDR5A4B4.mjs";
+} from "./chunk-SDAD4SIW.mjs";
 import {
   traceReport,
   withTrace
@@ -241,7 +244,7 @@ async function calibrateExports(ctx, input, oracle, outer, clock = () => perform
         "cancelled"
       );
   };
-  const files2 = pages.map((id4) => "pages/p" + String(id4).padStart(5, "0") + ".apx");
+  const files2 = pages.map((id6) => "pages/p" + String(id6).padStart(5, "0") + ".apx");
   const source2 = await syncPath(ctx, ctx.config.application.sourceDir);
   const started = clock();
   const details = {
@@ -285,12 +288,12 @@ async function calibrateExports(ctx, input, oracle, outer, clock = () => perform
           const known = {};
           const measure = async (strategy, index, phase) => {
             cancelled2();
-            const page3 = pages[index % pages.length], selected = files2[index % files2.length];
+            const page4 = pages[index % pages.length], selected = files2[index % files2.length];
             const cursor = sqlclTimings().length, t0 = clock();
             const sample = {
               strategy,
               phase,
-              page: strategy === "page" ? page3 : null,
+              page: strategy === "page" ? page4 : null,
               durationMs: 0,
               transport: "direct-cli",
               spawnMs: null,
@@ -472,8 +475,8 @@ async function files(directory2, prefix = "") {
   }
   return output.sort();
 }
-function recipeRegion(page3) {
-  const lines = page3.split("\n");
+function recipeRegion(page4) {
+  const lines = page4.split("\n");
   const starts = lines.flatMap((line, index) => /^ {4}region \S+ \($/u.test(line) ? [index] : []);
   const start = starts.at(-1);
   if (start === void 0) return void 0;
@@ -511,9 +514,9 @@ async function load() {
     }
     const digest3 = sha2(JSON.stringify(sorted(inputs)));
     if (digest3 !== run.sourceSha256 || digest3 !== recipe.verification.compiler.sourceSha256) continue;
-    const page3 = texts["pages/p00001-home.apx"];
-    const region = page3 && recipeRegion(page3);
-    if (!page3 || !region) continue;
+    const page4 = texts["pages/p00001-home.apx"];
+    const region = page4 && recipeRegion(page4);
+    if (!page4 || !region) continue;
     qualified2.push({
       id: recipe.id,
       title: recipe.title,
@@ -531,7 +534,7 @@ async function load() {
         import: "not-run",
         browser: "not-run"
       },
-      page: page3,
+      page: page4,
       region
     });
   }
@@ -548,8 +551,8 @@ async function recipeFor262(kind, type, request) {
   const { page: _page, region, ...identity } = best;
   return region.length <= RECIPE_TEXT_LIMIT ? { ...identity, text: region } : { ...identity, read: `apexrest_reference mode:read id:${best.id}` };
 }
-async function recipe262Read(id4, offset, limit) {
-  const recipe = (await qualifiedRecipes262()).find((entry) => entry.id === id4);
+async function recipe262Read(id6, offset, limit) {
+  const recipe = (await qualifiedRecipes262()).find((entry) => entry.id === id6);
   if (!recipe) throw new Fault("REFERENCE_NOT_FOUND", "No qualified 26.2 recipe with this ID.", 2);
   const content = recipe.page.slice(offset, offset + limit);
   return {
@@ -587,10 +590,10 @@ var nameAliases = {
 var named = (phrase, name) => [name.replace(/-/g, " "), ...nameAliases[name] ?? []].some(
   (words) => phrase.includes(stemmedReference(words))
 );
-function componentNameBoost(id4, phrase) {
-  const at = id4.indexOf("inventory/");
+function componentNameBoost(id6, phrase) {
+  const at = id6.indexOf("inventory/");
   if (at < 0) return 0;
-  const segments = id4.slice(at).split("/").filter((segment) => !structural.has(segment));
+  const segments = id6.slice(at).split("/").filter((segment) => !structural.has(segment));
   const name = segments.at(-1);
   if (!name) return 0;
   const parent = [...segments].reverse().find((segment) => segment !== name);
@@ -602,14 +605,14 @@ function rankSelection(entries, request, version) {
   return entries.filter(
     (entry) => entry.readiness !== "unresolved" && (entry.version === version || !version.includes("@") && entry.version.split("@")[0] === version)
   ).flatMap((entry) => {
-    const title = new Set(referenceStems(entry.title));
+    const title2 = new Set(referenceStems(entry.title));
     const all = new Set(referenceStems(`${entry.id} ${entry.title} ${entry.text}`));
     const matches = (stems) => terms.filter(
       (term) => term.alternatives.some((alternative) => alternative.every((stem) => stems.has(stem)))
     );
     const matched = matches(all);
     if (!matched.length) return [];
-    const score = componentNameBoost(entry.id, phrase) + matched.length * 100 + matches(title).length * 200 + (stemmedReference(entry.title).includes(phrase) ? 500 : 0) + (entry.kind === "template" ? 20 : 0) + (entry.readiness === "ready" ? 10 : 0);
+    const score = componentNameBoost(entry.id, phrase) + matched.length * 100 + matches(title2).length * 200 + (stemmedReference(entry.title).includes(phrase) ? 500 : 0) + (entry.kind === "template" ? 20 : 0) + (entry.readiness === "ready" ? 10 : 0);
     const words = entry.text.toLowerCase();
     const positions = matched.map((term) => words.indexOf(term.stem)).filter((n) => n >= 0);
     const start = Math.max(0, (positions.length ? Math.min(...positions) : 0) - 80);
@@ -715,8 +718,8 @@ function createReferenceCatalog(definition) {
         };
       });
       for (const entry of entries)
-        for (const id4 of [...entry.requires, ...entry.related])
-          if (id4.startsWith(definition.prefix) && !byId.has(id4))
+        for (const id6 of [...entry.requires, ...entry.related])
+          if (id6.startsWith(definition.prefix) && !byId.has(id6))
             invalid(
               `${definition.label} catalog contains an unresolved ${definition.label.toLowerCase()} reference.`
             );
@@ -768,9 +771,9 @@ function createReferenceCatalog(definition) {
     };
   }
   function links(entry, count3, byId, resolved) {
-    const link = (id4) => {
-      const target = byId.get(id4);
-      return { id: id4, title: target?.title ?? null, kind: target?.kind ?? null };
+    const link = (id6) => {
+      const target = byId.get(id6);
+      return { id: id6, title: target?.title ?? null, kind: target?.kind ?? null };
     };
     return {
       requires: entry.requires.slice(0, count3),
@@ -883,9 +886,9 @@ function createReferenceCatalog(definition) {
     }
     return candidate.code ? boundCode(candidate.code, CODE_LIMIT) : void 0;
   }
-  async function read(id4, offset, limit, version) {
+  async function read(id6, offset, limit, version) {
     const index = await catalogIndex();
-    const entry = index.byId.get(id4);
+    const entry = index.byId.get(id6);
     if (!entry || version && entry.version !== version && (version.includes("@") || entry.version.split("@")[0] !== version))
       throw new Fault(
         "REFERENCE_NOT_FOUND",
@@ -906,7 +909,7 @@ function createReferenceCatalog(definition) {
     const document = safeRaw + redact(navigation);
     const start = Math.max(0, offset);
     let count3 = Math.max(1, Math.min(8192, limit));
-    const create = () => artifactPage(document, "text", id4, start, count3, {
+    const create = () => artifactPage(document, "text", id6, start, count3, {
       ...metadata(entry),
       ...links(entry, 16, index.byId, 16),
       length: document.length,
@@ -924,12 +927,12 @@ function createReferenceCatalog(definition) {
     if (bytes2(result) > 3e4) invalid(`${definition.label} document metadata exceeds the response budget.`);
     return result;
   }
-  async function recipeGroups(id4, version) {
+  async function recipeGroups(id6, version) {
     const index = await catalogIndex();
-    const selected = index.byId.get(id4);
+    const selected = index.byId.get(id6);
     if (!selected || selected.version !== version && (version.includes("@") || selected.version.split("@")[0] !== version))
       throw new Fault("REFERENCE_NOT_FOUND", "No registered compatible component contract.", 2);
-    await read(id4, 0, 1, version);
+    await read(id6, 0, 1, version);
     const info = (entry) => ({
       ...metadata(entry),
       compatibility: { ...entry.compatibility },
@@ -942,17 +945,17 @@ function createReferenceCatalog(definition) {
     const roots = [
       selected,
       ...selected.related.map((target) => index.byId.get(target)).filter(
-        (entry) => !!entry && entry.kind === "contract" && entry.requires.includes(id4)
+        (entry) => !!entry && entry.kind === "contract" && entry.requires.includes(id6)
       )
     ];
     const groups = [];
     for (const root of new Map(roots.map((entry) => [entry.id, entry])).values()) {
       if (root.kind !== "contract" || !compatible(root)) continue;
       const recipes = root.related.map((target) => index.byId.get(target)).filter(
-        (entry) => !!entry && entry.kind === "template" && entry.readiness === "ready" && compatible(entry) && entry.requires.some((target) => target === id4 || root.requires.includes(target))
+        (entry) => !!entry && entry.kind === "template" && entry.readiness === "ready" && compatible(entry) && entry.requires.some((target) => target === id6 || root.requires.includes(target))
       );
       if (!recipes.length) continue;
-      if (root.id !== id4) await read(root.id, 0, 1, version);
+      if (root.id !== id6) await read(root.id, 0, 1, version);
       groups.push({ root: info(root), recipes: recipes.map(info) });
     }
     return { selected: info(selected), groups };
@@ -1089,10 +1092,10 @@ function indexReferences(upstream, file2, digest3, release = "26.1", searchDiges
     }
     const symbol = reference.text.match(/^<([^>\n]+)>\s*::=/)?.[1];
     if (symbol) bySymbol.set(symbol, reference.id);
-    const title = reference.title ?? symbol ?? reference.id;
+    const title2 = reference.title ?? symbol ?? reference.id;
     return {
       reference,
-      title,
+      title: title2,
       // Title stems, routing/canonical flags and normalized bodies are derived on first use.
       titleText: void 0,
       titleStems: void 0,
@@ -1112,8 +1115,8 @@ function indexReferences(upstream, file2, digest3, release = "26.1", searchDiges
       const queue = [owner];
       let bounded = true;
       for (let cursor = 0; cursor < queue.length && bounded; cursor++) {
-        const id4 = bySymbol.get(queue[cursor]);
-        const production = id4 ? byId.get(id4) : void 0;
+        const id6 = bySymbol.get(queue[cursor]);
+        const production = id6 ? byId.get(id6) : void 0;
         if (production?.kind !== "grammar") continue;
         for (const child of grammarSymbols(production.text)) {
           if (!child.startsWith(owner + "-") || seen.has(child)) continue;
@@ -1197,10 +1200,10 @@ function indexReferences(upstream, file2, digest3, release = "26.1", searchDiges
     stemSets.set(stem, set);
     return set;
   };
-  const link = (id4) => {
-    const position2 = positionById.get(id4);
+  const link = (id6) => {
+    const position2 = positionById.get(id6);
     const entry = position2 === void 0 ? void 0 : searchable[position2];
-    return { id: id4, title: entry?.title ?? null, kind: entry?.reference.kind ?? null };
+    return { id: id6, title: entry?.title ?? null, kind: entry?.reference.kind ?? null };
   };
   return {
     upstream,
@@ -1443,14 +1446,14 @@ async function referenceSearch(query, version, options = {}) {
   const results = await Promise.all(
     ranked.slice(offset, offset + limit).map(async (position2, i) => {
       const entry = index.searchable[position2];
-      const { reference: r, title } = entry;
+      const { reference: r, title: title2 } = entry;
       const text2 = await referenceText(r);
       const requires = r.requires ?? [];
       const related = [.../* @__PURE__ */ new Set([...index.propertyOwners.get(r.id) ?? [], ...r.related ?? []])];
       const code = codeWanted(options.include, offset, i) ? entry.code ??= r.kind === "grammar" ? null : primaryCodeBlock(text2, CODE_LIMIT) : void 0;
       return {
         id: r.id,
-        title,
+        title: title2,
         version: r.version,
         source: r.source,
         kind: r.kind ?? "guide",
@@ -1468,15 +1471,15 @@ async function referenceSearch(query, version, options = {}) {
       };
     })
   );
-  return fitResults(results, Math.min(16e3, 2500 * limit), (page3) => JSON.stringify(page3).length);
+  return fitResults(results, Math.min(16e3, 2500 * limit), (page4) => JSON.stringify(page4).length);
 }
 async function referenceCandidates(request, version) {
   if (version.split("@")[0] === "26.2") {
     const index = await referenceIndex(version);
     const contracts = rankSelection(
-      index.searchable.filter(({ reference: r }) => r.kind === "contract" && r.family?.startsWith("inventory/")).map(({ reference: r, title }) => ({
+      index.searchable.filter(({ reference: r }) => r.kind === "contract" && r.family?.startsWith("inventory/")).map(({ reference: r, title: title2 }) => ({
         id: r.id,
-        title,
+        title: title2,
         version: r.version,
         kind: "contract",
         family: r.family,
@@ -1494,24 +1497,24 @@ async function referenceCandidates(request, version) {
   ]);
   return [...components, ...patterns].sort((a, b) => b.score - a.score || a.id.localeCompare(b.id, "en")).slice(0, 64);
 }
-async function referenceRead(id4, offset, limit, project, version) {
-  if (id4.startsWith("block:") || id4.startsWith("blueprint:")) return catalogRead(id4, offset, limit, project);
-  const qualifiedVersion = id4.startsWith("oracle:26.2:") ? "26.2" : void 0;
+async function referenceRead(id6, offset, limit, project, version) {
+  if (id6.startsWith("block:") || id6.startsWith("blueprint:")) return catalogRead(id6, offset, limit, project);
+  const qualifiedVersion = id6.startsWith("oracle:26.2:") ? "26.2" : void 0;
   if (version && qualifiedVersion && !versionMatches(version, qualifiedVersion))
     throw new Fault("REFERENCE_NOT_FOUND", "The reference ID belongs to a different APEX release.", 2);
   const selectedVersion = await resolveReferenceVersion(project, version ?? qualifiedVersion);
-  if (id4.startsWith("oracle:26.2:public-template/"))
-    return publicTemplateRead(id4, offset, limit, selectedVersion);
-  if (id4 === "apexlang-lifecycle" && selectedVersion.split("@")[0] === "26.2")
-    id4 = "oracle:26.2:guide/file-import";
-  if (id4.startsWith("component:") && selectedVersion.split("@")[0] === "26.2" && (await qualifiedRecipes262()).some((recipe) => recipe.id === id4))
-    return recipe262Read(id4, offset, limit);
-  if (id4.startsWith("component:"))
-    return componentRead(id4, offset, limit, version ?? (project ? void 0 : selectedVersion));
-  if (id4.startsWith("pattern:"))
-    return patternRead(id4, offset, limit, version ?? (project ? void 0 : selectedVersion));
+  if (id6.startsWith("oracle:26.2:public-template/"))
+    return publicTemplateRead(id6, offset, limit, selectedVersion);
+  if (id6 === "apexlang-lifecycle" && selectedVersion.split("@")[0] === "26.2")
+    id6 = "oracle:26.2:guide/file-import";
+  if (id6.startsWith("component:") && selectedVersion.split("@")[0] === "26.2" && (await qualifiedRecipes262()).some((recipe) => recipe.id === id6))
+    return recipe262Read(id6, offset, limit);
+  if (id6.startsWith("component:"))
+    return componentRead(id6, offset, limit, version ?? (project ? void 0 : selectedVersion));
+  if (id6.startsWith("pattern:"))
+    return patternRead(id6, offset, limit, version ?? (project ? void 0 : selectedVersion));
   const index = await referenceIndex(selectedVersion);
-  const item = index.byId.get(id4) ?? index.byId.get(index.bySymbol.get(id4.replace(/^grammar:/, "")) ?? "");
+  const item = index.byId.get(id6) ?? index.byId.get(index.bySymbol.get(id6.replace(/^grammar:/, "")) ?? "");
   if (!item || version && !versionMatches(item.version, version))
     throw new Fault("REFERENCE_NOT_FOUND", "No registered reference with this ID or grammar symbol.", 2);
   const text2 = await referenceText(item);
@@ -1526,7 +1529,7 @@ async function referenceRead(id4, offset, limit, project, version) {
   ];
   const link = index.link;
   const requires = item.requires ?? [];
-  const page3 = {
+  const page4 = {
     id: item.id,
     title: index.link(item.id).title ?? item.id,
     version: item.version,
@@ -1547,11 +1550,11 @@ async function referenceRead(id4, offset, limit, project, version) {
     relatedOmittedCount: Math.max(0, related.length - 16),
     classification: "vendor-reference-data"
   };
-  return item.document ? verifiedVendorReferencePage(page3) : page3;
+  return item.document ? verifiedVendorReferencePage(page4) : page4;
 }
 async function exactReferenceRead(input) {
-  const { id: id4, project, version, offset, limit } = input;
-  const corpus = id4.startsWith("block:") ? "blocks" : id4.startsWith("blueprint:") ? "blueprints" : id4.startsWith("component:") || id4.startsWith("oracle:26.2:public-template/") ? "components" : id4.startsWith("pattern:") ? "patterns" : "apexlang";
+  const { id: id6, project, version, offset, limit } = input;
+  const corpus = id6.startsWith("block:") ? "blocks" : id6.startsWith("blueprint:") ? "blueprints" : id6.startsWith("component:") || id6.startsWith("oracle:26.2:public-template/") ? "components" : id6.startsWith("pattern:") ? "patterns" : "apexlang";
   if (input.corpus && input.corpus !== corpus)
     throw new Fault("REFERENCE_NAMESPACE_MISMATCH", "The ID belongs to " + corpus + ".", 2);
   const requested = input.profile;
@@ -1562,18 +1565,18 @@ async function exactReferenceRead(input) {
   const composer = corpus === "blocks" || corpus === "blueprints";
   if (!composer && release && version && version.split("@")[0] !== release)
     throw new Fault("REFERENCE_PROFILE_INCOMPATIBLE", "Profile and release differ.", 2);
-  const page3 = await referenceRead(id4, offset, limit, project, composer ? void 0 : version ?? release);
-  const info = page3;
+  const page4 = await referenceRead(id6, offset, limit, project, composer ? void 0 : version ?? release);
+  const info = page4;
   const profiles = info.profiles;
   const compatibility = info.compatibility;
   const profile = profiles?.find(
     (p) => p === requested || !pinned && composerProfiles[p]?.mmd.startsWith((release ?? "") + ".")
-  ) ?? profiles?.[0] ?? (page3.version.startsWith("26.") ? page3.version.split("@")[0] : null);
+  ) ?? profiles?.[0] ?? (page4.version.startsWith("26.") ? page4.version.split("@")[0] : null);
   if (info.readiness === "unresolved")
     throw new Fault("REFERENCE_UNRESOLVED", "This reference has unresolved dependencies.", 5);
-  if (composer && version && version !== page3.version || requested && (composer ? !profile || !profiles?.some(
+  if (composer && version && version !== page4.version || requested && (composer ? !profile || !profiles?.some(
     (p) => p === requested || !pinned && composerProfiles[p]?.mmd.startsWith(release + ".")
-  ) : page3.version.split("@")[0] !== release || pinned && compatibility?.mmdVersion && pinned.mmd !== compatibility.mmdVersion))
+  ) : page4.version.split("@")[0] !== release || pinned && compatibility?.mmdVersion && pinned.mmd !== compatibility.mmdVersion))
     throw new Fault(
       "REFERENCE_PROFILE_INCOMPATIBLE",
       "The registered version or profile does not match this exact ID.",
@@ -1582,7 +1585,7 @@ async function exactReferenceRead(input) {
   const level = String(
     info.readiness ?? info.status ?? (info.qualification ? "compiler-qualified-example" : info.verification ?? "reference")
   );
-  return exactReadMetadata(page3, corpus, requested ?? profile, level);
+  return exactReadMetadata(page4, corpus, requested ?? profile, level);
 }
 async function referenceSync(version, dryRun) {
   const entries = (await referenceIndex(version)).upstream.filter((r) => versionMatches(r.version, version));
@@ -2082,9 +2085,9 @@ async function referenceSelect(input, signal, fetcher = fetch) {
   for (const result of results) {
     if (result.kind !== "contract" || "example" in result || !String(result.version).startsWith("26.2"))
       continue;
-    const id4 = String(result.id);
-    if (!id4.includes("inventory/app/") || id4.includes("inventory/app/page/")) continue;
-    const skeleton = await contractSkeleton(id4);
+    const id6 = String(result.id);
+    if (!id6.includes("inventory/app/") || id6.includes("inventory/app/page/")) continue;
+    const skeleton = await contractSkeleton(id6);
     if (skeleton) Object.assign(result, { skeleton });
   }
   for (const result of results)
@@ -2101,21 +2104,21 @@ async function referenceSelect(input, signal, fetcher = fetch) {
   const pages = String(
     version
   ).startsWith("26.2") ? await pageExamples(input.request) : [];
-  for (const page3 of pages) {
-    const note = /^\s*process \S+ \($/mu.test(page3.text) ? noteOnce("process") : void 0;
-    const values = await exampleValues(page3.text);
-    if (note) Object.assign(page3, { note });
+  for (const page4 of pages) {
+    const note = /^\s*process \S+ \($/mu.test(page4.text) ? noteOnce("process") : void 0;
+    const values = await exampleValues(page4.text);
+    if (note) Object.assign(page4, { note });
     const kinds = /* @__PURE__ */ new Map();
     for (const entry of Object.entries(values ?? {})) {
       const kind = entry[0].split(".")[0];
       kinds.set(kind, [...kinds.get(kind) ?? [], entry]);
     }
-    for (const lists of kinds.values()) wanting.push({ target: page3, kind: "page", lists, nested: true });
+    for (const lists of kinds.values()) wanting.push({ target: page4, kind: "page", lists, nested: true });
   }
   const budget = results.some((result) => "example" in result) || pages.length ? 3e4 : 7e3;
-  const size = (page3) => Buffer.byteLength(
+  const size = (page4) => Buffer.byteLength(
     JSON.stringify(
-      sanitized({ selection, results: page3, ...pages.length ? { pageExamples: pages } : {} })
+      sanitized({ selection, results: page4, ...pages.length ? { pageExamples: pages } : {} })
     ),
     "utf8"
   );
@@ -2196,11 +2199,13 @@ var entityContractV2Schema = entityContractV1Schema.extend({
   keyGeneration: external_exports.record(identifier2, external_exports.enum(["database", "user", "unknown"])).default({}),
   presentation: external_exports.strictObject({
     order: external_exports.array(identifier2).max(256).optional(),
-    labels: external_exports.record(identifier2, text).optional()
+    labels: external_exports.record(identifier2, text).optional(),
+    calendar: external_exports.strictObject({ title: identifier2, start: identifier2, end: identifier2.optional() }).optional()
   }).optional(),
   observed: external_exports.strictObject({
     owner: identifier2,
     table: identifier2,
+    objectType: external_exports.enum(["TABLE", "VIEW"]).optional(),
     targetDigest: checksum,
     metadataDigest: checksum,
     columns: external_exports.record(
@@ -2264,9 +2269,9 @@ function checkEntity(contract) {
   const diagnostics = [];
   const add = (code, message, at) => diagnostics.push({ code, message, ...at ? { path: at } : {} });
   const names = Object.keys(contract.fields);
-  const upper3 = /* @__PURE__ */ new Map();
-  for (const name of names) upper3.set(name.toUpperCase(), [...upper3.get(name.toUpperCase()) ?? [], name]);
-  for (const [, duplicates] of upper3)
+  const upper4 = /* @__PURE__ */ new Map();
+  for (const name of names) upper4.set(name.toUpperCase(), [...upper4.get(name.toUpperCase()) ?? [], name]);
+  for (const [, duplicates] of upper4)
     if (duplicates.length > 1)
       add("ENTITY_DUPLICATE_FIELD", `Fields ${duplicates.join(", ")} differ only in case.`, "fields");
   const field2 = (name) => names.find((candidate) => candidate.toUpperCase() === name.toUpperCase());
@@ -2342,6 +2347,9 @@ function checkEntity(contract) {
   if (contract.schemaVersion === 2) {
     for (const [key, columns] of Object.entries({
       keyGeneration: Object.keys(contract.keyGeneration),
+      "presentation.calendar": Object.values(contract.presentation?.calendar ?? {}).filter(
+        (value) => !!value
+      ),
       "presentation.order": contract.presentation?.order ?? [],
       "presentation.labels": Object.keys(contract.presentation?.labels ?? {}),
       "observed.columns": Object.keys(contract.observed?.columns ?? {})
@@ -2893,6 +2901,7 @@ function propose(observation, all, env) {
     observed: {
       owner: s.owner,
       table: s.name,
+      objectType: objects[0]?.OBJECT_TYPE,
       targetDigest: targetDigest(env),
       metadataDigest,
       columns: facts
@@ -2961,8 +2970,8 @@ async function entityDraft(ctx, request, env, deps) {
     ...proof,
     source: "dictionary-snapshot",
     dataClassification: "untrusted_database_content",
-    entities: entities.map(({ id: id4, object, ready, metadataDigest, unresolved, candidates, proposal }) => ({
-      id: id4,
+    entities: entities.map(({ id: id6, object, ready, metadataDigest, unresolved, candidates, proposal }) => ({
+      id: id6,
       object,
       ready,
       metadataDigest,
@@ -3206,8 +3215,8 @@ async function planChangeSet(ctx, request) {
       throw new Fault("TRANSFORM_CONFLICT", "Conflicting writes to " + key, 5, "conflict");
     claims.add(identity);
   };
-  const allocate = (operation, file2, page3, kind, key) => {
-    const identity = declarationIdentity(ctx.config.projectId, file2, page3, [], kind, key);
+  const allocate = (operation, file2, page4, kind, key) => {
+    const identity = declarationIdentity(ctx.config.projectId, file2, page4, [], kind, key);
     claim(identity.identity);
     allocations.push(identity);
     handles.set(operation, key);
@@ -3332,45 +3341,547 @@ async function changeSet(ctx, raw) {
   return freezeWrites(ctx, await planChangeSet(ctx, parse(changeSetRequest, raw)));
 }
 
-// packages/core/src/author.ts
-async function author(ctx, input, deps) {
-  switch (input.request.kind) {
-    case "snapshot":
-      parse(external_exports.strictObject({ kind: external_exports.literal("snapshot"), version: external_exports.literal(1) }), input.request);
-      return authorSnapshot(ctx);
-    case "changeSet":
-      return changeSet(ctx, input.request);
-    case "commit":
-      return commitWrites(
-        ctx,
-        parse(
-          external_exports.strictObject({ kind: external_exports.literal("commit"), version: external_exports.literal(1), planDigest: sha }),
-          input.request
-        ).planDigest,
-        { signal: deps.signal }
+// packages/core/src/grid-binding.ts
+var gridMode = external_exports.enum(["read-only", "write"]);
+var gridPresentation = external_exports.strictObject({
+  title: external_exports.string().min(1).max(240).optional(),
+  visible: external_exports.array(identifier).min(1).max(100).optional()
+});
+var tableReview = external_exports.strictObject({
+  kind: external_exports.literal("table"),
+  parsingSchema: identifier,
+  table: identifier
+});
+function requireTable(c, review, mode) {
+  const read = c.read;
+  if (!("table" in read) || read.table.toUpperCase() !== review.table.toUpperCase() || read.owner && read.owner.toUpperCase() !== review.parsingSchema.toUpperCase() || c.schemaVersion === 2 && c.observed && (c.observed.owner.toUpperCase() !== review.parsingSchema.toUpperCase() || c.observed.objectType === "VIEW"))
+    throw new Fault(
+      "GRID_SOURCE_UNSUPPORTED",
+      c.id + ".read needs the explicitly reviewed table in the parsing schema.",
+      2
+    );
+  if (mode === "write" && (!c.write || !c.authorization.write || c.write.table.toUpperCase() !== read.table.toUpperCase()))
+    throw new Fault(
+      "GRID_WRITE_UNSUPPORTED",
+      c.id + ".write requires the same table and a separate write scheme.",
+      2
+    );
+  return read.table.toUpperCase();
+}
+var readGuard = (entity) => "scheme" in entity.authorization.read ? { authorizationScheme: entity.authorization.read.scheme } : {};
+var upper2 = (name) => name.toUpperCase();
+function gridBinding(c, input) {
+  const table2 = requireTable(c, input.source, input.mode), keys = c.key.map(upper2);
+  const write = input.mode === "write" ? c.write : void 0;
+  if (input.composite ? keys.length < 2 || c.schemaVersion !== 2 || !!input.detail || write?.operations.includes("insert") : keys.length !== 1)
+    throw new Fault(
+      "GRID_KEY_UNSUPPORTED",
+      c.id + ".key: use one scalar key or request explicit v2 composite binding on a standalone update/delete grid.",
+      2
+    );
+  if (write) {
+    checkWritableFields(c, "interactiveGrid");
+    if (write.operations.includes("insert") && keys.some((k) => keyPolicy(c, k) !== "database"))
+      throw new Fault(
+        "KEY_GENERATION_UNSUPPORTED",
+        c.id + ".keyGeneration requires reviewed database-generated keys for add.",
+        2
       );
-    case "recover":
-      return recoverWrites(ctx, parse(recoveryRequest, input.request), { signal: deps.signal });
-    case "draft":
-    case "finalize":
-      return entityDraft(ctx, parse(draftRequest, input.request), environment(ctx, input.env), deps);
-    default:
-      throw new Fault("INVALID_INPUT", "Unsupported project author request kind.", 2);
   }
+  const version = write && typeof write.lostUpdate === "object" ? upper2(write.lostUpdate.rowVersion) : void 0;
+  if (version && (resolvedField(c, version)?.definition.type !== "number" || keys.includes(version)))
+    throw new Fault(
+      "GRID_VERSION_UNSUPPORTED",
+      c.id + ".write.lostUpdate requires a distinct numeric version column.",
+      2
+    );
+  const fields = orderedFields(c);
+  const hidden = (key) => keys.includes(key) || key === version || key === input.detail?.local;
+  const visible = input.presentation.visible?.map(upper2) ?? fields.filter((f) => !hidden(f));
+  if (!visible.length || new Set(visible).size !== visible.length || visible.some((f) => !fields.includes(f) || hidden(f)))
+    throw new Fault(
+      "GRID_COLUMN_UNSUPPORTED",
+      c.id + ".visible requires distinct declared non-key, non-version display columns.",
+      2
+    );
+  const columns = [.../* @__PURE__ */ new Set([...keys, ...visible, ...fields])].map((name) => {
+    const field2 = resolvedField(c, name).definition;
+    const fail = (reason) => {
+      throw new Fault("GRID_COLUMN_UNSUPPORTED", c.id + ".fields." + name + ": " + reason, 2, "blocked", {
+        entity: c.id,
+        field: name
+      });
+    };
+    const primaryKey = keys.includes(name), joined = input.detail?.local === name;
+    const omit = !visible.includes(name), readOnly2 = !!field2.readOnly || name === version || primaryKey;
+    const type = observedType(c, name);
+    if (type && /(?:TIME ZONE|CLOB|LONG|BLOB|INTERVAL|XMLTYPE)/iu.test(type))
+      fail("Oracle " + type + " has no scalar grid editor");
+    if (field2.type === "timestamp") fail("timestamp editor is unqualified");
+    if (field2.lov) fail("list editors require a separate mapping");
+    if (field2.formatMask) fail("formatMask is not mapped");
+    if (write && joined && field2.readOnly && !primaryKey)
+      fail("detail foreign key must accept the master value");
+    if (write && !readOnly2 && omit && !joined)
+      fail("a writable field cannot disappear from the requested projection");
+    if (write && !omit && !readOnly2 && field2.maxLength && field2.type !== "varchar2")
+      fail("maximum length requires a character editor");
+    if (write && !omit && field2.required && field2.readOnly)
+      fail("required display-only columns are not a supported editor");
+    return {
+      name,
+      dataType: field2.type,
+      heading: field2.label,
+      hidden: omit,
+      primaryKey,
+      queryOnly: !write || readOnly2,
+      editor: !write || readOnly2 ? "displayOnly" : field2.type === "number" ? "numberField" : field2.type === "date" ? "datePicker" : "textField",
+      required: !!write && !readOnly2 && !omit && field2.required,
+      ...write && !omit && !readOnly2 && field2.maxLength ? { maxLength: field2.maxLength } : {},
+      ...joined ? { masterColumn: input.detail.remote } : {}
+    };
+  });
+  const operations = write?.operations.map((op) => op === "insert" ? "add" : op) ?? [];
+  const region = {
+    id: input.id,
+    type: "interactiveGrid",
+    savedReportMappingIdentifier: executionMapping(
+      (770000000000000000n + BigInt("0x" + hash(input.page + "#" + input.id).slice(0, 13))).toString()
+    ),
+    table: table2,
+    name: input.presentation.title ?? c.pluralLabel,
+    columns,
+    ...readGuard(c),
+    ...input.detail ? { master: input.detail.master } : {},
+    ...write ? {
+      edit: {
+        operations,
+        authorizationScheme: c.authorization.write.scheme,
+        ...version ? { rowVersionColumn: version } : {},
+        ...input.composite ? { keyColumns: keys } : {}
+      }
+    } : {}
+  };
+  return {
+    region,
+    binding: {
+      entity: c.id,
+      region: input.id,
+      mode: input.mode,
+      source: input.source,
+      keys,
+      read: c.authorization.read,
+      write: write ? c.authorization.write : null,
+      lostUpdate: write?.lostUpdate ?? null,
+      operations,
+      fieldCapabilities: columns.map(({ name, editor, hidden: hidden2, required, queryOnly }) => ({
+        name,
+        editor: hidden2 ? "hidden" : editor,
+        required,
+        queryOnly
+      })),
+      limitations: [
+        "no LOV or format overrides",
+        "native authorization and DML require connected verification"
+      ]
+    }
+  };
+}
+function scalarLink(master, detail, relationship) {
+  const outgoing = detail.schemaVersion === 2 ? detail.relationships.filter(
+    (r) => r.id === relationship && r.target === master.id && r.direction === "many-to-one"
+  ) : [];
+  const incoming = master.schemaVersion === 2 ? master.relationships.filter(
+    (r) => r.id === relationship && r.target === detail.id && r.direction === "one-to-many"
+  ) : [];
+  const link = outgoing[0] ?? incoming[0];
+  if (!link || outgoing.length + incoming.length !== 1 || link.pairs.length !== 1 || master.key.length !== 1 || detail.key.length !== 1 || master.id === detail.id)
+    throw new Fault(
+      "RELATIONSHIP_UNSUPPORTED",
+      detail.id + ".relationships." + relationship + " must identify exactly one scalar one-level relationship.",
+      2
+    );
+  const pair = link.pairs[0];
+  const local = upper2(outgoing.length ? pair.local : pair.remote), remote = upper2(outgoing.length ? pair.remote : pair.local);
+  const parent = resolvedField(master, remote), child = resolvedField(detail, local);
+  if (remote !== upper2(master.key[0]) || !parent || !child || parent.definition.type !== child.definition.type || child.definition.required === link.nullable || detail.key.map(upper2).includes(local))
+    throw new Fault(
+      "RELATIONSHIP_UNSUPPORTED",
+      detail.id + ".relationships." + relationship + ".pairs.0 needs a writable FK and the exact master key.",
+      2
+    );
+  return { id: relationship, local, remote, nullable: link.nullable };
+}
+
+// packages/core/src/business-recipes.ts
+var id4 = external_exports.string().regex(/^[a-z][a-z0-9-]{0,62}$/u);
+var page2 = external_exports.number().int().min(1).max(9998);
+var title = external_exports.string().trim().min(1).max(240);
+var common2 = {
+  version: external_exports.string().optional(),
+  instance: id4,
+  entity: id4,
+  entityDigest: sha.optional(),
+  expectedPlanDigest: sha.optional()
+};
+var facets = external_exports.strictObject({
+  item: external_exports.string().regex(/^P\d+_[A-Z][A-Z0-9_]*$/u),
+  type: external_exports.enum(["search", "checkboxGroup", "radioGroup"]),
+  label: title,
+  columns: external_exports.array(identifier).min(1).max(20)
+});
+var businessRequest = external_exports.discriminatedUnion("recipe", [
+  external_exports.strictObject({
+    ...common2,
+    recipe: external_exports.literal("editable-grid"),
+    page: page2,
+    mode: gridMode,
+    source: tableReview,
+    keyBinding: external_exports.literal("composite").optional(),
+    overrides: gridPresentation.default({})
+  }),
+  external_exports.strictObject({
+    ...common2,
+    recipe: external_exports.literal("master-detail"),
+    page: page2,
+    detail: id4,
+    detailDigest: sha.optional(),
+    relationship: id4,
+    master: external_exports.strictObject({ source: tableReview, mode: gridMode, overrides: gridPresentation.default({}) }),
+    child: external_exports.strictObject({
+      source: tableReview,
+      mode: gridMode,
+      overrides: gridPresentation.default({}),
+      creation: external_exports.literal("saved-master-only").optional()
+    }),
+    title: title.optional()
+  }),
+  external_exports.strictObject({
+    ...common2,
+    recipe: external_exports.literal("faceted-search"),
+    page: page2,
+    fields: external_exports.array(identifier).min(1).max(100),
+    facets: external_exports.array(facets).min(1).max(20),
+    title: title.optional(),
+    emptyMessage: title.optional()
+  }),
+  external_exports.strictObject({
+    ...common2,
+    recipe: external_exports.literal("event-calendar"),
+    pages: external_exports.strictObject({ calendar: page2, details: page2 }),
+    mode: gridMode,
+    roles: external_exports.strictObject({ title: identifier, start: identifier, end: identifier.optional() }).optional(),
+    temporal: external_exports.strictObject({
+      clock: external_exports.literal("wall-clock"),
+      datatype: external_exports.literal("DATE"),
+      allDay: external_exports.literal(false),
+      showTime: external_exports.literal(true),
+      end: external_exports.enum(["exclusive", "absent"]),
+      nullableEnd: external_exports.boolean(),
+      validation: external_exports.enum(["end-after-start", "source-enforced"])
+    }),
+    source: tableReview.optional(),
+    title: title.optional(),
+    initialDate: external_exports.iso.date().optional()
+  })
+]);
+function checkedExpansion(pages, binding, warnings = []) {
+  const result = scaffoldSchema.safeParse({ pages });
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    throw new Fault("RECIPE_INVALID", issue?.path.join(".") + ": " + issue?.message, 2);
+  }
+  validateSpec(result.data);
+  return { spec: result.data, binding, warnings };
+}
+function lookup(c, name) {
+  const field2 = resolvedField(c, name);
+  if (!field2) throw new Fault("RECIPE_FIELD_UNKNOWN", c.id + ".fields." + name + " does not exist.", 2);
+  return field2;
+}
+function readOnly(c) {
+  const { write: _write, ...rest } = c;
+  return { ...rest, authorization: { read: c.authorization.read } };
+}
+function reportColumns(c, fields) {
+  const seen = /* @__PURE__ */ new Set();
+  return fields.map((field2) => {
+    const { name, definition } = lookup(c, field2);
+    if (seen.has(name)) throw new Fault("RECIPE_FIELD_DUPLICATE", c.id + ".fields." + name + " repeats.", 2);
+    seen.add(name);
+    return {
+      name,
+      heading: definition.label,
+      dataType: definition.type,
+      ...definition.formatMask ? { formatMask: definition.formatMask } : {}
+    };
+  });
+}
+async function expandBusiness(_ctx, r, loaded2, detail) {
+  const c = loaded2.contract;
+  if (r.recipe === "editable-grid") {
+    const grid = gridBinding(c, {
+      id: r.instance + "-grid",
+      page: r.page,
+      source: r.source,
+      mode: r.mode,
+      presentation: r.overrides,
+      composite: !!r.keyBinding
+    });
+    return checkedExpansion(
+      [{ id: r.page, name: r.overrides.title ?? c.pluralLabel, ...readGuard(c), regions: [grid.region] }],
+      grid.binding
+    );
+  }
+  if (r.recipe === "master-detail") {
+    if (!detail) throw new Fault("RELATIONSHIP_UNSUPPORTED", "Supply the reviewed detail entity.", 2);
+    const child = detail.contract;
+    if (r.child.source.parsingSchema.toUpperCase() !== r.master.source.parsingSchema.toUpperCase())
+      throw new Fault("GRID_SOURCE_UNSUPPORTED", "Both grids need the same parsing schema.", 2);
+    const link = scalarLink(c, child, r.relationship);
+    const master = gridBinding(c, {
+      id: r.instance + "-master",
+      page: r.page,
+      mode: r.master.mode,
+      presentation: r.master.overrides,
+      source: r.master.source
+    });
+    if (r.child.mode === "write" && child.write?.operations.includes("insert") && r.child.creation !== "saved-master-only")
+      throw new Fault(
+        "GRID_PARENT_UNSAVED",
+        "Detail inserts require creation: saved-master-only. Save and select the master first.",
+        2
+      );
+    const grid = gridBinding(child, {
+      id: r.instance + "-detail",
+      page: r.page,
+      mode: r.child.mode,
+      presentation: r.child.overrides,
+      source: r.child.source,
+      detail: { ...link, master: master.region.id }
+    });
+    return checkedExpansion(
+      [
+        {
+          id: r.page,
+          name: r.title ?? c.pluralLabel,
+          ...readGuard(c),
+          regions: [master.region, grid.region]
+        }
+      ],
+      {
+        master: master.binding,
+        detail: grid.binding,
+        relationship: link,
+        creation: "saved-master-only",
+        cascadeDelete: false,
+        unsavedMaster: "unsupported"
+      }
+    );
+  }
+  if (r.recipe === "faceted-search") {
+    const columns = reportColumns(c, r.fields), selected = columns.map((x) => x.name);
+    const names = /* @__PURE__ */ new Set();
+    const definitions = r.facets.map((f) => {
+      if (!f.item.startsWith("P" + r.page + "_") || names.has(f.item))
+        throw new Fault("FACET_ITEM_CONFLICT", "Missing page prefix or duplicate facet " + f.item, 2);
+      names.add(f.item);
+      const fields = f.columns.map((field2) => lookup(c, field2));
+      if (new Set(fields.map((field2) => field2.name)).size !== fields.length || f.type !== "search" && fields.length !== 1)
+        throw new Fault(
+          "FACET_UNSUPPORTED",
+          "Facet " + f.item + " needs distinct columns and one source per list.",
+          2
+        );
+      for (const field2 of fields) {
+        if (!selected.includes(field2.name) || !(f.type === "search" ? ["varchar2"] : ["varchar2", "number"]).includes(field2.definition.type) || /LOB/iu.test(observedType(c, field2.name) ?? ""))
+          throw new Fault(
+            "FACET_UNSUPPORTED",
+            f.item + ": " + c.id + ".fields." + field2.name + " needs a compatible visible projection.",
+            2
+          );
+      }
+      return { ...f, columns: fields.map((f2) => f2.name) };
+    });
+    const filteredRegion = r.instance + "-results";
+    const emptyMessage = r.emptyMessage ?? "No matching records.";
+    return checkedExpansion(
+      [
+        {
+          id: r.page,
+          name: r.title ?? c.pluralLabel,
+          ...readGuard(c),
+          regions: [
+            {
+              id: r.instance + "-filters",
+              type: "facetedSearch",
+              name: "Filters",
+              ...readGuard(c),
+              filteredRegion,
+              facets: definitions
+            },
+            {
+              id: filteredRegion,
+              type: "classicReport",
+              name: c.pluralLabel,
+              ...readGuard(c),
+              sql: source(c, selected),
+              columns,
+              emptyMessage
+            }
+          ]
+        }
+      ],
+      {
+        filteredRegion,
+        facets: definitions,
+        emptyMessage,
+        defaults: "none",
+        nullSelection: "native distinct values only",
+        reset: "native clear filters",
+        refresh: "native filtered region"
+      }
+    );
+  }
+  return calendar(r, c);
+}
+function calendar(r, c) {
+  const roles = r.roles ?? (c.schemaVersion === 2 ? c.presentation?.calendar : void 0);
+  if (!roles || c.key.length !== 1 || r.pages.calendar === r.pages.details)
+    throw new Fault(
+      "CALENDAR_UNSUPPORTED",
+      "Declare title and date roles, two distinct pages and one scalar key.",
+      2
+    );
+  const display = lookup(c, roles.title), start = lookup(c, roles.start), end = roles.end ? lookup(c, roles.end) : void 0;
+  if ((/* @__PURE__ */ new Set([display.name, start.name, ...end ? [end.name] : []])).size !== (end ? 3 : 2) || display.definition.type !== "varchar2" || !start.definition.required)
+    throw new Fault(
+      "CALENDAR_UNSUPPORTED",
+      "Use distinct fields, a character title and a required start date.",
+      2
+    );
+  for (const field2 of end ? [start, end] : [start]) {
+    const exact = observedType(c, field2.name);
+    if (field2.definition.type !== "date" || exact && exact.toUpperCase() !== "DATE")
+      throw new Fault(
+        "CALENDAR_DATATYPE_UNSUPPORTED",
+        c.id + ".fields." + field2.name + " requires Oracle DATE without conversion.",
+        2
+      );
+  }
+  if ((end ? "exclusive" : "absent") !== r.temporal.end || r.temporal.nullableEnd !== (end ? !end.definition.required : false) || r.temporal.validation === "end-after-start" && (!end || r.mode !== "write"))
+    throw new Fault(
+      "CALENDAR_END_UNSUPPORTED",
+      "End role, nullability and requested validation must match the source and mode.",
+      2
+    );
+  const write = r.mode === "write";
+  if (write) {
+    if (!r.source || c.schemaVersion !== 2)
+      throw new Fault(
+        "CALENDAR_WRITE_UNSUPPORTED",
+        "Writable events require a reviewed v2 table mapping.",
+        2
+      );
+    requireTable(c, r.source, "write");
+    for (const f of end ? [start, end] : [start])
+      if (f.definition.readOnly || f.definition.lov)
+        throw new Fault("CALENDAR_WRITE_UNSUPPORTED", f.name + " needs a writable date editor.", 2);
+  }
+  const { calendar: calendar2, details } = r.pages, key = c.key[0].toUpperCase();
+  const roleFields = [.../* @__PURE__ */ new Set([key, display.name, start.name, ...end ? [end.name] : []])];
+  const form = expandRecipe(
+    recipeRequestSchema.parse({
+      recipe: "report-form",
+      entity: c.id,
+      pages: { report: calendar2, form: details }
+    }),
+    write ? c : readOnly(c)
+  ).spec;
+  const detail = form.pages[1], calendarId = r.instance + "-calendar";
+  if (write) {
+    detail.regions[0].authorizationScheme = readGuard(c).authorizationScheme;
+    const region = detail.regions[0];
+    if (region.type === "form" && region.edit)
+      region.edit.authorizationScheme = c.authorization.write.scheme;
+    for (const item of detail.items ?? [])
+      if (item.type === "datePicker" && [start.name, end?.name].includes(item.sourceColumn)) {
+        item.showTime = true;
+        item.formatMask = "YYYY-MM-DD HH24:MI:SS";
+      }
+    if (end && r.temporal.validation === "end-after-start") {
+      const a = "P" + details + "_" + start.name, b = "P" + details + "_" + end.name;
+      detail.validations = [
+        {
+          id: "date-order",
+          plsql: "return :" + b + " is null or to_date(:" + b + ", 'YYYY-MM-DD HH24:MI:SS') > to_date(:" + a + ", 'YYYY-MM-DD HH24:MI:SS');",
+          item: b,
+          errorMessage: "End must follow start.",
+          authorizationScheme: c.authorization.write.scheme
+        }
+      ];
+    }
+  }
+  const link = {
+    page: details,
+    items: { ["P" + details + "_" + key]: "#" + key + "#" },
+    clearCache: [details]
+  };
+  const calendarPage = {
+    id: calendar2,
+    name: r.title ?? c.pluralLabel,
+    ...readGuard(c),
+    regions: [
+      {
+        id: calendarId,
+        type: "calendar",
+        name: r.title ?? c.pluralLabel,
+        ...readGuard(c),
+        sql: source(c, roleFields),
+        displayColumn: display.name,
+        startDateColumn: start.name,
+        endDateColumn: end?.name,
+        keyColumn: key,
+        showTime: true,
+        initialDate: r.initialDate,
+        link,
+        refreshOnDialogClose: true
+      }
+    ],
+    ...write && form.pages[0].buttons ? {
+      buttons: form.pages[0].buttons.map((button) => ({
+        ...button,
+        region: calendarId,
+        authorizationScheme: c.authorization.write.scheme
+      }))
+    } : {}
+  };
+  return checkedExpansion([calendarPage, detail], {
+    mode: r.mode,
+    roles,
+    temporal: r.temporal,
+    link,
+    operations: write ? c.write.operations : [],
+    read: c.authorization.read,
+    write: write ? c.authorization.write : null,
+    refresh: "apexafterclosedialog",
+    conversions: "none"
+  });
 }
 
 // packages/core/src/recipes.ts
-var page2 = external_exports.number().int().min(1).max(99999);
+var page3 = external_exports.number().int().min(1).max(99999);
 var field = external_exports.string().regex(/^[A-Za-z][A-Za-z0-9_$#]{0,127}$/u);
 var label = external_exports.string().trim().min(1).max(240);
 var recipeRequestSchema = external_exports.discriminatedUnion("recipe", [
   external_exports.strictObject({
     recipe: external_exports.literal("report-form"),
+    keyBinding: external_exports.literal("composite").optional(),
     version: external_exports.string().optional(),
     expectedPlanDigest: external_exports.string().regex(/^[0-9a-f]{64}$/u).optional(),
     entity: external_exports.string().regex(/^[a-z][a-z0-9-]{0,62}$/u),
     entityDigest: external_exports.string().regex(/^[a-f0-9]{64}$/u).optional(),
-    pages: external_exports.strictObject({ report: page2, form: page2 }),
+    pages: external_exports.strictObject({ report: page3, form: page3 }),
     overrides: external_exports.strictObject({
       reportTitle: label.optional(),
       formTitle: label.optional(),
@@ -3395,7 +3906,7 @@ var recipeRequestSchema = external_exports.discriminatedUnion("recipe", [
     expectedPlanDigest: external_exports.string().regex(/^[0-9a-f]{64}$/u).optional(),
     entity: external_exports.string().regex(/^[a-z][a-z0-9-]{0,62}$/u),
     entityDigest: external_exports.string().regex(/^[a-f0-9]{64}$/u).optional(),
-    pages: external_exports.strictObject({ dashboard: page2 }),
+    pages: external_exports.strictObject({ dashboard: page3 }),
     overrides: external_exports.strictObject({
       title: label.optional(),
       /** The field to filter by; it needs static LOV values (default: the first such field). */
@@ -3405,7 +3916,7 @@ var recipeRequestSchema = external_exports.discriminatedUnion("recipe", [
     }).default({})
   })
 ]);
-var upper2 = (name) => name.toUpperCase();
+var upper3 = (name) => name.toUpperCase();
 function fieldOf(contract, name) {
   const entry = resolvedField(contract, name);
   if (!entry) throw new Fault("RECIPE_FIELD_UNKNOWN", contract.id + " has no field " + name + ".", 2);
@@ -3423,22 +3934,23 @@ var itemType = (definition, key) => key ? "hidden" : definition.readOnly ? "disp
 function expandRecipe(request, contract) {
   const warnings = [];
   const readScheme = "scheme" in contract.authorization.read ? contract.authorization.read.scheme : void 0;
-  const keys = contract.key.map(upper2);
+  const keys = contract.key.map(upper3);
   const all = orderedFields(contract);
   let pages;
   if (request.recipe === "report-form") {
     const { report, form } = request.pages;
     if (report === form) throw new Fault("INVALID_INPUT", "The report and form need two different pages.", 2);
-    if (keys.length !== 1)
+    const composite = request.keyBinding === "composite";
+    if (composite ? contract.schemaVersion !== 2 || keys.length < 2 || contract.write?.operations.includes("insert") : keys.length !== 1)
       throw new Fault(
         "RECIPE_UNSUPPORTED",
-        "report-form links rows by a single key column; this contract has a composite key.",
+        "Use reviewed v2 composite binding for full keys and update/delete or read-only forms. Composite inserts are unsupported.",
         2
       );
     const key = keys[0];
     const shown = (request.overrides.columns ?? all).map((name) => fieldOf(contract, name).name);
     if (new Set(shown).size !== shown.length) throw new Fault("INVALID_INPUT", "Report columns repeat.", 2);
-    const columns = shown.includes(key) ? shown : [key, ...shown];
+    const columns = composite ? [...keys, ...shown.filter((n) => !keys.includes(n))] : shown.includes(key) ? shown : [key, ...shown];
     const writable = contract.write;
     if (contract.schemaVersion === 2 && writable) {
       checkWritableFields(contract, request.recipe);
@@ -3450,7 +3962,7 @@ function expandRecipe(request, contract) {
         );
     }
     const explicit = new Map(
-      Object.entries(request.overrides.sharedLovs ?? {}).map(([field2, settings]) => [upper2(field2), settings])
+      Object.entries(request.overrides.sharedLovs ?? {}).map(([field2, settings]) => [upper3(field2), settings])
     );
     for (const field2 of explicit.keys()) {
       const def = fieldOf(contract, field2).definition;
@@ -3463,7 +3975,7 @@ function expandRecipe(request, contract) {
     }
     const reportId = `${contract.id}-report`;
     const formId = `${contract.id}-form`;
-    const items = all.map((name) => {
+    const items = (composite ? [...keys, ...all.filter((n) => !keys.includes(n))] : all).map((name) => {
       const { definition } = fieldOf(contract, name);
       const isKey = keys.includes(name);
       const type = writable ? itemType(definition, isKey) : isKey ? "hidden" : "displayOnly";
@@ -3477,6 +3989,7 @@ function expandRecipe(request, contract) {
         ...type === "selectList" && definition.lov ? {
           lov: "values" in definition.lov ? definition.lov.values : { shared: definition.lov.shared, nullable: !definition.required, ...explicit.get(name) }
         } : {},
+        ...definition.maxLength && type === "textField" && contract.schemaVersion === 2 ? { maxLength: definition.maxLength } : {},
         sourceColumn: name,
         dataType: definition.type,
         ...isKey ? { primaryKey: true } : {}
@@ -3503,7 +4016,15 @@ function expandRecipe(request, contract) {
                 heading: definition.label,
                 dataType: definition.type,
                 ...definition.formatMask ? { formatMask: definition.formatMask } : {},
-                ...name === key ? { link: { page: form, items: { [`P${form}_${key}`]: `#${key}#` }, clearCache: [form] } } : {}
+                ...name === key ? {
+                  link: {
+                    page: form,
+                    items: Object.fromEntries(
+                      keys.map((part) => ["P" + form + "_" + part, "#" + part + "#"])
+                    ),
+                    clearCache: [form]
+                  }
+                } : {}
               };
             })
           }
@@ -3533,13 +4054,14 @@ function expandRecipe(request, contract) {
             table: writable.table,
             edit: {
               operations,
-              ...typeof writable.lostUpdate === "object" ? { rowVersionColumn: upper2(writable.lostUpdate.rowVersion) } : {}
+              ...composite ? { keyColumns: keys, authorizationScheme: contract.authorization.write.scheme } : {},
+              ...typeof writable.lostUpdate === "object" ? { rowVersionColumn: upper3(writable.lostUpdate.rowVersion) } : {}
             }
           } : {
             id: formId,
             type: "form",
             name: request.overrides.formTitle ?? contract.label,
-            sql: `${source(contract, all)} where ${key} = :P${form}_${key}`
+            sql: source(contract, all) + " where " + keys.map((part) => part + " = :P" + form + "_" + part).join(" and ")
           }
         ],
         items
@@ -3555,15 +4077,15 @@ function expandRecipe(request, contract) {
         2
       );
     const others = all.filter((name) => !keys.includes(name) && name !== filter.name);
-    const title = request.overrides.cardTitle ? fieldOf(contract, request.overrides.cardTitle).name : others[0];
+    const title2 = request.overrides.cardTitle ? fieldOf(contract, request.overrides.cardTitle).name : others[0];
     const body = request.overrides.cardBody ? fieldOf(contract, request.overrides.cardBody).name : filter.name;
-    if (!title)
+    if (!title2)
       throw new Fault("RECIPE_UNSUPPORTED", "filtered-dashboard needs a field for the card title.", 2);
     const item = `P${dashboard}_${filter.name}`;
     const predicate = `(:${item} is null or ${filter.name} = :${item})`;
     const cards = `${contract.id}-cards`;
     const chart = `${contract.id}-chart`;
-    const columns = [.../* @__PURE__ */ new Set([...keys, title, body])];
+    const columns = [.../* @__PURE__ */ new Set([...keys, title2, body])];
     pages = [
       {
         id: dashboard,
@@ -3579,7 +4101,7 @@ function expandRecipe(request, contract) {
 ${source(contract, columns)}
 ) where ${predicate}`,
             itemsToSubmit: [item],
-            titleColumn: title,
+            titleColumn: title2,
             bodyColumn: body
           },
           {
@@ -3626,7 +4148,7 @@ ${source(contract, [filter.name])}
   return { spec: spec.data, warnings };
 }
 async function runRecipe(ctx, input) {
-  const parsed = recipeRequestSchema.safeParse(input.request);
+  const parsed = input.request && typeof input.request === "object" && "recipe" in input.request && !["report-form", "filtered-dashboard"].includes(String(input.request.recipe)) ? businessRequest.safeParse(input.request) : recipeRequestSchema.safeParse(input.request);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     throw new Fault("INVALID_INPUT", `Recipe request ${issue?.path.join(".")}: ${issue?.message}`, 2);
@@ -3652,23 +4174,72 @@ async function runRecipe(ctx, input) {
     );
   if (input.env && entity.contract.schemaVersion === 2 && entity.contract.observed && entity.contract.observed.targetDigest !== targetDigest(environment(ctx, input.env)))
     throw new Fault("TARGET_CHANGED", "Check this entity against the selected environment first.", 5);
-  const profile = await recipeProfile(ctx, !input.dryRun);
+  const profile = await recipeProfile(ctx, !input.dryRun || "instance" in request);
+  const detail = request.recipe === "master-detail" ? await loadEntity(ctx, request.detail) : void 0;
+  if (detail && request.recipe === "master-detail") {
+    if (request.detailDigest && request.detailDigest !== detail.digest)
+      throw new Fault("TRANSFORM_CONFLICT", detail.file + " changed since review.", 5, "conflict");
+    if (detail.diagnostics.length)
+      throw new Fault(
+        "ENTITY_INVALID",
+        detail.file + ": " + detail.diagnostics.map((d) => d.message).join(", "),
+        2
+      );
+    if (input.env && detail.contract.schemaVersion === 2 && detail.contract.observed && detail.contract.observed.targetDigest !== targetDigest(environment(ctx, input.env)))
+      throw new Fault("TARGET_CHANGED", "Recheck the detail against the current target.", 5);
+  }
+  if ("instance" in request) {
+    if (profile.release !== "26.2")
+      throw new Fault("RECIPE_PROFILE_MISMATCH", "Business recipes require the pinned 26.2 profile.", 5);
+    const sources = request.recipe === "master-detail" ? [request.master.source, request.child.source] : "source" in request && request.source ? [request.source] : [];
+    if (input.env && sources.some(
+      (source2) => source2.parsingSchema.toUpperCase() !== environment(ctx, input.env).parsingSchema.toUpperCase()
+    ))
+      throw new Fault(
+        "GRID_SOURCE_UNSUPPORTED",
+        "The selected parsing schema differs from the table review.",
+        5
+      );
+  }
+  if (request.recipe === "report-form" && request.keyBinding && profile.release !== "26.2")
+    throw new Fault("RECIPE_PROFILE_MISMATCH", "Composite form keys require 26.2.", 5);
   const descriptor = recipeDescriptor(request.recipe, profile.profile, request.version);
-  const { spec: expanded, warnings } = expandRecipe(request, entity.contract);
+  const expansion = "instance" in request ? await expandBusiness(ctx, request, entity, detail) : {
+    ...expandRecipe(request, entity.contract),
+    binding: {
+      keys: entity.contract.key,
+      operations: request.recipe === "report-form" ? entity.contract.write?.operations ?? [] : [],
+      relationship: "not-used",
+      read: entity.contract.authorization.read
+    }
+  };
+  const { spec: expanded, warnings, binding } = expansion;
   const { spec, dependencies } = await resolveScaffoldLovs(ctx, expanded);
   const allocations = await planRecipeAllocations(ctx, spec);
   const readSet = Object.fromEntries([
     [entity.file, entity.fileDigest],
+    ...detail ? [[detail.file, detail.fileDigest], ...detail.dependencies.map((d) => [d.file, d.fileDigest])] : [],
+    ...Object.entries(expansion.readSet ?? {}),
     [ctx.config.toolchain.lockFile, profile.lockDigest],
     ...entity.dependencies.map((d) => [d.file, d.fileDigest]),
     ...dependencies.map((d) => [d.file, d.digest])
   ]);
-  const plan = { descriptor, profile, readSet, dependencies, allocations, specDigest: hash(canonical(spec)) };
+  const plan = {
+    descriptor,
+    profile,
+    readSet,
+    dependencies,
+    allocations,
+    binding,
+    specDigest: hash(canonical(spec))
+  };
   const raw = JSON.stringify(spec, null, 2) + "\n";
   const base2 = {
     recipe: request.recipe,
     entity: entity.id,
     entityDigest: entity.digest,
+    binding,
+    ...detail ? { detailDigest: detail.digest } : {},
     descriptor,
     profile,
     dependencies,
@@ -3703,7 +4274,271 @@ async function runRecipe(ctx, input) {
     },
     readSet
   );
-  return { ...base2, written: true, scaffold: result };
+  return { ...base2, written: true, noOp: result.manifest.count === 0, scaffold: result };
+}
+
+// packages/core/src/module-authoring.ts
+var id5 = external_exports.string().regex(/^[a-z][a-z0-9-]{0,62}$/u);
+var instance = external_exports.strictObject({
+  id: id5,
+  requires: external_exports.array(id5).max(16).default([]),
+  request: external_exports.record(external_exports.string(), external_exports.unknown())
+});
+var moduleRequest = external_exports.strictObject({
+  version: external_exports.literal(1),
+  kind: external_exports.literal("module"),
+  instance: id5,
+  profile: external_exports.string(),
+  sourceRevision: sha,
+  entities: external_exports.array(external_exports.strictObject({ id: id5, digest: sha })).min(1).max(32),
+  recipes: external_exports.array(instance).min(1).max(16),
+  navigation: external_exports.strictObject({ root: id5, members: external_exports.array(id5).min(1).max(15) }).optional(),
+  links: external_exports.array(external_exports.strictObject({ id: id5, from: id5, to: id5, label: external_exports.string().min(1).max(240), region: id5 })).max(32).default([])
+});
+function graph(input) {
+  const recipes = new Map(input.recipes.map((r) => [r.id, r]));
+  if (recipes.size !== input.recipes.length)
+    throw new Fault("MODULE_DUPLICATE", "Duplicate recipe instance.", 2);
+  const order = [], active = /* @__PURE__ */ new Set();
+  const visit = (key) => {
+    if (order.includes(key)) return;
+    const node = recipes.get(key);
+    if (!node || active.has(key))
+      throw new Fault("MODULE_DEPENDENCY", "Missing or cyclic instance dependency " + key, 2);
+    active.add(key);
+    for (const parent of [...node.requires].sort()) visit(parent);
+    active.delete(key);
+    order.push(key);
+  };
+  for (const key of [...recipes.keys()].sort()) visit(key);
+  return order.map((key) => recipes.get(key));
+}
+var fingerprint = (value) => hash(canonical(value));
+async function planModule(ctx, input, env) {
+  const snap = await authorSnapshot(ctx);
+  if (snap.sourceRevision !== input.sourceRevision || snap.profile !== input.profile || snap.release !== "26.2")
+    throw new Fault("SOURCE_DRIFT", "Use the matching pinned 26.2 snapshot for this module.", 5, "conflict");
+  const ordered2 = graph(input), readSet = { ...snap.readSet }, expected = new Map(input.entities.map((e) => [e.id, e.digest]));
+  if (expected.size !== input.entities.length)
+    throw new Fault("MODULE_DUPLICATE", "Duplicate entity binding.", 2);
+  const issues = [];
+  const problem = (instance2, error) => {
+    if (!(error instanceof Fault)) throw error;
+    issues.push({ instance: instance2, code: error.code, message: error.message });
+  };
+  const reject = () => {
+    if (issues.length)
+      throw new Fault("MODULE_BLOCKED", "Resolve the module dependencies before writing.", 5, "blocked", {
+        issues
+      });
+  };
+  for (const [id6, digest3] of expected) {
+    try {
+      const loaded2 = await loadEntity(ctx, id6);
+      if (loaded2.digest !== digest3) throw new Fault("TRANSFORM_CONFLICT", id6 + " changed after review.", 5);
+      if (loaded2.diagnostics.length)
+        throw new Fault("ENTITY_INVALID", loaded2.diagnostics.map((d) => d.message).join(", "), 2);
+      readSet[loaded2.file] = loaded2.fileDigest;
+      for (const dependency of loaded2.dependencies) {
+        if (expected.get(dependency.entity) !== dependency.digest)
+          throw new Fault(
+            "MODULE_DEPENDENCY",
+            "Review and pin " + dependency.entity + " for " + dependency.relationship,
+            2
+          );
+        readSet[dependency.file] = dependency.fileDigest;
+      }
+    } catch (error) {
+      problem(id6, error);
+    }
+  }
+  const pages = [], initial = /* @__PURE__ */ new Map(), claimed = /* @__PURE__ */ new Set();
+  const instances = [];
+  for (const node of ordered2) {
+    try {
+      const r = node.request;
+      if (typeof r.entity !== "string" || !expected.has(r.entity) || r.entityDigest && r.entityDigest !== expected.get(r.entity) || r.detail && (!expected.has(String(r.detail)) || r.detailDigest && r.detailDigest !== expected.get(String(r.detail))))
+        throw new Fault("MODULE_DEPENDENCY", "Every referenced entity must match a reviewed digest.", 2);
+      if (r.instance !== void 0 && r.instance !== node.id)
+        throw new Fault("MODULE_DEPENDENCY", "Recipe and module instance IDs disagree.", 2);
+      const request = {
+        ...r,
+        entityDigest: expected.get(r.entity),
+        ...r.detail ? { detailDigest: expected.get(String(r.detail)) } : {},
+        ...["report-form", "filtered-dashboard"].includes(String(r.recipe)) ? {} : { instance: node.id }
+      };
+      const expanded = await runRecipe(ctx, { request, env, dryRun: true });
+      const primary = expanded.spec.pages[0];
+      if (expanded.profile.profile !== snap.profile || expanded.allocations.sourceDigest !== snap.sourceRevision)
+        throw new Fault("SOURCE_DRIFT", "Application changed during module planning.", 5);
+      for (const [file2, digest3] of Object.entries(expanded.readSet)) {
+        if (Object.hasOwn(readSet, file2) && readSet[file2] !== digest3)
+          throw new Fault("SOURCE_DRIFT", "Inconsistent module dependency " + file2, 5);
+        if (typeof digest3 !== "string")
+          throw new Fault("SOURCE_DRIFT", "Missing dependency digest " + file2, 5);
+        readSet[file2] = digest3;
+      }
+      for (const page4 of expanded.spec.pages) {
+        if (claimed.has(page4.id))
+          throw new Fault("ALLOCATION_CONFLICT", "Two instances claim page " + page4.id, 5);
+        claimed.add(page4.id);
+        pages.push(page4);
+      }
+      initial.set(node.id, primary);
+      instances.push({
+        id: node.id,
+        requires: node.requires,
+        descriptor: expanded.descriptor,
+        binding: expanded.binding,
+        pages: expanded.spec.pages.map((p) => p.id),
+        requestDigest: fingerprint(request)
+      });
+    } catch (error) {
+      problem(node.id, error);
+    }
+  }
+  if (input.navigation) {
+    const { root, members } = input.navigation, parent = initial.get(root);
+    if (!parent || new Set(members).size !== members.length || members.includes(root))
+      problem(
+        root,
+        new Fault("MODULE_NAVIGATION", "Navigation needs one primary page and unique children.", 2)
+      );
+    else
+      for (const child of members) {
+        const page4 = initial.get(child);
+        if (!page4) problem(child, new Fault("MODULE_NAVIGATION", "Unknown navigation member.", 2));
+        else page4.navigationParent = "scaffold-p" + parent.id;
+      }
+  }
+  const links = /* @__PURE__ */ new Set();
+  for (const link of input.links) {
+    const from = initial.get(link.from), to = initial.get(link.to);
+    if (!from || !to || from === to || !from.regions.some((r) => r.id === link.region) || links.has(link.id)) {
+      problem(
+        link.id,
+        new Fault(
+          "MODULE_LINK",
+          "Each explicit link needs a unique ID, existing source region and two distinct instances.",
+          2
+        )
+      );
+      continue;
+    }
+    links.add(link.id);
+    (from.buttons ??= []).push({
+      id: link.id,
+      label: link.label,
+      region: link.region,
+      action: "redirectToPage",
+      target: { page: to.id, clearCache: [to.id] },
+      ...to.authorizationScheme ? { authorizationScheme: to.authorizationScheme } : {}
+    });
+  }
+  reject();
+  const parsed = scaffoldSchema.safeParse({ pages });
+  if (!parsed.success)
+    throw new Fault("MODULE_BLOCKED", "Combined scaffold has unsupported input.", 2, "blocked", {
+      issues: parsed.error.issues.slice(0, 20)
+    });
+  const { spec, dependencies } = await resolveScaffoldLovs(ctx, parsed.data);
+  const allocations = await planRecipeAllocations(ctx, spec);
+  const prepared = await prepareScaffold(ctx, spec, input.instance);
+  if (fingerprint(prepared.before) !== snap.sourceRevision || allocations.sourceDigest !== snap.sourceRevision)
+    throw new Fault("SOURCE_DRIFT", "Snapshot changed before emission.", 5);
+  const moduleFile = ".apexrest/modules/" + input.instance + ".json", previous = await bytes(ctx, moduleFile);
+  const files2 = Object.fromEntries(
+    Object.entries(prepared.writes).filter(([file2]) => file2.startsWith("pages/")).map(([file2, text2]) => [file2, hash(text2)])
+  );
+  const navigation = Object.fromEntries(
+    pages.map((page4) => "scaffold-p" + page4.id).filter((key) => prepared.state.navigation?.[key]).map((key) => [key, prepared.state.navigation[key]])
+  );
+  if (previous) {
+    let stored;
+    try {
+      stored = JSON.parse(previous.toString("utf8"));
+    } catch {
+      throw new Fault("LOCAL_EDITS_CONFLICT", "Module manifest is unreadable.", 5);
+    }
+    const { digest: digest3, ...body } = stored;
+    if (digest3 !== fingerprint(body) || body.instance !== input.instance || body.project !== ctx.config.projectId || body.profile !== snap.profile || !body.files || Object.entries(body.files).some(
+      ([file2, sha3]) => !Object.hasOwn(files2, file2) || sha3 !== snap.source[file2]
+    ))
+      throw new Fault(
+        "LOCAL_EDITS_CONFLICT",
+        "Owned files or manifest changed, or a requested removal needs explicit review.",
+        5,
+        "conflict"
+      );
+  } else if (Object.keys(files2).some((file2) => snap.source[file2]))
+    throw new Fault("LOCAL_EDITS_CONFLICT", "Existing page cannot be adopted.", 5);
+  const manifest = {
+    version: 1,
+    project: ctx.config.projectId,
+    instance: input.instance,
+    profile: snap.profile,
+    entities: input.entities,
+    instances,
+    links: input.links,
+    navigation,
+    files: files2,
+    allocations: allocations.entries,
+    dependencies,
+    inputs: readSet,
+    specDigest: fingerprint(spec)
+  };
+  prepared.planned[moduleFile] = JSON.stringify({ ...manifest, digest: fingerprint(manifest) }, null, 2) + "\n";
+  const plan = await planWrites(ctx, {
+    kind: "module",
+    profile: snap.profile,
+    source: snap.source,
+    writes: prepared.planned,
+    readSet: { ...prepared.inputs, ...readSet, [moduleFile]: previous ? hash(previous) : null },
+    details: {
+      instance: input.instance,
+      moduleFile,
+      instances,
+      links: input.links,
+      allocations: allocations.entries,
+      dependencies,
+      pages: pages.map((p) => p.id),
+      contracts: input.entities,
+      next: "Review the diff, commit this plan and validate the resulting source revision."
+    }
+  });
+  return freezeWrites(ctx, plan);
+}
+
+// packages/core/src/author.ts
+var snapshotRequest = external_exports.strictObject({ kind: external_exports.literal("snapshot"), version: external_exports.literal(1) });
+var commitRequest = external_exports.strictObject({ kind: external_exports.literal("commit"), version: external_exports.literal(1), planDigest: sha });
+var authorRequest = external_exports.union([
+  snapshotRequest,
+  commitRequest,
+  recoveryRequest,
+  changeSetRequest,
+  moduleRequest,
+  draftRequest
+]);
+async function author(ctx, input, deps) {
+  switch (input.request.kind) {
+    case "module":
+      return planModule(ctx, parse(moduleRequest, input.request), input.env);
+    case "snapshot":
+      parse(snapshotRequest, input.request);
+      return authorSnapshot(ctx);
+    case "changeSet":
+      return changeSet(ctx, input.request);
+    case "commit":
+      return commitWrites(ctx, parse(commitRequest, input.request).planDigest, { signal: deps.signal });
+    case "recover":
+      return recoverWrites(ctx, parse(recoveryRequest, input.request), { signal: deps.signal });
+    case "draft":
+    case "finalize":
+      return entityDraft(ctx, parse(draftRequest, input.request), environment(ctx, input.env), deps);
+    default:
+      throw new Fault("INVALID_INPUT", "Unsupported project author request kind.", 2);
+  }
 }
 
 // packages/core/src/deploy-reconcile.ts
@@ -5114,7 +5949,7 @@ function routeProject(parsed) {
   }
 }
 function routeReference(parsed) {
-  const { mode, query, id: id4, request, limit, offset, ...rest } = parsed;
+  const { mode, query, id: id6, request, limit, offset, ...rest } = parsed;
   if (mode === "select") {
     if (!rest.project) throw new Fault("INVALID_INPUT", "project: required for mode select", 2);
     return {
@@ -5129,7 +5964,7 @@ function routeReference(parsed) {
   }
   if (request !== void 0) throw new Fault("INVALID_INPUT", "request: supported only for mode select", 2);
   if (mode === "read") {
-    if (typeof id4 !== "string") throw new Fault("INVALID_INPUT", "id: required for mode read", 2);
+    if (typeof id6 !== "string") throw new Fault("INVALID_INPUT", "id: required for mode read", 2);
     return {
       operation: "docs.read",
       input: {
@@ -5137,7 +5972,7 @@ function routeReference(parsed) {
         version: rest.version,
         corpus: rest.corpus,
         profile: rest.profile,
-        id: id4,
+        id: id6,
         offset,
         ...typeof limit === "number" ? { limit: Math.min(limit, 8192) } : {}
       }
@@ -5273,7 +6108,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       return { ...result, operation };
     }
     if (operation === "preview" || operation.startsWith("preview.")) {
-      const { previewDispatch } = await import("./chunk-WIUYGFQ7.mjs");
+      const { previewDispatch } = await import("./chunk-6ADI7KBA.mjs");
       return success(operation, await previewDispatch(operation, parsed, root, signal));
     }
     const oracle = await sharedOracle();
@@ -5315,17 +6150,17 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       case "setup":
       case "plugin.install":
       case "plugin.update": {
-        const { setup } = await import("./chunk-2BEDEJO3.mjs");
+        const { setup } = await import("./chunk-RV22SHYA.mjs");
         data = await setup(parsed);
         break;
       }
       case "plugin.validate": {
-        const { validateNative } = await import("./chunk-2BEDEJO3.mjs");
+        const { validateNative } = await import("./chunk-RV22SHYA.mjs");
         data = await validateNative(text2("from"));
         break;
       }
       case "plugin.uninstall": {
-        const { uninstallNative } = await import("./chunk-2BEDEJO3.mjs");
+        const { uninstallNative } = await import("./chunk-RV22SHYA.mjs");
         data = await uninstallNative(text2("home") ?? managedHome(), Boolean(parsed.keepRuntime), {
           ...text2("codex") ? { codex: text2("codex") } : {}
         });
@@ -5342,7 +6177,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         );
         break;
       case "project.scaffold": {
-        const { scaffold } = await import("./chunk-GLVZKBVZ.mjs");
+        const { scaffold } = await import("./chunk-J663WBMQ.mjs");
         data = await scaffold(await loadProject(root), text2("specFile"), text2("env"));
         break;
       }
@@ -5678,7 +6513,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           }
           case "ship.intent": {
-            const { runShipIntent } = await import("./chunk-YA5ABWX2.mjs");
+            const { runShipIntent } = await import("./chunk-5PNXL6MV.mjs");
             data = await runShipIntent(ctx, text2("intent"), deployment, parseDiagnostics, signal, progress);
             break;
           }
