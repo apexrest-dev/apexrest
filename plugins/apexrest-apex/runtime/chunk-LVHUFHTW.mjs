@@ -26,7 +26,7 @@ import {
 } from "./chunk-DQ2WU5IS.mjs";
 import {
   VERSION
-} from "./chunk-4GRGGAQV.mjs";
+} from "./chunk-6U4EFBOS.mjs";
 import {
   currentReadScope,
   pageExportReader
@@ -5219,7 +5219,7 @@ prompt ${marker}
     if (this.runner !== runProcess || this.mcpRunner !== runSqlclMcp) return;
     const settings = await this.settings();
     if (settings.mode !== "cli") return;
-    const { installationIdentity } = await import("./chunk-DHQQ7VRM.mjs");
+    const { installationIdentity } = await import("./chunk-AOOGTVNZ.mjs");
     return installationIdentity(settings.executable, settings.javaHome, await this.capabilityKey(settings));
   }
   async compilerInstallation() {

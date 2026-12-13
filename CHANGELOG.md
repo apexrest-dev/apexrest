@@ -1,6 +1,10 @@
 # Current changes
 
-## Unreleased
+## Source bundle 3.1.0
+
+- **Parallel page delivery.** Prepare independent APEX 26.2 pages in one change set, review one diff and ship the exact selection. Local renderers and SQLcl imports have independent concurrency limits. A linked group stays together. Recovery checks the live source before planning any remaining work.
+- **Authoring workflows.** The project tool accepts versioned draft, module, change-set, repair and worker requests. The experimental [Composer](docs/composer.md) tool brings the bundle to thirteen MCP tools and six skills.
+- Align the npm workspace, CLI, MCP server and both native plugin manifests at 3.1.0.
 
 - **Sync init after a full ship.** `apex sync --action init` no longer fails with `SYNC_SOURCE_CONFLICT` when the only differences are Oracle's export rewrites of sources a successful full `ship` just imported to the same target. Init adopts the server export, lists the files in `normalized` (rule `last-import-rewrite`) and names the run in `normalizedFromDeploymentRunId`. `SYNC_SOURCE_CONFLICT` now names the differing files. See [26.2 baseline](docs/apex-26.2.md#1-configure-sqlcl-and-initialize-the-baseline).
 - **Project toolchain in setup.** `setup` and `dependencies install` (which gains `--project`) install the Node.js, Java and SQLcl the project's toolchain lock pins, for `--project` or the project root as the current folder; a 26.2 project gets SQLcl 26.3.0.260.1620 instead of the 26.1.2 baseline. Lock entries must match a lock shipped with the plugin (`TOOLCHAIN_LOCK_UNREVIEWED`). See [26.2 toolchain](docs/apex-26.2.md#select-the-262-toolchain).
