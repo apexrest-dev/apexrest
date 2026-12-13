@@ -2,6 +2,27 @@
 
 The current source and bundled plugin version is **3.1.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
 
+## Paired page changes with 3.1.0
+
+On 2026-12-13 we measured revision `a0c1cd32` on one macOS arm64 host against one 19-page Oracle Autonomous Database TEST application with APEX 26.2.1 and SQLcl 26.3. We timed the tools from a **fixed list of edits** through confirmed import and readback. This excludes model inference, initial setup and a second independent full export. No new Codex or Claude Code chats were measured.
+
+We ran five paired blocks per task, rotating the order so each mode appeared in each position once. Each of the 75 changes had a separate measured reversal. All 150 operations matched the expected 40 files in a separate session. The table shows arithmetic means in seconds for forward changes only.
+
+| Pages | Edits | Oracle, new import process | Oracle, open session | Plugin, 1 batch | Plugin, 2 groups | Plugin, 4 groups |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4 | 4 | 23.53 | 17.89 | 30.34 | 29.19 | 32.10 |
+| 8 | 14 | 23.73 | 17.93 | 30.43 | 30.12 | 32.51 |
+| 16 | 50 | 24.75 | 18.92 | 32.54 | 30.14 | 31.42 |
+| All |  | 24.00 | 18.25 | 31.10 | 29.81 | 32.01 |
+
+The Oracle controls applied scripted edits to page titles, labels and report headings. Both used the Oracle APEXlang 26.2 compile helper pinned at `a1b574010841` and reused the connection for pre- and post-import exports. The standard deployment helper imports a whole application and requests supporting object installation. We scoped the native SQLcl command to exactly the selected files in both controls. The plugin also prepared and committed a reviewed change set, ran preview, checked drift and kept a backup. Its resident MCP broker used a calibrated export profile. Signed validation reuse was disabled.
+
+The default configuration of four local threads and two import groups took **24.2% more time** than the fresh import control and won 0 of 15 pairs. It took 63.4% more time than the open session. Submission alone took 3.41 s against 7.82 s with a fresh process. Plugin preparation overlaps earlier work, whereas a fresh import includes JVM startup and connection. Relative to one plugin batch, two groups took 4.1% less time overall and four groups took 2.9% more time. Two groups won 4 of 15 pairs. The median wall time was 29.44 s with two groups and 29.10 s with one. Several slow single-batch runs shifted the mean. These trials do not establish a repeatable advantage for more groups.
+
+A separate sensitivity check ran three balanced blocks per task. Starting a new SQLcl process for each export and import averaged 31.86 s, compared with 24.67 s reusing the export session. Two plugin groups with `APEXREST_SHIP_SHARED_READS=1` and `APEXREST_VALIDATION_REUSE=project` averaged 28.29 s. Receipts were reused on 6 of 9 forward changes. All 27 changes and 27 reversals passed the same independent comparison. Both plugin settings changed together. Repeated inputs favor receipt reuse.
+
+Two additional offline tasks localized 40 captions on eight pages and 89 captions on 18 pages of Oracle's HR examples. Eight trials per mode and task used identical output checks. The direct editors received verified line numbers. Plugin plans used component identifiers, and validation included advisory CodeScan analysis. A direct edit with the stock compile script averaged 4.92 s. With a warm SQLcl compiler it averaged 0.36 s. One and four plugin threads averaged 2.99 and 3.10 s respectively, with the compiler warm and receipt reuse off. No database or preview was involved. Four plugin threads took 36.9% less time than the fresh helper and 3.9% more time than a single thread. These workloads measure scripted changes on one machine and application set. Conversational authoring speed remains unmeasured for this version.
+
 ## Preview of an existing multi-page export
 
 A 16-page check exposed three SQLite preview gaps. A project with a single parsing schema can now resolve its qualified table references in local queries. Sample tables use one constraint for composite primary keys. Generated map layers can read SDO JSON by type and SRID. The preview warns that Oracle Spatial validity requires connected mode.

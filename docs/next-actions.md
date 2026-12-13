@@ -2,7 +2,8 @@
 
 ## Source bundle 3.1.0
 
-- Keep paired APEXlang comparisons specific to the pinned skills, model, task and target. Record failed attempts, repairs, phase timings and the final source comparison. Separate compiler and import results from browser and native-host checks.
+- On the same task and target, isolate shared read scope from project receipt reuse. The combined setting changed both. Report the first use of a revision separately from exact repeats. Investigate planning and pre-write observation costs before raising concurrency. Preserve the fresh server check after source freeze.
+- Repeat the 3.1.0 comparison with new native sessions on the same model and reasoning budget. Include the time to interpret the request, repair failures and obtain identical compiler results. Keep model work separate from the scripted tool measurements.
 
 - Extend the exported-page preview check to more schema combinations and spatial datasets. Use connected Oracle for spatial validity and keep interactive map selection as a separate browser check.
 
