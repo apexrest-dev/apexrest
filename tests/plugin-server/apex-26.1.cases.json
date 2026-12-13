@@ -2141,6 +2141,22 @@
       ],
       "evidence": ["diagnostics", "SQLcl call counts", "source and grant inventories"],
       "budgetMs": null
+    },
+    {
+      "id": "A261-107",
+      "title": "Preview a qualified local report and a composite sample key",
+      "acceptance": ["PREVIEW-EXPORTED-PAGES"],
+      "execution": "manual",
+      "surface": "cli",
+      "authorization": "read-only-or-local",
+      "steps": [
+        "Check a local 26.1 report reading its configured parsing schema and a form with two numeric key columns. Change the report to an unrelated owner and repeat."
+      ],
+      "expected": [
+        "Local sample rows use one composite primary key. An unresolved schema stays visible and has no sample table under the schema name. Keep 26.2 map recipes in the separate extension."
+      ],
+      "evidence": ["source and seed inventories", "page diagnostics and sample key metadata"],
+      "budgetMs": null
     }
   ],
   "metrics": "quality-performance.json"

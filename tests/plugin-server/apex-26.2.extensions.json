@@ -446,6 +446,48 @@
         "actual host arrangement and missing coverage"
       ],
       "budgetMs": null
+    },
+    {
+      "id": "A262-020",
+      "title": "Check local and connected rendering for exported pages",
+      "category": "quality",
+      "acceptance": ["PREVIEW-EXPORTED-PAGES"],
+      "execution": "manual",
+      "surface": "mcp",
+      "authorization": "read-only-or-local",
+      "steps": [
+        "Preview a 26.2 export with qualified table references, composite keys and a generated map layer. Supply local SDO JSON with matching and mismatched types and SRIDs. With explicit read authorization repeat on the identified TEST environment using rollback."
+      ],
+      "expected": [
+        "The local map draws only matching SDO fixtures and reports its spatial validity limit. The connected mode retains the original Oracle predicate. Source files stay unchanged."
+      ],
+      "evidence": [
+        "page IDs, preview revision, byte counts and diagnostics by mode",
+        "Oracle version and scope when authorized"
+      ],
+      "budgetMs": null
+    },
+    {
+      "id": "A262-021",
+      "title": "Compare native and grouped delivery of the same existing pages",
+      "category": "speed+quality",
+      "acceptance": ["PAGE-PARALLEL"],
+      "execution": "manual",
+      "surface": "mcp",
+      "authorization": "An explicitly authorized disposable TEST application and a reviewed reversible page selection",
+      "steps": [
+        "Freeze source hashes, toolchain, Oracle skill revision and expected edits. Exercise 4, 8 and 16 pages. Rotate order between one native SQLcl batch, a persistent SQLcl session and plugin delivery with limits 1, 2 and 4.",
+        "Hold one schema lease. Validate the complete source, verify the target and preimages, retain a fresh backup and import only the selected pages. Compare the full export after each forward change and each reversal. Stop on unknown outcomes."
+      ],
+      "expected": [
+        "All arms produce identical bytes and preserve unrelated files. Related pages share an import group. Each cycle returns to the same verified baseline. Keep agent session time, operator wall time, compiler, import and extra audit measurements separate."
+      ],
+      "evidence": [
+        "toolchain and immutable input digests, balanced schedule and every attempt",
+        "group membership, timing spans and independent export comparisons",
+        "separate inference evidence when running native host trials"
+      ],
+      "budgetMs": null
     }
   ]
 }
