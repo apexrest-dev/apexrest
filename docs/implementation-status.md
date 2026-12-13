@@ -2,6 +2,10 @@
 
 The current source and bundled plugin version is **2.9.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
 
+## Metadata drafts (FAST-006, 042)
+
+The project author adapter reads selected dictionary metadata with target verification and pagination. Separate draft and finalize requests protect the reviewed selection, target and destination. Native Oracle privilege visibility and dictionary variations still require a test instance. The repository fixtures cover pagination, exact owners, omitted decisions, cross-owner candidates and changed observations.
+
 ## Entity contracts and generation (FAST-005, 007–008)
 
 Version 2 adds explicit relationships, key generation, observed Oracle types and presentation order and labels. Version 1 remains readable unchanged. The two original recipes return version, profile, allocation, dependency and plan digests. The 26.2 shared select list is emitted during form generation. A fresh Oracle blank starter plus report and form pages 30 and 31 passed local SQLcl 26.3.0.260.1620 validation with a referenced static LOV. Connected rights, DML and rendered behavior are unverified.

@@ -39,7 +39,7 @@ function checkMetadataCancellation(signal?: AbortSignal) {
     throw new Fault('CANCELLED', 'Composer metadata verification cancelled.', 6, 'cancelled');
 }
 
-type MetadataKind = 'columns' | 'constraints' | 'constraint-columns' | 'signatures';
+type MetadataKind = 'objects' | 'columns' | 'constraints' | 'constraint-columns' | 'signatures';
 /** Rows per request page and the most rows one object may contribute to a composition. */
 const METADATA_PAGE = 100;
 const METADATA_OBJECT_LIMIT = 10000;
@@ -60,6 +60,7 @@ export async function readMetadataBatch(
   connection: Connection,
   wanted: { kind: MetadataKind; name: string }[],
   signal?: AbortSignal,
+  selected?: import('../metadata.ts').SelectedObjects,
 ): Promise<Map<string, Record<string, unknown>[]>> {
   const pending = new Map<string, { kind: MetadataKind; name: string; offset: number }>();
   const rows = new Map<string, Record<string, unknown>[]>();
@@ -80,13 +81,14 @@ export async function readMetadataBatch(
         requests: chunk.map(([, request]) => ({
           kind: request.kind,
           name: request.name,
-          schema: env.parsingSchema,
+          schema: selected?.owner ?? env.parsingSchema,
           offset: request.offset,
           limit: METADATA_PAGE,
         })),
       },
       false,
       signal,
+      selected,
     )) as { results?: { index: number; rows: Record<string, unknown>[]; nextOffset: number | null }[] };
     checkMetadataCancellation(signal);
     if (!Array.isArray(response.results) || response.results.length !== chunk.length)

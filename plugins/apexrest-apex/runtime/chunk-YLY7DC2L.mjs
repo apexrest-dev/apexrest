@@ -6,26 +6,26 @@ import {
   recipeProfile,
   resolveScaffoldLovs,
   scaffoldSpec
-} from "./chunk-VBZPL2O7.mjs";
+} from "./chunk-ZJX4ADK5.mjs";
 import {
   lovContext,
   lovEdit,
   lovFile
-} from "./chunk-FB7RAEJY.mjs";
+} from "./chunk-VLHD5LR6.mjs";
 import {
   editPage,
   insertComponents,
   pageContext,
   patchPage
-} from "./chunk-LAQMT7DR.mjs";
+} from "./chunk-QOVJOYVX.mjs";
 import {
   scaffoldSchema
-} from "./chunk-UW2GWTAJ.mjs";
+} from "./chunk-IXTDATJX.mjs";
 import {
   editHistory,
   redoEdit,
   undoEdit
-} from "./chunk-46D3LTVD.mjs";
+} from "./chunk-NC7SUUGL.mjs";
 import {
   fallbackCompilerDiagnostics,
   planPreview,
@@ -33,16 +33,16 @@ import {
   shipPlan,
   validateApplication,
   validationSource
-} from "./chunk-7GRCKSJJ.mjs";
+} from "./chunk-FKE73SVM.mjs";
 import {
   brokerStatus,
   startBroker,
   stopBroker
-} from "./chunk-O6TSWJG6.mjs";
+} from "./chunk-367YBNEU.mjs";
 import {
   composeWorkflow,
   schemas
-} from "./chunk-AX45ZMVN.mjs";
+} from "./chunk-K2PKVIM3.mjs";
 import {
   browserPreferences
 } from "./chunk-JBWZEQL2.mjs";
@@ -70,7 +70,7 @@ import {
   saveAttestation,
   scriptEvidence,
   sourceInventory
-} from "./chunk-XTPMKCBS.mjs";
+} from "./chunk-ZSF2L2OB.mjs";
 import {
   recordRevision,
   revisionOf,
@@ -80,7 +80,7 @@ import {
 import {
   JobService,
   jobToolResult
-} from "./chunk-LOUJWPKB.mjs";
+} from "./chunk-ABBECPAA.mjs";
 import {
   traceReport,
   withTrace
@@ -145,6 +145,7 @@ import {
 } from "./chunk-LFPHED5U.mjs";
 import {
   environment,
+  identifier,
   loadProject,
   managedHome,
   parse,
@@ -189,7 +190,7 @@ import {
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 async function calibrateExports(ctx, input, oracle, outer, clock = () => performance.now()) {
-  const env = environment(ctx, input.env), digest2 = targetDigest(env);
+  const env = environment(ctx, input.env), digest3 = targetDigest(env);
   const pages = input.pages.map(Number);
   const minimum = 2 + 2 * Math.max(3, pages.length);
   if (!pages.length || pages.length > 5 || new Set(pages).size !== pages.length || input.pages.some((p) => !/^[1-9]\d{0,4}$/u.test(p)) || !Number.isInteger(input.attempts) || input.attempts < minimum || input.attempts > 24 || !Number.isInteger(input.timeoutSeconds) || input.timeoutSeconds < 1 || input.timeoutSeconds > 900)
@@ -207,7 +208,7 @@ async function calibrateExports(ctx, input, oracle, outer, clock = () => perform
       "blocked"
     );
   const connection = await resolveConnection(env.readConnectionRef);
-  const relative = profileFile(digest2), file2 = await syncPath(ctx, relative);
+  const relative = profileFile(digest3), file2 = await syncPath(ctx, relative);
   const reportPath = relative.replace(/\.json$/u, "." + randomUUID() + ".calibration.json");
   const reportFile = await syncPath(ctx, reportPath);
   const samples = [];
@@ -222,12 +223,12 @@ async function calibrateExports(ctx, input, oracle, outer, clock = () => perform
         "cancelled"
       );
   };
-  const files2 = pages.map((id2) => "pages/p" + String(id2).padStart(5, "0") + ".apx");
+  const files2 = pages.map((id3) => "pages/p" + String(id3).padStart(5, "0") + ".apx");
   const source2 = await syncPath(ctx, ctx.config.application.sourceDir);
   const started = clock();
   const details = {
     schemaVersion: 1,
-    targetDigest: digest2,
+    targetDigest: digest3,
     applicationId: env.applicationId,
     transport: "direct-cli",
     host: exportCohort(),
@@ -380,7 +381,7 @@ async function calibrateExports(ctx, input, oracle, outer, clock = () => perform
           const measuredAt = (/* @__PURE__ */ new Date()).toISOString();
           const profile = exportProfileSchema.parse({
             schemaVersion: 1,
-            targetDigest: digest2,
+            targetDigest: digest3,
             applicationId: env.applicationId,
             apexVersion: before.versions.apexVersion,
             compilerVersion: compiler.version,
@@ -479,7 +480,7 @@ async function load() {
   for (const file2 of await files(scaffoldDir))
     scaffold[file2] = sha(await readFile(path2.join(scaffoldDir, file2)));
   if (sha(JSON.stringify(sorted(scaffold))) !== evidence.scaffoldSha256) return [];
-  const qualified = [];
+  const qualified2 = [];
   for (const recipe of registry.recipes) {
     const run = evidence.runs.find((entry) => entry.recipeId === recipe.id);
     if (recipe.readiness !== "ready" || recipe.verification.compiler.status !== "passed" || !run?.passed)
@@ -490,17 +491,17 @@ async function load() {
       texts[file2] = await readFile(path2.join(catalog4, recipe.directory, file2), "utf8");
       inputs[file2] = sha(texts[file2]);
     }
-    const digest2 = sha(JSON.stringify(sorted(inputs)));
-    if (digest2 !== run.sourceSha256 || digest2 !== recipe.verification.compiler.sourceSha256) continue;
+    const digest3 = sha(JSON.stringify(sorted(inputs)));
+    if (digest3 !== run.sourceSha256 || digest3 !== recipe.verification.compiler.sourceSha256) continue;
     const page2 = texts["pages/p00001-home.apx"];
     const region = page2 && recipeRegion(page2);
     if (!page2 || !region) continue;
-    qualified.push({
+    qualified2.push({
       id: recipe.id,
       title: recipe.title,
       regionType: /^ {8}type: (\S+)$/mu.exec(region)?.[1] ?? "",
       template: /^ {12}template: @\/(\S+)$/mu.exec(region)?.[1],
-      sha256: digest2,
+      sha256: digest3,
       requires: recipe.requires,
       dataContract: recipe.dataContract,
       adaptation: recipe.adaptation,
@@ -516,7 +517,7 @@ async function load() {
       region
     });
   }
-  return qualified;
+  return qualified2;
 }
 var qualifiedRecipes262 = () => loaded ??= load();
 async function recipeFor262(kind, type, request) {
@@ -529,8 +530,8 @@ async function recipeFor262(kind, type, request) {
   const { page: _page, region, ...identity } = best;
   return region.length <= RECIPE_TEXT_LIMIT ? { ...identity, text: region } : { ...identity, read: `apexrest_reference mode:read id:${best.id}` };
 }
-async function recipe262Read(id2, offset, limit) {
-  const recipe = (await qualifiedRecipes262()).find((entry) => entry.id === id2);
+async function recipe262Read(id3, offset, limit) {
+  const recipe = (await qualifiedRecipes262()).find((entry) => entry.id === id3);
   if (!recipe) throw new Fault("REFERENCE_NOT_FOUND", "No qualified 26.2 recipe with this ID.", 2);
   const content = recipe.page.slice(offset, offset + limit);
   return {
@@ -568,10 +569,10 @@ var nameAliases = {
 var named = (phrase, name) => [name.replace(/-/g, " "), ...nameAliases[name] ?? []].some(
   (words) => phrase.includes(stemmedReference(words))
 );
-function componentNameBoost(id2, phrase) {
-  const at = id2.indexOf("inventory/");
+function componentNameBoost(id3, phrase) {
+  const at = id3.indexOf("inventory/");
   if (at < 0) return 0;
-  const segments = id2.slice(at).split("/").filter((segment) => !structural.has(segment));
+  const segments = id3.slice(at).split("/").filter((segment) => !structural.has(segment));
   const name = segments.at(-1);
   if (!name) return 0;
   const parent = [...segments].reverse().find((segment) => segment !== name);
@@ -696,8 +697,8 @@ function createReferenceCatalog(definition) {
         };
       });
       for (const entry of entries)
-        for (const id2 of [...entry.requires, ...entry.related])
-          if (id2.startsWith(definition.prefix) && !byId.has(id2))
+        for (const id3 of [...entry.requires, ...entry.related])
+          if (id3.startsWith(definition.prefix) && !byId.has(id3))
             invalid(
               `${definition.label} catalog contains an unresolved ${definition.label.toLowerCase()} reference.`
             );
@@ -749,9 +750,9 @@ function createReferenceCatalog(definition) {
     };
   }
   function links(entry, count3, byId, resolved) {
-    const link = (id2) => {
-      const target = byId.get(id2);
-      return { id: id2, title: target?.title ?? null, kind: target?.kind ?? null };
+    const link = (id3) => {
+      const target = byId.get(id3);
+      return { id: id3, title: target?.title ?? null, kind: target?.kind ?? null };
     };
     return {
       requires: entry.requires.slice(0, count3),
@@ -785,7 +786,7 @@ function createReferenceCatalog(definition) {
     const phrase = queryPhrase(terms);
     const navigational = navigationalQuery(query);
     const exactId = query.trim();
-    const identifier2 = identifierQuery(query);
+    const identifier3 = identifierQuery(query);
     const ranked = index.searchable.filter(
       ({ entry }) => (!version || entry.version === version || !version.includes("@") && entry.version.split("@")[0] === version) && (entry.id === exactId || (!options.kind || entry.kind === options.kind) && (!options.family || entry.family === options.family || entry.family.startsWith(options.family + "/")) && // Unresolved records have no usable recipe; they stay discoverable on request.
       (options.includeUnresolved || entry.readiness !== "unresolved"))
@@ -804,7 +805,7 @@ function createReferenceCatalog(definition) {
         titleWeight: 2e3,
         bodyText: () => candidate.bodyText ??= stemmedReference(candidate.entry.searchText),
         // Ready recipes first; parameter contracts for property-name lookups.
-        prior: (candidate.entry.readiness === "ready" ? 10 : 0) + (candidate.entry.kind === "template" ? 10 : 0) + (candidate.entry.kind === "contract" ? 5 + (identifier2 ? 100 : 0) : 0),
+        prior: (candidate.entry.readiness === "ready" ? 10 : 0) + (candidate.entry.kind === "template" ? 10 : 0) + (candidate.entry.kind === "contract" ? 5 + (identifier3 ? 100 : 0) : 0),
         routing: false,
         canonical: canonicalReference(candidate.entry.id),
         length: candidate.entry.searchText.length
@@ -864,9 +865,9 @@ function createReferenceCatalog(definition) {
     }
     return candidate.code ? boundCode(candidate.code, CODE_LIMIT) : void 0;
   }
-  async function read(id2, offset, limit, version) {
+  async function read(id3, offset, limit, version) {
     const index = await catalogIndex();
-    const entry = index.byId.get(id2);
+    const entry = index.byId.get(id3);
     if (!entry || version && entry.version !== version && (version.includes("@") || entry.version.split("@")[0] !== version))
       throw new Fault(
         "REFERENCE_NOT_FOUND",
@@ -887,7 +888,7 @@ function createReferenceCatalog(definition) {
     const document = safeRaw + redact(navigation);
     const start = Math.max(0, offset);
     let count3 = Math.max(1, Math.min(8192, limit));
-    const create = () => artifactPage(document, "text", id2, start, count3, {
+    const create = () => artifactPage(document, "text", id3, start, count3, {
       ...metadata(entry),
       ...links(entry, 16, index.byId, 16),
       length: document.length,
@@ -905,12 +906,12 @@ function createReferenceCatalog(definition) {
     if (bytes(result) > 3e4) invalid(`${definition.label} document metadata exceeds the response budget.`);
     return result;
   }
-  async function recipeGroups(id2, version) {
+  async function recipeGroups(id3, version) {
     const index = await catalogIndex();
-    const selected = index.byId.get(id2);
+    const selected = index.byId.get(id3);
     if (!selected || selected.version !== version && (version.includes("@") || selected.version.split("@")[0] !== version))
       throw new Fault("REFERENCE_NOT_FOUND", "No registered compatible component contract.", 2);
-    await read(id2, 0, 1, version);
+    await read(id3, 0, 1, version);
     const info = (entry) => ({
       ...metadata(entry),
       compatibility: { ...entry.compatibility },
@@ -923,17 +924,17 @@ function createReferenceCatalog(definition) {
     const roots = [
       selected,
       ...selected.related.map((target) => index.byId.get(target)).filter(
-        (entry) => !!entry && entry.kind === "contract" && entry.requires.includes(id2)
+        (entry) => !!entry && entry.kind === "contract" && entry.requires.includes(id3)
       )
     ];
     const groups = [];
     for (const root of new Map(roots.map((entry) => [entry.id, entry])).values()) {
       if (root.kind !== "contract" || !compatible(root)) continue;
       const recipes = root.related.map((target) => index.byId.get(target)).filter(
-        (entry) => !!entry && entry.kind === "template" && entry.readiness === "ready" && compatible(entry) && entry.requires.some((target) => target === id2 || root.requires.includes(target))
+        (entry) => !!entry && entry.kind === "template" && entry.readiness === "ready" && compatible(entry) && entry.requires.some((target) => target === id3 || root.requires.includes(target))
       );
       if (!recipes.length) continue;
-      if (root.id !== id2) await read(root.id, 0, 1, version);
+      if (root.id !== id3) await read(root.id, 0, 1, version);
       groups.push({ root: info(root), recipes: recipes.map(info) });
     }
     return { selected: info(selected), groups };
@@ -1055,7 +1056,7 @@ function grammarSymbols(text2) {
   }
   return quote || comment ? [] : [...symbols];
 }
-function indexReferences(upstream, file2, digest2, release = "26.1", searchDigest) {
+function indexReferences(upstream, file2, digest3, release = "26.1", searchDigest) {
   const builtins = references.filter(
     (entry) => entry.version === release || entry.id === "deployment-safety"
   );
@@ -1063,10 +1064,10 @@ function indexReferences(upstream, file2, digest2, release = "26.1", searchDiges
   const byId = /* @__PURE__ */ new Map();
   const bySymbol = /* @__PURE__ */ new Map();
   const positionById = /* @__PURE__ */ new Map();
-  const searchable = entries.map((reference, position) => {
+  const searchable = entries.map((reference, position2) => {
     if (!byId.has(reference.id)) {
       byId.set(reference.id, reference);
-      positionById.set(reference.id, position);
+      positionById.set(reference.id, position2);
     }
     const symbol = reference.text.match(/^<([^>\n]+)>\s*::=/)?.[1];
     if (symbol) bySymbol.set(symbol, reference.id);
@@ -1093,8 +1094,8 @@ function indexReferences(upstream, file2, digest2, release = "26.1", searchDiges
       const queue = [owner];
       let bounded = true;
       for (let cursor = 0; cursor < queue.length && bounded; cursor++) {
-        const id2 = bySymbol.get(queue[cursor]);
-        const production = id2 ? byId.get(id2) : void 0;
+        const id3 = bySymbol.get(queue[cursor]);
+        const production = id3 ? byId.get(id3) : void 0;
         if (production?.kind !== "grammar") continue;
         for (const child of grammarSymbols(production.text)) {
           if (!child.startsWith(owner + "-") || seen.has(child)) continue;
@@ -1110,7 +1111,7 @@ function indexReferences(upstream, file2, digest2, release = "26.1", searchDiges
     }
     return ownerReachability.get(owner)?.has(group) ?? false;
   };
-  for (const [position, { reference }] of searchable.entries()) {
+  for (const [position2, { reference }] of searchable.entries()) {
     if (reference.kind !== "grammar") continue;
     const symbol = reference.text.match(/^<([^>\n]+)-property>\s*::=/)?.[1];
     if (!symbol) continue;
@@ -1132,7 +1133,7 @@ function indexReferences(upstream, file2, digest2, release = "26.1", searchDiges
     const terms = referenceStems(label2);
     const context = referenceStems(ownerSymbol).filter((term) => term.length > 1 && !terms.includes(term));
     if (!terms.length || !context.length) continue;
-    propertyFacets.set(position, { terms, context });
+    propertyFacets.set(position2, { terms, context });
     propertyOwners.set(reference.id, [groupId, ownerId]);
   }
   let pendingPostings;
@@ -1141,14 +1142,14 @@ function indexReferences(upstream, file2, digest2, release = "26.1", searchDiges
       try {
         const rawSearch = await readFile3(path4.join(path4.dirname(file2), "search.json"), "utf8");
         const prebuilt = JSON.parse(rawSearch);
-        if (hash(rawSearch) === searchDigest && prebuilt && prebuilt.schemaVersion === 1 && prebuilt.indexSha256 === digest2 && prebuilt.postings && !Array.isArray(prebuilt.postings) && Object.keys(prebuilt.postings).length > 0 && Object.values(prebuilt.postings).every(
+        if (hash(rawSearch) === searchDigest && prebuilt && prebuilt.schemaVersion === 1 && prebuilt.indexSha256 === digest3 && prebuilt.postings && !Array.isArray(prebuilt.postings) && Object.keys(prebuilt.postings).length > 0 && Object.values(prebuilt.postings).every(
           (list) => Array.isArray(list) && list.every(
             (n) => Number.isInteger(n) && Number(n) >= 0 && Number(n) < upstream.length
           )
         )) {
           const result = buildReferencePostings(builtins);
           for (const [term, list] of Object.entries(prebuilt.postings))
-            result[term] = [...result[term] ?? [], ...list.map((position) => position + builtins.length)];
+            result[term] = [...result[term] ?? [], ...list.map((position2) => position2 + builtins.length)];
           return result;
         }
       } catch {
@@ -1174,14 +1175,14 @@ function indexReferences(upstream, file2, digest2, release = "26.1", searchDiges
       }
     }
     set = /* @__PURE__ */ new Set();
-    for (const word of stemWords.get(stem) ?? []) for (const position of lists[word] ?? []) set.add(position);
+    for (const word of stemWords.get(stem) ?? []) for (const position2 of lists[word] ?? []) set.add(position2);
     stemSets.set(stem, set);
     return set;
   };
-  const link = (id2) => {
-    const position = positionById.get(id2);
-    const entry = position === void 0 ? void 0 : searchable[position];
-    return { id: id2, title: entry?.title ?? null, kind: entry?.reference.kind ?? null };
+  const link = (id3) => {
+    const position2 = positionById.get(id3);
+    const entry = position2 === void 0 ? void 0 : searchable[position2];
+    return { id: id3, title: entry?.title ?? null, kind: entry?.reference.kind ?? null };
   };
   return {
     upstream,
@@ -1332,21 +1333,21 @@ async function referenceSearch(query, version, options = {}) {
         const sets = [];
         for (const stem of alternative) sets.push(await index.positionsForStem(stem));
         sets.sort((a, b) => a.size - b.size);
-        for (const position of sets[0]) if (sets.every((set) => set.has(position))) positions.add(position);
+        for (const position2 of sets[0]) if (sets.every((set) => set.has(position2))) positions.add(position2);
       }
-      for (const position of positions) counts[position]++;
+      for (const position2 of positions) counts[position2]++;
     }
     const phrase = queryPhrase(terms);
     const navigational = navigationalQuery(query);
-    const identifier2 = identifierQuery(query);
-    const symbolic = identifier2 || options.kind === "grammar" || query.trim().startsWith("grammar:");
+    const identifier3 = identifierQuery(query);
+    const symbolic = identifier3 || options.kind === "grammar" || query.trim().startsWith("grammar:");
     const exactId = index.byId.get(query.trim()) ?? (symbolic ? index.byId.get(index.bySymbol.get(query.trim().replace(/^grammar:/, "")) ?? "") : void 0);
     const quotedQuery = '"' + query.trim() + '"';
-    const quotable = identifier2 || options.kind === "grammar";
+    const quotable = identifier3 || options.kind === "grammar";
     const normalizedQuery = queryPhrase(terms);
     const propertyMatches = /* @__PURE__ */ new Map();
     const propertyIntent = options.kind === "grammar" || terms.some((term) => ["property", "attribute", "grammar", "syntax"].includes(term.stem));
-    for (const [position, facet] of exactId || identifier2 ? [] : index.propertyFacets) {
+    for (const [position2, facet] of exactId || identifier3 ? [] : index.propertyFacets) {
       if (facet.terms.length < 2 && !propertyIntent) continue;
       const labelMatches = normalizedQuery.includes(" " + facet.terms.join(" ") + " ") || terms.some((term) => term.stem === facet.terms.join(""));
       if (!labelMatches) continue;
@@ -1355,10 +1356,10 @@ async function referenceSearch(query, version, options = {}) {
           (term) => term.alternatives.some((alternative) => alternative.length === 1 && alternative[0] === context)
         )
       ).length;
-      if (contextMatches) propertyMatches.set(position, 1200 + contextMatches * 100);
+      if (contextMatches) propertyMatches.set(position2, 1200 + contextMatches * 100);
     }
-    const scoreAt = (position, final2) => {
-      const entry = index.searchable[position];
+    const scoreAt = (position2, final2) => {
+      const entry = index.searchable[position2];
       const { reference } = entry;
       const kind = reference.kind;
       if (!entry.titleStems) {
@@ -1373,14 +1374,14 @@ async function referenceSearch(query, version, options = {}) {
         phrase,
         navigational,
         exact: reference === exactId,
-        matched: counts[position],
+        matched: counts[position2],
         titleText: entry.titleText,
         titleStems: entry.titleStems,
         // A production name wins outright; in prose queries the template of that family does.
-        titleWeight: kind === "grammar" && !identifier2 && options.kind !== "grammar" ? 150 : 2e3,
+        titleWeight: kind === "grammar" && !identifier3 && options.kind !== "grammar" ? 150 : 2e3,
         // Prefer concrete templates, then the owning contract; grammar wrappers and incidental
         // productions rank below unless a production or property name is being looked up.
-        prior: kind === "template" ? 100 : kind === "contract" ? 5 + (identifier2 ? 100 : 0) : kind === "grammar" ? (identifier2 || options.kind === "grammar" ? 0 : -40) + (entry.title.endsWith("-line") ? -20 : 0) : 0,
+        prior: kind === "template" ? 100 : kind === "contract" ? 5 + (identifier3 ? 100 : 0) : kind === "grammar" ? (identifier3 || options.kind === "grammar" ? 0 : -40) + (entry.title.endsWith("-line") ? -20 : 0) : 0,
         routing: entry.routing,
         canonical: entry.canonical,
         length: reference.text.length,
@@ -1388,32 +1389,32 @@ async function referenceSearch(query, version, options = {}) {
         quoted: quotable && reference.text.includes(quotedQuery),
         bodyText: final2 ? () => entry.bodyText ??= stemmedReference(reference.text) : void 0
       });
-      const propertyScore = propertyMatches.get(position);
+      const propertyScore = propertyMatches.get(position2);
       return propertyScore === void 0 ? score : (score ?? 0) + propertyScore;
     };
     const first = [];
     const half = terms.length / 2;
-    for (let position = 0; position < total; position++) {
-      const r = index.searchable[position].reference;
-      if (counts[position] < half && r !== exactId && !propertyMatches.has(position)) continue;
+    for (let position2 = 0; position2 < total; position2++) {
+      const r = index.searchable[position2].reference;
+      if (counts[position2] < half && r !== exactId && !propertyMatches.has(position2)) continue;
       if (!versionMatches(r.version, filterVersion) || options.kind && r.kind !== options.kind || options.family && r.family !== options.family && !r.family?.startsWith(options.family + "/"))
         continue;
-      const score = scoreAt(position, false);
-      if (score !== null) first.push({ position, score });
+      const score = scoreAt(position2, false);
+      if (score !== null) first.push({ position: position2, score });
     }
     first.sort((a, b) => b.score - a.score || a.position - b.position);
     let pool = 0;
     if (terms.length > 1) {
       let budget = 8e5;
-      for (const { position } of first) {
-        const full = counts[position] === terms.length;
-        budget -= index.searchable[position].reference.text.length;
+      for (const { position: position2 } of first) {
+        const full = counts[position2] === terms.length;
+        budget -= index.searchable[position2].reference.text.length;
         if (pool >= 400 || budget < 0 && pool >= 60 || !full && pool >= 120) break;
         pool++;
       }
     }
-    const final = first.slice(0, pool).map(({ position }) => ({ position, score: scoreAt(position, true) })).sort((a, b) => b.score - a.score || a.position - b.position);
-    ranked = [...final, ...first.slice(pool)].map(({ position }) => position);
+    const final = first.slice(0, pool).map(({ position: position2 }) => ({ position: position2, score: scoreAt(position2, true) })).sort((a, b) => b.score - a.score || a.position - b.position);
+    ranked = [...final, ...first.slice(pool)].map(({ position: position2 }) => position2);
     if (index.queries.size >= 64) index.queries.delete(index.queries.keys().next().value);
     index.queries.set(key, ranked);
   }
@@ -1422,8 +1423,8 @@ async function referenceSearch(query, version, options = {}) {
   const link = index.link;
   const words = referenceTerms(query);
   const results = await Promise.all(
-    ranked.slice(offset, offset + limit).map(async (position, i) => {
-      const entry = index.searchable[position];
+    ranked.slice(offset, offset + limit).map(async (position2, i) => {
+      const entry = index.searchable[position2];
       const { reference: r, title } = entry;
       const text2 = await referenceText(r);
       const requires = r.requires ?? [];
@@ -1475,24 +1476,24 @@ async function referenceCandidates(request, version) {
   ]);
   return [...components, ...patterns].sort((a, b) => b.score - a.score || a.id.localeCompare(b.id, "en")).slice(0, 64);
 }
-async function referenceRead(id2, offset, limit, project, version) {
-  if (id2.startsWith("block:") || id2.startsWith("blueprint:")) return catalogRead(id2, offset, limit, project);
-  const qualifiedVersion = id2.startsWith("oracle:26.2:") ? "26.2" : void 0;
+async function referenceRead(id3, offset, limit, project, version) {
+  if (id3.startsWith("block:") || id3.startsWith("blueprint:")) return catalogRead(id3, offset, limit, project);
+  const qualifiedVersion = id3.startsWith("oracle:26.2:") ? "26.2" : void 0;
   if (version && qualifiedVersion && !versionMatches(version, qualifiedVersion))
     throw new Fault("REFERENCE_NOT_FOUND", "The reference ID belongs to a different APEX release.", 2);
   const selectedVersion = await resolveReferenceVersion(project, version ?? qualifiedVersion);
-  if (id2.startsWith("oracle:26.2:public-template/"))
-    return publicTemplateRead(id2, offset, limit, selectedVersion);
-  if (id2 === "apexlang-lifecycle" && selectedVersion.split("@")[0] === "26.2")
-    id2 = "oracle:26.2:guide/file-import";
-  if (id2.startsWith("component:") && selectedVersion.split("@")[0] === "26.2" && (await qualifiedRecipes262()).some((recipe) => recipe.id === id2))
-    return recipe262Read(id2, offset, limit);
-  if (id2.startsWith("component:"))
-    return componentRead(id2, offset, limit, version ?? (project ? void 0 : selectedVersion));
-  if (id2.startsWith("pattern:"))
-    return patternRead(id2, offset, limit, version ?? (project ? void 0 : selectedVersion));
+  if (id3.startsWith("oracle:26.2:public-template/"))
+    return publicTemplateRead(id3, offset, limit, selectedVersion);
+  if (id3 === "apexlang-lifecycle" && selectedVersion.split("@")[0] === "26.2")
+    id3 = "oracle:26.2:guide/file-import";
+  if (id3.startsWith("component:") && selectedVersion.split("@")[0] === "26.2" && (await qualifiedRecipes262()).some((recipe) => recipe.id === id3))
+    return recipe262Read(id3, offset, limit);
+  if (id3.startsWith("component:"))
+    return componentRead(id3, offset, limit, version ?? (project ? void 0 : selectedVersion));
+  if (id3.startsWith("pattern:"))
+    return patternRead(id3, offset, limit, version ?? (project ? void 0 : selectedVersion));
   const index = await referenceIndex(selectedVersion);
-  const item = index.byId.get(id2) ?? index.byId.get(index.bySymbol.get(id2.replace(/^grammar:/, "")) ?? "");
+  const item = index.byId.get(id3) ?? index.byId.get(index.bySymbol.get(id3.replace(/^grammar:/, "")) ?? "");
   if (!item || version && !versionMatches(item.version, version))
     throw new Fault("REFERENCE_NOT_FOUND", "No registered reference with this ID or grammar symbol.", 2);
   const text2 = await referenceText(item);
@@ -1531,8 +1532,8 @@ async function referenceRead(id2, offset, limit, project, version) {
   return item.document ? verifiedVendorReferencePage(page2) : page2;
 }
 async function exactReferenceRead(input) {
-  const { id: id2, project, version, offset, limit } = input;
-  const corpus = id2.startsWith("block:") ? "blocks" : id2.startsWith("blueprint:") ? "blueprints" : id2.startsWith("component:") || id2.startsWith("oracle:26.2:public-template/") ? "components" : id2.startsWith("pattern:") ? "patterns" : "apexlang";
+  const { id: id3, project, version, offset, limit } = input;
+  const corpus = id3.startsWith("block:") ? "blocks" : id3.startsWith("blueprint:") ? "blueprints" : id3.startsWith("component:") || id3.startsWith("oracle:26.2:public-template/") ? "components" : id3.startsWith("pattern:") ? "patterns" : "apexlang";
   if (input.corpus && input.corpus !== corpus)
     throw new Fault("REFERENCE_NAMESPACE_MISMATCH", "The ID belongs to " + corpus + ".", 2);
   const requested = input.profile;
@@ -1543,7 +1544,7 @@ async function exactReferenceRead(input) {
   const composer = corpus === "blocks" || corpus === "blueprints";
   if (!composer && release && version && version.split("@")[0] !== release)
     throw new Fault("REFERENCE_PROFILE_INCOMPATIBLE", "Profile and release differ.", 2);
-  const page2 = await referenceRead(id2, offset, limit, project, composer ? void 0 : version ?? release);
+  const page2 = await referenceRead(id3, offset, limit, project, composer ? void 0 : version ?? release);
   const info = page2;
   const profiles = info.profiles;
   const compatibility = info.compatibility;
@@ -2063,9 +2064,9 @@ async function referenceSelect(input, signal, fetcher = fetch) {
   for (const result of results) {
     if (result.kind !== "contract" || "example" in result || !String(result.version).startsWith("26.2"))
       continue;
-    const id2 = String(result.id);
-    if (!id2.includes("inventory/app/") || id2.includes("inventory/app/page/")) continue;
-    const skeleton = await contractSkeleton(id2);
+    const id3 = String(result.id);
+    if (!id3.includes("inventory/app/") || id3.includes("inventory/app/page/")) continue;
+    const skeleton = await contractSkeleton(id3);
     if (skeleton) Object.assign(result, { skeleton });
   }
   for (const result of results)
@@ -2113,7 +2114,7 @@ import path6 from "node:path";
 import { readFile as readFile5, readdir as readdir2 } from "node:fs/promises";
 import { createHash as createHash2 } from "node:crypto";
 var ENTITY_SCHEMA_VERSION = 1;
-var identifier = external_exports.string().regex(/^[A-Za-z][A-Za-z0-9_$#]{0,127}$/u, "Oracle identifier");
+var identifier2 = external_exports.string().regex(/^[A-Za-z][A-Za-z0-9_$#]{0,127}$/u, "Oracle identifier");
 var id = external_exports.string().regex(/^[a-z][a-z0-9-]{0,62}$/u, "Lowercase id: letters, digits and hyphens");
 var text = external_exports.string().min(1).max(255);
 var sql = external_exports.string().min(1).max(64e3).refine((value) => /^\s*(select|with)\b/iu.test(value), "Supply a SELECT query").refine(
@@ -2144,20 +2145,20 @@ var entityContractV1Schema = external_exports.strictObject({
   /** Where rows are read from: complete reviewed SQL or a table/view. */
   read: external_exports.union([
     external_exports.strictObject({ sql }),
-    external_exports.strictObject({ table: identifier, owner: identifier.optional() })
+    external_exports.strictObject({ table: identifier2, owner: identifier2.optional() })
   ]),
   /** Ordered key columns; every one is a declared, required field. */
-  key: external_exports.array(identifier).min(1).max(8),
-  fields: external_exports.record(identifier, entityFieldSchema),
+  key: external_exports.array(identifier2).min(1).max(8),
+  fields: external_exports.record(identifier2, entityFieldSchema),
   authorization: external_exports.strictObject({
     read: external_exports.union([external_exports.strictObject({ scheme }), external_exports.strictObject({ public: external_exports.literal(true) })]),
     write: external_exports.strictObject({ scheme }).optional()
   }),
   /** Omit for a read-only entity. */
   write: external_exports.strictObject({
-    table: identifier,
+    table: identifier2,
     operations: external_exports.array(external_exports.enum(["insert", "update", "delete"])).min(1).max(3),
-    lostUpdate: external_exports.union([external_exports.strictObject({ rowVersion: identifier }), external_exports.literal("rowValues")])
+    lostUpdate: external_exports.union([external_exports.strictObject({ rowVersion: identifier2 }), external_exports.literal("rowValues")])
   }).optional(),
   /** Where the contract came from (a review, a ticket); recorded, not interpreted. */
   provenance: external_exports.string().min(1).max(512).optional()
@@ -2168,24 +2169,24 @@ var relationshipSchema = external_exports.strictObject({
   target: id,
   targetDigest: checksum.optional(),
   direction: external_exports.enum(["many-to-one", "one-to-many", "one-to-one", "many-to-many"]),
-  pairs: external_exports.array(external_exports.strictObject({ local: identifier, remote: identifier })).min(1).max(8),
+  pairs: external_exports.array(external_exports.strictObject({ local: identifier2, remote: identifier2 })).min(1).max(8),
   nullable: external_exports.boolean()
 });
 var entityContractV2Schema = entityContractV1Schema.extend({
   schemaVersion: external_exports.literal(2),
   relationships: external_exports.array(relationshipSchema).max(32).default([]),
-  keyGeneration: external_exports.record(identifier, external_exports.enum(["database", "user", "unknown"])).default({}),
+  keyGeneration: external_exports.record(identifier2, external_exports.enum(["database", "user", "unknown"])).default({}),
   presentation: external_exports.strictObject({
-    order: external_exports.array(identifier).max(256).optional(),
-    labels: external_exports.record(identifier, text).optional()
+    order: external_exports.array(identifier2).max(256).optional(),
+    labels: external_exports.record(identifier2, text).optional()
   }).optional(),
   observed: external_exports.strictObject({
-    owner: identifier,
-    table: identifier,
+    owner: identifier2,
+    table: identifier2,
     targetDigest: checksum,
     metadataDigest: checksum,
     columns: external_exports.record(
-      identifier,
+      identifier2,
       external_exports.strictObject({
         oracleType: text,
         nullable: external_exports.boolean().nullable(),
@@ -2245,9 +2246,9 @@ function checkEntity(contract) {
   const diagnostics = [];
   const add = (code, message, at) => diagnostics.push({ code, message, ...at ? { path: at } : {} });
   const names = Object.keys(contract.fields);
-  const upper2 = /* @__PURE__ */ new Map();
-  for (const name of names) upper2.set(name.toUpperCase(), [...upper2.get(name.toUpperCase()) ?? [], name]);
-  for (const [, duplicates] of upper2)
+  const upper3 = /* @__PURE__ */ new Map();
+  for (const name of names) upper3.set(name.toUpperCase(), [...upper3.get(name.toUpperCase()) ?? [], name]);
+  for (const [, duplicates] of upper3)
     if (duplicates.length > 1)
       add("ENTITY_DUPLICATE_FIELD", `Fields ${duplicates.join(", ")} differ only in case.`, "fields");
   const field2 = (name) => names.find((candidate) => candidate.toUpperCase() === name.toUpperCase());
@@ -2339,6 +2340,12 @@ function checkEntity(contract) {
         seen.add(normalized);
       }
     }
+    if (contract.observed && "table" in contract.read && (contract.observed.table.toUpperCase() !== contract.read.table.toUpperCase() || contract.read.owner && contract.observed.owner.toUpperCase() !== contract.read.owner.toUpperCase()))
+      add(
+        "ENTITY_OBSERVATION_INVALID",
+        "The observed owner or table differs from the declared read source.",
+        "observed"
+      );
     const ids = /* @__PURE__ */ new Set();
     for (const rel of contract.relationships) {
       const prefix = "relationships." + rel.id;
@@ -2416,7 +2423,10 @@ async function readContract(ctx, entity) {
   };
 }
 async function loadEntity(ctx, entity) {
-  const loaded2 = await readContract(ctx, entity), contract = loaded2.contract;
+  return validateRelationships(ctx, await readContract(ctx, entity));
+}
+async function validateRelationships(ctx, loaded2) {
+  const { contract, id: entity } = loaded2;
   if (contract.schemaVersion === 1) return loaded2;
   const targets = /* @__PURE__ */ new Map([[entity, loaded2]]);
   for (const link of contract.relationships) {
@@ -2516,8 +2526,8 @@ function tables(contract) {
 }
 function assumptions(contract) {
   const found = [];
-  for (const table of tables(contract))
-    found.push(`${table} exists with the declared columns, types, lengths and primary key.`);
+  for (const table2 of tables(contract))
+    found.push(`${table2} exists with the declared columns, types, lengths and primary key.`);
   if ("sql" in contract.read)
     found.push(
       "The read SQL returns every declared field; the compiler checks the query, this check does not run it."
@@ -2547,7 +2557,7 @@ async function checkEntityBinding(ctx, input, deps) {
         message: `${name} uses shared LOV ${field2.lov.shared}, which the application sources do not declare.`,
         path: `fields.${name}.lov`
       });
-  const base = {
+  const base2 = {
     entity: loaded2.id,
     file: loaded2.file,
     digest: loaded2.digest,
@@ -2555,7 +2565,7 @@ async function checkEntityBinding(ctx, input, deps) {
   };
   if (!input.env)
     return {
-      ...base,
+      ...base2,
       mode: "offline",
       databaseCalls: 0,
       diagnostics,
@@ -2564,6 +2574,14 @@ async function checkEntityBinding(ctx, input, deps) {
       next: "Pass env to check the assumptions against the configured DEV/QA/TEST target."
     };
   const env = deps.environment(input.env);
+  if ("table" in contract.read && contract.read.owner && contract.read.owner.toUpperCase() !== env.parsingSchema)
+    throw new Fault(
+      "SCHEMA_DENIED",
+      "Use an explicit selected-owner draft to check this external object. Application privileges need separate review.",
+      4
+    );
+  if (contract.schemaVersion === 2 && contract.observed && contract.observed.targetDigest !== targetDigest(env))
+    throw new Fault("TARGET_CHANGED", "Reviewed metadata is bound to another target.", 5);
   const names = tables(contract);
   const wanted = names.flatMap((name) => [
     { kind: "columns", name },
@@ -2571,24 +2589,24 @@ async function checkEntityBinding(ctx, input, deps) {
   ]);
   const rows = await readMetadataBatch(deps.oracle, env, await deps.connection(env), wanted, deps.signal);
   const remaining = "sql" in contract.read ? [assumptions(contract).find((a) => a.startsWith("The read SQL"))] : [];
-  for (const table of names) {
-    const columns = rows.get(`columns:${table}`) ?? [];
+  for (const table2 of names) {
+    const columns = rows.get(`columns:${table2}`) ?? [];
     if (!columns.length) {
       diagnostics.push({
         code: "ENTITY_TABLE_MISSING",
-        message: `${table} is not visible in ${env.parsingSchema}.`
+        message: `${table2} is not visible in ${env.parsingSchema}.`
       });
       continue;
     }
     const column = (name) => columns.find((row) => String(row.COLUMN_NAME).toUpperCase() === name.toUpperCase());
-    const isRead = "table" in contract.read && contract.read.table.toUpperCase() === table;
+    const isRead = "table" in contract.read && contract.read.table.toUpperCase() === table2;
     for (const [name, field2] of Object.entries(contract.fields)) {
       if (!isRead && field2.readOnly) continue;
       const observed = column(name);
       if (!observed) {
         diagnostics.push({
           code: "ENTITY_COLUMN_MISSING",
-          message: `${table} has no column ${name}.`,
+          message: `${table2} has no column ${name}.`,
           path: `fields.${name}`
         });
         continue;
@@ -2598,42 +2616,42 @@ async function checkEntityBinding(ctx, input, deps) {
       if (recorded && recorded.toUpperCase() !== String(observed.DATA_TYPE).toUpperCase())
         diagnostics.push({
           code: "ENTITY_ORACLE_TYPE_CHANGED",
-          message: table + "." + name + " uses " + String(observed.DATA_TYPE) + " instead of reviewed " + recorded + ".",
+          message: table2 + "." + name + " uses " + String(observed.DATA_TYPE) + " instead of reviewed " + recorded + ".",
           path: "observed.columns." + name + ".oracleType"
         });
       if (!TYPES[field2.type].includes(type))
         diagnostics.push({
           code: "ENTITY_TYPE_CHANGED",
-          message: `${table}.${name} is ${type}, not a ${field2.type} column.`,
+          message: `${table2}.${name} is ${type}, not a ${field2.type} column.`,
           path: `fields.${name}.type`
         });
       const length = Number(observed.CHAR_LENGTH ?? 0) || Number(observed.DATA_LENGTH ?? 0);
       if (field2.type === "varchar2" && field2.maxLength && length && field2.maxLength > length)
         diagnostics.push({
           code: "ENTITY_LENGTH_CHANGED",
-          message: `${table}.${name} holds ${length} characters; the contract allows ${field2.maxLength}.`,
+          message: `${table2}.${name} holds ${length} characters; the contract allows ${field2.maxLength}.`,
           path: `fields.${name}.maxLength`
         });
       if (field2.required && String(observed.NULLABLE ?? "") === "Y" && contract.key.some((key) => key.toUpperCase() === name.toUpperCase()))
         diagnostics.push({
           code: "ENTITY_KEY_CHANGED",
-          message: `Key column ${table}.${name} is nullable.`,
+          message: `Key column ${table2}.${name} is nullable.`,
           path: "key"
         });
     }
-    if (contract.write?.table.toUpperCase() === table) {
-      const primary = (rows.get(`constraint-columns:${table}`) ?? []).filter((row) => row.CONSTRAINT_TYPE === "P").sort((a, b) => Number(a.POSITION) - Number(b.POSITION)).map((row) => String(row.COLUMN_NAME).toUpperCase());
+    if (contract.write?.table.toUpperCase() === table2) {
+      const primary = (rows.get(`constraint-columns:${table2}`) ?? []).filter((row) => row.CONSTRAINT_TYPE === "P").sort((a, b) => Number(a.POSITION) - Number(b.POSITION)).map((row) => String(row.COLUMN_NAME).toUpperCase());
       const key = contract.key.map((name) => name.toUpperCase());
       if (JSON.stringify(primary) !== JSON.stringify(key))
         diagnostics.push({
           code: "ENTITY_KEY_CHANGED",
-          message: primary.length ? `${table} primary key is ${primary.join(", ")}; the contract key is ${key.join(", ")}.` : `${table} has no primary key; the contract key ${key.join(", ")} cannot identify rows for writes.`,
+          message: primary.length ? `${table2} primary key is ${primary.join(", ")}; the contract key is ${key.join(", ")}.` : `${table2} has no primary key; the contract key ${key.join(", ")} cannot identify rows for writes.`,
           path: "key"
         });
     }
   }
   return {
-    ...base,
+    ...base2,
     mode: "connected",
     target: {
       env: input.env,
@@ -2651,6 +2669,375 @@ async function checkEntityBinding(ctx, input, deps) {
     verified: diagnostics.length === 0,
     next: diagnostics.length ? "Review the contract against these differences; it was not changed." : "Use this digest with this target for generation."
   };
+}
+
+// packages/core/src/entity-draft.ts
+import { readFile as readFile6 } from "node:fs/promises";
+var id2 = entityContractV2Schema.shape.id;
+var digest2 = external_exports.string().regex(/^[0-9a-f]{64}$/u);
+var table = external_exports.strictObject({
+  name: identifier,
+  owner: identifier.optional(),
+  id: id2,
+  label: entityContractV2Schema.shape.label.optional(),
+  pluralLabel: entityContractV2Schema.shape.pluralLabel.optional(),
+  labels: external_exports.record(identifier, entityFieldSchema.shape.label).optional(),
+  read: entityContractV2Schema.shape.authorization.shape.read.optional(),
+  write: external_exports.strictObject({
+    scheme: entityContractV2Schema.shape.authorization.shape.write.unwrap().shape.scheme,
+    operations: entityContractV2Schema.shape.write.unwrap().shape.operations,
+    lostUpdate: entityContractV2Schema.shape.write.unwrap().shape.lostUpdate
+  }).nullable().optional(),
+  keyGeneration: entityContractV2Schema.shape.keyGeneration,
+  // A candidate becomes an entity relationship only after an explicit selection.
+  links: external_exports.record(identifier, external_exports.strictObject({ id: id2, target: id2, nullable: external_exports.boolean() }).nullable()).optional(),
+  privilegesReviewed: external_exports.boolean().default(false)
+});
+var base = {
+  version: external_exports.literal(1),
+  destination: id2,
+  mode: external_exports.enum(["parsing", "selected"]).default("parsing"),
+  tables: external_exports.array(table).min(1).max(16)
+};
+var draftRequest = external_exports.discriminatedUnion("kind", [
+  external_exports.strictObject({ ...base, kind: external_exports.literal("draft") }),
+  external_exports.strictObject({
+    ...base,
+    kind: external_exports.literal("finalize"),
+    entity: id2,
+    expectedDraftDigest: digest2,
+    expectedTargetDigest: digest2,
+    expectedDestinationDigest: digest2.nullable()
+  })
+]);
+var upper = (value) => String(value ?? "").toUpperCase();
+var number = (n) => n !== null && n !== void 0 && n !== "" && Number.isSafeInteger(Number(n)) ? Number(n) : null;
+var objectKey = (selection) => selection.owner + "." + selection.name;
+function selections(request, env) {
+  const seen = /* @__PURE__ */ new Map(), ids = /* @__PURE__ */ new Set();
+  for (const selection of request.tables) {
+    if (request.mode === "selected" && !selection.owner)
+      throw new Fault("SCHEMA_DENIED", "Every selected object needs its exact owner.", 4);
+    const item = {
+      ...selection,
+      name: upper(selection.name),
+      owner: upper(selection.owner ?? env.parsingSchema)
+    };
+    if (request.mode === "parsing" && item.owner !== env.parsingSchema)
+      throw new Fault("SCHEMA_DENIED", "Choose selected mode to read a specific external owner.", 4);
+    const key = objectKey(item);
+    if (seen.has(key) && canonical(item) === canonical(seen.get(key))) continue;
+    if (seen.has(key) || ids.has(item.id))
+      throw new Fault("ENTITY_AMBIGUOUS", "Each selected object needs one distinct entity ID: " + key, 2);
+    seen.set(key, item);
+    ids.add(item.id);
+  }
+  return [...seen.values()].sort((a, b) => objectKey(a).localeCompare(objectKey(b)));
+}
+async function observe(env, tables2, mode, deps) {
+  const connection = await deps.connection(env), result = [];
+  for (const owner of new Set(tables2.map((t) => t.owner))) {
+    const items = tables2.filter((t) => t.owner === owner);
+    const wanted = items.flatMap(
+      (t) => ["objects", "columns", "constraint-columns"].map((kind) => ({ kind, name: t.name }))
+    );
+    const scope = mode === "selected" ? { owner, names: new Set(items.map((t) => t.name)) } : void 0;
+    const rows = await readMetadataBatch(deps.oracle, env, connection, wanted, deps.signal, scope);
+    for (const selection of items) {
+      const get = (kind) => rows.get(kind + ":" + selection.name) ?? [];
+      result.push({
+        selection,
+        objects: get("objects").filter((o) => ["TABLE", "VIEW"].includes(String(o.OBJECT_TYPE))),
+        columns: get("columns"),
+        members: get("constraint-columns")
+      });
+    }
+  }
+  return result;
+}
+function scalar(oracleType2) {
+  if (["CHAR", "NCHAR", "VARCHAR2", "NVARCHAR2"].includes(oracleType2)) return "varchar2";
+  if (["NUMBER", "INTEGER", "FLOAT"].includes(oracleType2)) return "number";
+  if (oracleType2 === "DATE") return "date";
+  if (/^TIMESTAMP(?:\(\d+\))?$/u.test(oracleType2)) return "timestamp";
+  return void 0;
+}
+function position(a, b) {
+  return Number(a.POSITION) - Number(b.POSITION);
+}
+function columnName(r) {
+  return String(r.COLUMN_NAME ?? "");
+}
+function qualified(rows) {
+  return rows.every(
+    (r, i) => number(r.POSITION) === i + 1 && r.STATUS === "ENABLED" && r.VALIDATED === "VALIDATED"
+  );
+}
+function propose(observation, all, env) {
+  const { selection: s, columns, members, objects } = observation;
+  const key = objectKey(s), unresolved = [];
+  if (objects.length !== 1 || !columns.length || objects[0]?.OBJECT_NAME !== s.name)
+    unresolved.push(key + ": object unavailable or ambiguous");
+  if (s.owner !== env.parsingSchema && !s.privilegesReviewed)
+    unresolved.push(key + ": separate application privileges review required");
+  if (s.owner !== env.parsingSchema && s.write) unresolved.push(key + ": cross-owner DML unsupported");
+  if (objects[0]?.OBJECT_TYPE === "VIEW" && s.write) unresolved.push(key + ": view DML unsupported");
+  if (s.read === void 0) unresolved.push("authorization.read");
+  if (s.write === void 0) unresolved.push("write decision (null means reviewed read-only)");
+  const primary = members.filter((r) => r.CONSTRAINT_TYPE === "P").sort(position);
+  if (!primary.length || !qualified(primary) || new Set(primary.map((r) => r.CONSTRAINT_NAME)).size !== 1)
+    unresolved.push("ordered validated primary key");
+  const keys = primary.map(columnName);
+  const facts = /* @__PURE__ */ Object.create(null), fields = /* @__PURE__ */ Object.create(null);
+  for (const row of columns) {
+    const name = columnName(row), oracleType2 = String(row.DATA_TYPE ?? ""), type = scalar(oracleType2.toUpperCase());
+    const nullable = row.NULLABLE === "Y" ? true : row.NULLABLE === "N" ? false : null;
+    const length = number(row.CHAR_LENGTH) || number(row.DATA_LENGTH);
+    if (row.TABLE_NAME !== s.name || !identifier.safeParse(name).success || upper(name) !== name || Object.hasOwn(facts, name)) {
+      unresolved.push("unaddressable or ambiguous column " + name);
+      continue;
+    }
+    facts[name] = {
+      oracleType: oracleType2,
+      nullable,
+      length,
+      precision: number(row.DATA_PRECISION),
+      scale: number(row.DATA_SCALE)
+    };
+    if (!type) {
+      unresolved.push(name + ": unsupported Oracle type " + oracleType2);
+      continue;
+    }
+    if (nullable === null) unresolved.push(name + ": nullability unknown");
+    fields[name] = {
+      type,
+      label: s.labels?.[name] ?? name,
+      required: nullable === false,
+      readOnly: keys.includes(name) && s.keyGeneration[name] === "database" || s.write?.lostUpdate !== void 0 && typeof s.write.lostUpdate === "object" && upper(s.write.lostUpdate.rowVersion) === name,
+      ...type === "varchar2" && length ? { maxLength: length } : {}
+    };
+  }
+  for (const field2 of Object.keys(s.labels ?? {}))
+    if (!Object.hasOwn(fields, field2)) unresolved.push("labels." + field2);
+  const keyGeneration = { ...s.keyGeneration };
+  for (const column of keys) {
+    keyGeneration[column] ??= "unknown";
+    if (s.write?.operations.includes("insert") && keyGeneration[column] === "unknown")
+      unresolved.push("keyGeneration." + column);
+  }
+  const relationships = [], candidates = [];
+  const foreign = members.filter((m) => m.CONSTRAINT_TYPE === "R");
+  const ids = new Set(foreign.map((r) => String(r.CONSTRAINT_NAME)));
+  for (const name of ids) {
+    const local = foreign.filter((m) => m.CONSTRAINT_NAME === name).sort(position), fk = local[0];
+    const parent = all.filter(
+      (t) => t.selection.owner === fk.R_OWNER && t.members.some((row) => row.CONSTRAINT_NAME === fk.R_CONSTRAINT_NAME && row.CONSTRAINT_TYPE === "P")
+    );
+    const target = parent.length === 1 ? parent[0] : void 0;
+    const remote = target?.members.filter((m) => m.CONSTRAINT_NAME === fk.R_CONSTRAINT_NAME).sort(position) ?? [];
+    const pairs = local.map((m, i) => ({
+      local: columnName(m),
+      remote: remote[i] ? columnName(remote[i]) : m.REFERENCED_COLUMN ?? null
+    }));
+    const review = s.links?.[name];
+    const complete = target && local.length === remote.length && qualified(local) && qualified(remote) && local.every((r) => r.R_OWNER === fk.R_OWNER && r.R_CONSTRAINT_NAME === fk.R_CONSTRAINT_NAME);
+    const status = review === null ? "explicitly-omitted" : review && complete && review.target === target?.selection.id ? "reviewed" : "unresolved";
+    candidates.push({
+      constraint: name,
+      owner: fk.R_OWNER,
+      referencedConstraint: fk.R_CONSTRAINT_NAME,
+      table: target?.selection.name ?? fk.REFERENCED_TABLE ?? null,
+      pairs,
+      status
+    });
+    if (status === "reviewed" && review) relationships.push({ ...review, direction: "many-to-one", pairs });
+    else if (status === "unresolved")
+      unresolved.push("links." + name + " (" + String(fk.R_OWNER) + "." + String(fk.R_CONSTRAINT_NAME) + ")");
+  }
+  for (const name of Object.keys(s.links ?? {}))
+    if (!ids.has(name)) unresolved.push("unknown foreign key " + name);
+  const metadataDigest = hash(canonical({ key, objects, columns, members }));
+  const proposal = {
+    schemaVersion: 2,
+    id: s.id,
+    label: s.label ?? s.name,
+    pluralLabel: s.pluralLabel ?? s.name,
+    read: { owner: s.owner, table: s.name },
+    key: keys,
+    fields,
+    keyGeneration,
+    relationships,
+    authorization: {
+      ...s.read ? { read: s.read } : {},
+      ...s.write ? { write: { scheme: s.write.scheme } } : {}
+    },
+    ...s.write ? { write: { table: s.name, operations: s.write.operations, lostUpdate: s.write.lostUpdate } } : {},
+    observed: {
+      owner: s.owner,
+      table: s.name,
+      targetDigest: targetDigest(env),
+      metadataDigest,
+      columns: facts
+    },
+    provenance: "Reviewed dictionary selection " + key
+  };
+  const parsed = entityContractV2Schema.safeParse(proposal);
+  if (!parsed.success)
+    unresolved.push(...parsed.error.issues.map((i) => i.path.join(".") + ": " + i.message));
+  else unresolved.push(...checkEntity(parsed.data).map((d) => d.message));
+  return {
+    object: key,
+    id: s.id,
+    proposal: parsed.success ? parsed.data : proposal,
+    candidates,
+    metadataDigest,
+    unresolved: [...new Set(unresolved)],
+    ready: !unresolved.length
+  };
+}
+async function entityDraft(ctx, request, env, deps) {
+  const tables2 = selections(request, env), target = targetDigest(env);
+  if (request.kind === "finalize" && target !== request.expectedTargetDigest)
+    throw new Fault("TARGET_CHANGED", "Draft belongs to another database, workspace or application.", 5);
+  const observed = await observe(env, tables2, request.mode, deps);
+  const entities = observed.map((item) => propose(item, observed, env));
+  const draft = {
+    version: 1,
+    project: ctx.config.projectId,
+    mode: request.mode,
+    target,
+    selection: tables2,
+    entities
+  };
+  const draftDigest = hash(canonical(draft));
+  const file2 = ".apexrest/entity-drafts/" + request.destination + "/" + draftDigest + ".json";
+  const storage = await syncPath(ctx, file2);
+  if (request.kind === "finalize" && draftDigest !== request.expectedDraftDigest)
+    throw new Fault(
+      "METADATA_CHANGED",
+      "Selection, decisions, or a fresh metadata observation differs from the reviewed draft.",
+      5,
+      "conflict"
+    );
+  const proof = await withLock(storage + ".lock", async () => {
+    if (await exists(storage)) {
+      const saved = await readJson(storage);
+      if (!saved.draft || hash(canonical(saved.draft)) !== draftDigest)
+        throw new Fault("DRAFT_CHANGED", "Stored draft no longer matches its content digest.", 5);
+      return { observedAt: saved.observedAt, artifact: saved.artifact };
+    }
+    if (request.kind === "finalize")
+      throw new Fault("DRAFT_MISSING", "Review the private draft before finalizing.", 5);
+    const observedAt = (/* @__PURE__ */ new Date()).toISOString();
+    const artifact = await new ArtifactService(ctx).saveJson(
+      { observedAt, target, observed },
+      "entity-dictionary-snapshot"
+    );
+    await writeJson(storage, { draft, observedAt, artifact });
+    return { observedAt, artifact };
+  });
+  const summary = {
+    draftDigest,
+    file: file2,
+    targetDigest: target,
+    ...proof,
+    source: "dictionary-snapshot",
+    dataClassification: "untrusted_database_content",
+    entities: entities.map(({ id: id3, object, ready, metadataDigest, unresolved, candidates, proposal }) => ({
+      id: id3,
+      object,
+      ready,
+      metadataDigest,
+      decisions: {
+        read: !!proposal.authorization.read,
+        write: !!proposal.write,
+        keyGeneration: proposal.keyGeneration
+      },
+      relationships: candidates.slice(0, 12),
+      relationshipCount: candidates.length,
+      unresolved: unresolved.slice(0, 24),
+      unresolvedCount: unresolved.length
+    }))
+  };
+  if (request.kind === "draft") return { ...summary, finalized: false };
+  const entity = entities.find((e) => e.id === request.entity);
+  if (!entity?.ready)
+    throw new Fault(
+      "DRAFT_UNRESOLVED",
+      "Resolve all decisions for " + request.entity + " before finalization.",
+      5,
+      "blocked",
+      { unresolved: entity?.unresolved.slice(0, 24) }
+    );
+  const contract = entityContractV2Schema.parse(entity.proposal);
+  const destination = "entities/" + contract.id + ".json";
+  const out = await syncPath(ctx, destination);
+  return withLock(await syncPath(ctx, ".apexrest/composer/ownership.lock"), async () => {
+    deps.signal?.throwIfAborted();
+    const inspected = await validateRelationships(ctx, {
+      id: contract.id,
+      file: destination,
+      schemaVersion: 2,
+      digest: entityDigest(contract),
+      contract,
+      fileDigest: hash(canonical(contract)),
+      dependencies: [],
+      diagnostics: checkEntity(contract)
+    });
+    if (inspected.diagnostics.length)
+      throw new Fault("ENTITY_INVALID", "Review target contracts and field pairs first.", 5, "blocked", {
+        diagnostics: inspected.diagnostics
+      });
+    for (const dependency of inspected.dependencies) {
+      const related = entities.find((e) => e.id === dependency.entity);
+      if (!related?.ready || entityDigest(entityContractV2Schema.parse(related.proposal)) !== dependency.digest)
+        throw new Fault(
+          "ENTITY_INVALID",
+          "The selected relationship target must match its finalized contract.",
+          5
+        );
+    }
+    const current = await exists(out) ? hash(await readFile6(out)) : null;
+    if (current !== request.expectedDestinationDigest)
+      throw new Fault(
+        "DESTINATION_CHANGED",
+        "Entity destination changed since review: " + destination,
+        5,
+        "conflict"
+      );
+    if (current !== null) {
+      const parsed = entityContractV2Schema.safeParse(await readJson(out));
+      if (!parsed.success || entityDigest(parsed.data) !== inspected.digest)
+        throw new Fault(
+          "ENTITY_REVIEW_REQUIRED",
+          "Preserve existing labels, security and SQL. Merge the reviewed draft explicitly.",
+          5,
+          "conflict"
+        );
+    } else {
+      deps.signal?.throwIfAborted();
+      await writeJson(out, contract);
+    }
+    return {
+      ...summary,
+      finalized: true,
+      destination,
+      entityDigest: inspected.digest,
+      fileDigest: hash(await readFile6(out)),
+      written: current === null
+    };
+  });
+}
+
+// packages/core/src/author.ts
+async function author(ctx, input, deps) {
+  switch (input.request.kind) {
+    case "draft":
+    case "finalize":
+      return entityDraft(ctx, parse(draftRequest, input.request), environment(ctx, input.env), deps);
+    default:
+      throw new Fault("INVALID_INPUT", "Unsupported project author request kind.", 2);
+  }
 }
 
 // packages/core/src/recipes.ts
@@ -2699,7 +3086,7 @@ var recipeRequestSchema = external_exports.discriminatedUnion("recipe", [
     }).default({})
   })
 ]);
-var upper = (name) => name.toUpperCase();
+var upper2 = (name) => name.toUpperCase();
 function fieldOf(contract, name) {
   const entry = resolvedField(contract, name);
   if (!entry) throw new Fault("RECIPE_FIELD_UNKNOWN", contract.id + " has no field " + name + ".", 2);
@@ -2717,7 +3104,7 @@ var itemType = (definition, key) => key ? "hidden" : definition.readOnly ? "disp
 function expandRecipe(request, contract) {
   const warnings = [];
   const readScheme = "scheme" in contract.authorization.read ? contract.authorization.read.scheme : void 0;
-  const keys = contract.key.map(upper);
+  const keys = contract.key.map(upper2);
   const all = orderedFields(contract);
   let pages;
   if (request.recipe === "report-form") {
@@ -2744,7 +3131,7 @@ function expandRecipe(request, contract) {
         );
     }
     const explicit = new Map(
-      Object.entries(request.overrides.sharedLovs ?? {}).map(([field2, settings]) => [upper(field2), settings])
+      Object.entries(request.overrides.sharedLovs ?? {}).map(([field2, settings]) => [upper2(field2), settings])
     );
     for (const field2 of explicit.keys()) {
       const def = fieldOf(contract, field2).definition;
@@ -2827,7 +3214,7 @@ function expandRecipe(request, contract) {
             table: writable.table,
             edit: {
               operations,
-              ...typeof writable.lostUpdate === "object" ? { rowVersionColumn: upper(writable.lostUpdate.rowVersion) } : {}
+              ...typeof writable.lostUpdate === "object" ? { rowVersionColumn: upper2(writable.lostUpdate.rowVersion) } : {}
             }
           } : {
             id: formId,
@@ -2944,6 +3331,8 @@ async function runRecipe(ctx, input) {
       `${entity.file} has diagnostics: ${entity.diagnostics.map((d) => d.code).join(", ")}. Fix the contract first.`,
       2
     );
+  if (input.env && entity.contract.schemaVersion === 2 && entity.contract.observed && entity.contract.observed.targetDigest !== targetDigest(environment(ctx, input.env)))
+    throw new Fault("TARGET_CHANGED", "Check this entity against the selected environment first.", 5);
   const profile = await recipeProfile(ctx, !input.dryRun);
   const descriptor = recipeDescriptor(request.recipe, profile.profile, request.version);
   const { spec: expanded, warnings } = expandRecipe(request, entity.contract);
@@ -2957,7 +3346,7 @@ async function runRecipe(ctx, input) {
   ]);
   const plan = { descriptor, profile, readSet, dependencies, allocations, specDigest: hash(canonical(spec)) };
   const raw = JSON.stringify(spec, null, 2) + "\n";
-  const base = {
+  const base2 = {
     recipe: request.recipe,
     entity: entity.id,
     entityDigest: entity.digest,
@@ -2970,7 +3359,7 @@ async function runRecipe(ctx, input) {
     spec,
     ...warnings.length ? { warnings } : {}
   };
-  if (request.expectedPlanDigest && request.expectedPlanDigest !== base.planDigest)
+  if (request.expectedPlanDigest && request.expectedPlanDigest !== base2.planDigest)
     throw new Fault(
       "SOURCE_DRIFT",
       "Recipe allocation, source or dependency changed since review.",
@@ -2978,7 +3367,7 @@ async function runRecipe(ctx, input) {
       "conflict"
     );
   if (input.dryRun)
-    return { ...base, written: false, next: "Review the expanded specification, then run without dryRun." };
+    return { ...base2, written: false, next: "Review the expanded specification, then run without dryRun." };
   const result = await scaffoldSpec(ctx, spec, raw, input.env, async () => {
     await checkReadSet(ctx, readSet);
     if (canonical(await planRecipeAllocations(ctx, spec)) !== canonical(allocations) || canonical(await recipeProfile(ctx)) !== canonical(profile) || (await loadEntity(ctx, request.entity)).digest !== entity.digest)
@@ -2988,7 +3377,7 @@ async function runRecipe(ctx, input) {
         5
       );
   });
-  return { ...base, written: true, scaffold: { ...result, manifest: { ...result.manifest, readSet } } };
+  return { ...base2, written: true, scaffold: { ...result, manifest: { ...result.manifest, readSet } } };
 }
 
 // packages/core/src/deploy-reconcile.ts
@@ -3176,9 +3565,9 @@ var PanelService = class {
     return browserPreferences(this.root);
   }
   async records(folder) {
-    const base = await contained(this.root, ".apexrest/" + folder);
-    if (!await exists(base)) return { rows: [], omitted: 0 };
-    let entries = (await readdir3(base, { withFileTypes: true })).filter(
+    const base2 = await contained(this.root, ".apexrest/" + folder);
+    if (!await exists(base2)) return { rows: [], omitted: 0 };
+    let entries = (await readdir3(base2, { withFileTypes: true })).filter(
       (e) => e.isDirectory() && external_exports.uuid().safeParse(e.name).success
     );
     let omitted = 0;
@@ -3186,7 +3575,7 @@ var PanelService = class {
       const dated = await Promise.all(
         entries.map(async (entry) => ({
           entry,
-          at: (await stat3(path8.join(base, entry.name)).catch(() => null))?.mtimeMs ?? 0
+          at: (await stat3(path8.join(base2, entry.name)).catch(() => null))?.mtimeMs ?? 0
         }))
       );
       omitted = entries.length - historyLimit;
@@ -3194,7 +3583,7 @@ var PanelService = class {
     }
     const files2 = await Promise.all(
       entries.map(async (entry) => {
-        const file2 = await contained(base, entry.name + "/state.json");
+        const file2 = await contained(base2, entry.name + "/state.json");
         const info = await stat3(file2).catch(() => null);
         return { id: entry.name, file: file2, at: info?.mtimeMs ?? 0, size: info?.size ?? 0 };
       })
@@ -3807,12 +4196,12 @@ async function usageStatus(limit = 20) {
 // packages/core/src/peer-review.ts
 import path11 from "node:path";
 import { randomUUID as randomUUID2 } from "node:crypto";
-import { mkdir, readFile as readFile7, rm } from "node:fs/promises";
+import { mkdir, readFile as readFile8, rm } from "node:fs/promises";
 import { performance as performance2 } from "node:perf_hooks";
 
 // packages/core/src/cli-command.ts
 import path10 from "node:path";
-import { readFile as readFile6, stat as stat4 } from "node:fs/promises";
+import { readFile as readFile7, stat as stat4 } from "node:fs/promises";
 var SHIM_LIMIT = 64 * 1024;
 var NODE_FLAG = /^--?[A-Za-z0-9][\w-]*(?:=[\w./:-]*)?$/u;
 function npmShimTarget(text2) {
@@ -3850,7 +4239,7 @@ async function resolveCliCommand(command, args, host = {}) {
     );
   const extension = path10.extname(located).toLowerCase();
   if (extension === ".cmd" || extension === ".bat") {
-    const content = await readFile6(located);
+    const content = await readFile7(located);
     const shim = content.length <= SHIM_LIMIT ? npmShimTarget(content.toString("utf8")) : void 0;
     if (shim) {
       const target = path10.join(path10.dirname(located), ...shim.target.split(/[\\/]/u));
@@ -4001,13 +4390,13 @@ async function peerStatus(ctx) {
     ]
   };
 }
-var reviewPath = (digest2) => ".apexrest/reviews/" + digest2 + ".json";
-var sourceReviewPath = (digest2) => ".apexrest/reviews/source-" + digest2 + ".json";
-async function readPeerReview(ctx, digest2) {
-  const file2 = await contained(ctx.root, reviewPath(digest2));
+var reviewPath = (digest3) => ".apexrest/reviews/" + digest3 + ".json";
+var sourceReviewPath = (digest3) => ".apexrest/reviews/source-" + digest3 + ".json";
+async function readPeerReview(ctx, digest3) {
+  const file2 = await contained(ctx.root, reviewPath(digest3));
   if (!await exists(file2)) return void 0;
   const parsed = peerReviewRecordSchema.safeParse(await readJson(file2).catch(() => void 0));
-  return parsed.success && parsed.data.planDigest === digest2 ? parsed.data : void 0;
+  return parsed.success && parsed.data.planDigest === digest3 ? parsed.data : void 0;
 }
 async function sourceDiff(ctx, signal) {
   const dirs = [
@@ -4129,7 +4518,7 @@ async function runPeer(vendor, ctx, prompt, options) {
         `The ${vendor} reviewer exited with code ${result.code}: ${result.stderr.trim().slice(-600) || "no diagnostics"}`,
         1
       );
-    if (vendor === "codex") return parseVerdict(await readFile7(lastFile, "utf8"));
+    if (vendor === "codex") return parseVerdict(await readFile8(lastFile, "utf8"));
     const envelope = JSON.parse(result.stdout);
     if (envelope.is_error)
       throw new Fault("PEER_FAILED", "The claude reviewer reported an error: " + (envelope.result ?? ""), 1);
@@ -4353,6 +4742,8 @@ function routeProject(parsed) {
       return { operation: "project.undo", input: pick("project") };
     case "redo":
       return { operation: "project.redo", input: pick("project") };
+    case "author":
+      return { operation: "project.author", input: pick("project", "request", "env") };
     case "recipe":
       return { operation: "project.recipe", input: pick("project", "request", "env", "dryRun") };
     case "entity_check":
@@ -4396,7 +4787,7 @@ function routeProject(parsed) {
   }
 }
 function routeReference(parsed) {
-  const { mode, query, id: id2, request, limit, offset, ...rest } = parsed;
+  const { mode, query, id: id3, request, limit, offset, ...rest } = parsed;
   if (mode === "select") {
     if (!rest.project) throw new Fault("INVALID_INPUT", "project: required for mode select", 2);
     return {
@@ -4411,7 +4802,7 @@ function routeReference(parsed) {
   }
   if (request !== void 0) throw new Fault("INVALID_INPUT", "request: supported only for mode select", 2);
   if (mode === "read") {
-    if (typeof id2 !== "string") throw new Fault("INVALID_INPUT", "id: required for mode read", 2);
+    if (typeof id3 !== "string") throw new Fault("INVALID_INPUT", "id: required for mode read", 2);
     return {
       operation: "docs.read",
       input: {
@@ -4419,7 +4810,7 @@ function routeReference(parsed) {
         version: rest.version,
         corpus: rest.corpus,
         profile: rest.profile,
-        id: id2,
+        id: id3,
         offset,
         ...typeof limit === "number" ? { limit: Math.min(limit, 8192) } : {}
       }
@@ -4555,7 +4946,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       return { ...result, operation };
     }
     if (operation === "preview" || operation.startsWith("preview.")) {
-      const { previewDispatch } = await import("./chunk-VEIKR7S2.mjs");
+      const { previewDispatch } = await import("./chunk-OT4KH5IA.mjs");
       return success(operation, await previewDispatch(operation, parsed, root, signal));
     }
     const oracle = await sharedOracle();
@@ -4597,17 +4988,17 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       case "setup":
       case "plugin.install":
       case "plugin.update": {
-        const { setup } = await import("./chunk-DLO24IXS.mjs");
+        const { setup } = await import("./chunk-YCUCOHIS.mjs");
         data = await setup(parsed);
         break;
       }
       case "plugin.validate": {
-        const { validateNative } = await import("./chunk-DLO24IXS.mjs");
+        const { validateNative } = await import("./chunk-YCUCOHIS.mjs");
         data = await validateNative(text2("from"));
         break;
       }
       case "plugin.uninstall": {
-        const { uninstallNative } = await import("./chunk-DLO24IXS.mjs");
+        const { uninstallNative } = await import("./chunk-YCUCOHIS.mjs");
         data = await uninstallNative(text2("home") ?? managedHome(), Boolean(parsed.keepRuntime), {
           ...text2("codex") ? { codex: text2("codex") } : {}
         });
@@ -4624,7 +5015,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         );
         break;
       case "project.scaffold": {
-        const { scaffold } = await import("./chunk-6WAU3EJV.mjs");
+        const { scaffold } = await import("./chunk-ZAOLXYKN.mjs");
         data = await scaffold(await loadProject(root), text2("specFile"), text2("env"));
         break;
       }
@@ -4768,6 +5159,13 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           case "project.history":
             data = await editHistory(ctx);
+            break;
+          case "project.author":
+            data = await author(ctx, schemas["project.author"].parse(parsed), {
+              oracle,
+              connection: (env) => resolveConnection(env.readConnectionRef),
+              signal
+            });
             break;
           case "project.recipe":
             data = await runRecipe(ctx, schemas["project.recipe"].parse(parsed));
@@ -4946,7 +5344,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           }
           case "ship.intent": {
-            const { runShipIntent } = await import("./chunk-GJR6Q36O.mjs");
+            const { runShipIntent } = await import("./chunk-OB5GLPBN.mjs");
             data = await runShipIntent(ctx, text2("intent"), deployment, parseDiagnostics, signal, progress);
             break;
           }

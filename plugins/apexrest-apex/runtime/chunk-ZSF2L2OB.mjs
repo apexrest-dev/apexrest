@@ -10665,18 +10665,19 @@ var queries = {
   applications: "select application_id,application_name,alias from apex_applications where owner=:p_owner and application_id=:p_app_id order by application_id",
   pages: "select application_id,page_id,page_name,page_alias from apex_application_pages where application_id=:p_app_id and workspace=:p_workspace order by page_id"
 };
-async function metadataRead(adapter, env, connection, value, debugTimings = false, signal) {
+async function metadataRead(adapter, env, connection, value, debugTimings = false, signal, selected) {
   const input = parse(external_exports.union([metadataRequest, metadataBatchRequest]), value);
   const batch = "requests" in input;
   const requests = batch ? input.requests : [input];
   for (const r of requests) {
-    if (r.schema !== env.parsingSchema)
+    if (selected ? !r.name || r.schema !== selected.owner || !selected.names.has(r.name) || !["objects", "columns", "constraints", "constraint-columns"].includes(r.kind) : r.schema !== env.parsingSchema)
       throw new Fault("SCHEMA_DENIED", "Metadata is restricted to the configured parsing schema.", 4);
     if (["columns", "constraints", "constraint-columns", "signatures"].includes(r.kind) && !r.name)
       throw new Fault("OBJECT_REQUIRED", "Select a specific object first.", 2);
   }
+  const selectedConstraints = "select c.table_name,c.constraint_name,c.constraint_type,c.status,c.validated,cc.column_name,cc.position,c.r_owner,c.r_constraint_name from all_constraints c join all_cons_columns cc on cc.owner=c.owner and cc.constraint_name=c.constraint_name and cc.table_name=c.table_name where c.owner=:p_owner and c.table_name=:p_name order by c.constraint_name,cc.position";
   const query = (r) => ({
-    sql: queries[r.kind] + " offset :p_offset rows fetch next :p_limit rows only",
+    sql: (selected && r.kind === "constraint-columns" ? selectedConstraints : queries[r.kind]) + " offset :p_offset rows fetch next :p_limit rows only",
     bindings: {
       p_owner: r.schema,
       p_name: r.name ?? "",
@@ -12476,7 +12477,7 @@ var METADATA_PAGE = 100;
 var METADATA_OBJECT_LIMIT = 1e4;
 var METADATA_BATCH = 8;
 var metadataKey = (kind, name3) => `${kind}:${name3.toUpperCase()}`;
-async function readMetadataBatch(oracle, env, connection, wanted, signal) {
+async function readMetadataBatch(oracle, env, connection, wanted, signal, selected) {
   const pending = /* @__PURE__ */ new Map();
   const rows = /* @__PURE__ */ new Map();
   for (const request of wanted) {
@@ -12496,13 +12497,14 @@ async function readMetadataBatch(oracle, env, connection, wanted, signal) {
         requests: chunk.map(([, request]) => ({
           kind: request.kind,
           name: request.name,
-          schema: env.parsingSchema,
+          schema: selected?.owner ?? env.parsingSchema,
           offset: request.offset,
           limit: METADATA_PAGE
         }))
       },
       false,
-      signal
+      signal,
+      selected
     );
     checkMetadataCancellation(signal);
     if (!Array.isArray(response.results) || response.results.length !== chunk.length)

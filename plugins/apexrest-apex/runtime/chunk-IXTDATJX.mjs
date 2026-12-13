@@ -10,7 +10,7 @@ import {
   refreshAction,
   scaffoldMapping,
   scalarText
-} from "./chunk-XTPMKCBS.mjs";
+} from "./chunk-ZSF2L2OB.mjs";
 import {
   Fault,
   external_exports

@@ -11,7 +11,7 @@ import {
   setFencedText,
   setProperty,
   sourceInventory
-} from "./chunk-XTPMKCBS.mjs";
+} from "./chunk-ZSF2L2OB.mjs";
 import {
   sourceChange
 } from "./chunk-I7QYUIQ7.mjs";
@@ -797,7 +797,7 @@ async function loadRelated(ctx, key) {
   const [kind, id = ""] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
   let file;
   if (kind === "page") file = await pageFile(ctx, String(Number(id))).catch(() => void 0);
-  else if (kind === "lov") file = await (await import("./chunk-OPIEVOMK.mjs")).lovFile(ctx, id).catch(() => void 0);
+  else if (kind === "lov") file = await (await import("./chunk-IICPIPQ4.mjs")).lovFile(ctx, id).catch(() => void 0);
   if (!file) return void 0;
   const text2 = await readFile3(file, "utf8");
   const parsed = parseApexLang(text2, "related").find(

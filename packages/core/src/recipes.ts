@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ProjectContext } from './config.ts';
+import { type ProjectContext, environment, targetDigest } from './config.ts';
 import { Fault } from './result.ts';
 import { scaffoldSchema, type ScaffoldSpec } from './scaffold-spec.ts';
 import { scaffoldSpec } from './scaffold.ts';
@@ -386,6 +386,13 @@ export async function runRecipe(
       `${entity.file} has diagnostics: ${entity.diagnostics.map((d) => d.code).join(', ')}. Fix the contract first.`,
       2,
     );
+  if (
+    input.env &&
+    entity.contract.schemaVersion === 2 &&
+    entity.contract.observed &&
+    entity.contract.observed.targetDigest !== targetDigest(environment(ctx, input.env))
+  )
+    throw new Fault('TARGET_CHANGED', 'Check this entity against the selected environment first.', 5);
   const profile = await recipeProfile(ctx, !input.dryRun);
   const descriptor = recipeDescriptor(request.recipe, profile.profile, request.version);
   const { spec: expanded, warnings } = expandRecipe(request, entity.contract);

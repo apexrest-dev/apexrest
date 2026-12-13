@@ -584,7 +584,7 @@
       "criterion": "Dataset contracts and entity binding",
       "implementation": "partial",
       "verification": "partial",
-      "evidence": ["tests/unit/composer.test.ts", "tests/unit/entities.test.ts", "tests/unit/recipes.test.ts"],
+      "evidence": ["tests/unit/composer.test.ts", "tests/unit/entities.test.ts", "tests/unit/recipes.test.ts", "tests/unit/entity-draft.test.ts"],
       "blocker": "Full producer/consumer dataset compatibility remains incomplete."
     },
     {

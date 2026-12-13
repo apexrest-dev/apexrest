@@ -61,6 +61,11 @@ const queries = {
   pages:
     'select application_id,page_id,page_name,page_alias from apex_application_pages where application_id=:p_app_id and workspace=:p_workspace order by page_id',
 };
+/** Internal dictionary-only grant built from the caller's explicit table selection. */
+export interface SelectedObjects {
+  owner: string;
+  names: ReadonlySet<string>;
+}
 export async function metadataRead(
   adapter: OracleAdapter,
   env: Environment,
@@ -68,18 +73,31 @@ export async function metadataRead(
   value: unknown,
   debugTimings = false,
   signal?: AbortSignal,
+  selected?: SelectedObjects,
 ) {
   const input = parse(z.union([metadataRequest, metadataBatchRequest]), value);
   const batch = 'requests' in input;
   const requests = batch ? input.requests : [input];
   for (const r of requests) {
-    if (r.schema !== env.parsingSchema)
+    if (
+      selected
+        ? !r.name ||
+          r.schema !== selected.owner ||
+          !selected.names.has(r.name) ||
+          !['objects', 'columns', 'constraints', 'constraint-columns'].includes(r.kind)
+        : r.schema !== env.parsingSchema
+    )
       throw new Fault('SCHEMA_DENIED', 'Metadata is restricted to the configured parsing schema.', 4);
     if (['columns', 'constraints', 'constraint-columns', 'signatures'].includes(r.kind) && !r.name)
       throw new Fault('OBJECT_REQUIRED', 'Select a specific object first.', 2);
   }
+  // Do not join outside an explicit selection. Selected foreign keys are paired in memory.
+  const selectedConstraints =
+    'select c.table_name,c.constraint_name,c.constraint_type,c.status,c.validated,cc.column_name,cc.position,c.r_owner,c.r_constraint_name from all_constraints c join all_cons_columns cc on cc.owner=c.owner and cc.constraint_name=c.constraint_name and cc.table_name=c.table_name where c.owner=:p_owner and c.table_name=:p_name order by c.constraint_name,cc.position';
   const query = (r: z.infer<typeof metadataRequest>) => ({
-    sql: queries[r.kind] + ' offset :p_offset rows fetch next :p_limit rows only',
+    sql:
+      (selected && r.kind === 'constraint-columns' ? selectedConstraints : queries[r.kind]) +
+      ' offset :p_offset rows fetch next :p_limit rows only',
     bindings: {
       p_owner: r.schema,
       p_name: r.name ?? '',

@@ -20,14 +20,14 @@ import {
   safePath,
   semanticDigest,
   sourceInventory
-} from "./chunk-XTPMKCBS.mjs";
+} from "./chunk-ZSF2L2OB.mjs";
 import {
   recordRevision,
   revisionOf
 } from "./chunk-I7QYUIQ7.mjs";
 import {
   JOB_WAIT_MAX_SECONDS
-} from "./chunk-LOUJWPKB.mjs";
+} from "./chunk-ABBECPAA.mjs";
 import {
   correlationId,
   spanned
@@ -123,7 +123,7 @@ async function checkFinal(ctx, plan, operation) {
   return revision;
 }
 async function startLocal(ctx, pages, signal) {
-  const { previewCheck, previewStart } = await import("./chunk-VEIKR7S2.mjs");
+  const { previewCheck, previewStart } = await import("./chunk-OT4KH5IA.mjs");
   const check = await previewCheck(ctx.root, pages ? { pages } : {}, signal);
   if (check.counts.error || check.pages.length === 0 || check.pages.some((page) => page.error || !page.bytes))
     throw new Fault("PREVIEW_RENDER_FAILED", "The local preview did not render the requested pages.", 1);
@@ -596,6 +596,11 @@ var schemas = {
   "project.redo": external_exports.strictObject({ ...base }),
   "project.history": external_exports.strictObject({ ...base }),
   "entity.list": external_exports.strictObject({ ...base }),
+  "project.author": external_exports.strictObject({
+    ...base,
+    env: env.optional(),
+    request: external_exports.record(external_exports.string(), external_exports.unknown()).describe("Versioned authoring request with explicit kind and version. See the work skill reference.")
+  }),
   "project.recipe": external_exports.strictObject({
     ...base,
     request: external_exports.record(external_exports.string(), external_exports.unknown()).describe("JSON: {recipe: report-form|filtered-dashboard, entity, entityDigest?, pages, overrides?}"),
@@ -810,6 +815,7 @@ var schemas = {
       "entities",
       "entity_check",
       "recipe",
+      "author",
       "undo",
       "redo",
       "connection_add",

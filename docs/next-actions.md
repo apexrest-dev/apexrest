@@ -2,6 +2,8 @@
 
 ## Local generation qualification
 
+- Compare metadata drafts to dictionary views on the test instance. Include an inaccessible owner, two owners with the same table name, a multi-column foreign key and an unsupported editor type.
+
 - Verify the 26.2 generated select list, nullable display and form authorization on the separate test instance. Confirm row-level controls and optimistic update rules before enabling writes.
 
 - Repeat the CRM 26.2 experiment in a fresh native host before promoting the experimental route. Keep host acceptance, model, effort, cache counters, exact bundle identity, final revision and every started attempt.

@@ -447,6 +447,13 @@ export const schemas = {
   'project.redo': z.strictObject({ ...base }),
   'project.history': z.strictObject({ ...base }),
   'entity.list': z.strictObject({ ...base }),
+  'project.author': z.strictObject({
+    ...base,
+    env: env.optional(),
+    request: z
+      .record(z.string(), z.unknown())
+      .describe('Versioned authoring request with explicit kind and version. See the work skill reference.'),
+  }),
   'project.recipe': z.strictObject({
     ...base,
     request: z
@@ -741,6 +748,7 @@ export const schemas = {
       'entities',
       'entity_check',
       'recipe',
+      'author',
       'undo',
       'redo',
       'connection_add',

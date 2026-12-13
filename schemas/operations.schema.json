@@ -1438,6 +1438,33 @@
     },
     "additionalProperties": false
   },
+  "project.author": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+      },
+      "env": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$"
+      },
+      "request": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {},
+        "description": "Versioned authoring request with explicit kind and version. See the work skill reference."
+      }
+    },
+    "required": [
+      "request"
+    ],
+    "additionalProperties": false
+  },
   "project.recipe": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -2991,6 +3018,7 @@
           "entities",
           "entity_check",
           "recipe",
+          "author",
           "undo",
           "redo",
           "connection_add",

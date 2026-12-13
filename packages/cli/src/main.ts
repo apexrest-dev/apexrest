@@ -377,7 +377,7 @@ try {
             name === 'statements' ||
             name === 'components' ||
             name === 'entries' ||
-            (name === 'request' && selectedOp.op === 'project.recipe') ||
+            (name === 'request' && ['project.recipe', 'project.author'].includes(selectedOp.op)) ||
             (name === 'query' && selectedOp.op === 'lov.edit')
           ) {
             try {

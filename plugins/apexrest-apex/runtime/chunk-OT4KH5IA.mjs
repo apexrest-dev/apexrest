@@ -32,12 +32,12 @@ import {
   sharedThemeIndex,
   templateOptions,
   text
-} from "./chunk-LAQMT7DR.mjs";
-import "./chunk-UW2GWTAJ.mjs";
+} from "./chunk-QOVJOYVX.mjs";
+import "./chunk-IXTDATJX.mjs";
 import {
   redoEdit,
   undoEdit
-} from "./chunk-46D3LTVD.mjs";
+} from "./chunk-NC7SUUGL.mjs";
 import {
   bool,
   get,
@@ -50,7 +50,7 @@ import {
   ref,
   statSignature,
   str
-} from "./chunk-XTPMKCBS.mjs";
+} from "./chunk-ZSF2L2OB.mjs";
 import {
   recordRevision,
   revisionOf
@@ -34464,7 +34464,7 @@ async function previewCheck(root, input, signal) {
   const observe = async () => {
     const app = revisionOf(await inventory(sourceDir));
     if (!ctx) return { app, revision: app };
-    const { sourceInventory } = await import("./chunk-5DP7VC2P.mjs");
+    const { sourceInventory } = await import("./chunk-7LRJFN7B.mjs");
     return { app, revision: revisionOf(await sourceInventory(ctx)) };
   };
   const initial = await observe();

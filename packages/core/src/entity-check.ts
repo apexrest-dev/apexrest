@@ -1,4 +1,4 @@
-import type { Environment, ProjectContext } from './config.ts';
+import { targetDigest, type Environment, type ProjectContext } from './config.ts';
 import type { Connection } from './connections.ts';
 import type { OracleAdapter } from './oracle.ts';
 import { Fault } from './result.ts';
@@ -101,6 +101,22 @@ export async function checkEntityBinding(
       next: 'Pass env to check the assumptions against the configured DEV/QA/TEST target.',
     };
   const env = deps.environment(input.env);
+  if (
+    'table' in contract.read &&
+    contract.read.owner &&
+    contract.read.owner.toUpperCase() !== env.parsingSchema
+  )
+    throw new Fault(
+      'SCHEMA_DENIED',
+      'Use an explicit selected-owner draft to check this external object. Application privileges need separate review.',
+      4,
+    );
+  if (
+    contract.schemaVersion === 2 &&
+    contract.observed &&
+    contract.observed.targetDigest !== targetDigest(env)
+  )
+    throw new Fault('TARGET_CHANGED', 'Reviewed metadata is bound to another target.', 5);
   const names = tables(contract);
   const wanted = names.flatMap((name) => [
     { kind: 'columns' as const, name },

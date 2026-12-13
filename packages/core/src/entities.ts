@@ -302,6 +302,17 @@ export function checkEntity(contract: EntityContract): EntityDiagnostic[] {
         seen.add(normalized);
       }
     }
+    if (
+      contract.observed &&
+      'table' in contract.read &&
+      (contract.observed.table.toUpperCase() !== contract.read.table.toUpperCase() ||
+        (contract.read.owner && contract.observed.owner.toUpperCase() !== contract.read.owner.toUpperCase()))
+    )
+      add(
+        'ENTITY_OBSERVATION_INVALID',
+        'The observed owner or table differs from the declared read source.',
+        'observed',
+      );
     const ids = new Set<string>();
     for (const rel of contract.relationships) {
       const prefix = 'relationships.' + rel.id;
@@ -401,8 +412,13 @@ async function readContract(ctx: ProjectContext, entity: string): Promise<Loaded
 
 /** Validate one hop without recursively expanding the graph. Domain cycles are legal. */
 export async function loadEntity(ctx: ProjectContext, entity: string): Promise<LoadedEntity> {
-  const loaded = await readContract(ctx, entity),
-    contract = loaded.contract;
+  return validateRelationships(ctx, await readContract(ctx, entity));
+}
+export async function validateRelationships(
+  ctx: ProjectContext,
+  loaded: LoadedEntity,
+): Promise<LoadedEntity> {
+  const { contract, id: entity } = loaded;
   if (contract.schemaVersion === 1) return loaded;
   const targets = new Map([[entity, loaded]]);
   for (const link of contract.relationships) {

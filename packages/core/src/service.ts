@@ -29,6 +29,7 @@ import { editPage } from './edit/page-edit.ts';
 import { lovContext, lovEdit, lovFile } from './edit/lov.ts';
 import { listEntities } from './entities.ts';
 import { checkEntityBinding } from './entity-check.ts';
+import { author } from './author.ts';
 import { runRecipe } from './recipes.ts';
 import { editHistory, redoEdit, undoEdit } from './edit/history.ts';
 import { brokerStatus, startBroker, stopBroker } from './broker.ts';
@@ -171,6 +172,8 @@ function routeProject(parsed: Record<string, unknown>) {
       return { operation: 'project.undo', input: pick('project') };
     case 'redo':
       return { operation: 'project.redo', input: pick('project') };
+    case 'author':
+      return { operation: 'project.author', input: pick('project', 'request', 'env') };
     case 'recipe':
       return { operation: 'project.recipe', input: pick('project', 'request', 'env', 'dryRun') };
     case 'entity_check':
@@ -619,6 +622,13 @@ async function dispatchObserved(
             break;
           case 'project.history':
             data = await editHistory(ctx);
+            break;
+          case 'project.author':
+            data = await author(ctx, schemas['project.author'].parse(parsed), {
+              oracle,
+              connection: (env) => resolveConnection(env.readConnectionRef),
+              signal,
+            });
             break;
           case 'project.recipe':
             data = await runRecipe(ctx, schemas['project.recipe'].parse(parsed));
