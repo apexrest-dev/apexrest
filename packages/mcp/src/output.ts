@@ -74,6 +74,13 @@ function preview(value: unknown, depth = 0): unknown {
     'planPath',
     'runId',
     'warningCount',
+    'compilerReport',
+    'reportDigest',
+    'diagnosticCount',
+    'diagnosticsTruncated',
+    'compilerFormat',
+    'repairable',
+    'reportRead',
   ]) {
     const entry = data[key];
     if (['string', 'number', 'boolean'].includes(typeof entry))
@@ -242,7 +249,24 @@ export async function toolOutput(original: Result, project?: string) {
     if (JSON.stringify(result).length > inlineLimit) {
       const data = result.data as Record<string, unknown>;
       result.data = Object.fromEntries(
-        ['id', 'jobId', 'status', 'phase', 'ok', 'planPath', 'planDigest', 'importSelection', 'output']
+        [
+          'id',
+          'jobId',
+          'status',
+          'phase',
+          'ok',
+          'planPath',
+          'planDigest',
+          'importSelection',
+          'output',
+          'compilerReport',
+          'reportDigest',
+          'diagnosticCount',
+          'diagnosticsTruncated',
+          'compilerFormat',
+          'repairable',
+          'reportRead',
+        ]
           .filter((key) => data[key] !== undefined)
           .map((key) => [key, data[key]]),
       );

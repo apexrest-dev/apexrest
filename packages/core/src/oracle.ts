@@ -599,6 +599,9 @@ export class OracleAdapter {
       if (!stage) await this.discardStage(work);
     }
   }
+  async compilerInstallation() {
+    return this.capabilityKey(await this.settings());
+  }
   private async capabilityKey(settings: Awaited<ReturnType<OracleAdapter['settings']>>) {
     // Only cache for an identifiable SQLcl installation. Bare PATH commands and
     // custom layouts retain fresh probes on every call. A few stats replace the
@@ -930,6 +933,7 @@ export class OracleAdapter {
    * project) for a source tree without its own; it is copied into the staged copy only.
    */
   async validate(source: string, signal?: AbortSignal, options: { metadataFile?: string } = {}) {
+    const installation = await this.compilerInstallation();
     const compiler = await this.requireCapability('validate', signal);
     const before = await inventory(source);
     const metadataFile = before['.apex/apexlang.json']
@@ -969,19 +973,48 @@ export class OracleAdapter {
         false,
         'validate',
       );
+      if (!compilerSucceeded(result.output)) throw await compilerFault(result.output, source);
+      if (
+        canonical(await inventory(copy)) !== canonical(expected) ||
+        installation !== (await this.compilerInstallation())
+      )
+        throw new Fault('SOURCE_DRIFT', 'Compiler inputs changed during validation.', 5);
     } catch (error) {
-      // Compile errors are text with exit code 0 that the session classifies
-      // as a failed command; a parsed report becomes a validation failure.
-      if (error instanceof Fault && error.code === 'ORACLE_COMMAND_FAILED' && !error.details?.diagnostics) {
-        const output = typeof error.details?.output === 'string' ? error.details.output : error.message;
-        const details = await compilerDetails(output, source);
-        if (details) throw new Fault('VALIDATION_FAILED', error.message, 1, 'failed', details);
+      // Only a proven, unchanged full tree can produce an executable diagnostic.
+      if (
+        error instanceof Fault &&
+        ['ORACLE_COMMAND_FAILED', 'VALIDATION_FAILED', 'VALIDATION_UNCONFIRMED'].includes(error.code)
+      ) {
+        const output =
+          typeof error.details?.output === 'string'
+            ? error.details.output
+            : (result?.output ?? error.message);
+        const details = error.details?.diagnostics ? error.details : await compilerDetails(output, source);
+        const failure =
+          details?.diagnostics && error.code === 'ORACLE_COMMAND_FAILED'
+            ? new Fault('VALIDATION_FAILED', error.message, 1, 'failed', details)
+            : error;
+        failure.details = { ...failure.details, output };
+        if (
+          !signal?.aborted &&
+          installation &&
+          installation === (await this.compilerInstallation()) &&
+          canonical(await inventory(copy)) === canonical(expected) &&
+          canonical(await inventory(source)) === canonical(before)
+        )
+          failure.details.compiledInputs = {
+            compiler: compiler.version,
+            helpHash: compiler.helpHash,
+            sourceRevision: hash(canonical(expected)),
+            installation,
+            metadataDigest: hash(metadata),
+          };
+        throw failure;
       }
       throw error;
     } finally {
       await this.discardStage(stage);
     }
-    if (!compilerSucceeded(result.output)) throw await compilerFault(result.output, source);
     if (canonical(before) !== canonical(await inventory(source)))
       throw new Fault('SOURCE_DRIFT', 'Source changed during validation.', 5);
     if (hash(await readFile(metadataFile)) !== expected['.apex/apexlang.json'])

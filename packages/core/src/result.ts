@@ -10,6 +10,7 @@ export interface Diagnostic {
   type?: string;
   hint?: string;
   validValues?: string[];
+  repair?: import('./compiler-rules.ts').DiagnosticFact;
 }
 /** Structured compiler/validator entry before it is normalized into a Diagnostic. */
 export interface StructuredDiagnostic {
@@ -22,6 +23,7 @@ export interface StructuredDiagnostic {
   type?: string;
   hint?: string;
   validValues?: string[];
+  repair?: import('./compiler-rules.ts').DiagnosticFact;
 }
 export interface FaultDetails {
   diagnostics?: StructuredDiagnostic[];
@@ -110,6 +112,7 @@ function normalizeDiagnostic(entry: StructuredDiagnostic, code: string): Diagnos
   if (Number.isInteger(entry.line)) d.line = entry.line as number;
   if (Number.isInteger(entry.column)) d.column = entry.column as number;
   if (typeof entry.type === 'string') d.type = entry.type;
+  if (entry.repair) d.repair = sanitized(entry.repair) as typeof entry.repair;
   if (typeof entry.hint === 'string') d.hint = redact(entry.hint);
   if (Array.isArray(entry.validValues)) d.validValues = entry.validValues.map(String);
   return d;

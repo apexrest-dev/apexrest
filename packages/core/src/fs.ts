@@ -165,6 +165,39 @@ export async function inventory(root: string): Promise<Record<string, string>> {
   for (const result of results) if (result.status === 'rejected') throw result.reason;
   return Object.fromEntries(Object.entries(out).sort());
 }
+/** Publish a content-addressed file without replacing a competing writer's bytes.
+ * Callers verify the winner. The fallback keeps atomic rename on filesystems without links. */
+export async function publishOnce(file: string, content: string) {
+  const stage = file + '.' + randomUUID() + '.prepared';
+  await atomicWrite(stage, content);
+  try {
+    try {
+      await link(stage, file);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === 'EEXIST') return;
+      if (!['EPERM', 'ENOTSUP', 'ENOSYS', 'EXDEV', 'EOPNOTSUPP'].includes(code ?? '')) throw error;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await withLock(file + '.lock', async (assertHeld) => {
+            if (!(await exists(file))) {
+              await assertHeld();
+              await rename(stage, file);
+            }
+          });
+          break;
+        } catch (failure) {
+          if (!(failure instanceof Fault) || failure.code !== 'LOCKED' || attempt >= 25) throw failure;
+          if (await exists(file)) return;
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+      }
+    }
+    await syncDirectory(path.dirname(file));
+  } finally {
+    await rm(stage, { force: true });
+  }
+}
 /** Locks without complete owner records are never silently reclaimed. */
 export const LOCK_CORRUPT_AFTER_MS = 30000;
 async function createLock(file: string, owner: string) {

@@ -2,6 +2,8 @@
 
 ## Local generation qualification
 
+- Keep the 26.2 repair allowlist narrow. Capture further compiler layouts and ambiguous cases before extending it. Inspect the hidden column and ordering in the separately imported application.
+
 - On the test instance, check map features with duplicate keys across layers, permission changes, invalid geometry and reset. Verify both queue adapters against actual signatures, unrecognized outcomes, concurrent transitions and server rejections.
 
 - On the test instance, use distinct read and write users for both grids, check the saved-parent restriction and concurrent versions, open two records with the same first key part, test DATE end handling and clear each facet.

@@ -15,7 +15,7 @@ export class ArtifactService {
     return this.persist(JSON.stringify(sanitized(value)), kind, 'json');
   }
   /** Only a project-bound managed result with matching registered bytes can stand in for a plan. */
-  async verifyJson(id: string, kind: string, expected: unknown) {
+  async loadVerifiedJson(id: string, kind: string): Promise<unknown> {
     parse(z.uuid(), id);
     const directory = await this.resultDirectory();
     if (!directory || !(await exists(directory)))
@@ -35,10 +35,12 @@ export class ArtifactService {
     )
       throw new Fault('ARTIFACT_CHANGED', 'Result type, identity or retention differs.', 5);
     const content = await readFile(await contained(directory, id + '.txt'), 'utf8');
-    if (
-      hash(content) !== metadata.sha256 ||
-      canonical(JSON.parse(content)) !== canonical(sanitized(expected))
-    )
+    if (hash(content) !== metadata.sha256)
+      throw new Fault('ARTIFACT_CHANGED', 'Registered result bytes have changed.', 5);
+    return JSON.parse(content);
+  }
+  async verifyJson(id: string, kind: string, expected: unknown) {
+    if (canonical(await this.loadVerifiedJson(id, kind)) !== canonical(sanitized(expected)))
       throw new Fault('ARTIFACT_CHANGED', 'Result bytes differ from the frozen plan.', 5);
   }
   private async resultDirectory(create = false) {

@@ -161,7 +161,10 @@ export class ApexLangDocument {
         const owner = component();
         if (!owner) throw unsupported(`Group outside a component at line ${index + 1}.`);
         const parent = groupPath();
-        owner.groups.set(parent ? `${parent}.${frame.path}` : frame.path, {
+        const groupName = parent ? `${parent}.${frame.path}` : frame.path;
+        if (owner.groups.has(groupName))
+          throw unsupported(`Duplicate group ${groupName} at line ${index + 1}.`);
+        owner.groups.set(groupName, {
           open: frame.start,
           close: index,
           indent: frame.indent,

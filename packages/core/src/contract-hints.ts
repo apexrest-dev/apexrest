@@ -155,6 +155,29 @@ function contractFor(all: Contract[], component: Label, parent?: Label) {
     : undefined;
 }
 
+/** Editing needs a unique 26.2 contract, never the first fuzzy hint match. */
+export async function exactProperties(
+  kind: string,
+  variant: string | undefined,
+  parent?: { kind: string; type?: string | undefined },
+) {
+  const all = await (contracts ??= load());
+  const kebab = parent?.kind.replace(/[A-Z]/gu, (c) => '-' + c.toLowerCase());
+  const candidates = all.filter(
+    (c) =>
+      c.kind === kind &&
+      (!c.parentType || parent?.type === c.parentType) &&
+      (!kebab || c.segments.slice(0, -1).includes(kebab)),
+  );
+  let matching = candidates.filter((c) => c.variant === variant);
+  if (variant && !matching.length)
+    matching = candidates.filter(
+      (c) =>
+        !c.variant && c.properties.some((p) => !p.group && p.name === 'type' && p.values?.includes(variant)),
+    );
+  if (matching.length !== 1) return;
+  return matching[0]!;
+}
 const list = (names: string[]) => [...new Set(names)].slice(0, 30).join(', ');
 
 /**

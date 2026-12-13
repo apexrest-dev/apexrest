@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { relativePath, type ProjectContext } from './config.ts';
 import { Fault } from './result.ts';
-import { hash, canonical, inventory, withLock, atomicWrite } from './fs.ts';
+import { hash, canonical, inventory, publishOnce } from './fs.ts';
 import { safePath } from './composer/formats.ts';
 import {
   bytes,
@@ -154,12 +154,13 @@ export async function freezeWrites(ctx: ProjectContext, plan: AuthorPlan) {
   const planDigest = digest(plan),
     planFile = frozen(planDigest);
   const file = await safePath(ctx.root, planFile);
-  await withLock(file + '.lock', async () => {
-    const stored = await bytes(ctx, planFile);
-    if (stored === null) await atomicWrite(file, JSON.stringify(plan, null, 2) + '\n');
-    else if (digest(JSON.parse(stored.toString('utf8'))) !== planDigest)
-      throw new Fault('PLAN_TAMPERED', 'Stored authoring plan changed.', 5);
-  });
+  await publishOnce(file, JSON.stringify(plan, null, 2) + '\n');
+  const stored = await bytes(ctx, planFile);
+  try {
+    if (!stored || digest(JSON.parse(stored.toString('utf8'))) !== planDigest) throw Error('Different plan');
+  } catch {
+    throw new Fault('PLAN_TAMPERED', 'Stored authoring plan changed.', 5);
+  }
   const diff = plan.records.map(({ path, before, after, preimage, content }) => ({
     file: path,
     before,
@@ -334,7 +335,11 @@ async function execute(ctx: ProjectContext, plan: AuthorPlan, record: Log, optio
   }
   return result(ctx, record, plan);
 }
-export function commitWrites(ctx: ProjectContext, expected: string, options: Boundary = {}) {
+export function commitWrites(
+  ctx: ProjectContext,
+  expected: string,
+  options: Boundary & { verify?: (plan: AuthorPlan) => Promise<void> } = {},
+) {
   return withSourceWriter(ctx, async () => {
     const plan = await readAuthorPlan(ctx, expected),
       previous = await existing(ctx);
@@ -346,6 +351,9 @@ export function commitWrites(ctx: ProjectContext, expected: string, options: Bou
       await inspect(ctx, plan, 'after');
       return result(ctx, previous, plan, true);
     }
+    if (plan.kind === 'repair' && !options.verify)
+      throw new Fault('REPAIR_PROOF_INVALID', 'Recheck the compiler identity before commit.', 5);
+    await options.verify?.(plan);
     const { observed } = await inspect(ctx, plan, 'before');
     if (options.signal?.aborted)
       throw new Fault('CANCELLED', 'Cancelled before journal preparation.', 6, 'cancelled');

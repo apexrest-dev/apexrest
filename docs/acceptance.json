@@ -105,6 +105,8 @@
         "tests/unit/sqlcl-transport.test.ts",
         "tests/contracts/mcp.test.mjs",
         "tests/unit/validation-integrity.test.ts",
+        "tests/unit/compiler-repair.test.ts",
+        "schemas/compiler-report.schema.json",
         "docs/evidence/box-ab-20261115/report.json",
         "docs/evidence/box-ab-20261115/common-audit.json",
         "docs/evidence/box-optimization-20261115/with-readback/report.json"

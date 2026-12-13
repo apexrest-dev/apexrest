@@ -5,12 +5,14 @@ import { commitWrites, sha, recoverWrites, recoveryRequest } from './source-jour
 import { z } from 'zod';
 import { planModule, moduleRequest } from './module-authoring.ts';
 import { changeSet, authorSnapshot, changeSetRequest } from './change-set.ts';
+import { repairRequest, repair, assertRepairProof } from './compiler-repair.ts';
 import { Fault } from './result.ts';
 
 const snapshotRequest = z.strictObject({ kind: z.literal('snapshot'), version: z.literal(1) });
 const commitRequest = z.strictObject({ kind: z.literal('commit'), version: z.literal(1), planDigest: sha });
 export const authorRequest = z.union([
   snapshotRequest,
+  repairRequest,
   commitRequest,
   recoveryRequest,
   changeSetRequest,
@@ -24,6 +26,8 @@ export interface AuthorInput {
 /** Keep one small discovery surface. Each adapter owns its complete, strict request contract. */
 export async function author(ctx: ProjectContext, input: AuthorInput, deps: DraftDependencies) {
   switch (input.request.kind) {
+    case 'repair':
+      return repair(ctx, parse(repairRequest, input.request), deps.oracle, deps.signal);
     case 'module':
       return planModule(ctx, parse(moduleRequest, input.request), input.env);
     case 'snapshot':
@@ -32,7 +36,10 @@ export async function author(ctx: ProjectContext, input: AuthorInput, deps: Draf
     case 'changeSet':
       return changeSet(ctx, input.request);
     case 'commit':
-      return commitWrites(ctx, parse(commitRequest, input.request).planDigest, { signal: deps.signal });
+      return commitWrites(ctx, parse(commitRequest, input.request).planDigest, {
+        signal: deps.signal,
+        verify: (plan) => assertRepairProof(ctx, plan, deps.oracle, deps.signal),
+      });
     case 'recover':
       return recoverWrites(ctx, parse(recoveryRequest, input.request), { signal: deps.signal });
     case 'draft':

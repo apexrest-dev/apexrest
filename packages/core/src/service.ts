@@ -560,15 +560,28 @@ async function dispatchObserved(
         // staged copy (which itself refuses drift while staging), and recorded for that revision.
         const bound = parsed.sourceDir ? undefined : await validationRevision(root);
         const startedAt = new Date().toISOString();
-        data = await validateApplication(
-          oracle,
-          await validationSource(root, {
-            project: parsed.project as string | undefined,
-            sourceDir: parsed.sourceDir as string | undefined,
-          }),
-          parseDiagnostics,
-          signal,
-        );
+        try {
+          data = await validateApplication(
+            oracle,
+            await validationSource(root, {
+              project: parsed.project as string | undefined,
+              sourceDir: parsed.sourceDir as string | undefined,
+            }),
+            parseDiagnostics,
+            signal,
+          );
+        } catch (error) {
+          if (bound && error instanceof Fault && error.code === 'VALIDATION_FAILED') {
+            try {
+              await (
+                await import('./compiler-report.ts')
+              ).annotateCompilerFault(await loadProject(bound.root), error);
+            } catch {
+              error.details = { ...error.details, repairReport: 'unavailable' };
+            }
+          }
+          throw error;
+        }
         if (bound) {
           const warnings = Number((data as { warningCount?: unknown }).warningCount ?? 0);
           await recordRevision(bound.root, 'validated', {

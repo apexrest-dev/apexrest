@@ -2,6 +2,10 @@
 
 The current source and bundled plugin version is **2.9.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
 
+## Compiler repairs (FAST-018–020)
+
+A project validation can return an actionable report tied to the exact source, metadata, compiler installation and structural addresses. On pinned 26.2 an offline experiment introduced a misplaced sequence and a heading on a hidden classic report column in separate pages. Three SQLcl diagnostics yielded two eligible edits. Reusing the report took one full validation for both fixes. After a journaled commit, an independent full application validation passed. Repository tests cover concurrent staging, digest conflicts, lossless editing, limits and cancellation. Unknown contract conditions and execution mapping changes remain manual.
+
 ## Native maps and queue actions (FAST-013–014, 044–045)
 
 SQLcl accepted a 26.2 points and polygon page with two linked reports plus a queue and details using two API result adapters. The map uses the 26.2 layer definition in `resources/references/26.2/documents/app/page/region/layer/layer.md`, the geometry examples in `sample-maps/p00115-us-states-and-large-airports.md` and the object-click contract in `sample-maps/p00123-map-and-report.md` from the 26.2 public templates. Compiler checks do not execute SQL, validate package behavior, test permissions or observe map events. The separate instance still needs these checks.

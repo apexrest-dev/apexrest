@@ -5,8 +5,8 @@ import {
 import {
   SqlclMcpClient,
   mcpCallOptions
-} from "./chunk-ZEQF2J4M.mjs";
-import "./chunk-D2BESFNI.mjs";
+} from "./chunk-O7EW4STI.mjs";
+import "./chunk-4N3RRKNY.mjs";
 import "./chunk-NNKK245H.mjs";
 
 // packages/core/src/preview/oracle/worker.ts

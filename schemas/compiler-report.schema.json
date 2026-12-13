@@ -1,0 +1,371 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "kind": {
+      "type": "string",
+      "const": "compiler-report"
+    },
+    "binding": {
+      "$ref": "#/$defs/__schema0"
+    },
+    "format": {
+      "type": "string",
+      "enum": [
+        "sqlcl",
+        "unknown"
+      ]
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "const": 1
+          },
+          "id": {
+            "$ref": "#/$defs/__schema2"
+          },
+          "ruleVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "binding": {
+            "$ref": "#/$defs/__schema0"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "invalid-property",
+              "required-property",
+              "hidden-heading",
+              "missing-mapping",
+              "mapping-collision",
+              "unsupported"
+            ]
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "mechanical",
+              "needs-value",
+              "ambiguous",
+              "unsupported"
+            ]
+          },
+          "file": {
+            "$ref": "#/$defs/__schema1"
+          },
+          "fileDigest": {
+            "$ref": "#/$defs/__schema2"
+          },
+          "range": {
+            "type": "object",
+            "properties": {
+              "line": {
+                "type": "number"
+              },
+              "column": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "line"
+            ],
+            "additionalProperties": false
+          },
+          "component": {
+            "$ref": "#/$defs/__schema3"
+          },
+          "original": {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "error",
+                  "warning",
+                  "info"
+                ]
+              },
+              "line": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "column": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "validValues": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "hint": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          "reason": {
+            "type": "string"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "missingInput": {
+            "type": "string"
+          },
+          "suggestedEdits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rule": {
+                  "type": "string",
+                  "enum": [
+                    "move-property",
+                    "hidden-heading",
+                    "required-layout"
+                  ]
+                },
+                "version": {
+                  "type": "number",
+                  "const": 1
+                },
+                "target": {
+                  "$ref": "#/$defs/__schema3"
+                },
+                "readSet": {
+                  "type": "object",
+                  "propertyNames": {
+                    "$ref": "#/$defs/__schema1"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/__schema2"
+                  }
+                },
+                "fragmentDigest": {
+                  "$ref": "#/$defs/__schema2"
+                },
+                "fileDigest": {
+                  "$ref": "#/$defs/__schema2"
+                },
+                "args": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "contractDigest": {
+                  "$ref": "#/$defs/__schema2"
+                },
+                "ranges": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "end": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "start",
+                      "end"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "rule",
+                "version",
+                "target",
+                "readSet",
+                "fragmentDigest",
+                "fileDigest",
+                "args",
+                "reason",
+                "contractDigest",
+                "ranges"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "version",
+          "id",
+          "ruleVersion",
+          "binding",
+          "category",
+          "classification",
+          "original",
+          "reason",
+          "suggestedEdits"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "output": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "kind",
+    "binding",
+    "format",
+    "diagnostics",
+    "output"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string"
+        },
+        "directory": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "profile": {
+          "type": "string"
+        },
+        "mmd": {
+          "type": "string"
+        },
+        "metadataDigest": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "compiler": {
+          "type": "string"
+        },
+        "helpHash": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "installation": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "sourceRevision": {
+          "$ref": "#/$defs/__schema2"
+        }
+      },
+      "required": [
+        "project",
+        "directory",
+        "profile",
+        "mmd",
+        "metadataDigest",
+        "compiler",
+        "helpHash",
+        "installation",
+        "sourceRevision"
+      ],
+      "additionalProperties": false
+    },
+    "__schema1": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "__schema2": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "__schema3": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string"
+        },
+        "file": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "page": {
+          "type": "string"
+        },
+        "ancestors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "kind": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "project",
+        "file",
+        "ancestors",
+        "kind",
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
