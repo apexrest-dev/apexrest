@@ -57,7 +57,7 @@ import {
   syncPath,
   targetIdentitySql,
   withRecoveryRead
-} from "./chunk-GVRNECLM.mjs";
+} from "./chunk-KBPFW5BD.mjs";
 import {
   assertReadable,
   assertSourceLease,
@@ -5456,6 +5456,7 @@ async function securityChanged(local, server) {
   }
   return false;
 }
+var requiresLocalityCheck = (plan) => plan.risks.some((risk) => risk !== "application-restore");
 async function authorizePlan(ctx, plan, env, local = false) {
   if (await isProductionTarget(env, plan.targetDigest))
     throw new Fault(
@@ -5482,7 +5483,7 @@ async function authorizePlan(ctx, plan, env, local = false) {
       4,
       "blocked"
     );
-  if (!local && plan.risks.some((r) => r !== "application-restore") && (!plan.risks.filter((r) => r !== "application-restore").every((r) => grant.confirmedRisks?.includes(r)) || plan.risks.includes(legacyRestoreRisk) && !grant.confirmationRequest?.trim()))
+  if (!local && requiresLocalityCheck(plan) && (!plan.risks.filter((r) => r !== "application-restore").every((r) => grant.confirmedRisks?.includes(r)) || plan.risks.includes(legacyRestoreRisk) && !grant.confirmationRequest?.trim()))
     throw new Fault(
       "DATABASE_CONFIRMATION_REQUIRED",
       "Remote database or security changes require human confirmation of this exact plan.",
@@ -6546,7 +6547,7 @@ var DeploymentService = class {
       const id = randomUUID5();
       if (current.exported) {
         if (await securityChanged(
-          {
+          restoreSource ? { root: restoreSource, files: await inventory(restoreSource) } : {
             root: await contained(ctx.root, ctx.config.application.sourceDir),
             files: applicationFiles(ctx, sources)
           },
@@ -6738,14 +6739,26 @@ var DeploymentService = class {
       if (canonical(bound) !== canonical(plan.mixed))
         throw new Fault("PLAN_TAMPERED", "Mixed contract changed after review.", 5);
     }
-    await this.checkWorkingPlan(ctx, plan, permitImporting);
+    const working = await this.checkWorkingPlan(ctx, plan, permitImporting);
+    if (plan.restore?.format === "APEXLANG") {
+      if (!plan.risks.includes("application-restore"))
+        throw new Fault("PLAN_TAMPERED", "The plan omits its application restore risk.", 5);
+      const { metadata, files } = await checkSyncBackup(
+        ctx,
+        plan.restore,
+        plan.targetDigest,
+        plan.environment
+      );
+      const selected = (plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.resolvedMode === "files" ? plan.importSelection : null;
+      if (metadata.format !== "APEXLANG" || (metadata.scope ?? "full") !== (selected ? "selected" : "full") || metadata.absentFiles !== void 0 && (!Array.isArray(metadata.absentFiles) || metadata.absentFiles.length) || (selected ? !Array.isArray(metadata.selectedFiles) || canonical([...metadata.selectedFiles].sort()) !== canonical(Object.keys(files).sort()) || selected.files.some((file) => !Object.hasOwn(files, file)) || Object.keys(files).some((file) => files[file] !== selected.effective.files[file]) : metadata.selectedFiles !== void 0))
+        throw new Fault("BACKUP_INVALID", "Restore source or scope differs from the reviewed backup.", 5);
+    }
     if ((plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.resolvedMode === "files") {
       const selection = plan.importSelection;
       if (selection.before.directory !== ".apexrest/plans/" + plan.id + "/before" || selection.effective.directory !== ".apexrest/plans/" + plan.id + "/effective")
         throw new Fault("PLAN_TAMPERED", "Selected-import artifacts must belong to this plan.", 5);
       await checkSnapshot(ctx, selection.before);
       await checkSnapshot(ctx, selection.effective);
-      const working = await this.checkWorkingPlan(ctx, plan, permitImporting);
       const selected = selectImport(
         checkpoint(working).files,
         plan.restore?.format === "APEXLANG" ? selection.effective.files : applicationFiles(ctx, plan.sources),
@@ -6786,7 +6799,7 @@ var DeploymentService = class {
       async () => {
         const checked = await this.checkLocal(ctx, value);
         await refuseProductionDeployment(checked.env, checked.plan.environment, checked.plan.targetDigest);
-        const locality = checked.plan.risks.length ? await this.localTarget(ctx, checked.plan) : { local: false };
+        const locality = requiresLocalityCheck(checked.plan) ? await this.localTarget(ctx, checked.plan) : { local: false };
         await authorizePlan(ctx, checked.plan, checked.env, locality.local);
         await this.oracle.requireMutationSupport();
         return checked;
@@ -6822,7 +6835,7 @@ var DeploymentService = class {
     const readConnection = await resolveConnection(env.readConnectionRef), deployConnection = await resolveConnection(env.deployConnectionRef);
     let working = await this.checkWorkingPlan(ctx, plan);
     const syncStore = new SyncStore(ctx, env, plan.environment);
-    const prepare = !plan.restore && plan.scope !== "database-only" && !!this.oracle.prepareImport;
+    const prepare = (!plan.restore || !!selection) && plan.scope !== "database-only" && !!this.oracle.prepareImport;
     const runDir = path9.join(ctx.root, ".apexrest/deployments", runId);
     const importDirectory = prepare && selection ? path9.join(runDir, "snapshot", ctx.config.application.sourceDir) : void 0;
     if (importDirectory) await mkdir8(importDirectory, { recursive: true, mode: 448 });
@@ -6919,14 +6932,17 @@ var DeploymentService = class {
       }
       if (canonical(live.target) !== canonical(plan.target) || canonical(live.history) !== canonical(plan.migrationHistory))
         throw new Fault("PLAN_TAMPERED", "Plan target or migration history differs from the live target.", 5);
-      if (!working && !plan.restore && live.exported && !plan.risks.includes("authentication-or-authorization-change") && await securityChanged(
-        {
-          root: await contained(ctx.root, ctx.config.application.sourceDir),
-          files: applicationFiles(ctx, plan.sources)
-        },
-        { root: live.exported.directory, files: live.exported.files }
-      ))
-        throw new Fault("PLAN_TAMPERED", "Plan omits an authentication or authorization change.", 5);
+      if (!working && (!plan.restore || plan.restore.format === "APEXLANG") && live.exported && !plan.risks.includes("authentication-or-authorization-change")) {
+        const root = plan.restore ? await syncPath(ctx, ".apexrest/backups/" + plan.restore.backupId + "/application") : await contained(ctx.root, ctx.config.application.sourceDir);
+        const files = plan.restore ? await inventory(root) : applicationFiles(ctx, plan.sources);
+        if (plan.restore && hash(canonical(files)) !== plan.restore.checksum)
+          throw new Fault("BACKUP_INVALID", "Full restore source changed after review.", 5);
+        if (await securityChanged(
+          { root, files },
+          { root: live.exported.directory, files: live.exported.files }
+        ))
+          throw new Fault("PLAN_TAMPERED", "Plan omits an authentication or authorization change.", 5);
+      }
     } finally {
       await this.oracle.discardStage?.(liveStage);
     }
@@ -8176,20 +8192,35 @@ ${error.message}`,
       if (canonical(Object.keys(files).sort()) !== canonical([...backup.selectedFiles].sort()))
         throw new Fault("BACKUP_INVALID", "Selected backup files differ from its recorded scope.", 5);
       const context2 = await syncPath(ctx, ".apexrest/restore-context/" + randomUUID5());
-      await overlaySelection(
-        await syncPath(ctx, ctx.config.application.sourceDir),
-        path9.join(directory, "application"),
-        backup.selectedFiles,
-        context2
-      );
       try {
-        const planned = await this.planFiles(
-          ctx,
-          backup.environment,
-          importOptions({ importMode: "files", files: backup.selectedFiles }),
-          await this.oracle.targetVersions(await resolveConnection(env.readConnectionRef)),
+        await overlaySelection(
+          await syncPath(ctx, ctx.config.application.sourceDir),
+          path9.join(directory, "application"),
+          backup.selectedFiles,
           context2
         );
+        const selectedFiles = backup.selectedFiles;
+        const planned = await withConnectedReads(async () => {
+          const release = await importRelease(ctx, context2);
+          if (release !== "26.2")
+            throw new Fault(
+              "RESTORE_LAYOUT_UNSUPPORTED",
+              "Selected APEXlang restore requires 26.2 sources.",
+              3
+            );
+          const connection = await resolveConnection(env.readConnectionRef);
+          const observed = await this.oracle.versionedTarget?.(env, connection);
+          const versions = observed?.versions ?? await this.oracle.targetVersions(connection);
+          assertImportRelease(release, versions);
+          return this.planFiles(
+            ctx,
+            backup.environment,
+            importOptions({ importMode: "files", files: selectedFiles }),
+            versions,
+            context2,
+            observed
+          );
+        });
         if (!planned.plan) throw new Fault("RESTORE_LAYOUT_UNSUPPORTED", planned.reasons.join("; "), 3);
         plan = planned.plan;
       } finally {
@@ -8219,7 +8250,10 @@ ${error.message}`,
       ...backup.format === "APEXLANG" ? { format: "APEXLANG" } : {},
       ...typeof alias === "string" && refName.safeParse(alias).success ? { alias } : {}
     };
-    plan.risks = ["application-restore"];
+    plan.risks = [
+      "application-restore",
+      ...!legacy && plan.risks.includes("authentication-or-authorization-change") ? ["authentication-or-authorization-change"] : []
+    ];
     plan.operations = [{ kind: "import" }, { kind: "verify" }];
     if (legacy) {
       plan.risks.push(legacyRestoreRisk);
@@ -8303,6 +8337,7 @@ export {
   migrationRisk,
   securityAttributes,
   securityChanged,
+  requiresLocalityCheck,
   authorizePlan,
   sourceInventory,
   DeploymentService

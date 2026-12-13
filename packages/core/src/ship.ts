@@ -13,6 +13,7 @@ import {
 import {
   DeploymentService,
   deployPlanSchema,
+  requiresLocalityCheck,
   type DeployPlan,
   type DeployState,
   type DeploymentPlanOptions,
@@ -389,7 +390,7 @@ export async function checkShipTarget(
       4,
       'blocked',
     );
-  if (!local && plan.risks.some((r) => r !== 'application-restore') && !confirmation)
+  if (!local && requiresLocalityCheck(plan) && !confirmation)
     throw new Fault(
       'DATABASE_CONFIRMATION_REQUIRED',
       'Describe the actual remote database operations and consequences, then obtain human confirmation for this exact saved plan.',
@@ -468,7 +469,7 @@ async function shipApplyTraced(
       'blocked',
     );
   await deployment.checkLocal(ctx, plan);
-  const locality = plan.risks.length ? await deployment.localTarget(ctx, plan) : { local: false };
+  const locality = requiresLocalityCheck(plan) ? await deployment.localTarget(ctx, plan) : { local: false };
   await checkShipTarget(ctx, plan, locality.local, confirmation);
   await reconcileShipGrants();
   const phases: ShipPhase[] = [];

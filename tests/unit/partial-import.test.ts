@@ -8,6 +8,7 @@ import { deployPlanSchema, planDigest, type DeployPlan } from '../../packages/co
 import { SyncStore, checkpoint } from '../../packages/core/src/sync.ts';
 import { LocalDeploymentControl } from '../../packages/core/src/deployment-control.ts';
 import { node, group, fence } from '../../packages/core/src/apexlang-writer.ts';
+import { shipApply } from '../../packages/core/src/ship.ts';
 import { verifyMixedStep } from '../../packages/core/src/mixed-deployment.ts';
 import { OracleAdapter } from '../../packages/core/src/oracle.ts';
 import { evaluatePartialImportCompatibility } from '../../packages/core/src/compatibility.ts';
@@ -667,6 +668,114 @@ test('auto no-op refuses unresolved local migration history before opening Oracl
   await assert.rejects(f.service.plan(f.ctx, 'dev'), { code: 'MIGRATION_HISTORY_CONFLICT' });
   assert.deepEqual(f.calls, []);
 });
+
+test('a selected APEXlang restore batches release and identity, keeps prewrite checks and never needs local privileges', async (t) => {
+  const f = await initialized(t);
+  await f.edit(page, 'calendar title');
+  const applied = await f.apply(await f.service.plan(f.ctx, 'dev'));
+  f.calls.length = 0;
+  let batches = 0,
+    localProbes = 0,
+    prepared = 0,
+    closed = 0;
+  f.oracle.versionedTarget = async (env, conn) => {
+    batches++;
+    return { target: await f.oracle.verifyTarget(env, conn), versions: await f.oracle.targetVersions(conn) };
+  };
+  const versions = t.mock.method(f.oracle, 'targetVersions');
+  const plan = await f.service.restorePlan(f.ctx, applied.backupId!);
+  assert.equal(versions.mock.callCount(), 1);
+  assert.equal(batches, 1);
+  assert.deepEqual(plan.risks, ['application-restore']);
+  f.oracle.connectionLocality = async () => {
+    localProbes++;
+    return { local: false, evidence: 'remote-fixture' };
+  };
+  f.oracle.prepareImport = async (_source, _connection, dir) => {
+    assert.ok(dir?.endsWith(f.ctx.config.application.sourceDir.split('/').join(path.sep)));
+    assert.deepEqual(await readdir(dir!), []);
+    prepared++;
+    return {
+      close: async () => {
+        closed++;
+      },
+    };
+  };
+  await assert.rejects(f.service.apply(f.ctx, plan), { code: 'DEPLOY_APPROVAL_REQUIRED' });
+  f.calls.length = 0;
+  const response = await shipApply(f.ctx, plan, 'Restore the selected page in this fixture', f.service);
+  assert.equal(response.status, 'succeeded');
+  assert.equal(response.grant.removed, true);
+  assert.equal(localProbes, 0);
+  assert.equal(prepared, 1);
+  assert.equal(closed, 1);
+  assert.ok(batches >= 3);
+  assert.ok(f.calls.indexOf('target') >= 0 && f.calls.indexOf('target') < f.calls.indexOf('import'));
+  assert.ok(f.calls.lastIndexOf('export:selection:' + page) > f.calls.indexOf('import'));
+  assert.equal(await f.content(page, true), 'baseline ' + page);
+});
+
+test('a selected restore refuses changed backup bytes during its local plan check', async (t) => {
+  const f = await initialized(t);
+  await f.edit(page, 'changed title');
+  const applied = await f.apply(await f.service.plan(f.ctx, 'dev'));
+  const plan = await f.service.restorePlan(f.ctx, applied.backupId!);
+  await atomicWrite(
+    path.join(f.ctx.root, '.apexrest/backups', applied.backupId!, 'application', page),
+    'different bytes',
+  );
+  f.calls.length = 0;
+  await assert.rejects(f.service.checkLocal(f.ctx, plan), { code: 'BACKUP_INVALID' });
+  assert.deepEqual(f.calls, []);
+});
+
+for (const mode of ['selected', 'full'] as const)
+  test(mode + ' APEXlang restore retains the security review of the actual backed-up page', async (t) => {
+    const f = await initialized(t);
+    const original = (await f.store.read())!.backup.backupId;
+    f.oracle.connectionLocality = async () => ({ local: true, evidence: 'fixture' });
+    await f.edit(page, 'page 10 (\n  authorizationScheme: @staff\n)\n');
+    const applied = await f.apply(await f.service.plan(f.ctx, 'dev'));
+    f.oracle.connectionLocality = async () => ({ local: false, evidence: 'fixture' });
+    const plan = await f.service.restorePlan(f.ctx, mode === 'selected' ? applied.backupId! : original);
+    assert.ok(plan.risks.includes('application-restore'));
+    assert.ok(plan.risks.includes('authentication-or-authorization-change'));
+    await assert.rejects(shipApply(f.ctx, plan, 'Restore this fixture page', f.service), {
+      code: 'DATABASE_CONFIRMATION_REQUIRED',
+    });
+    assert.equal(f.imports.length, 1);
+    // A previous version did not carry over this risk from planning. Recheck
+    // the actual live page even with a grant matching such a plan.
+    plan.risks = ['application-restore'];
+    plan.digest = planDigest(plan);
+    await assert.rejects(f.apply(plan), { code: 'PLAN_TAMPERED' });
+    assert.equal(f.imports.length, 1);
+    assert.match(await f.content(page, true), /authorizationScheme: @staff/);
+  });
+
+for (const mode of ['selected', 'full'] as const)
+  test(mode + ' APEXlang restore rechecks backup target and scope before opening Oracle', async (t) => {
+    const f = await initialized(t);
+    const original = (await f.store.read())!.backup.backupId;
+    await f.edit(page, 'title change');
+    const applied = await f.apply(await f.service.plan(f.ctx, 'dev'));
+    const id = mode === 'selected' ? applied.backupId! : original;
+    const plan = await f.service.restorePlan(f.ctx, id);
+    const file = path.join(f.ctx.root, '.apexrest/backups', id, 'backup.json');
+    const metadata = JSON.parse(await readFile(file, 'utf8'));
+    f.calls.length = 0;
+    for (const change of [
+      { targetDigest: hash('other') },
+      { scope: mode === 'selected' ? 'full' : 'selected' },
+      { files: {} },
+    ]) {
+      await writeJson(file, { ...metadata, ...change });
+      await assert.rejects(f.service.checkLocal(f.ctx, plan), { code: 'BACKUP_INVALID' });
+    }
+    await writeJson(file, metadata);
+    await f.service.checkLocal(f.ctx, plan);
+    assert.deepEqual(f.calls, []);
+  });
 
 test('APEXlang selected backup restores the previous page without replacing siblings or SQL', async (t) => {
   const f = await initialized(t);

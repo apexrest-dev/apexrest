@@ -121,6 +121,10 @@ export async function checkSyncBackup(
     digest: string;
     targetDigest: string;
     files: Record<string, string>;
+    format?: string;
+    scope?: string;
+    selectedFiles?: string[];
+    absentFiles?: string[];
   };
   const files = await inventory(await syncPath(ctx, '.apexrest/backups/' + backup.backupId + '/application'));
   if (
@@ -133,7 +137,8 @@ export async function checkSyncBackup(
     canonical(metadata.files) !== canonical(files) ||
     !Object.keys(files).length
   )
-    throw new Fault('BACKUP_INVALID', 'Initial source backup checksum or target verification failed.', 5);
+    throw new Fault('BACKUP_INVALID', 'Source backup checksum or target verification failed.', 5);
+  return { metadata, files };
 }
 export function checkpoint(state: SyncState) {
   return state.recoveryCheckpoint?.snapshot ?? state.lastSuccessfulImport?.snapshot ?? state.baseline;

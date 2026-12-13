@@ -1,11 +1,12 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   deployPlanSchema,
+  requiresLocalityCheck,
   validateEffective
-} from "./chunk-EL5N6EGE.mjs";
+} from "./chunk-4YIFF5U6.mjs";
 import {
   auditUpgradeSource
-} from "./chunk-GVRNECLM.mjs";
+} from "./chunk-KBPFW5BD.mjs";
 import {
   correlationId,
   openSpan,
@@ -295,7 +296,7 @@ async function checkShipTarget(ctx, plan, local = false, confirmation) {
       4,
       "blocked"
     );
-  if (!local && plan.risks.some((r) => r !== "application-restore") && !confirmation)
+  if (!local && requiresLocalityCheck(plan) && !confirmation)
     throw new Fault(
       "DATABASE_CONFIRMATION_REQUIRED",
       "Describe the actual remote database operations and consequences, then obtain human confirmation for this exact saved plan.",
@@ -346,7 +347,7 @@ async function shipApplyTraced(ctx, planValue, userRequest, deployment, signal, 
       "blocked"
     );
   await deployment.checkLocal(ctx, plan);
-  const locality = plan.risks.length ? await deployment.localTarget(ctx, plan) : { local: false };
+  const locality = requiresLocalityCheck(plan) ? await deployment.localTarget(ctx, plan) : { local: false };
   await checkShipTarget(ctx, plan, locality.local, confirmation);
   await reconcileShipGrants();
   const phases = [];

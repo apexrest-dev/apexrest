@@ -7,7 +7,7 @@ import {
   node,
   refreshAction,
   scaffoldMapping
-} from "./chunk-EL5N6EGE.mjs";
+} from "./chunk-4YIFF5U6.mjs";
 import {
   ApexLangDocument,
   readProperty,

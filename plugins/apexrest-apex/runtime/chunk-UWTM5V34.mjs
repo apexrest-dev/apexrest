@@ -3,7 +3,7 @@ import {
   prepareScaffold,
   scaffoldSpec,
   standalonePage
-} from "./chunk-VBC47RF5.mjs";
+} from "./chunk-AWCMNSED.mjs";
 import {
   authorSnapshot,
   bindCompiler,
@@ -16,7 +16,7 @@ import {
   planRepairEdit,
   ruleId,
   storeReport
-} from "./chunk-KQEXRO2Z.mjs";
+} from "./chunk-YJABR5OG.mjs";
 import {
   checkReadSet,
   commitWrites,
@@ -32,11 +32,11 @@ import {
   recoveryRequest,
   resolveScaffoldLovs,
   sha
-} from "./chunk-7HSYOWUI.mjs";
+} from "./chunk-VAOII3XR.mjs";
 import {
   composeWorkflow,
   schemas
-} from "./chunk-EWHJ6YGT.mjs";
+} from "./chunk-GY7DLUR2.mjs";
 import {
   browserPreferences
 } from "./chunk-VMU4C57R.mjs";
@@ -44,23 +44,23 @@ import {
   lovContext,
   lovEdit,
   lovFile
-} from "./chunk-QUBBP3DE.mjs";
+} from "./chunk-I53GJX2H.mjs";
 import {
   editPage,
   insertComponents,
   pageContext,
   patchPage
-} from "./chunk-HKWWCU5S.mjs";
+} from "./chunk-KNM66QHM.mjs";
 import {
   renderPageBody,
   scaffoldSchema,
   validateSpec
-} from "./chunk-6MVU5J7B.mjs";
+} from "./chunk-CI26APWP.mjs";
 import {
   editHistory,
   redoEdit,
   undoEdit
-} from "./chunk-CWSV3DLN.mjs";
+} from "./chunk-ZE56YJ6M.mjs";
 import {
   address,
   addressSchema,
@@ -76,7 +76,7 @@ import {
   shipPlan,
   validateApplication,
   validationSource
-} from "./chunk-RBMUSAII.mjs";
+} from "./chunk-4FTBMZ4N.mjs";
 import {
   ArtifactService,
   DeploymentService,
@@ -107,7 +107,7 @@ import {
   scriptEvidence,
   sourceInventory,
   validateEffective
-} from "./chunk-EL5N6EGE.mjs";
+} from "./chunk-4YIFF5U6.mjs";
 import {
   ApexLangDocument,
   COMPOSER_262_PROFILE,
@@ -122,11 +122,11 @@ import {
   brokerStatus,
   startBroker,
   stopBroker
-} from "./chunk-ENOMRDZL.mjs";
+} from "./chunk-RWQCOGJ4.mjs";
 import {
   JobService,
   jobToolResult
-} from "./chunk-MYO5X6VJ.mjs";
+} from "./chunk-NJDKGSZL.mjs";
 import {
   recordRevision,
   revisionOf,
@@ -189,7 +189,7 @@ import {
   sourceOf,
   stemmedReference,
   syncPath
-} from "./chunk-GVRNECLM.mjs";
+} from "./chunk-KBPFW5BD.mjs";
 import {
   configureSqlcl,
   sqlclConfig
@@ -8221,7 +8221,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       return { ...result, operation };
     }
     if (operation === "preview" || operation.startsWith("preview.")) {
-      const { previewDispatch } = await import("./chunk-TTSQZP43.mjs");
+      const { previewDispatch } = await import("./chunk-JPSBJX7P.mjs");
       return success(operation, await previewDispatch(operation, parsed, root, signal));
     }
     const oracle = await sharedOracle();
@@ -8251,29 +8251,29 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         );
         break;
       case "dependencies.install": {
-        const { ToolchainService } = await import("./chunk-SWBENTLO.mjs");
+        const { ToolchainService } = await import("./chunk-BZAFPMH7.mjs");
         data = await new ToolchainService().apply(parsed);
         break;
       }
       case "dependencies.uninstall": {
-        const { uninstallTools } = await import("./chunk-3JTEXUEG.mjs");
+        const { uninstallTools } = await import("./chunk-QZRBLAVJ.mjs");
         data = await uninstallTools(parsed);
         break;
       }
       case "setup":
       case "plugin.install":
       case "plugin.update": {
-        const { setup } = await import("./chunk-ABNNKEH3.mjs");
+        const { setup } = await import("./chunk-ZR7XFAXF.mjs");
         data = await setup(parsed);
         break;
       }
       case "plugin.validate": {
-        const { validateNative } = await import("./chunk-ABNNKEH3.mjs");
+        const { validateNative } = await import("./chunk-ZR7XFAXF.mjs");
         data = await validateNative(text3("from"));
         break;
       }
       case "plugin.uninstall": {
-        const { uninstallNative } = await import("./chunk-ABNNKEH3.mjs");
+        const { uninstallNative } = await import("./chunk-ZR7XFAXF.mjs");
         data = await uninstallNative(text3("home") ?? managedHome(), Boolean(parsed.keepRuntime), {
           ...text3("codex") ? { codex: text3("codex") } : {}
         });
@@ -8290,7 +8290,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         );
         break;
       case "project.scaffold": {
-        const { scaffold } = await import("./chunk-FM4L6XUW.mjs");
+        const { scaffold } = await import("./chunk-NUCR6HNU.mjs");
         data = await scaffold(await loadProject(root), text3("specFile"), text3("env"));
         break;
       }
@@ -8385,7 +8385,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         } catch (error) {
           if (bound && error instanceof Fault && error.code === "VALIDATION_FAILED") {
             try {
-              await (await import("./chunk-J3Z6A3WW.mjs")).annotateCompilerFault(await loadProject(bound.root), error);
+              await (await import("./chunk-D2QBF3L6.mjs")).annotateCompilerFault(await loadProject(bound.root), error);
             } catch {
               error.details = { ...error.details, repairReport: "unavailable" };
             }
@@ -8649,7 +8649,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           }
           case "ship.intent": {
-            const { runShipIntent } = await import("./chunk-SFJEWF4A.mjs");
+            const { runShipIntent } = await import("./chunk-KF3L24V2.mjs");
             data = await runShipIntent(ctx, text3("intent"), deployment, parseDiagnostics, signal, progress);
             break;
           }

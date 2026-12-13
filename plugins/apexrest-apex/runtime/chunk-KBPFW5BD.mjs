@@ -3068,7 +3068,8 @@ async function checkSyncBackup(ctx, backup, envDigest, environmentName) {
   );
   const files = await inventory(await syncPath(ctx, ".apexrest/backups/" + backup.backupId + "/application"));
   if (metadata.schemaVersion !== 1 || metadata.environment !== environmentName || metadata.backupId !== backup.backupId || metadata.targetDigest !== envDigest || metadata.digest !== backup.checksum || hash(canonical(files)) !== backup.checksum || canonical(metadata.files) !== canonical(files) || !Object.keys(files).length)
-    throw new Fault("BACKUP_INVALID", "Initial source backup checksum or target verification failed.", 5);
+    throw new Fault("BACKUP_INVALID", "Source backup checksum or target verification failed.", 5);
+  return { metadata, files };
 }
 function checkpoint(state) {
   return state.recoveryCheckpoint?.snapshot ?? state.lastSuccessfulImport?.snapshot ?? state.baseline;

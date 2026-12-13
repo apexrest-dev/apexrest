@@ -139,7 +139,9 @@ Full application plans compare the APEX release in Oracle source metadata with t
 - Page changes retain only the selected pages; full imports retain the full application.
 - A plan that exports the target keeps that export in private project storage. Apply reuses it as the backup only after proving it is the planned one: the target identity and migration history are read again and, with the kept files' digest, must reproduce the plan fingerprint. An altered or missing copy is ignored and apply exports as before.
 - The export taken immediately before the first write must still equal the plan. That is the drift check, and it also proves the backup equals the content the write replaces.
-- Restore uses a separate exact plan and a fresh snapshot; production restore is blocked.
+- Restore uses a separate exact plan and a fresh snapshot. Production restore is blocked.
+- APEXlang restore checks the backup target, file hashes and scope against the plan before connecting. For selected pages, it also compares the saved files with the effective snapshot. Security review uses the backed-up content, including authorization changes that would be undone by restoring an earlier page.
+- A restore of APEX metadata alone requires the exact grant and never needs local database privileges. It skips only the locality probes. Target and version checks, backup, drift checks, prewrite verification and readback still run. Additional risks such as changing authorization or executing a legacy SQL export retain locality and remote confirmation checks.
 - Legacy SQL backups can be restored when they contain one complete Oracle export (`fNNN.sql`) with the standard SQLcl wrapper and self-contained PL/SQL blocks. Split exports, external scripts, host commands and connection changes are unsupported. For a remote target, the restore plan identifies the SQL file for review and requires human confirmation of the exact plan before execution.
 - Application backups restore APEX metadata, not business data.
 - A creation snapshot records absence and cannot undo creation through an empty import; deletion requires a separately reviewed operation.
