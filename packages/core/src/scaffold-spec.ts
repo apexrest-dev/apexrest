@@ -178,6 +178,39 @@ const regions = z.discriminatedUnion('type', [
       .min(1)
       .max(20),
   }),
+  z.strictObject({
+    ...region,
+    type: z.literal('map'),
+    selectionItem: item,
+    layers: z
+      .array(
+        z.strictObject({
+          id,
+          name: text,
+          sql,
+          authorizationScheme: id.optional(),
+          keyColumn: column,
+          titleColumn: column,
+          popup: z.array(column).max(4),
+          geometry: z.discriminatedUnion('kind', [
+            z.strictObject({
+              kind: z.literal('coordinates'),
+              latitude: column,
+              longitude: column,
+              srid: z.literal(4326),
+            }),
+            z.strictObject({
+              kind: z.literal('spatial'),
+              field: column,
+              srid: z.literal(4326),
+              shape: z.enum(['point', 'polygon']),
+            }),
+          ]),
+        }),
+      )
+      .min(1)
+      .max(6),
+  }),
   z.strictObject({ ...region, type: z.literal('staticContent'), html: code.optional() }),
 ]);
 const processFields = {
@@ -313,6 +346,10 @@ export const fragmentSchema = z
   .refine(
     (value) => value.regions.length || value.items?.length || value.refreshes?.length,
     'An insert needs at least one component.',
+  )
+  .refine(
+    (v) => !v.regions.some((r) => r.type === 'map'),
+    'Create an entire map page with its selection event and reports.',
   );
 export type ScaffoldSpec = z.infer<typeof scaffoldSchema>;
 export type ScaffoldPage = ScaffoldSpec['pages'][number];

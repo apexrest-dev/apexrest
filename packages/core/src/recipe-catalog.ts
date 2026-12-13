@@ -12,6 +12,8 @@ import { Fault } from './result.ts';
 
 export const recipeVersion = '1.0.0';
 export const recipeFamilies: Record<string, string[]> = {
+  'work-queue': ['interactiveReport', 'form', 'pageItem', 'button', 'process', 'branch'],
+  'map-report': ['map', 'layer', 'classicReport', 'pageItem', 'dynamicAction'],
   'master-detail': ['interactiveGrid', 'process'],
   'editable-grid': ['interactiveGrid', 'process'],
   'faceted-search': ['facetedSearch', 'classicReport'],
@@ -271,6 +273,10 @@ export async function planRecipeAllocations(ctx: ProjectContext, spec: ScaffoldS
     page.regions.forEach((region, i) => {
       const id = region.id ?? 'r' + (i + 1);
       add('region', id);
+      if (region.type === 'map') {
+        add('dynamicAction', 'select-' + id);
+        for (const layer of region.layers) add('layer', layer.id, ['region:' + id]);
+      }
       if (region.type === 'interactiveGrid' && region.savedReportMappingIdentifier)
         entries.at(-1)!.savedReportMappingIdentifier = region.savedReportMappingIdentifier;
       if ('columns' in region)

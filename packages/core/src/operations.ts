@@ -459,7 +459,7 @@ export const schemas = {
     request: z
       .record(z.string(), z.unknown())
       .describe(
-        'JSON recipe: report-form, filtered-dashboard, master-detail, editable-grid, faceted-search or event-calendar with entity and exact page bindings.',
+        'JSON recipe: report-form, filtered-dashboard, master-detail, editable-grid, faceted-search, map-report, work-queue or event-calendar with entity and exact page bindings.',
       ),
     env: env.optional(),
     dryRun: z.boolean().default(false),

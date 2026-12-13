@@ -15854,6 +15854,8 @@ export {
   executionMapping,
   scaffoldMapping,
   processMappings,
+  expression,
+  oracleName,
   oracleType,
   indent,
   group,

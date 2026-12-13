@@ -13,29 +13,29 @@ import {
   resolveScaffoldLovs,
   scaffoldSpec,
   sha
-} from "./chunk-A66W47RV.mjs";
+} from "./chunk-YNVNZ4RJ.mjs";
 import {
   lovContext,
   lovEdit,
   lovFile
-} from "./chunk-DIB5VUHS.mjs";
+} from "./chunk-QAQTQOZ4.mjs";
 import {
   editGroups,
   editPage,
   insertComponents,
   pageContext,
   patchPage
-} from "./chunk-CGXMOCYX.mjs";
+} from "./chunk-DP7QJ3BT.mjs";
 import {
   scaffoldSchema,
   validateSpec
-} from "./chunk-STN25VAK.mjs";
+} from "./chunk-244PDJ47.mjs";
 import {
   editHistory,
   redoEdit,
   transformPage,
   undoEdit
-} from "./chunk-T4MP62KO.mjs";
+} from "./chunk-NZPH4NCX.mjs";
 import {
   fallbackCompilerDiagnostics,
   planPreview,
@@ -43,16 +43,16 @@ import {
   shipPlan,
   validateApplication,
   validationSource
-} from "./chunk-IQ5O4DPW.mjs";
+} from "./chunk-4DHH2D2L.mjs";
 import {
   brokerStatus,
   startBroker,
   stopBroker
-} from "./chunk-NER6ZBBQ.mjs";
+} from "./chunk-QHMYX3GH.mjs";
 import {
   composeWorkflow,
   schemas
-} from "./chunk-46YRIKNT.mjs";
+} from "./chunk-57SNX37N.mjs";
 import {
   browserPreferences
 } from "./chunk-ZFK36PIE.mjs";
@@ -74,9 +74,11 @@ import {
   executionMapping,
   exportCohort,
   exportProfilePolicy,
+  expression,
   journalBinding,
   median,
   metadataRead,
+  oracleName,
   oracleType,
   parseApexLang,
   planDigest,
@@ -88,7 +90,7 @@ import {
   scriptEvidence,
   sharedEnumValuesSupported,
   sourceInventory
-} from "./chunk-S5KUDS7T.mjs";
+} from "./chunk-6OWB5XWY.mjs";
 import {
   recordRevision,
   revisionOf,
@@ -98,7 +100,7 @@ import {
 import {
   JobService,
   jobToolResult
-} from "./chunk-SDAD4SIW.mjs";
+} from "./chunk-4YSTI4LR.mjs";
 import {
   traceReport,
   withTrace
@@ -244,7 +246,7 @@ async function calibrateExports(ctx, input, oracle, outer, clock = () => perform
         "cancelled"
       );
   };
-  const files2 = pages.map((id6) => "pages/p" + String(id6).padStart(5, "0") + ".apx");
+  const files2 = pages.map((id7) => "pages/p" + String(id7).padStart(5, "0") + ".apx");
   const source2 = await syncPath(ctx, ctx.config.application.sourceDir);
   const started = clock();
   const details = {
@@ -332,9 +334,9 @@ async function calibrateExports(ctx, input, oracle, outer, clock = () => perform
                     "Full export is incomplete or changed during measurement.",
                     5
                   );
-                const mapping = extractSelected(actual, files2);
+                const mapping2 = extractSelected(actual, files2);
                 for (const name of files2) {
-                  const entry = mapping[name];
+                  const entry = mapping2[name];
                   if (!entry || !actual[entry])
                     throw new Fault(
                       "CALIBRATION_PAGE_MISSING",
@@ -551,8 +553,8 @@ async function recipeFor262(kind, type, request) {
   const { page: _page, region, ...identity } = best;
   return region.length <= RECIPE_TEXT_LIMIT ? { ...identity, text: region } : { ...identity, read: `apexrest_reference mode:read id:${best.id}` };
 }
-async function recipe262Read(id6, offset, limit) {
-  const recipe = (await qualifiedRecipes262()).find((entry) => entry.id === id6);
+async function recipe262Read(id7, offset, limit) {
+  const recipe = (await qualifiedRecipes262()).find((entry) => entry.id === id7);
   if (!recipe) throw new Fault("REFERENCE_NOT_FOUND", "No qualified 26.2 recipe with this ID.", 2);
   const content = recipe.page.slice(offset, offset + limit);
   return {
@@ -590,10 +592,10 @@ var nameAliases = {
 var named = (phrase, name) => [name.replace(/-/g, " "), ...nameAliases[name] ?? []].some(
   (words) => phrase.includes(stemmedReference(words))
 );
-function componentNameBoost(id6, phrase) {
-  const at = id6.indexOf("inventory/");
+function componentNameBoost(id7, phrase) {
+  const at = id7.indexOf("inventory/");
   if (at < 0) return 0;
-  const segments = id6.slice(at).split("/").filter((segment) => !structural.has(segment));
+  const segments = id7.slice(at).split("/").filter((segment) => !structural.has(segment));
   const name = segments.at(-1);
   if (!name) return 0;
   const parent = [...segments].reverse().find((segment) => segment !== name);
@@ -718,8 +720,8 @@ function createReferenceCatalog(definition) {
         };
       });
       for (const entry of entries)
-        for (const id6 of [...entry.requires, ...entry.related])
-          if (id6.startsWith(definition.prefix) && !byId.has(id6))
+        for (const id7 of [...entry.requires, ...entry.related])
+          if (id7.startsWith(definition.prefix) && !byId.has(id7))
             invalid(
               `${definition.label} catalog contains an unresolved ${definition.label.toLowerCase()} reference.`
             );
@@ -771,9 +773,9 @@ function createReferenceCatalog(definition) {
     };
   }
   function links(entry, count3, byId, resolved) {
-    const link = (id6) => {
-      const target = byId.get(id6);
-      return { id: id6, title: target?.title ?? null, kind: target?.kind ?? null };
+    const link = (id7) => {
+      const target = byId.get(id7);
+      return { id: id7, title: target?.title ?? null, kind: target?.kind ?? null };
     };
     return {
       requires: entry.requires.slice(0, count3),
@@ -794,11 +796,11 @@ function createReferenceCatalog(definition) {
       invalid(`${definition.label} document length does not match the catalog.`);
     return raw;
   }
-  function window(text2, start, length) {
-    let end = Math.min(text2.length, start + length);
-    if (end > start && /[\uD800-\uDBFF]/.test(text2[end - 1]) && /[\uDC00-\uDFFF]/.test(text2[end] ?? ""))
+  function window(text3, start, length) {
+    let end = Math.min(text3.length, start + length);
+    if (end > start && /[\uD800-\uDBFF]/.test(text3[end - 1]) && /[\uDC00-\uDFFF]/.test(text3[end] ?? ""))
       end += end - start === 1 ? 1 : -1;
-    return text2.slice(start, end);
+    return text3.slice(start, end);
   }
   async function search(query, version, options = {}) {
     const terms = referenceQueryTerms(query);
@@ -841,13 +843,13 @@ function createReferenceCatalog(definition) {
       let snippetOffset = Math.max(0, (matchOffset ?? 0) - 80);
       if (snippetOffset && /[\uDC00-\uDFFF]/.test(entry.searchText[snippetOffset] ?? "") && /[\uD800-\uDBFF]/.test(entry.searchText[snippetOffset - 1] ?? ""))
         snippetOffset--;
-      const text2 = window(entry.searchText, snippetOffset, 600);
-      const code = codeWanted(options.include, offset, i) ? await documentCode(index, entry) : void 0;
+      const text3 = window(entry.searchText, snippetOffset, 600);
+      const code2 = codeWanted(options.include, offset, i) ? await documentCode(index, entry) : void 0;
       candidates2.push({
         ...metadata(entry),
         ...links(entry, 2, index.byId, SEARCH_LINKS),
-        text: text2,
-        ...code ? { code } : {},
+        text: text3,
+        ...code2 ? { code: code2 } : {},
         // Index summaries are intentionally independent of documents; read a result at offset 0.
         snippetSource: "index",
         readOffset: 0,
@@ -886,9 +888,9 @@ function createReferenceCatalog(definition) {
     }
     return candidate.code ? boundCode(candidate.code, CODE_LIMIT) : void 0;
   }
-  async function read(id6, offset, limit, version) {
+  async function read(id7, offset, limit, version) {
     const index = await catalogIndex();
-    const entry = index.byId.get(id6);
+    const entry = index.byId.get(id7);
     if (!entry || version && entry.version !== version && (version.includes("@") || entry.version.split("@")[0] !== version))
       throw new Fault(
         "REFERENCE_NOT_FOUND",
@@ -909,7 +911,7 @@ function createReferenceCatalog(definition) {
     const document = safeRaw + redact(navigation);
     const start = Math.max(0, offset);
     let count3 = Math.max(1, Math.min(8192, limit));
-    const create = () => artifactPage(document, "text", id6, start, count3, {
+    const create = () => artifactPage(document, "text", id7, start, count3, {
       ...metadata(entry),
       ...links(entry, 16, index.byId, 16),
       length: document.length,
@@ -927,12 +929,12 @@ function createReferenceCatalog(definition) {
     if (bytes2(result) > 3e4) invalid(`${definition.label} document metadata exceeds the response budget.`);
     return result;
   }
-  async function recipeGroups(id6, version) {
+  async function recipeGroups(id7, version) {
     const index = await catalogIndex();
-    const selected = index.byId.get(id6);
+    const selected = index.byId.get(id7);
     if (!selected || selected.version !== version && (version.includes("@") || selected.version.split("@")[0] !== version))
       throw new Fault("REFERENCE_NOT_FOUND", "No registered compatible component contract.", 2);
-    await read(id6, 0, 1, version);
+    await read(id7, 0, 1, version);
     const info = (entry) => ({
       ...metadata(entry),
       compatibility: { ...entry.compatibility },
@@ -945,17 +947,17 @@ function createReferenceCatalog(definition) {
     const roots = [
       selected,
       ...selected.related.map((target) => index.byId.get(target)).filter(
-        (entry) => !!entry && entry.kind === "contract" && entry.requires.includes(id6)
+        (entry) => !!entry && entry.kind === "contract" && entry.requires.includes(id7)
       )
     ];
     const groups = [];
     for (const root of new Map(roots.map((entry) => [entry.id, entry])).values()) {
       if (root.kind !== "contract" || !compatible(root)) continue;
       const recipes = root.related.map((target) => index.byId.get(target)).filter(
-        (entry) => !!entry && entry.kind === "template" && entry.readiness === "ready" && compatible(entry) && entry.requires.some((target) => target === id6 || root.requires.includes(target))
+        (entry) => !!entry && entry.kind === "template" && entry.readiness === "ready" && compatible(entry) && entry.requires.some((target) => target === id7 || root.requires.includes(target))
       );
       if (!recipes.length) continue;
-      if (root.id !== id6) await read(root.id, 0, 1, version);
+      if (root.id !== id7) await read(root.id, 0, 1, version);
       groups.push({ root: info(root), recipes: recipes.map(info) });
     }
     return { selected: info(selected), groups };
@@ -1037,45 +1039,45 @@ async function referenceText(entry) {
   if (!relative || relative.startsWith(".." + path4.sep) || path4.isAbsolute(relative)) throw invalid();
   const info = await stat2(file2);
   if (info.size > 4 * 1024 * 1024) throw invalid();
-  const text2 = await readFile3(file2, "utf8");
-  if (text2.length !== entry.contentLength || hash(text2) !== entry.contentSha256) throw invalid();
-  return text2;
+  const text3 = await readFile3(file2, "utf8");
+  if (text3.length !== entry.contentLength || hash(text3) !== entry.contentSha256) throw invalid();
+  return text3;
 }
 function versionMatches(actual, requested) {
   if (!requested) return true;
   return actual === requested || !requested.includes("@") && actual.split("@")[0] === requested;
 }
-function grammarSymbols(text2) {
-  const declaration = text2.match(/^<[^>\n]+>\s*::=/);
+function grammarSymbols(text3) {
+  const declaration = text3.match(/^<[^>\n]+>\s*::=/);
   if (!declaration) return [];
   const symbols = /* @__PURE__ */ new Set();
   let comment = 0;
-  let quote = "";
-  for (let i = declaration[0].length; i < text2.length; i++) {
-    const char = text2[i];
-    const pair = text2.slice(i, i + 2);
+  let quote2 = "";
+  for (let i = declaration[0].length; i < text3.length; i++) {
+    const char = text3[i];
+    const pair = text3.slice(i, i + 2);
     if (comment) {
       if (pair === "(*") comment++, i++;
       else if (pair === "*)") comment--, i++;
-    } else if (quote) {
+    } else if (quote2) {
       if (char === "\\") i++;
-      else if (char === quote) {
-        if (text2[i + 1] === quote) i++;
-        else quote = "";
+      else if (char === quote2) {
+        if (text3[i + 1] === quote2) i++;
+        else quote2 = "";
       }
     } else if (pair === "(*") {
       comment++;
       i++;
-    } else if (char === '"' || char === "'") quote = char;
+    } else if (char === '"' || char === "'") quote2 = char;
     else if (char === "<") {
-      const symbol = text2.slice(i).match(/^<([A-Za-z][\w-]*)>/);
+      const symbol = text3.slice(i).match(/^<([A-Za-z][\w-]*)>/);
       if (symbol) {
         symbols.add(symbol[1]);
         i += symbol[0].length - 1;
       }
     }
   }
-  return quote || comment ? [] : [...symbols];
+  return quote2 || comment ? [] : [...symbols];
 }
 function indexReferences(upstream, file2, digest3, release = "26.1", searchDigest) {
   const builtins = references.filter(
@@ -1115,8 +1117,8 @@ function indexReferences(upstream, file2, digest3, release = "26.1", searchDiges
       const queue = [owner];
       let bounded = true;
       for (let cursor = 0; cursor < queue.length && bounded; cursor++) {
-        const id6 = bySymbol.get(queue[cursor]);
-        const production = id6 ? byId.get(id6) : void 0;
+        const id7 = bySymbol.get(queue[cursor]);
+        const production = id7 ? byId.get(id7) : void 0;
         if (production?.kind !== "grammar") continue;
         for (const child of grammarSymbols(production.text)) {
           if (!child.startsWith(owner + "-") || seen.has(child)) continue;
@@ -1200,10 +1202,10 @@ function indexReferences(upstream, file2, digest3, release = "26.1", searchDiges
     stemSets.set(stem, set);
     return set;
   };
-  const link = (id6) => {
-    const position2 = positionById.get(id6);
+  const link = (id7) => {
+    const position2 = positionById.get(id7);
     const entry = position2 === void 0 ? void 0 : searchable[position2];
-    return { id: id6, title: entry?.title ?? null, kind: entry?.reference.kind ?? null };
+    return { id: id7, title: entry?.title ?? null, kind: entry?.reference.kind ?? null };
   };
   return {
     upstream,
@@ -1275,7 +1277,7 @@ async function referenceIndex(version = "26.1") {
     throw error;
   }
 }
-function snippet(text2, lower, query, terms) {
+function snippet(text3, lower, query, terms) {
   let matchOffset = lower.indexOf(query.trim().toLowerCase());
   if (matchOffset < 0) {
     const pattern = referenceWords(query).join("[\\s._:-]*");
@@ -1285,13 +1287,13 @@ function snippet(text2, lower, query, terms) {
     const locations = terms.map((term) => lower.indexOf(term)).filter((offset2) => offset2 >= 0);
     matchOffset = locations.length ? Math.min(...locations) : -1;
   }
-  const offset = Math.max(0, Math.min(matchOffset - 160, text2.length - 1200));
+  const offset = Math.max(0, Math.min(matchOffset - 160, text3.length - 1200));
   return {
-    text: text2.slice(offset, offset + 1200),
+    text: text3.slice(offset, offset + 1200),
     offset,
     matchOffset: matchOffset < 0 ? null : matchOffset,
-    length: text2.length,
-    nextOffset: offset + 1200 < text2.length ? offset + 1200 : null
+    length: text3.length,
+    nextOffset: offset + 1200 < text3.length ? offset + 1200 : null
   };
 }
 async function referenceSearch(query, version, options = {}) {
@@ -1447,10 +1449,10 @@ async function referenceSearch(query, version, options = {}) {
     ranked.slice(offset, offset + limit).map(async (position2, i) => {
       const entry = index.searchable[position2];
       const { reference: r, title: title2 } = entry;
-      const text2 = await referenceText(r);
+      const text3 = await referenceText(r);
       const requires = r.requires ?? [];
       const related = [.../* @__PURE__ */ new Set([...index.propertyOwners.get(r.id) ?? [], ...r.related ?? []])];
-      const code = codeWanted(options.include, offset, i) ? entry.code ??= r.kind === "grammar" ? null : primaryCodeBlock(text2, CODE_LIMIT) : void 0;
+      const code2 = codeWanted(options.include, offset, i) ? entry.code ??= r.kind === "grammar" ? null : primaryCodeBlock(text3, CODE_LIMIT) : void 0;
       return {
         id: r.id,
         title: title2,
@@ -1459,8 +1461,8 @@ async function referenceSearch(query, version, options = {}) {
         kind: r.kind ?? "guide",
         family: r.family ?? "workflow",
         ...r.verification ? { verification: r.verification } : {},
-        ...snippet(text2, text2.toLowerCase(), query, words),
-        ...code ? { code: boundCode(code, CODE_LIMIT) } : {},
+        ...snippet(text3, text3.toLowerCase(), query, words),
+        ...code2 ? { code: boundCode(code2, CODE_LIMIT) } : {},
         requires,
         requiresReferences: requires.slice(0, SEARCH_LINKS).map(link),
         requiresCount: requires.length,
@@ -1497,28 +1499,28 @@ async function referenceCandidates(request, version) {
   ]);
   return [...components, ...patterns].sort((a, b) => b.score - a.score || a.id.localeCompare(b.id, "en")).slice(0, 64);
 }
-async function referenceRead(id6, offset, limit, project, version) {
-  if (id6.startsWith("block:") || id6.startsWith("blueprint:")) return catalogRead(id6, offset, limit, project);
-  const qualifiedVersion = id6.startsWith("oracle:26.2:") ? "26.2" : void 0;
+async function referenceRead(id7, offset, limit, project, version) {
+  if (id7.startsWith("block:") || id7.startsWith("blueprint:")) return catalogRead(id7, offset, limit, project);
+  const qualifiedVersion = id7.startsWith("oracle:26.2:") ? "26.2" : void 0;
   if (version && qualifiedVersion && !versionMatches(version, qualifiedVersion))
     throw new Fault("REFERENCE_NOT_FOUND", "The reference ID belongs to a different APEX release.", 2);
   const selectedVersion = await resolveReferenceVersion(project, version ?? qualifiedVersion);
-  if (id6.startsWith("oracle:26.2:public-template/"))
-    return publicTemplateRead(id6, offset, limit, selectedVersion);
-  if (id6 === "apexlang-lifecycle" && selectedVersion.split("@")[0] === "26.2")
-    id6 = "oracle:26.2:guide/file-import";
-  if (id6.startsWith("component:") && selectedVersion.split("@")[0] === "26.2" && (await qualifiedRecipes262()).some((recipe) => recipe.id === id6))
-    return recipe262Read(id6, offset, limit);
-  if (id6.startsWith("component:"))
-    return componentRead(id6, offset, limit, version ?? (project ? void 0 : selectedVersion));
-  if (id6.startsWith("pattern:"))
-    return patternRead(id6, offset, limit, version ?? (project ? void 0 : selectedVersion));
+  if (id7.startsWith("oracle:26.2:public-template/"))
+    return publicTemplateRead(id7, offset, limit, selectedVersion);
+  if (id7 === "apexlang-lifecycle" && selectedVersion.split("@")[0] === "26.2")
+    id7 = "oracle:26.2:guide/file-import";
+  if (id7.startsWith("component:") && selectedVersion.split("@")[0] === "26.2" && (await qualifiedRecipes262()).some((recipe) => recipe.id === id7))
+    return recipe262Read(id7, offset, limit);
+  if (id7.startsWith("component:"))
+    return componentRead(id7, offset, limit, version ?? (project ? void 0 : selectedVersion));
+  if (id7.startsWith("pattern:"))
+    return patternRead(id7, offset, limit, version ?? (project ? void 0 : selectedVersion));
   const index = await referenceIndex(selectedVersion);
-  const item = index.byId.get(id6) ?? index.byId.get(index.bySymbol.get(id6.replace(/^grammar:/, "")) ?? "");
+  const item = index.byId.get(id7) ?? index.byId.get(index.bySymbol.get(id7.replace(/^grammar:/, "")) ?? "");
   if (!item || version && !versionMatches(item.version, version))
     throw new Fault("REFERENCE_NOT_FOUND", "No registered reference with this ID or grammar symbol.", 2);
-  const text2 = await referenceText(item);
-  const content = text2.slice(offset, offset + limit);
+  const text3 = await referenceText(item);
+  const content = text3.slice(offset, offset + limit);
   const symbols = [...content.matchAll(/<([^>\n]+)>/g)].map((match) => index.bySymbol.get(match[1]));
   const related = [
     ...new Set(
@@ -1534,13 +1536,13 @@ async function referenceRead(id6, offset, limit, project, version) {
     title: index.link(item.id).title ?? item.id,
     version: item.version,
     source: item.source,
-    sha256: hash(text2),
+    sha256: hash(text3),
     kind: item.kind ?? "guide",
     ...item.verification ? { verification: item.verification } : {},
     content,
     offset,
-    length: text2.length,
-    nextOffset: offset + limit < text2.length ? offset + limit : null,
+    length: text3.length,
+    nextOffset: offset + limit < text3.length ? offset + limit : null,
     requires,
     requiresReferences: requires.slice(0, 16).map(link),
     related: related.slice(0, 16),
@@ -1553,8 +1555,8 @@ async function referenceRead(id6, offset, limit, project, version) {
   return item.document ? verifiedVendorReferencePage(page4) : page4;
 }
 async function exactReferenceRead(input) {
-  const { id: id6, project, version, offset, limit } = input;
-  const corpus = id6.startsWith("block:") ? "blocks" : id6.startsWith("blueprint:") ? "blueprints" : id6.startsWith("component:") || id6.startsWith("oracle:26.2:public-template/") ? "components" : id6.startsWith("pattern:") ? "patterns" : "apexlang";
+  const { id: id7, project, version, offset, limit } = input;
+  const corpus = id7.startsWith("block:") ? "blocks" : id7.startsWith("blueprint:") ? "blueprints" : id7.startsWith("component:") || id7.startsWith("oracle:26.2:public-template/") ? "components" : id7.startsWith("pattern:") ? "patterns" : "apexlang";
   if (input.corpus && input.corpus !== corpus)
     throw new Fault("REFERENCE_NAMESPACE_MISMATCH", "The ID belongs to " + corpus + ".", 2);
   const requested = input.profile;
@@ -1565,7 +1567,7 @@ async function exactReferenceRead(input) {
   const composer = corpus === "blocks" || corpus === "blueprints";
   if (!composer && release && version && version.split("@")[0] !== release)
     throw new Fault("REFERENCE_PROFILE_INCOMPATIBLE", "Profile and release differ.", 2);
-  const page4 = await referenceRead(id6, offset, limit, project, composer ? void 0 : version ?? release);
+  const page4 = await referenceRead(id7, offset, limit, project, composer ? void 0 : version ?? release);
   const info = page4;
   const profiles = info.profiles;
   const compatibility = info.compatibility;
@@ -1677,9 +1679,9 @@ async function hydrate261Recipes(results, request, profile, size, signal) {
     }
   for (const { owner, recipe, document } of accepted) {
     if (owner.code) continue;
-    const code = primaryCodeBlock(document.content, CODE_LIMIT);
-    if (!code || code.language !== "apexlang" || code.truncated) continue;
-    owner.code = code;
+    const code2 = primaryCodeBlock(document.content, CODE_LIMIT);
+    if (!code2 || code2.language !== "apexlang" || code2.truncated) continue;
+    owner.code = code2;
     owner.codeReference = { id: recipe.id, sha256: recipe.sha256, requires: recipe.requires };
     if (size(working) > BUDGET) {
       delete owner.code;
@@ -2085,9 +2087,9 @@ async function referenceSelect(input, signal, fetcher = fetch) {
   for (const result of results) {
     if (result.kind !== "contract" || "example" in result || !String(result.version).startsWith("26.2"))
       continue;
-    const id6 = String(result.id);
-    if (!id6.includes("inventory/app/") || id6.includes("inventory/app/page/")) continue;
-    const skeleton = await contractSkeleton(id6);
+    const id7 = String(result.id);
+    if (!id7.includes("inventory/app/") || id7.includes("inventory/app/page/")) continue;
+    const skeleton = await contractSkeleton(id7);
     if (skeleton) Object.assign(result, { skeleton });
   }
   for (const result of results)
@@ -2200,8 +2202,37 @@ var entityContractV2Schema = entityContractV1Schema.extend({
   presentation: external_exports.strictObject({
     order: external_exports.array(identifier2).max(256).optional(),
     labels: external_exports.record(identifier2, text).optional(),
+    map: external_exports.strictObject({
+      title: identifier2,
+      popup: external_exports.array(identifier2).max(4).optional(),
+      geometry: external_exports.discriminatedUnion("kind", [
+        external_exports.strictObject({
+          kind: external_exports.literal("coordinates"),
+          latitude: identifier2,
+          longitude: identifier2,
+          srid: external_exports.literal(4326),
+          invalid: external_exports.literal("omit")
+        }),
+        external_exports.strictObject({
+          kind: external_exports.literal("spatial"),
+          field: identifier2,
+          srid: external_exports.literal(4326),
+          shape: external_exports.enum(["point", "polygon"]),
+          invalid: external_exports.literal("omit")
+        })
+      ])
+    }).optional(),
     calendar: external_exports.strictObject({ title: identifier2, start: identifier2, end: identifier2.optional() }).optional()
   }).optional(),
+  spatial: external_exports.record(
+    identifier2,
+    external_exports.strictObject({
+      oracleType: external_exports.literal("MDSYS.SDO_GEOMETRY"),
+      srid: external_exports.literal(4326),
+      shape: external_exports.enum(["point", "polygon"]),
+      nullable: external_exports.boolean()
+    })
+  ).optional(),
   observed: external_exports.strictObject({
     owner: identifier2,
     table: identifier2,
@@ -2267,7 +2298,7 @@ function checkWritableFields(contract, feature, fields = orderedFields(contract)
 }
 function checkEntity(contract) {
   const diagnostics = [];
-  const add = (code, message, at) => diagnostics.push({ code, message, ...at ? { path: at } : {} });
+  const add = (code2, message, at) => diagnostics.push({ code: code2, message, ...at ? { path: at } : {} });
   const names = Object.keys(contract.fields);
   const upper4 = /* @__PURE__ */ new Map();
   for (const name of names) upper4.set(name.toUpperCase(), [...upper4.get(name.toUpperCase()) ?? [], name]);
@@ -2345,8 +2376,26 @@ function checkEntity(contract) {
       path: "write.table"
     });
   if (contract.schemaVersion === 2) {
+    const map = contract.presentation?.map, geometry = map?.geometry;
+    if (geometry?.kind === "spatial") {
+      const spatial = contract.spatial?.[geometry.field];
+      if (!spatial || spatial.srid !== geometry.srid || spatial.shape !== geometry.shape)
+        add(
+          "ENTITY_SPATIAL_INVALID",
+          "Unknown or incompatible geometry " + geometry.field + ".",
+          "presentation.map.geometry.field"
+        );
+    }
+    const geometries = Object.keys(contract.spatial ?? {}).map((f) => f.toUpperCase());
+    if (new Set(geometries).size !== geometries.length || geometries.some((field3) => upper4.has(field3)))
+      add("ENTITY_SPATIAL_INVALID", "Spatial columns must have distinct identities.", "spatial");
     for (const [key, columns] of Object.entries({
       keyGeneration: Object.keys(contract.keyGeneration),
+      "presentation.map": map ? [
+        map.title,
+        ...map.popup ?? [],
+        ...geometry?.kind === "coordinates" ? [geometry.latitude, geometry.longitude] : []
+      ] : [],
       "presentation.calendar": Object.values(contract.presentation?.calendar ?? {}).filter(
         (value) => !!value
       ),
@@ -2970,8 +3019,8 @@ async function entityDraft(ctx, request, env, deps) {
     ...proof,
     source: "dictionary-snapshot",
     dataClassification: "untrusted_database_content",
-    entities: entities.map(({ id: id6, object, ready, metadataDigest, unresolved, candidates, proposal }) => ({
-      id: id6,
+    entities: entities.map(({ id: id7, object, ready, metadataDigest, unresolved, candidates, proposal }) => ({
+      id: id7,
       object,
       ready,
       metadataDigest,
@@ -3199,11 +3248,11 @@ async function planChangeSet(ctx, request) {
     (op) => op.op === "staticLov" || op.op === "bind" || op.op === "edit" && op.operation.op === "bindLov"
   )) {
     for (const file2 of lovFiles) {
-      const text2 = await read(file2);
-      const parsed = parseApexLang(text2, file2).filter((c) => c.type === "lov");
+      const text3 = await read(file2);
+      const parsed = parseApexLang(text3, file2).filter((c) => c.type === "lov");
       if (parsed.length > 1)
         throw new Fault("LAYOUT_UNSUPPORTED", "Shared LOV needs a single declaration: " + file2, 5);
-      if (parsed[0]) lovs.push({ parsed: parsed[0], file: file2, digest: hash(text2) });
+      if (parsed[0]) lovs.push({ parsed: parsed[0], file: file2, digest: hash(text3) });
     }
   }
   const matchesLov = (key) => lovs.filter(
@@ -3252,13 +3301,13 @@ async function planChangeSet(ctx, request) {
   for (const op of order) {
     if (op.op === "staticLov") {
       const file3 = prefix + "shared-components/lovs/" + op.identity + ".apx";
-      const text2 = enumLovSource({ identity: op.identity, name: op.name, values: op.values });
-      const parsed = parseApexLang(text2, file3)[0];
+      const text3 = enumLovSource({ identity: op.identity, name: op.name, values: op.values });
+      const parsed = parseApexLang(text3, file3)[0];
       if (parsed.id !== op.identity || parsed.children.length !== op.values.length)
         throw new Fault("TRANSFORM_INVALID", "LOV did not read back.", 5);
-      virtual.set(file3, text2);
-      writes2[file3] = text2;
-      lovs.push({ file: file3, parsed, digest: hash(text2) });
+      virtual.set(file3, text3);
+      writes2[file3] = text3;
+      lovs.push({ file: file3, parsed, digest: hash(text3) });
       operationResults.push({ id: op.id, file: file3, targets: ["lov:" + op.identity], warnings: [] });
       continue;
     }
@@ -3304,10 +3353,10 @@ async function planChangeSet(ctx, request) {
       related.set("lov:" + operation.lov, matches[0]);
       pendingBindings.delete(file2 + "#" + operation.item.toUpperCase());
     } else if (operation.op === "addDialogAction") {
-      const n = operation.target.page, modal = findPage(n), text2 = await read(modal);
-      const parsed = parseApexLang(text2, modal).filter((c) => c.type === "page" && Number(c.id) === n);
+      const n = operation.target.page, modal = findPage(n), text3 = await read(modal);
+      const parsed = parseApexLang(text3, modal).filter((c) => c.type === "page" && Number(c.id) === n);
       if (parsed.length !== 1) throw new Fault("TARGET_AMBIGUOUS", "Expected exactly one dialog page.", 5);
-      related.set("page:" + n, { file: modal, digest: hash(text2), parsed: parsed[0] });
+      related.set("page:" + n, { file: modal, digest: hash(text3), parsed: parsed[0] });
     } else if (operation.op === "set") claim(file2 + "#" + operation.target + ":" + operation.property);
     const transformed = transformPage(sourceText, String(op.page), editGroups([operation]), "26.2", related);
     if (op.op === "edit" && operation.op !== "set" && operation.op !== "bindLov")
@@ -3513,14 +3562,365 @@ function scalarLink(master, detail, relationship) {
   return { id: relationship, local, remote, nullable: link.nullable };
 }
 
-// packages/core/src/business-recipes.ts
+// packages/core/src/queue-recipe.ts
 var id4 = external_exports.string().regex(/^[a-z][a-z0-9-]{0,62}$/u);
+var sqlName = external_exports.string().regex(/^[A-Za-z][A-Za-z_0-9]{0,63}$/u);
+var text2 = external_exports.string().trim().min(1).max(200).regex(/^[^\x00-\x1f&`#]+$/u);
+var code = external_exports.number().int().min(-20999).max(-2e4);
+var scalar2 = external_exports.enum(["NUMBER", "VARCHAR2"]);
+var parameter = external_exports.strictObject({ name: sqlName, type: scalar2, mode: external_exports.enum(["in", "out"]) });
+var mapping = external_exports.discriminatedUnion("from", [
+  external_exports.strictObject({ from: external_exports.literal("record"), field: sqlName }),
+  external_exports.strictObject({ from: external_exports.literal("literal"), value: external_exports.union([text2, external_exports.number().int().safe()]) }),
+  external_exports.strictObject({ from: external_exports.literal("key") }),
+  external_exports.strictObject({ from: external_exports.literal("expected-version") }),
+  external_exports.strictObject({ from: external_exports.literal("outcome") })
+]);
+var messages = external_exports.strictObject({ success: text2, stale: text2, denied: text2, unknown: text2 });
+var transition = external_exports.strictObject({
+  id: id4,
+  label: text2,
+  authorization: external_exports.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,127}$/u),
+  signature: external_exports.strictObject({
+    package: sqlName,
+    procedure: sqlName,
+    overload: external_exports.string().regex(/^[1-9]\d*$/u).nullable(),
+    uniqueNamedCall: external_exports.literal(true),
+    parameters: external_exports.array(parameter).min(2).max(16)
+  }),
+  bindings: external_exports.record(sqlName, mapping),
+  transaction: external_exports.literal("caller"),
+  serverChecks: external_exports.strictObject({
+    permission: external_exports.literal(true),
+    state: external_exports.literal(true),
+    expectedVersion: external_exports.literal(true)
+  }),
+  result: external_exports.discriminatedUnion("adapter", [
+    external_exports.strictObject({ adapter: external_exports.literal("return-or-raise"), stale: code, denied: code }),
+    external_exports.strictObject({ adapter: external_exports.literal("out-status"), success: text2, stale: text2, denied: text2 })
+  ]),
+  messages,
+  readback: external_exports.literal("reload-queue")
+});
+var transitionCatalog = external_exports.strictObject({
+  version: external_exports.literal(1),
+  entity: id4,
+  status: sqlName,
+  expectedVersion: sqlName,
+  actions: external_exports.array(transition).min(1).max(10)
+});
+var quote = (v) => "'" + v.replaceAll("'", "''") + "'";
+function call(c, version, page4, action2) {
+  const bad = (reason) => {
+    throw new Fault("TRANSITION_BINDING_INVALID", action2.id + ": " + reason, 2);
+  };
+  const { signature, bindings, result, messages: messages2 } = action2;
+  if (new Set(Object.values(messages2)).size !== 4 || result.stale === result.denied || result.adapter === "out-status" && [result.stale, result.denied].includes(result.success))
+    bad("Results must distinguish success, conflict and denial.");
+  const names = signature.parameters.map((p) => oracleName(p.name)), used = /* @__PURE__ */ new Set();
+  if (new Set(names).size !== names.length || Object.keys(bindings).length !== names.length)
+    bad("One unambiguous binding per scalar argument is required.");
+  const actuals = signature.parameters.map((param) => {
+    const name = param.name, binding = Object.hasOwn(bindings, name) ? bindings[name] : bad("Missing exact binding " + name);
+    const from = binding.from;
+    if (["key", "expected-version", "outcome"].includes(from) && used.has(from)) bad("Duplicate " + from);
+    used.add(from);
+    let value;
+    if (binding.from === "outcome") {
+      if (result.adapter !== "out-status" || param.type !== "VARCHAR2" || param.mode !== "out")
+        bad("Expected one VARCHAR2 OUT for out-status.");
+      value = "l_outcome";
+    } else {
+      if (param.mode !== "in") bad("Only declared scalar inputs are supported.");
+      if (binding.from === "literal") {
+        if ((typeof binding.value === "number" ? "NUMBER" : "VARCHAR2") !== param.type)
+          bad("Literal type differs from " + name);
+        value = typeof binding.value === "string" ? quote(binding.value) : String(binding.value);
+      } else {
+        const field2 = lookup(
+          c,
+          binding.from === "key" ? c.key[0] : binding.from === "expected-version" ? version : binding.field
+        );
+        const exact = observedType(c, field2.name) ?? field2.definition.type;
+        if (oracleType(exact) !== param.type || field2.definition.type.toUpperCase() !== param.type)
+          bad("Incompatible scalar type for " + name + " from " + field2.name);
+        if (binding.from === "record" && [c.key[0].toUpperCase(), version].includes(field2.name))
+          bad("Use the explicit key and expected-version bindings.");
+        const item = ":P" + page4 + "_" + field2.name;
+        value = param.type === "NUMBER" ? "to_number(" + item + ")" : "cast(" + item + " as varchar2(4000))";
+      }
+    }
+    return oracleName(name) + " => " + value;
+  });
+  if (!used.has("key") || !used.has("expected-version") || result.adapter === "out-status" !== used.has("outcome"))
+    bad("The procedure must consume the record key and expected version and declare its outcome.");
+  const invoke = oracleName(signature.package) + "." + oracleName(signature.procedure) + "(" + actuals.join(", ") + ");";
+  const fail = (n, s) => "raise_application_error(" + n + ", " + quote(s) + ");";
+  const exception = result.adapter === "return-or-raise" ? [
+    "if sqlcode = " + result.stale + " then " + fail(-20011, messages2.stale),
+    "elsif sqlcode = " + result.denied + " then " + fail(-20012, messages2.denied),
+    "else " + fail(-20013, messages2.unknown) + " end if;"
+  ] : [fail(-20013, messages2.unknown)];
+  const check2 = result.adapter === "out-status" ? [
+    "if l_outcome = " + quote(result.stale) + " then " + fail(-20011, messages2.stale),
+    "elsif l_outcome = " + quote(result.denied) + " then " + fail(-20012, messages2.denied),
+    "elsif l_outcome is null or l_outcome <> " + quote(result.success) + " then " + fail(-20013, messages2.unknown) + " end if;"
+  ] : [];
+  return [
+    ...result.adapter === "out-status" ? ["declare", "l_outcome varchar2(4000);"] : [],
+    "begin",
+    "begin",
+    invoke,
+    "exception when others then",
+    ...exception,
+    "end;",
+    ...check2,
+    "end;"
+  ].join("\n");
+}
+async function expandQueue(ctx, r, c) {
+  if (c.key.length !== 1 || r.pages.queue === r.pages.detail)
+    throw new Fault("QUEUE_BINDING_UNSUPPORTED", "Queue needs a scalar key and two distinct pages.", 2);
+  const status = lookup(c, r.status).name, columns = orderedFields(c), predicate = expression(r.filter, { columns });
+  const { queue, detail } = r.pages;
+  const form = expandRecipe(
+    recipeRequestSchema.parse({
+      recipe: "report-form",
+      entity: c.id,
+      pages: { report: queue, form: detail }
+    }),
+    readOnly(c)
+  ).spec;
+  const first = form.pages[0], second = form.pages[1], report = first.regions[0], record = second.regions[0];
+  if (report.type !== "interactiveReport" || record.type !== "form" || !record.sql)
+    throw new Fault("QUEUE_BINDING_UNSUPPORTED", "Expected a read-only report and detail.", 2);
+  const rows = source(c, columns);
+  report.sql = rows + " where (" + predicate + ")";
+  record.sql += " and (" + predicate + ")";
+  delete report.refreshOnDialogClose;
+  first.name = r.title;
+  second.mode = "normal";
+  second.navigation = false;
+  const region = c.id + "-form", back = { page: queue, clearCache: [queue, detail] };
+  second.buttons = [
+    {
+      id: "return-to-queue",
+      label: "Back to queue",
+      region,
+      action: "redirectToPage",
+      target: back,
+      ...readGuard(c)
+    }
+  ];
+  const readSet = {}, bindings = [], blocked = [];
+  if (r.actions) {
+    const file2 = "actions/" + r.actions.id + ".json", content = await bytes(ctx, file2);
+    if (!content || content.length > 128 * 1024 || hash(content) !== r.actions.digest)
+      throw new Fault(
+        "TRANSITION_DIGEST_CHANGED",
+        "The reviewed action catalog is unavailable or changed: " + file2,
+        5,
+        "conflict"
+      );
+    let parsed;
+    try {
+      parsed = JSON.parse(content.toString("utf8"));
+    } catch {
+      throw new Fault("TRANSITION_BINDING_INVALID", "Invalid action catalog JSON.", 2);
+    }
+    const catalog4 = parse(transitionCatalog, parsed);
+    const version = lookup(c, catalog4.expectedVersion);
+    if (catalog4.entity !== c.id || catalog4.status.toUpperCase() !== status || version.name === status || version.name === c.key[0].toUpperCase() || !["number", "varchar2"].includes(version.definition.type) || !version.definition.required || new Set(catalog4.actions.map((a) => a.id)).size !== catalog4.actions.length || new Set(r.actions.enabled).size !== r.actions.enabled.length)
+      throw new Fault(
+        "TRANSITION_BINDING_INVALID",
+        "Check the entity, required scalar version, status and unique action IDs.",
+        2
+      );
+    const token = second.items.find((item) => item.sourceColumn === version.name);
+    token.type = "hidden";
+    delete token.label;
+    second.processes = [];
+    second.branches = [];
+    readSet[file2] = r.actions.digest;
+    for (const action2 of catalog4.actions) if (!r.actions.enabled.includes(action2.id)) blocked.push(action2.id);
+    for (const id7 of r.actions.enabled) {
+      const action2 = catalog4.actions.find((a) => a.id === id7);
+      if (!action2) throw new Fault("TRANSITION_BINDING_INVALID", "No reviewed action " + id7, 2);
+      const guard = { authorizationScheme: action2.authorization };
+      second.buttons.push({ id: id7, label: action2.label, region, action: "submitPage", ...guard });
+      second.processes.push({
+        id: "perform-" + id7,
+        button: id7,
+        point: "processing",
+        plsql: call(c, version.name, detail, action2),
+        successMessage: action2.messages.success,
+        ...guard
+      });
+      second.branches.push({ id: "readback-" + id7, button: id7, target: back, ...guard });
+      bindings.push({
+        id: id7,
+        signature: action2.signature,
+        version: version.name,
+        authorization: action2.authorization,
+        adapter: action2.result.adapter,
+        readback: action2.readback,
+        errors: action2.messages
+      });
+    }
+  }
+  const expanded = checkedExpansion(form.pages, {
+    status,
+    filter: predicate,
+    read: c.authorization.read,
+    enabled: bindings,
+    blocked,
+    mode: bindings.length ? "api-only" : "read-only",
+    directDml: false,
+    qualification: "offline reviewed signature only. Verify procedure behavior, exceptions and permissions on the target."
+  });
+  return { ...expanded, readSet };
+}
+
+// packages/core/src/map-recipe.ts
+async function expandMap(ctx, input, initial, selectedTarget) {
+  const item = "P" + input.page + "_MAP_KEY", map = input.instance + "-map", filter = input.instance + "-filter";
+  const layers = [], reports = [], bindings = [], readSet = {};
+  const requests = [
+    { id: input.instance, entity: initial.id, digest: initial.digest, fields: input.fields },
+    ...input.layers
+  ];
+  if (new Set(requests.map((l) => l.id)).size !== requests.length)
+    throw new Fault("MAP_LAYER_CONFLICT", "Map layer IDs must be unique.", 2);
+  for (const request of requests) {
+    const loaded2 = request.entity === initial.id ? initial : await loadEntity(ctx, request.entity), c = loaded2.contract;
+    if (selectedTarget && c.schemaVersion === 2 && c.observed && c.observed.targetDigest !== selectedTarget)
+      throw new Fault(
+        "TARGET_CHANGED",
+        "Recheck map layer " + request.id + " against the selected environment.",
+        5
+      );
+    if (loaded2.digest !== request.digest || loaded2.diagnostics.length)
+      throw new Fault(
+        "MAP_BINDING_CHANGED",
+        "Resolve the reviewed source of " + request.entity + " first.",
+        5
+      );
+    readSet[loaded2.file] = loaded2.fileDigest;
+    for (const dependency of loaded2.dependencies) readSet[dependency.file] = dependency.fileDigest;
+    const roles = c.schemaVersion === 2 ? c.presentation?.map : void 0;
+    if (!roles || c.key.length !== 1)
+      throw new Fault(
+        "MAP_BINDING_UNSUPPORTED",
+        c.id + " requires explicit v2 map roles and a scalar key.",
+        2
+      );
+    const geo = roles.geometry, title2 = lookup(c, roles.title), key = lookup(c, c.key[0]), popup = (roles.popup ?? []).map((name) => lookup(c, name).name);
+    if (title2.definition.type !== "varchar2" || !["number", "varchar2"].includes(key.definition.type) || key.definition.type === "varchar2" && (!key.definition.maxLength || key.definition.maxLength > 200))
+      throw new Fault("MAP_BINDING_UNSUPPORTED", c.id + " needs a text title and a bounded key.", 2);
+    const names = geo.kind === "coordinates" ? [lookup(c, geo.latitude).name, lookup(c, geo.longitude).name] : [geo.field.toUpperCase()];
+    if (geo.kind === "coordinates" && names.some((f) => lookup(c, f).definition.type !== "number"))
+      throw new Fault("MAP_COORDINATE_TYPE", c.id + " requires numeric latitude and longitude.", 2);
+    const geometry = geo.kind === "coordinates" ? { kind: geo.kind, srid: geo.srid, latitude: names[0], longitude: names[1] } : { kind: geo.kind, srid: geo.srid, shape: geo.shape, field: names[0] };
+    const coordinates = geo.kind === "coordinates" ? "d." + names[0] + " between -90 and 90 and d." + names[1] + " between -180 and 180" : "d." + names[0] + " is not null and d." + names[0] + ".sdo_srid = 4326 and d." + names[0] + ".sdo_gtype = " + (geo.shape === "point" ? "2001" : "2003") + " and sdo_geom.validate_geometry_with_context(d." + names[0] + ",0.005) = 'TRUE'";
+    const columns = [.../* @__PURE__ */ new Set([key.name, title2.name, ...popup, ...names])];
+    if (columns.includes("APX_FEATURE_ID"))
+      throw new Fault(
+        "MAP_BINDING_UNSUPPORTED",
+        "APX_FEATURE_ID is reserved for scoped feature identity.",
+        2
+      );
+    const expression2 = "'" + request.id + ":' || " + (key.definition.type === "number" ? "to_char(d." + key.name + ",'TM9','NLS_NUMERIC_CHARACTERS=''.,''')" : "d." + key.name);
+    const reportColumnsResolved = reportColumns(c, request.fields);
+    if (!reportColumnsResolved.some((field2) => field2.name === key.name))
+      throw new Fault(
+        "MAP_BINDING_UNSUPPORTED",
+        "Show the complete record key in " + request.id + ".fields.",
+        2
+      );
+    const sql2 = "select " + columns.map((name) => "d." + name).join(", ") + ", " + expression2 + " APX_FEATURE_ID from (\n" + source(c, columns) + "\n) d where d." + key.name + " is not null and " + coordinates;
+    layers.push({
+      id: request.id,
+      name: c.pluralLabel,
+      ...readGuard(c),
+      sql: sql2,
+      keyColumn: "APX_FEATURE_ID",
+      titleColumn: title2.name,
+      popup,
+      geometry
+    });
+    const reportId = request.id + "-records", fields = reportColumnsResolved.map((col) => col.name);
+    const reportSql = "select " + fields.map((f) => "d." + f).join(", ") + " from (\n" + source(c, fields) + "\n) d where (:" + item + " is null or :" + item + " = " + expression2 + ")";
+    reports.push({
+      id: reportId,
+      type: "classicReport",
+      name: c.pluralLabel,
+      sql: reportSql,
+      columns: reportColumnsResolved,
+      itemsToSubmit: [item],
+      ...readGuard(c),
+      emptyMessage: "No matching records."
+    });
+    bindings.push({
+      layer: request.id,
+      entity: c.id,
+      digest: loaded2.digest,
+      key: key.name,
+      identity: expression2,
+      read: c.authorization.read,
+      geometry,
+      report: reportId,
+      omitted: "invalid or missing geometry is excluded from the layer only"
+    });
+  }
+  const common3 = layers.every((l) => l.authorizationScheme === layers[0]?.authorizationScheme) ? readGuard(initial.contract) : {};
+  const spec = checkedExpansion(
+    [
+      {
+        id: input.page,
+        name: input.title,
+        ...common3,
+        regions: [
+          { id: filter, type: "staticContent", name: "Selection" },
+          { id: map, type: "map", name: input.title, selectionItem: item, layers, ...common3 },
+          ...reports
+        ],
+        items: [{ name: item, type: "textField", label: "Selected feature", region: filter }],
+        buttons: [
+          {
+            id: "reset-selection",
+            label: "Show all",
+            region: filter,
+            action: "redirectToPage",
+            target: { page: input.page, clearCache: [input.page] }
+          }
+        ],
+        refreshes: [{ items: [item], regions: reports.map((r) => r.id) }]
+      }
+    ],
+    {
+      layers: bindings,
+      filter: item,
+      event: "region/map/spatialmapobjectclick",
+      template: "select-map-record@1",
+      selection: "map-to-reports",
+      reverseSelection: false,
+      reset: "clear page cache",
+      provider: "APEX configured map background and browser network access",
+      preview: "partial local drawing only, native object clicks and Spatial support unverified"
+    },
+    ["Check the configured map service and authenticated native interaction separately."]
+  );
+  return { ...spec, readSet };
+}
+
+// packages/core/src/business-recipes.ts
+var id5 = external_exports.string().regex(/^[a-z][a-z0-9-]{0,62}$/u);
 var page2 = external_exports.number().int().min(1).max(9998);
 var title = external_exports.string().trim().min(1).max(240);
 var common2 = {
   version: external_exports.string().optional(),
-  instance: id4,
-  entity: id4,
+  instance: id5,
+  entity: id5,
   entityDigest: sha.optional(),
   expectedPlanDigest: sha.optional()
 };
@@ -3531,6 +3931,23 @@ var facets = external_exports.strictObject({
   columns: external_exports.array(identifier).min(1).max(20)
 });
 var businessRequest = external_exports.discriminatedUnion("recipe", [
+  external_exports.strictObject({
+    ...common2,
+    recipe: external_exports.literal("work-queue"),
+    title,
+    status: identifier,
+    filter: external_exports.string().min(1).max(4e3),
+    pages: external_exports.strictObject({ queue: page2, detail: page2 }),
+    actions: external_exports.strictObject({ id: id5, digest: sha, enabled: external_exports.array(id5).min(1).max(10) }).optional()
+  }),
+  external_exports.strictObject({
+    ...common2,
+    recipe: external_exports.literal("map-report"),
+    page: page2,
+    title,
+    fields: external_exports.array(identifier).min(1).max(30),
+    layers: external_exports.array(external_exports.strictObject({ id: id5, entity: id5, digest: sha, fields: external_exports.array(identifier).min(1).max(30) })).max(5).default([])
+  }),
   external_exports.strictObject({
     ...common2,
     recipe: external_exports.literal("editable-grid"),
@@ -3544,9 +3961,9 @@ var businessRequest = external_exports.discriminatedUnion("recipe", [
     ...common2,
     recipe: external_exports.literal("master-detail"),
     page: page2,
-    detail: id4,
+    detail: id5,
     detailDigest: sha.optional(),
-    relationship: id4,
+    relationship: id5,
     master: external_exports.strictObject({ source: tableReview, mode: gridMode, overrides: gridPresentation.default({}) }),
     child: external_exports.strictObject({
       source: tableReview,
@@ -3617,8 +4034,10 @@ function reportColumns(c, fields) {
     };
   });
 }
-async function expandBusiness(_ctx, r, loaded2, detail) {
+async function expandBusiness(_ctx, r, loaded2, detail, selectedTarget) {
   const c = loaded2.contract;
+  if (r.recipe === "work-queue") return expandQueue(_ctx, r, c);
+  if (r.recipe === "map-report") return expandMap(_ctx, r, loaded2, selectedTarget);
   if (r.recipe === "editable-grid") {
     const grid = gridBinding(c, {
       id: r.instance + "-grid",
@@ -4204,7 +4623,13 @@ async function runRecipe(ctx, input) {
   if (request.recipe === "report-form" && request.keyBinding && profile.release !== "26.2")
     throw new Fault("RECIPE_PROFILE_MISMATCH", "Composite form keys require 26.2.", 5);
   const descriptor = recipeDescriptor(request.recipe, profile.profile, request.version);
-  const expansion = "instance" in request ? await expandBusiness(ctx, request, entity, detail) : {
+  const expansion = "instance" in request ? await expandBusiness(
+    ctx,
+    request,
+    entity,
+    detail,
+    input.env ? targetDigest(environment(ctx, input.env)) : void 0
+  ) : {
     ...expandRecipe(request, entity.contract),
     binding: {
       keys: entity.contract.key,
@@ -4278,22 +4703,22 @@ async function runRecipe(ctx, input) {
 }
 
 // packages/core/src/module-authoring.ts
-var id5 = external_exports.string().regex(/^[a-z][a-z0-9-]{0,62}$/u);
+var id6 = external_exports.string().regex(/^[a-z][a-z0-9-]{0,62}$/u);
 var instance = external_exports.strictObject({
-  id: id5,
-  requires: external_exports.array(id5).max(16).default([]),
+  id: id6,
+  requires: external_exports.array(id6).max(16).default([]),
   request: external_exports.record(external_exports.string(), external_exports.unknown())
 });
 var moduleRequest = external_exports.strictObject({
   version: external_exports.literal(1),
   kind: external_exports.literal("module"),
-  instance: id5,
+  instance: id6,
   profile: external_exports.string(),
   sourceRevision: sha,
-  entities: external_exports.array(external_exports.strictObject({ id: id5, digest: sha })).min(1).max(32),
+  entities: external_exports.array(external_exports.strictObject({ id: id6, digest: sha })).min(1).max(32),
   recipes: external_exports.array(instance).min(1).max(16),
-  navigation: external_exports.strictObject({ root: id5, members: external_exports.array(id5).min(1).max(15) }).optional(),
-  links: external_exports.array(external_exports.strictObject({ id: id5, from: id5, to: id5, label: external_exports.string().min(1).max(240), region: id5 })).max(32).default([])
+  navigation: external_exports.strictObject({ root: id6, members: external_exports.array(id6).min(1).max(15) }).optional(),
+  links: external_exports.array(external_exports.strictObject({ id: id6, from: id6, to: id6, label: external_exports.string().min(1).max(240), region: id6 })).max(32).default([])
 });
 function graph(input) {
   const recipes = new Map(input.recipes.map((r) => [r.id, r]));
@@ -4332,10 +4757,10 @@ async function planModule(ctx, input, env) {
         issues
       });
   };
-  for (const [id6, digest3] of expected) {
+  for (const [id7, digest3] of expected) {
     try {
-      const loaded2 = await loadEntity(ctx, id6);
-      if (loaded2.digest !== digest3) throw new Fault("TRANSFORM_CONFLICT", id6 + " changed after review.", 5);
+      const loaded2 = await loadEntity(ctx, id7);
+      if (loaded2.digest !== digest3) throw new Fault("TRANSFORM_CONFLICT", id7 + " changed after review.", 5);
       if (loaded2.diagnostics.length)
         throw new Fault("ENTITY_INVALID", loaded2.diagnostics.map((d) => d.message).join(", "), 2);
       readSet[loaded2.file] = loaded2.fileDigest;
@@ -4349,7 +4774,7 @@ async function planModule(ctx, input, env) {
         readSet[dependency.file] = dependency.fileDigest;
       }
     } catch (error) {
-      problem(id6, error);
+      problem(id7, error);
     }
   }
   const pages = [], initial = /* @__PURE__ */ new Map(), claimed = /* @__PURE__ */ new Set();
@@ -4357,7 +4782,9 @@ async function planModule(ctx, input, env) {
   for (const node of ordered2) {
     try {
       const r = node.request;
-      if (typeof r.entity !== "string" || !expected.has(r.entity) || r.entityDigest && r.entityDigest !== expected.get(r.entity) || r.detail && (!expected.has(String(r.detail)) || r.detailDigest && r.detailDigest !== expected.get(String(r.detail))))
+      if (typeof r.entity !== "string" || !expected.has(r.entity) || r.entityDigest && r.entityDigest !== expected.get(r.entity) || Array.isArray(r.layers) && r.layers.some(
+        (layer) => !layer || typeof layer.entity !== "string" || !expected.has(layer.entity) || expected.get(layer.entity) !== layer.digest
+      ) || r.detail && (!expected.has(String(r.detail)) || r.detailDigest && r.detailDigest !== expected.get(String(r.detail))))
         throw new Fault("MODULE_DEPENDENCY", "Every referenced entity must match a reviewed digest.", 2);
       if (r.instance !== void 0 && r.instance !== node.id)
         throw new Fault("MODULE_DEPENDENCY", "Recipe and module instance IDs disagree.", 2);
@@ -4448,7 +4875,7 @@ async function planModule(ctx, input, env) {
     throw new Fault("SOURCE_DRIFT", "Snapshot changed before emission.", 5);
   const moduleFile = ".apexrest/modules/" + input.instance + ".json", previous = await bytes(ctx, moduleFile);
   const files2 = Object.fromEntries(
-    Object.entries(prepared.writes).filter(([file2]) => file2.startsWith("pages/")).map(([file2, text2]) => [file2, hash(text2)])
+    Object.entries(prepared.writes).filter(([file2]) => file2.startsWith("pages/")).map(([file2, text3]) => [file2, hash(text3)])
   );
   const navigation = Object.fromEntries(
     pages.map((page4) => "scaffold-p" + page4.id).filter((key) => prepared.state.navigation?.[key]).map((key) => [key, prepared.state.navigation[key]])
@@ -5099,14 +5526,14 @@ async function observeUsage(operation, execute, sqlclMs) {
     return result;
   });
 }
-function records(text2) {
+function records(text3) {
   try {
     try {
-      const value = JSON.parse(text2);
+      const value = JSON.parse(text3);
       if (value && typeof value === "object" && !Array.isArray(value)) return [value];
     } catch {
     }
-    return text2.trim().split(/\r?\n/).filter(Boolean).map((line) => {
+    return text3.trim().split(/\r?\n/).filter(Boolean).map((line) => {
       const value = JSON.parse(line);
       if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
       return value;
@@ -5365,14 +5792,14 @@ import path10 from "node:path";
 import { readFile as readFile7, stat as stat4 } from "node:fs/promises";
 var SHIM_LIMIT = 64 * 1024;
 var NODE_FLAG = /^--?[A-Za-z0-9][\w-]*(?:=[\w./:-]*)?$/u;
-function npmShimTarget(text2) {
-  const line = text2.split(/\r?\n/u).map((entry) => entry.trim()).filter((entry) => entry.includes("%*")).at(-1);
+function npmShimTarget(text3) {
+  const line = text3.split(/\r?\n/u).map((entry) => entry.trim()).filter((entry) => entry.includes("%*")).at(-1);
   if (!line) return void 0;
   const target = /"%dp0%\\([^"%]+)"\s+%\*$/iu.exec(line)?.[1];
   if (!target) return void 0;
   const prog = line.lastIndexOf('"%_prog%"');
   if (prog >= 0) {
-    if (!/SET "_prog=(?:%dp0%\\)?node(?:\.exe)?"/iu.test(text2)) return void 0;
+    if (!/SET "_prog=(?:%dp0%\\)?node(?:\.exe)?"/iu.test(text3)) return void 0;
     const flags = line.slice(prog + '"%_prog%"'.length, line.lastIndexOf('"%dp0%\\')).trim().split(/\s+/u).filter(Boolean);
     if (!flags.every((flag) => NODE_FLAG.test(flag))) return void 0;
     return { target, node: true, nodeArgs: flags };
@@ -5612,8 +6039,8 @@ function peerPrompt(ctx, subject, diff, focus) {
     "Answer only with the JSON object required by the output schema."
   ].join("\n");
 }
-function parseVerdict(text2) {
-  const value = JSON.parse(text2);
+function parseVerdict(text3) {
+  const value = JSON.parse(text3);
   const parsed = peerVerdictSchema.safeParse(value);
   if (!parsed.success)
     throw new Fault(
@@ -5949,7 +6376,7 @@ function routeProject(parsed) {
   }
 }
 function routeReference(parsed) {
-  const { mode, query, id: id6, request, limit, offset, ...rest } = parsed;
+  const { mode, query, id: id7, request, limit, offset, ...rest } = parsed;
   if (mode === "select") {
     if (!rest.project) throw new Fault("INVALID_INPUT", "project: required for mode select", 2);
     return {
@@ -5964,7 +6391,7 @@ function routeReference(parsed) {
   }
   if (request !== void 0) throw new Fault("INVALID_INPUT", "request: supported only for mode select", 2);
   if (mode === "read") {
-    if (typeof id6 !== "string") throw new Fault("INVALID_INPUT", "id: required for mode read", 2);
+    if (typeof id7 !== "string") throw new Fault("INVALID_INPUT", "id: required for mode read", 2);
     return {
       operation: "docs.read",
       input: {
@@ -5972,7 +6399,7 @@ function routeReference(parsed) {
         version: rest.version,
         corpus: rest.corpus,
         profile: rest.profile,
-        id: id6,
+        id: id7,
         offset,
         ...typeof limit === "number" ? { limit: Math.min(limit, 8192) } : {}
       }
@@ -6044,8 +6471,8 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       schemas[operation],
       input
     );
-    const text2 = (key) => parsed[key];
-    const root = text2("project") ?? process.cwd();
+    const text3 = (key) => parsed[key];
+    const root = text3("project") ?? process.cwd();
     if (operation === "project" || operation === "reference") {
       const route = operation === "project" ? routeProject(parsed) : routeReference(parsed);
       return { ...await dispatch(route.operation, route.input, signal, progress), operation };
@@ -6108,7 +6535,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       return { ...result, operation };
     }
     if (operation === "preview" || operation.startsWith("preview.")) {
-      const { previewDispatch } = await import("./chunk-6ADI7KBA.mjs");
+      const { previewDispatch } = await import("./chunk-Z6XA5F6K.mjs");
       return success(operation, await previewDispatch(operation, parsed, root, signal));
     }
     const oracle = await sharedOracle();
@@ -6132,7 +6559,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         break;
       case "sqlcl.configure":
         data = await configureSqlcl(
-          text2("mode"),
+          text3("mode"),
           parsed.mcpRestrictLevel,
           parsed.databaseTransport
         );
@@ -6150,52 +6577,52 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       case "setup":
       case "plugin.install":
       case "plugin.update": {
-        const { setup } = await import("./chunk-RV22SHYA.mjs");
+        const { setup } = await import("./chunk-EEYVPNBB.mjs");
         data = await setup(parsed);
         break;
       }
       case "plugin.validate": {
-        const { validateNative } = await import("./chunk-RV22SHYA.mjs");
-        data = await validateNative(text2("from"));
+        const { validateNative } = await import("./chunk-EEYVPNBB.mjs");
+        data = await validateNative(text3("from"));
         break;
       }
       case "plugin.uninstall": {
-        const { uninstallNative } = await import("./chunk-RV22SHYA.mjs");
-        data = await uninstallNative(text2("home") ?? managedHome(), Boolean(parsed.keepRuntime), {
-          ...text2("codex") ? { codex: text2("codex") } : {}
+        const { uninstallNative } = await import("./chunk-EEYVPNBB.mjs");
+        data = await uninstallNative(text3("home") ?? managedHome(), Boolean(parsed.keepRuntime), {
+          ...text3("codex") ? { codex: text3("codex") } : {}
         });
         break;
       }
       case "project.init":
         data = await projectInit(
-          text2("directory"),
-          text2("template"),
-          text2("alias") ?? path12.basename(path12.resolve(text2("directory"))).toLowerCase().replace(/[^a-z0-9-]/g, "-"),
+          text3("directory"),
+          text3("template"),
+          text3("alias") ?? path12.basename(path12.resolve(text3("directory"))).toLowerCase().replace(/[^a-z0-9-]/g, "-"),
           schemas["project.init"].parse(parsed),
           oracle,
           signal
         );
         break;
       case "project.scaffold": {
-        const { scaffold } = await import("./chunk-J663WBMQ.mjs");
-        data = await scaffold(await loadProject(root), text2("specFile"), text2("env"));
+        const { scaffold } = await import("./chunk-QNME4I57.mjs");
+        data = await scaffold(await loadProject(root), text3("specFile"), text3("env"));
         break;
       }
       case "connection.add":
-        data = await configureConnection(text2("name"), {
-          project: text2("project"),
-          sqlclName: text2("sqlclName"),
-          ordsUrl: text2("ordsUrl"),
-          ordsUsername: text2("ordsUsername"),
-          passwordFile: text2("passwordFile"),
-          envFile: text2("envFile"),
-          usernameKey: text2("usernameKey"),
-          passwordKey: text2("passwordKey"),
-          urlKey: text2("urlKey")
+        data = await configureConnection(text3("name"), {
+          project: text3("project"),
+          sqlclName: text3("sqlclName"),
+          ordsUrl: text3("ordsUrl"),
+          ordsUsername: text3("ordsUsername"),
+          passwordFile: text3("passwordFile"),
+          envFile: text3("envFile"),
+          usernameKey: text3("usernameKey"),
+          passwordKey: text3("passwordKey"),
+          urlKey: text3("urlKey")
         });
         break;
       case "connection.remove":
-        data = await editConnection(text2("name"));
+        data = await editConnection(text3("name"));
         break;
       case "connection.list":
         data = parsed.saved ? await oracle.savedConnections(signal) : await connections();
@@ -6209,10 +6636,10 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             "blocked"
           );
         data = await oracle.identity(
-          parsed.saved ? { kind: "sqlcl-store", name: text2("name") } : await resolveConnection(text2("name")),
+          parsed.saved ? { kind: "sqlcl-store", name: text3("name") } : await resolveConnection(text3("name")),
           signal
         );
-        if (parsed.saved) data = { name: text2("name"), ...data };
+        if (parsed.saved) data = { name: text3("name"), ...data };
         break;
       case "settings.status":
         data = await settingsStatus();
@@ -6220,7 +6647,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       case "settings.configure":
         data = await configureGlobalSettings({
           ...parsed.decisionApi ? { decisionApi: parsed.decisionApi === "on" } : {},
-          ...parsed.apiKeyEnv ? { apiKeyEnv: text2("apiKeyEnv") } : {},
+          ...parsed.apiKeyEnv ? { apiKeyEnv: text3("apiKeyEnv") } : {},
           ...parsed.decisionTimeoutMs !== void 0 ? { decisionTimeoutMs: Number(parsed.decisionTimeoutMs) } : {},
           ...parsed.catalog ? { catalog: parsed.catalog === "on" } : {},
           ...parsed.usageLog ? { usageLog: parsed.usageLog === "on" } : {}
@@ -6232,14 +6659,14 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       case "usage.import":
         data = await importUsage(
           parsed.host,
-          text2("file"),
+          text3("file"),
           parsed.elapsedMs,
           parsed.counterMode
         );
         break;
       case "docs.search":
         await requireCatalog();
-        data = await referenceSearch(text2("query"), text2("version"), schemas["docs.search"].parse(parsed));
+        data = await referenceSearch(text3("query"), text3("version"), schemas["docs.search"].parse(parsed));
         break;
       case "docs.select":
         await requireCatalog();
@@ -6250,7 +6677,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         data = await exactReferenceRead(schemas["docs.read"].parse(parsed));
         break;
       case "docs.sync":
-        data = await referenceSync(text2("version"), Boolean(parsed.dryRun));
+        data = await referenceSync(text3("version"), Boolean(parsed.dryRun));
         break;
       case "peer.status":
         data = await peerStatus(parsed.project ? await loadProject(root) : void 0);
@@ -6360,7 +6787,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             data = await projectInspect(ctx, parsed.detail);
             break;
           case "metadata.read": {
-            const env = environment(ctx, text2("env"));
+            const env = environment(ctx, text3("env"));
             const { project: _p, env: _e, debugTimings: _debug, ...request } = parsed;
             data = await metadataRead(
               oracle,
@@ -6379,15 +6806,15 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           case "apex.generate": {
             const generated = await oracle.generate(
-              text2("name"),
-              text2("alias") ?? ctx.config.application.alias,
+              text3("name"),
+              text3("alias") ?? ctx.config.application.alias,
               signal
             );
             try {
               data = {
                 ...await withSourceWriter(
                   ctx,
-                  () => installSources(generated.directory, ctx.root, text2("output"), () => assertSourceLease(ctx))
+                  () => installSources(generated.directory, ctx.root, text3("output"), () => assertSourceLease(ctx))
                 ),
                 compiler: generated.compiler
               };
@@ -6398,19 +6825,19 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
           }
           case "apex.sync":
             if (parsed.action === "changes") {
-              data = await deployment.serverChanges(ctx, text2("env"));
+              data = await deployment.serverChanges(ctx, text3("env"));
               break;
             }
             data = await deployment.sync(
               ctx,
-              text2("env"),
+              text3("env"),
               parsed.action,
               signal
             );
             break;
           case "project.adopt":
           case "apex.export": {
-            const env = environment(ctx, text2("env"));
+            const env = environment(ctx, text3("env"));
             if (operation === "project.adopt" && env.applicationId !== parsed.appId)
               throw new Fault(
                 "APPLICATION_TARGET_MISMATCH",
@@ -6418,7 +6845,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
                 5
               );
             if (operation === "project.adopt" && parsed.workingCopy) {
-              data = await deployment.sync(ctx, text2("env"), "init", signal);
+              data = await deployment.sync(ctx, text3("env"), "init", signal);
               break;
             }
             const connection = await resolveConnection(env.readConnectionRef);
@@ -6430,7 +6857,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
                 () => installSources(
                   exported.directory,
                   ctx.root,
-                  operation === "project.adopt" ? ctx.config.application.sourceDir : text2("output"),
+                  operation === "project.adopt" ? ctx.config.application.sourceDir : text3("output"),
                   () => assertSourceLease(ctx)
                 )
               );
@@ -6455,11 +6882,11 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             if (parsed.mode === "recover") {
               if (!parsed.run)
                 throw new Fault("INVALID_INPUT", "Recover requires the original deployment run UUID.", 2);
-              const recovered = await deployment.recover(ctx, text2("run"), text2("env"));
+              const recovered = await deployment.recover(ctx, text3("run"), text3("env"));
               data = recovered.status === "succeeded" || recovered.reconciliation.databaseOperations ? recovered : await shipApply(
                 ctx,
                 recovered.retryPlan,
-                text2("userRequest"),
+                text3("userRequest"),
                 deployment,
                 signal,
                 progress
@@ -6475,13 +6902,13 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             const planned = parsed.plan ? await (async () => {
               const { plan } = await deployment.checkLocal(
                 ctx,
-                await readRequestedPlan(ctx.root, text2("plan"), text2("env"))
+                await readRequestedPlan(ctx.root, text3("plan"), text3("env"))
               );
-              return { plan, planPath: text2("plan"), phases: [], preview: planPreview(ctx, plan) };
-            })() : await shipPlan(ctx, text2("env"), deployment, parseDiagnostics, progress, {
+              return { plan, planPath: text3("plan"), phases: [], preview: planPreview(ctx, plan) };
+            })() : await shipPlan(ctx, text3("env"), deployment, parseDiagnostics, progress, {
               importMode: parsed.importMode,
               ...parsed.files ? { files: parsed.files } : {},
-              ...parsed.mixedFile ? { mixedFile: text2("mixedFile") } : {}
+              ...parsed.mixedFile ? { mixedFile: text3("mixedFile") } : {}
             });
             if (parsed.mode !== "apply") {
               data = {
@@ -6497,7 +6924,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             const applied = await shipApply(
               ctx,
               planned.plan,
-              text2("userRequest"),
+              text3("userRequest"),
               deployment,
               signal,
               progress,
@@ -6513,17 +6940,17 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           }
           case "ship.intent": {
-            const { runShipIntent } = await import("./chunk-5PNXL6MV.mjs");
-            data = await runShipIntent(ctx, text2("intent"), deployment, parseDiagnostics, signal, progress);
+            const { runShipIntent } = await import("./chunk-IS3PYHKU.mjs");
+            data = await runShipIntent(ctx, text3("intent"), deployment, parseDiagnostics, signal, progress);
             break;
           }
           case "ship.apply": {
-            const plan = await readRequestedPlan(ctx.root, text2("plan"), text2("env"));
+            const plan = await readRequestedPlan(ctx.root, text3("plan"), text3("env"));
             const peer = await peerReviewGate(ctx, plan);
             data = await shipApply(
               ctx,
               plan,
-              text2("userRequest"),
+              text3("userRequest"),
               deployment,
               signal,
               progress,
@@ -6533,8 +6960,8 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           }
           case "apex.diff": {
-            const env = environment(ctx, text2("env"));
-            const store = new SyncStore(ctx, env, text2("env"));
+            const env = environment(ctx, text3("env"));
+            const store = new SyncStore(ctx, env, text3("env"));
             const state = parsed.comparison === "live" ? null : await store.read();
             let exported, provenance;
             if (state && state.status !== "invalidated" && parsed.comparison !== "live") {
@@ -6561,22 +6988,22 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           }
           case "db.plan":
-            data = await deployment.plan(ctx, text2("env"));
+            data = await deployment.plan(ctx, text3("env"));
             break;
           case "deploy.plan": {
-            const plan = await deployment.plan(ctx, text2("env"), {
+            const plan = await deployment.plan(ctx, text3("env"), {
               importMode: parsed.importMode,
               ...parsed.files ? { files: parsed.files } : {},
-              ...parsed.mixedFile ? { mixedFile: text2("mixedFile") } : {}
+              ...parsed.mixedFile ? { mixedFile: text3("mixedFile") } : {}
             });
-            await writeJson(await contained(ctx.root, text2("out")), plan);
+            await writeJson(await contained(ctx.root, text3("out")), plan);
             data = plan;
             break;
           }
           case "deploy.apply":
             data = await deployment.apply(
               ctx,
-              await readJson(await contained(ctx.root, text2("plan"))),
+              await readJson(await contained(ctx.root, text3("plan"))),
               signal
             );
             break;
@@ -6584,11 +7011,11 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             data = await reconcileRun(ctx, schemas["deploy.reconcile"].parse(parsed));
             break;
           case "deploy.status":
-            data = await deployment.reconcile(ctx, text2("run"));
+            data = await deployment.reconcile(ctx, text3("run"));
             break;
           case "deploy.restore-plan": {
-            const plan = await deployment.restorePlan(ctx, text2("backup"));
-            await writeJson(await contained(ctx.root, text2("out")), plan);
+            const plan = await deployment.restorePlan(ctx, text3("backup"));
+            await writeJson(await contained(ctx.root, text3("out")), plan);
             data = plan;
             break;
           }
@@ -6596,20 +7023,20 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             const { openVerificationBrowser } = await import("./chunk-FFSWL2NR.mjs");
             data = await openVerificationBrowser(
               ctx,
-              text2("env"),
+              text3("env"),
               parsed.browserMode
             );
             break;
           }
           case "jobs.status":
-            data = await new JobService(ctx).status(text2("id"), Number(parsed.waitSeconds), signal);
+            data = await new JobService(ctx).status(text3("id"), Number(parsed.waitSeconds), signal);
             break;
           case "jobs.cancel":
-            data = await new JobService(ctx).cancel(text2("id"));
+            data = await new JobService(ctx).cancel(text3("id"));
             break;
           case "artifacts.read":
             data = await new ArtifactService(ctx).read(
-              text2("id"),
+              text3("id"),
               Number(parsed.offset),
               Number(parsed.limit)
             );

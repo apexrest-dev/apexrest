@@ -14,6 +14,8 @@ import {
 } from './grid-binding.ts';
 import { expandRecipe, source, recipeRequestSchema } from './recipes.ts';
 import { sha } from './source-journal.ts';
+import { expandQueue } from './queue-recipe.ts';
+import { expandMap } from './map-recipe.ts';
 import { validateSpec } from './scaffold-renderer.ts';
 
 const id = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/u);
@@ -33,6 +35,26 @@ const facets = z.strictObject({
   columns: z.array(identifier).min(1).max(20),
 });
 export const businessRequest = z.discriminatedUnion('recipe', [
+  z.strictObject({
+    ...common,
+    recipe: z.literal('work-queue'),
+    title,
+    status: identifier,
+    filter: z.string().min(1).max(4000),
+    pages: z.strictObject({ queue: page, detail: page }),
+    actions: z.strictObject({ id, digest: sha, enabled: z.array(id).min(1).max(10) }).optional(),
+  }),
+  z.strictObject({
+    ...common,
+    recipe: z.literal('map-report'),
+    page,
+    title,
+    fields: z.array(identifier).min(1).max(30),
+    layers: z
+      .array(z.strictObject({ id, entity: id, digest: sha, fields: z.array(identifier).min(1).max(30) }))
+      .max(5)
+      .default([]),
+  }),
   z.strictObject({
     ...common,
     recipe: z.literal('editable-grid'),
@@ -135,8 +157,11 @@ export async function expandBusiness(
   r: BusinessRequest,
   loaded: LoadedEntity,
   detail: LoadedEntity | undefined,
+  selectedTarget?: string,
 ): Promise<Expansion> {
   const c = loaded.contract;
+  if (r.recipe === 'work-queue') return expandQueue(_ctx, r, c);
+  if (r.recipe === 'map-report') return expandMap(_ctx, r, loaded, selectedTarget);
   if (r.recipe === 'editable-grid') {
     const grid = gridBinding(c, {
       id: r.instance + '-grid',

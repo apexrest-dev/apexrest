@@ -1,7 +1,7 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   lovContext
-} from "./chunk-DIB5VUHS.mjs";
+} from "./chunk-QAQTQOZ4.mjs";
 import {
   pageGuards,
   renderPageBody,
@@ -9,7 +9,7 @@ import {
   scaffoldSchema,
   sharedLovLines,
   validateSpec
-} from "./chunk-STN25VAK.mjs";
+} from "./chunk-244PDJ47.mjs";
 import {
   COMPOSER_262_PROFILE,
   allocatePage,
@@ -30,7 +30,7 @@ import {
   safePath,
   scaffoldMapping,
   writeEntry
-} from "./chunk-S5KUDS7T.mjs";
+} from "./chunk-6OWB5XWY.mjs";
 import {
   revisionOf
 } from "./chunk-35LYSOZU.mjs";
@@ -445,6 +445,8 @@ import { readFile as readFile2 } from "node:fs/promises";
 import path2 from "node:path";
 var recipeVersion = "1.0.0";
 var recipeFamilies = {
+  "work-queue": ["interactiveReport", "form", "pageItem", "button", "process", "branch"],
+  "map-report": ["map", "layer", "classicReport", "pageItem", "dynamicAction"],
   "master-detail": ["interactiveGrid", "process"],
   "editable-grid": ["interactiveGrid", "process"],
   "faceted-search": ["facetedSearch", "classicReport"],
@@ -627,6 +629,10 @@ async function planRecipeAllocations(ctx, spec) {
     page.regions.forEach((region, i) => {
       const id = region.id ?? "r" + (i + 1);
       add("region", id);
+      if (region.type === "map") {
+        add("dynamicAction", "select-" + id);
+        for (const layer of region.layers) add("layer", layer.id, ["region:" + id]);
+      }
       if (region.type === "interactiveGrid" && region.savedReportMappingIdentifier)
         entries.at(-1).savedReportMappingIdentifier = region.savedReportMappingIdentifier;
       if ("columns" in region)

@@ -2,6 +2,10 @@
 
 The current source and bundled plugin version is **2.9.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
 
+## Native maps and queue actions (FAST-013–014, 044–045)
+
+SQLcl accepted a 26.2 points and polygon page with two linked reports plus a queue and details using two API result adapters. The map uses the 26.2 layer definition in `resources/references/26.2/documents/app/page/region/layer/layer.md`, the geometry examples in `sample-maps/p00115-us-states-and-large-airports.md` and the object-click contract in `sample-maps/p00123-map-and-report.md` from the 26.2 public templates. Compiler checks do not execute SQL, validate package behavior, test permissions or observe map events. The separate instance still needs these checks.
+
 ## Native business pages and modules (FAST-009–012, 015, 041)
 
 A reviewed 26.2 module combines recipe instances, navigation and links with a single journaled plan. Grid, faceted search, DATE calendar and ordered composite-key adapters are covered by repository tests. Local SQLcl validated all nine fixture pages 42–50 together and a three-page module with a linked report, modal form and two grids. The unchanged module repeated with zero writes. Distinct authorization schemes are checked in source fixtures. The offline compiler fixture used the blank starter's authorization reference. Native data handling and visible behavior require a separate instance.

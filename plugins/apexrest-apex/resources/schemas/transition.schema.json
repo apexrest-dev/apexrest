@@ -1,0 +1,351 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "entity": {
+      "$ref": "#/$defs/__schema0"
+    },
+    "status": {
+      "$ref": "#/$defs/__schema1"
+    },
+    "expectedVersion": {
+      "$ref": "#/$defs/__schema1"
+    },
+    "actions": {
+      "minItems": 1,
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema2"
+      }
+    }
+  },
+  "required": [
+    "version",
+    "entity",
+    "status",
+    "expectedVersion",
+    "actions"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,62}$"
+    },
+    "__schema1": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z_0-9]{0,63}$"
+    },
+    "__schema2": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "label": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "authorization": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$"
+        },
+        "signature": {
+          "type": "object",
+          "properties": {
+            "package": {
+              "$ref": "#/$defs/__schema1"
+            },
+            "procedure": {
+              "$ref": "#/$defs/__schema1"
+            },
+            "overload": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d*$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "uniqueNamedCall": {
+              "type": "boolean",
+              "const": true
+            },
+            "parameters": {
+              "minItems": 2,
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema4"
+              }
+            }
+          },
+          "required": [
+            "package",
+            "procedure",
+            "overload",
+            "uniqueNamedCall",
+            "parameters"
+          ],
+          "additionalProperties": false
+        },
+        "bindings": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/__schema1"
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "const": "record"
+                  },
+                  "field": {
+                    "$ref": "#/$defs/__schema1"
+                  }
+                },
+                "required": [
+                  "from",
+                  "field"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "const": "literal"
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/__schema3"
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "from",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "const": "key"
+                  }
+                },
+                "required": [
+                  "from"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "const": "expected-version"
+                  }
+                },
+                "required": [
+                  "from"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "const": "outcome"
+                  }
+                },
+                "required": [
+                  "from"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "transaction": {
+          "type": "string",
+          "const": "caller"
+        },
+        "serverChecks": {
+          "type": "object",
+          "properties": {
+            "permission": {
+              "type": "boolean",
+              "const": true
+            },
+            "state": {
+              "type": "boolean",
+              "const": true
+            },
+            "expectedVersion": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "permission",
+            "state",
+            "expectedVersion"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "adapter": {
+                  "type": "string",
+                  "const": "return-or-raise"
+                },
+                "stale": {
+                  "$ref": "#/$defs/__schema5"
+                },
+                "denied": {
+                  "$ref": "#/$defs/__schema5"
+                }
+              },
+              "required": [
+                "adapter",
+                "stale",
+                "denied"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "adapter": {
+                  "type": "string",
+                  "const": "out-status"
+                },
+                "success": {
+                  "$ref": "#/$defs/__schema3"
+                },
+                "stale": {
+                  "$ref": "#/$defs/__schema3"
+                },
+                "denied": {
+                  "$ref": "#/$defs/__schema3"
+                }
+              },
+              "required": [
+                "adapter",
+                "success",
+                "stale",
+                "denied"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "messages": {
+          "type": "object",
+          "properties": {
+            "success": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "stale": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "denied": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "unknown": {
+              "$ref": "#/$defs/__schema3"
+            }
+          },
+          "required": [
+            "success",
+            "stale",
+            "denied",
+            "unknown"
+          ],
+          "additionalProperties": false
+        },
+        "readback": {
+          "type": "string",
+          "const": "reload-queue"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "authorization",
+        "signature",
+        "bindings",
+        "transaction",
+        "serverChecks",
+        "result",
+        "messages",
+        "readback"
+      ],
+      "additionalProperties": false
+    },
+    "__schema3": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\x00-\\x1f&`#]+$"
+    },
+    "__schema4": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "NUMBER",
+            "VARCHAR2"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "in",
+            "out"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    "__schema5": {
+      "type": "integer",
+      "minimum": -20999,
+      "maximum": -20000
+    }
+  }
+}

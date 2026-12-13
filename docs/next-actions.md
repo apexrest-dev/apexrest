@@ -2,6 +2,8 @@
 
 ## Local generation qualification
 
+- On the test instance, check map features with duplicate keys across layers, permission changes, invalid geometry and reset. Verify both queue adapters against actual signatures, unrecognized outcomes, concurrent transitions and server rejections.
+
 - On the test instance, use distinct read and write users for both grids, check the saved-parent restriction and concurrent versions, open two records with the same first key part, test DATE end handling and clear each facet.
 
 - Exercise journal durability across a real process termination on each supported filesystem. Check the new multi-page LOV and refresh actions after an authorized import.

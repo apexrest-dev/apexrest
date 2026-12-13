@@ -473,7 +473,13 @@ export async function runRecipe(
   const descriptor = recipeDescriptor(request.recipe, profile.profile, request.version);
   const expansion: Expansion =
     'instance' in request
-      ? await expandBusiness(ctx, request, entity, detail)
+      ? await expandBusiness(
+          ctx,
+          request,
+          entity,
+          detail,
+          input.env ? targetDigest(environment(ctx, input.env)) : undefined,
+        )
       : {
           ...expandRecipe(request, entity.contract),
           binding: {

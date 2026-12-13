@@ -662,6 +662,101 @@
                 "maxLength": 255
               }
             },
+            "map": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+                },
+                "popup": {
+                  "maxItems": 4,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+                  }
+                },
+                "geometry": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "coordinates"
+                        },
+                        "latitude": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+                        },
+                        "longitude": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+                        },
+                        "srid": {
+                          "type": "number",
+                          "const": 4326
+                        },
+                        "invalid": {
+                          "type": "string",
+                          "const": "omit"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "latitude",
+                        "longitude",
+                        "srid",
+                        "invalid"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "spatial"
+                        },
+                        "field": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+                        },
+                        "srid": {
+                          "type": "number",
+                          "const": 4326
+                        },
+                        "shape": {
+                          "type": "string",
+                          "enum": [
+                            "point",
+                            "polygon"
+                          ]
+                        },
+                        "invalid": {
+                          "type": "string",
+                          "const": "omit"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "field",
+                        "srid",
+                        "shape",
+                        "invalid"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "title",
+                "geometry"
+              ],
+              "additionalProperties": false
+            },
             "calendar": {
               "type": "object",
               "properties": {
@@ -686,6 +781,43 @@
             }
           },
           "additionalProperties": false
+        },
+        "spatial": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "oracleType": {
+                "type": "string",
+                "const": "MDSYS.SDO_GEOMETRY"
+              },
+              "srid": {
+                "type": "number",
+                "const": 4326
+              },
+              "shape": {
+                "type": "string",
+                "enum": [
+                  "point",
+                  "polygon"
+                ]
+              },
+              "nullable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "oracleType",
+              "srid",
+              "shape",
+              "nullable"
+            ],
+            "additionalProperties": false
+          }
         },
         "observed": {
           "type": "object",

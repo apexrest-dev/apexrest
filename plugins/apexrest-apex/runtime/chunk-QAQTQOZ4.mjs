@@ -1,7 +1,7 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   guardedEdit
-} from "./chunk-T4MP62KO.mjs";
+} from "./chunk-NZPH4NCX.mjs";
 import {
   ApexLangDocument,
   applyEdits,
@@ -12,7 +12,7 @@ import {
   scalarText,
   setFencedText,
   setProperty
-} from "./chunk-S5KUDS7T.mjs";
+} from "./chunk-6OWB5XWY.mjs";
 import {
   assertReadable,
   sourceRelease

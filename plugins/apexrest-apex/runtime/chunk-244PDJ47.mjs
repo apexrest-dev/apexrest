@@ -10,7 +10,7 @@ import {
   refreshAction,
   scaffoldMapping,
   scalarText
-} from "./chunk-S5KUDS7T.mjs";
+} from "./chunk-6OWB5XWY.mjs";
 import {
   Fault,
   external_exports
@@ -165,6 +165,36 @@ var regions = external_exports.discriminatedUnion("type", [
       })
     ).min(1).max(20)
   }),
+  external_exports.strictObject({
+    ...region,
+    type: external_exports.literal("map"),
+    selectionItem: item,
+    layers: external_exports.array(
+      external_exports.strictObject({
+        id,
+        name: text,
+        sql,
+        authorizationScheme: id.optional(),
+        keyColumn: column,
+        titleColumn: column,
+        popup: external_exports.array(column).max(4),
+        geometry: external_exports.discriminatedUnion("kind", [
+          external_exports.strictObject({
+            kind: external_exports.literal("coordinates"),
+            latitude: column,
+            longitude: column,
+            srid: external_exports.literal(4326)
+          }),
+          external_exports.strictObject({
+            kind: external_exports.literal("spatial"),
+            field: column,
+            srid: external_exports.literal(4326),
+            shape: external_exports.enum(["point", "polygon"])
+          })
+        ])
+      })
+    ).min(1).max(6)
+  }),
   external_exports.strictObject({ ...region, type: external_exports.literal("staticContent"), html: code.optional() })
 ]);
 var processFields = {
@@ -266,6 +296,9 @@ var fragmentSchema = external_exports.strictObject({
 }).refine(
   (value) => value.regions.length || value.items?.length || value.refreshes?.length,
   "An insert needs at least one component."
+).refine(
+  (v) => !v.regions.some((r) => r.type === "map"),
+  "Create an entire map page with its selection event and reports."
 );
 
 // packages/core/src/edit/bind-lov.ts
@@ -616,6 +649,35 @@ ${indent(controls.join("\n"))}
         ])
       )
     );
+  }
+  if (region2.type === "map") {
+    if (release !== "26.2") invalid("Map generation requires APEX 26.2.");
+    parts.push(g("map", "height: 420"));
+    for (const [i, layer] of region2.layers.entries()) {
+      const geo = layer.geometry;
+      const mapping = geo.kind === "coordinates" ? [
+        "geometryColumnDataType: longitudeLatitude",
+        "longitudeColumn: " + geo.longitude,
+        "latitudeColumn: " + geo.latitude
+      ] : ["geometryColumnDataType: sdoGeometry", "geometryColumn: " + geo.field];
+      const escaped = (field) => "&" + field + "!HTML.";
+      parts.push(
+        n("layer", layer.id, [
+          "name: " + q(layer.name),
+          "layerType: " + (geo.kind === "spatial" && geo.shape === "polygon" ? "polygons" : "points"),
+          g("layout", "sequence: " + (i + 1) * 10),
+          ...guards2(layer),
+          query2(layer),
+          g("columnMapping", [...mapping, "primaryKeyColumn: " + layer.keyColumn].join("\n")),
+          g("tooltip", "advancedFormatting: true\nhtmlExpression: " + q(escaped(layer.titleColumn))),
+          layer.popup.length ? g(
+            "infoWindow",
+            "advancedFormatting: true\nhtmlExpression: " + q([layer.titleColumn, ...layer.popup].map(escaped).join("<br>"))
+          ) : "",
+          g("messages", 'whenNoDataFound: "No locations to display."')
+        ])
+      );
+    }
   }
   if (region2.type === "calendar") {
     if (region2.initialDate)
@@ -1060,6 +1122,24 @@ sequence: ${(i + 1) * 10}`),
       )
     )
   );
+  for (const [i, map] of page.regions.filter((r) => r.type === "map").entries()) {
+    const id2 = regionId(page, map);
+    const script = "if (this.data && this.data.id != null) { apex.item(" + q(map.selectionItem) + ").setValue(String(this.data.id)); }";
+    parts.push(
+      indent(
+        n("dynamicAction", "select-" + id2, [
+          'name: "Select map record"',
+          g("execution", "sequence: " + (800 + i * 10)),
+          g("when", "event: region/map/spatialmapobjectclick\nselectionType: region\nregion: " + ref(id2)),
+          n("action", "select-record", [
+            "action: executeJsCode",
+            g("settings", "jsCode:" + fence("javascript-browser", script)),
+            g("execution", "sequence: 10\nfireOnInit: false")
+          ])
+        ])
+      )
+    );
+  }
   page.refreshes?.forEach(
     (refresh, i) => parts.push(
       indent(
@@ -1177,6 +1257,16 @@ function validateSpec(spec) {
         source.itemsToSubmit?.forEach(requireItem);
       if (region2.type === "cards" && region2.link && !region2.keyColumn)
         invalid("Linked cards require a keyColumn.");
+      if (region2.type === "map") {
+        unique(
+          region2.layers.map((l) => l.id),
+          "Map layers"
+        );
+        if (!items.includes(region2.selectionItem) || !page.items?.some(
+          (i) => i.name === region2.selectionItem && i.type === "textField" && !i.sourceColumn
+        ))
+          invalid("A map needs an unbound scalar selection item.");
+      }
       if (region2.type === "calendar" && region2.link && !region2.keyColumn)
         invalid("Linked calendars require a keyColumn.");
       const where = `Page ${page.id} region ${regionId(page, region2)}`;

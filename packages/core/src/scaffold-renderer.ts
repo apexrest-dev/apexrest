@@ -221,6 +221,41 @@ export function renderRegion(
       ),
     );
   }
+  if (region.type === 'map') {
+    if (release !== '26.2') invalid('Map generation requires APEX 26.2.');
+    parts.push(g('map', 'height: 420'));
+    for (const [i, layer] of region.layers.entries()) {
+      const geo = layer.geometry;
+      const mapping =
+        geo.kind === 'coordinates'
+          ? [
+              'geometryColumnDataType: longitudeLatitude',
+              'longitudeColumn: ' + geo.longitude,
+              'latitudeColumn: ' + geo.latitude,
+            ]
+          : ['geometryColumnDataType: sdoGeometry', 'geometryColumn: ' + geo.field];
+      const escaped = (field: string) => '&' + field + '!HTML.';
+      parts.push(
+        n('layer', layer.id, [
+          'name: ' + q(layer.name),
+          'layerType: ' + (geo.kind === 'spatial' && geo.shape === 'polygon' ? 'polygons' : 'points'),
+          g('layout', 'sequence: ' + (i + 1) * 10),
+          ...guards(layer),
+          query(layer),
+          g('columnMapping', [...mapping, 'primaryKeyColumn: ' + layer.keyColumn].join('\n')),
+          g('tooltip', 'advancedFormatting: true\nhtmlExpression: ' + q(escaped(layer.titleColumn))),
+          layer.popup.length
+            ? g(
+                'infoWindow',
+                'advancedFormatting: true\nhtmlExpression: ' +
+                  q([layer.titleColumn, ...layer.popup].map(escaped).join('<br>')),
+              )
+            : '',
+          g('messages', 'whenNoDataFound: "No locations to display."'),
+        ]),
+      );
+    }
+  }
   if (region.type === 'calendar') {
     if (region.initialDate)
       parts.push(
@@ -698,6 +733,27 @@ export function renderPageBody(
       ),
     ),
   );
+  for (const [i, map] of page.regions.filter((r) => r.type === 'map').entries()) {
+    const id = regionId(page, map);
+    const script =
+      'if (this.data && this.data.id != null) { apex.item(' +
+      q(map.selectionItem) +
+      ').setValue(String(this.data.id)); }';
+    parts.push(
+      indent(
+        n('dynamicAction', 'select-' + id, [
+          'name: "Select map record"',
+          g('execution', 'sequence: ' + (800 + i * 10)),
+          g('when', 'event: region/map/spatialmapobjectclick\nselectionType: region\nregion: ' + ref(id)),
+          n('action', 'select-record', [
+            'action: executeJsCode',
+            g('settings', 'jsCode:' + fence('javascript-browser', script)),
+            g('execution', 'sequence: 10\nfireOnInit: false'),
+          ]),
+        ]),
+      ),
+    );
+  }
   page.refreshes?.forEach((refresh, i) =>
     parts.push(
       indent(
@@ -824,6 +880,19 @@ export function validateSpec(spec: ScaffoldSpec) {
         source.itemsToSubmit?.forEach(requireItem);
       if (region.type === 'cards' && region.link && !region.keyColumn)
         invalid('Linked cards require a keyColumn.');
+      if (region.type === 'map') {
+        unique(
+          region.layers.map((l) => l.id),
+          'Map layers',
+        );
+        if (
+          !items.includes(region.selectionItem) ||
+          !page.items?.some(
+            (i) => i.name === region.selectionItem && i.type === 'textField' && !i.sourceColumn,
+          )
+        )
+          invalid('A map needs an unbound scalar selection item.');
+      }
       if (region.type === 'calendar' && region.link && !region.keyColumn)
         invalid('Linked calendars require a keyColumn.');
       const where = `Page ${page.id} region ${regionId(page, region)}`;

@@ -110,6 +110,14 @@ export async function planModule(ctx: ProjectContext, input: Module, env?: strin
         typeof r.entity !== 'string' ||
         !expected.has(r.entity) ||
         (r.entityDigest && r.entityDigest !== expected.get(r.entity)) ||
+        (Array.isArray(r.layers) &&
+          r.layers.some(
+            (layer) =>
+              !layer ||
+              typeof layer.entity !== 'string' ||
+              !expected.has(layer.entity) ||
+              expected.get(layer.entity) !== layer.digest,
+          )) ||
         (r.detail &&
           (!expected.has(String(r.detail)) ||
             (r.detailDigest && r.detailDigest !== expected.get(String(r.detail)))))

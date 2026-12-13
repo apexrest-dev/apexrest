@@ -106,10 +106,43 @@ export const entityContractV2Schema = entityContractV1Schema.extend({
     .strictObject({
       order: z.array(identifier).max(256).optional(),
       labels: z.record(identifier, text).optional(),
+      map: z
+        .strictObject({
+          title: identifier,
+          popup: z.array(identifier).max(4).optional(),
+          geometry: z.discriminatedUnion('kind', [
+            z.strictObject({
+              kind: z.literal('coordinates'),
+              latitude: identifier,
+              longitude: identifier,
+              srid: z.literal(4326),
+              invalid: z.literal('omit'),
+            }),
+            z.strictObject({
+              kind: z.literal('spatial'),
+              field: identifier,
+              srid: z.literal(4326),
+              shape: z.enum(['point', 'polygon']),
+              invalid: z.literal('omit'),
+            }),
+          ]),
+        })
+        .optional(),
       calendar: z
         .strictObject({ title: identifier, start: identifier, end: identifier.optional() })
         .optional(),
     })
+    .optional(),
+  spatial: z
+    .record(
+      identifier,
+      z.strictObject({
+        oracleType: z.literal('MDSYS.SDO_GEOMETRY'),
+        srid: z.literal(4326),
+        shape: z.enum(['point', 'polygon']),
+        nullable: z.boolean(),
+      }),
+    )
     .optional(),
   observed: z
     .strictObject({
@@ -288,8 +321,29 @@ export function checkEntity(contract: EntityContract): EntityDiagnostic[] {
       path: 'write.table',
     });
   if (contract.schemaVersion === 2) {
+    const map = contract.presentation?.map,
+      geometry = map?.geometry;
+    if (geometry?.kind === 'spatial') {
+      const spatial = contract.spatial?.[geometry.field];
+      if (!spatial || spatial.srid !== geometry.srid || spatial.shape !== geometry.shape)
+        add(
+          'ENTITY_SPATIAL_INVALID',
+          'Unknown or incompatible geometry ' + geometry.field + '.',
+          'presentation.map.geometry.field',
+        );
+    }
+    const geometries = Object.keys(contract.spatial ?? {}).map((f) => f.toUpperCase());
+    if (new Set(geometries).size !== geometries.length || geometries.some((field) => upper.has(field)))
+      add('ENTITY_SPATIAL_INVALID', 'Spatial columns must have distinct identities.', 'spatial');
     for (const [key, columns] of Object.entries({
       keyGeneration: Object.keys(contract.keyGeneration),
+      'presentation.map': map
+        ? [
+            map.title,
+            ...(map.popup ?? []),
+            ...(geometry?.kind === 'coordinates' ? [geometry.latitude, geometry.longitude] : []),
+          ]
+        : [],
       'presentation.calendar': Object.values(contract.presentation?.calendar ?? {}).filter(
         (value): value is string => !!value,
       ),
