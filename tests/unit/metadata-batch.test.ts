@@ -2,7 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { metadataInputSchema, metadataRead } from '../../packages/core/src/metadata.ts';
-import type { OracleAdapter } from '../../packages/core/src/oracle.ts';
+import path from 'node:path';
+import { rm } from 'node:fs/promises';
+import { fixture as projectFixture } from '../fixtures/project.ts';
+import { writeJson } from '../../packages/core/src/fs.ts';
+import { dispatch } from '../../packages/core/src/service.ts';
+import { OracleAdapter } from '../../packages/core/src/oracle.ts';
 import type { Environment } from '../../packages/core/src/config.ts';
 import { Fault } from '../../packages/core/src/result.ts';
 
@@ -187,4 +192,50 @@ test('metadata public input stays extendable without injecting single-request de
   assert.ok('results' in result);
   assert.equal(result.results[0]!.offset, 0);
   assert.equal(f.calls[1]!.bindings.p_limit, 30);
+});
+
+test('metadata dispatch forwards cancellation and never publishes a late batch', async (t) => {
+  const { ctx } = await projectFixture();
+  const previous = process.env.APEXREST_HOME;
+  const home = path.join(ctx.root, 'managed');
+  process.env.APEXREST_HOME = home;
+  t.after(async () => {
+    if (previous === undefined) delete process.env.APEXREST_HOME;
+    else process.env.APEXREST_HOME = previous;
+    await rm(ctx.root, { recursive: true, force: true });
+  });
+  await writeJson(path.join(home, 'connections.json'), { read: connection });
+  const control = new AbortController();
+  const batch = t.mock.method(OracleAdapter.prototype, 'jsonQueryBatch', async () => {
+    control.abort();
+    return [[], [{ column_name: 'LATE' }]];
+  });
+  const check = t.mock.method(OracleAdapter.prototype, 'verifyTarget', async () => {
+    throw new Error('Cancel before interpreting the target.');
+  });
+  const result = await dispatch(
+    'metadata.read',
+    { project: ctx.root, env: 'dev', requests: [columns] },
+    control.signal,
+  );
+  assert.equal(batch.mock.callCount(), 1);
+  assert.equal(batch.mock.calls[0]!.arguments[2], control.signal);
+  assert.equal(check.mock.callCount(), 0);
+  assert.equal(result.status, 'cancelled');
+  assert.equal(result.diagnostics[0]?.code, 'CANCELLED');
+  assert.equal(result.data, undefined);
+});
+
+test('metadata rejects pre-cancelled and late target reads without partial results', async () => {
+  const f = fixture();
+  const read = (signal: AbortSignal) =>
+    metadataRead(f.adapter as unknown as OracleAdapter, env, connection, columns, false, signal);
+  await assert.rejects(read(AbortSignal.abort()), { code: 'CANCELLED' });
+  assert.equal(f.sessions(), 0);
+  const control = new AbortController();
+  f.adapter.verifyTarget = async () => {
+    control.abort();
+  };
+  await assert.rejects(read(control.signal), { code: 'CANCELLED' });
+  assert.equal(f.sessions(), 1);
 });

@@ -697,6 +697,7 @@ async function dispatchObserved(
               await resolveConnection(env.readConnectionRef),
               request,
               _debug === true,
+              signal,
             );
             break;
           }

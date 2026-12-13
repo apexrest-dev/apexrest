@@ -30,6 +30,8 @@ Two local SQLcl experiments used independent copies of the 19-page TEST export. 
 
 Two separate project copies on the same machine rendered two other page titles through the CLI exchange. Reverse-order submission produced the serial revision, one aggregate validation and one journal commit. Repeating finish reused the completed session. Repository tests cover late owners, capacity, overlapping writes, cancellation, input drift, post-compile mutation, repairs and recovery. No cross-machine transport or native agent run is claimed.
 
+A separate cold CLI comparison included copying sources, planning, transport on that host, compilation and the final commit. For two title edits, a warmup pair and three alternating measured pairs each yielded one validation, one commit, no retries and identical 40-file inventories. Median wall times were 4.665 s for serial execution (four CLI starts) and 5.749 s for exchange (eleven starts, two independent render processes). Corresponding compiler medians were 3.746 and 3.742 s. The exchange cost more time for this workload.
+
 ## Selected plan timing and native import
 
 The selected planning comparison used two independent copies with the same two title changes and the same verified compiler input. Three alternating cold CLI pairs completed with the same selected scope and no database operations. Per-page exports took a median 11.114 s to return a reviewed plan. With a profile calibrated on the same TEST application, full-export extraction took 9.118 s. Corresponding export medians were 7.997 s and 6.049 s. The eight calibration exports were a separate setup cost. This comparison covers planning only.
@@ -70,7 +72,7 @@ The bounded 26.2 planner resolves typed dependencies in memory. An offline CLI r
 
 ## Metadata drafts (FAST-006, 042)
 
-The project author adapter reads selected dictionary metadata with target verification and pagination. Separate draft and finalize requests protect the reviewed selection, target and destination. Native Oracle privilege visibility and dictionary variations still require a test instance. The repository fixtures cover pagination, exact owners, omitted decisions, cross-owner candidates and changed observations.
+The project author adapter reads selected dictionary metadata with target verification and pagination. Direct metadata dispatch also forwards cancellation to the SQLcl batch. Local regression cases cover a pre-cancelled call and a late return during the query or target check. Cancelled reads return no rows. Separate draft and finalize requests protect the reviewed selection, target and destination. Native Oracle privilege visibility and dictionary variations still require a test instance. The repository fixtures cover pagination, exact owners, omitted decisions, cross-owner candidates and changed observations.
 
 ## Entity contracts and generation (FAST-005, 007–008)
 

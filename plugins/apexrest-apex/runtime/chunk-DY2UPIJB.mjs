@@ -3232,6 +3232,10 @@ var queries = {
   pages: "select application_id,page_id,page_name,page_alias from apex_application_pages where application_id=:p_app_id and workspace=:p_workspace order by page_id"
 };
 async function metadataRead(adapter, env, connection, value, debugTimings = false, signal, selected) {
+  const checkActive = () => {
+    if (signal?.aborted) throw new Fault("CANCELLED", "Metadata read cancelled.", 6, "cancelled");
+  };
+  checkActive();
   const input = parse(external_exports.union([metadataRequest, metadataBatchRequest]), value);
   const batch = "requests" in input;
   const requests = batch ? input.requests : [input];
@@ -3269,9 +3273,11 @@ async function metadataRead(adapter, env, connection, value, debugTimings = fals
     "metadata-batch",
     debugTimings
   );
+  checkActive();
   if (rows.length !== requests.length + 1)
     throw new Fault("EMPTY_QUERY_RESULT", "SQLcl did not answer every metadata request.", 1);
-  await adapter.verifyTarget(env, connection, rows[0]);
+  await adapter.verifyTarget(env, connection, rows[0], signal);
+  checkActive();
   if (!batch) return page2(input, rows[1]);
   const results = requests.map((r, index) => ({
     index,

@@ -6,7 +6,7 @@ import {
 import {
   changeManifest,
   sourceInventory
-} from "./chunk-XJKKXURZ.mjs";
+} from "./chunk-DY2UPIJB.mjs";
 import {
   ApexLangDocument,
   applyEdits,
@@ -797,7 +797,7 @@ async function loadRelated(ctx, key) {
   const [kind, id = ""] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
   let file;
   if (kind === "page") file = await pageFile(ctx, String(Number(id))).catch(() => void 0);
-  else if (kind === "lov") file = await (await import("./chunk-LLVPMIKK.mjs")).lovFile(ctx, id).catch(() => void 0);
+  else if (kind === "lov") file = await (await import("./chunk-ZNYWCY2G.mjs")).lovFile(ctx, id).catch(() => void 0);
   if (!file) return void 0;
   const text2 = await readFile2(file, "utf8");
   const parsed = parseApexLang(text2, "related").find(

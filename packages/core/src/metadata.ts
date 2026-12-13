@@ -75,6 +75,10 @@ export async function metadataRead(
   signal?: AbortSignal,
   selected?: SelectedObjects,
 ) {
+  const checkActive = () => {
+    if (signal?.aborted) throw new Fault('CANCELLED', 'Metadata read cancelled.', 6, 'cancelled');
+  };
+  checkActive();
   const input = parse(z.union([metadataRequest, metadataBatchRequest]), value);
   const batch = 'requests' in input;
   const requests = batch ? input.requests : [input];
@@ -125,9 +129,11 @@ export async function metadataRead(
     'metadata-batch',
     debugTimings,
   );
+  checkActive();
   if (rows.length !== requests.length + 1)
     throw new Fault('EMPTY_QUERY_RESULT', 'SQLcl did not answer every metadata request.', 1);
-  await adapter.verifyTarget(env, connection, rows[0]!);
+  await adapter.verifyTarget(env, connection, rows[0]!, signal);
+  checkActive();
   if (!batch) return page(input, rows[1]!);
   const results = requests.map((r, index) => ({
     index,
