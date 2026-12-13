@@ -27,7 +27,7 @@ import {
 } from "./chunk-PKXJBND5.mjs";
 import {
   JOB_WAIT_MAX_SECONDS
-} from "./chunk-JHF66DTZ.mjs";
+} from "./chunk-FKAD346K.mjs";
 import {
   recordRevision,
   revisionOf
@@ -130,7 +130,7 @@ async function checkFinal(ctx, plan, operation) {
   return revision;
 }
 async function startLocal(ctx, pages, signal) {
-  const { previewCheck, previewStart } = await import("./chunk-JTZJ3VKB.mjs");
+  const { previewCheck, previewStart } = await import("./chunk-OOYYADXW.mjs");
   const check = await previewCheck(ctx.root, pages ? { pages } : {}, signal);
   if (check.counts.error || check.pages.length === 0 || check.pages.some((page) => page.error || !page.bytes))
     throw new Fault("PREVIEW_RENDER_FAILED", "The local preview did not render the requested pages.", 1);
@@ -894,7 +894,8 @@ var schemas = {
     request: external_exports.string().trim().min(1).max(4e3).optional().describe("select: public UI needs"),
     query: external_exports.string().min(1).max(256).optional(),
     id: external_exports.string().min(1).max(200).optional().describe("read: exact ID, offline"),
-    corpus: external_exports.enum(["apexlang", "components", "patterns", "blocks", "blueprints"]).optional(),
+    // Search applies this default at dispatch. Read infers the namespace of an unqualified input.
+    corpus: external_exports.enum(["apexlang", "components", "patterns", "blocks", "blueprints"]).optional().meta({ default: "apexlang", description: "Search default. Read infers from ID unless pinned." }),
     version: external_exports.string().optional(),
     kind: external_exports.enum(["grammar", "template", "contract", "guide"]).optional(),
     family: external_exports.string().min(1).max(200).optional(),
@@ -999,7 +1000,7 @@ var toolCatalog = [
   {
     name: "apexrest_project",
     operation: "project",
-    description: "App init/adopt/inspect/scaffold: native 26.1/26.2 pages from JSON. Connections add/list/test; private passwordFile/envFile.",
+    description: "App init/adopt/inspect/scaffold. Native 26.1/26.2. Author requests use version + kind (work reference). Connections add/list/test via private passwordFile/envFile.",
     readOnly: false,
     destructive: false,
     openWorld: true

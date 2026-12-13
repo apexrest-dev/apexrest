@@ -285,6 +285,7 @@ export async function planModule(ctx: ProjectContext, input: Module, env?: strin
     profile: snap.profile,
     source: snap.source,
     writes: prepared.planned,
+    emission: spec,
     readSet: { ...prepared.inputs, ...readSet, [moduleFile]: previous ? hash(previous) : null },
     details: {
       instance: input.instance,

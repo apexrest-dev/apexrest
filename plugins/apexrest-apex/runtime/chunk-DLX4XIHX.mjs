@@ -2,7 +2,7 @@ import { createRequire as __createRequire } from 'node:module'; const require = 
 import {
   behaviorEntries,
   pageFile
-} from "./chunk-DQXYEUPH.mjs";
+} from "./chunk-3QLSWJPC.mjs";
 import {
   changeManifest,
   sourceInventory
@@ -797,7 +797,7 @@ async function loadRelated(ctx, key) {
   const [kind, id = ""] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
   let file;
   if (kind === "page") file = await pageFile(ctx, String(Number(id))).catch(() => void 0);
-  else if (kind === "lov") file = await (await import("./chunk-NLHVKRE3.mjs")).lovFile(ctx, id).catch(() => void 0);
+  else if (kind === "lov") file = await (await import("./chunk-KZ32H4A6.mjs")).lovFile(ctx, id).catch(() => void 0);
   if (!file) return void 0;
   const text2 = await readFile2(file, "utf8");
   const parsed = parseApexLang(text2, "related").find(

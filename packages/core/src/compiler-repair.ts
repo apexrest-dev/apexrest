@@ -28,7 +28,7 @@ export const repairRequest = z.strictObject({
 type Request = z.infer<typeof repairRequest>;
 export type RepairCompiler = Pick<OracleAdapter, 'compilerInstallation' | 'requireCapability' | 'validate'>;
 type Inventory = Record<string, string>;
-async function identify(
+export async function identify(
   ctx: ProjectContext,
   profile: string,
   source: Inventory,
@@ -84,7 +84,7 @@ function reportDigest(report: Report) {
   );
 }
 type Applied = { file: string; diagnostic: string; rule: string; ranges: { start: number; end: number }[] };
-async function propose(stage: string, source: Inventory, request: Request, report: Report) {
+export async function propose(stage: string, source: Inventory, request: Request, report: Report) {
   const pending = new Map<string, { doc: ApexLangDocument; edits: TextEdit[] }>(),
     changes: Applied[] = [];
   const seen = new Set<string>();

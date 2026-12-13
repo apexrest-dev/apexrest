@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { scaffoldSchema, type ScaffoldSpec } from './scaffold-spec.ts';
 import { z } from 'zod';
 import { relativePath, type ProjectContext } from './config.ts';
 import { Fault } from './result.ts';
@@ -33,6 +34,7 @@ const shape = z.strictObject({
   readSet: reads,
   records: z.array(journalEntry).max(256),
   details: z.record(z.string(), z.unknown()),
+  emission: scaffoldSchema.optional(),
 });
 export type AuthorPlan = z.infer<typeof shape>;
 const active = '.apexrest/authoring/journal.json';
@@ -63,7 +65,7 @@ function assertScope(ctx: ProjectContext, plan: AuthorPlan) {
     const file = entry.path,
       within = file.startsWith(pathFor(ctx, '')),
       app = within ? file.slice(pathFor(ctx, '').length) : '';
-    const module = ['module', 'scaffold'].includes(plan.kind);
+    const module = ['module', 'scaffold', 'workers'].includes(plan.kind);
     const local =
       module &&
       (file === '.apexrest/scaffold.json' || /^\.apexrest\/modules\/[a-z][a-z0-9-]{0,62}\.json$/u.test(file));
@@ -94,6 +96,7 @@ export async function planWrites(
     readSet: Record<string, string | null>;
     writes: Record<string, string | null>;
     details: Record<string, unknown>;
+    emission?: ScaffoldSpec;
   },
 ) {
   assertReadable(ctx.root);
@@ -126,6 +129,7 @@ export async function planWrites(
         readSet,
         records,
         details,
+        ...(options.emission ? { emission: options.emission } : {}),
       }),
     ),
   );
@@ -140,7 +144,7 @@ export async function planWrites(
   assertReadable(ctx.root);
   return plan;
 }
-function projected(ctx: ProjectContext, plan: AuthorPlan) {
+export function projected(ctx: ProjectContext, plan: AuthorPlan) {
   const next = { ...plan.source };
   for (const entry of plan.records) {
     if (!entry.path.startsWith(pathFor(ctx, ''))) continue;
@@ -198,7 +202,7 @@ export async function readAuthorPlan(ctx: ProjectContext, expected: string) {
   assertScope(ctx, plan);
   return plan;
 }
-async function inspect(ctx: ProjectContext, plan: AuthorPlan, expect: 'before' | 'after' | 'either') {
+export async function inspect(ctx: ProjectContext, plan: AuthorPlan, expect: 'before' | 'after' | 'either') {
   const current = await inventory(await safePath(ctx.root, ctx.config.application.sourceDir));
   const expected = { ...plan.source },
     observed: Record<string, string | null> = {},
@@ -353,7 +357,7 @@ export function commitWrites(
       await inspect(ctx, plan, 'after');
       return result(ctx, previous, plan, true);
     }
-    if (plan.kind === 'repair' && !options.verify)
+    if ((plan.kind === 'repair' || plan.kind === 'workers') && !options.verify)
       throw new Fault('REPAIR_PROOF_INVALID', 'Recheck the compiler identity before commit.', 5);
     await options.verify?.(plan);
     const { observed } = await inspect(ctx, plan, 'before');

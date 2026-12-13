@@ -2,6 +2,8 @@
 
 ## Local generation qualification
 
+- Compare total authoring time including planning, handoff and retries before enabling concurrency by default. Keep the exchange opt-in until an approved multi-host workload and authenticated transport justify testing it across machines. Retain one coordinator and verify lost-owner rejection and the final committed inventory.
+
 - Compare total time with and without offline validation reuse on fresh installations and larger, changing applications. Keep it opt-in until repeated net savings justify a default. Track prepared-import warmup independently.
 
 - Exercise process, validation and dynamic action execution under authorized and unauthorized users. Review unresolved SQL, JS and shared references. Check the eight Strategic Planner pages outside the bounded structural editor before broadening support.

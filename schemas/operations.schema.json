@@ -3298,6 +3298,8 @@
         "maxLength": 200
       },
       "corpus": {
+        "default": "apexlang",
+        "description": "Search default. Read infers from ID unless pinned.",
         "type": "string",
         "enum": [
           "apexlang",

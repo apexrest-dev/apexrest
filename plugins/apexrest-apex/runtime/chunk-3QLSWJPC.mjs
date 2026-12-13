@@ -92,6 +92,9 @@ function fragment(doc, node) {
   const text = doc.source.slice(start, end);
   return { text, digest: hash(text), start, end, firstLine: node.open + 1, lastLine: node.close + 1 };
 }
+function descendants(nodes) {
+  return nodes.flatMap((n) => [n, ...descendants(n.children)]);
+}
 
 // packages/core/src/edit/behavior-context.ts
 var digest = external_exports.string().regex(/^[0-9a-f]{64}$/u);
@@ -436,6 +439,7 @@ export {
   lookupAddress,
   componentAt,
   fragment,
+  descendants,
   taskContextRequest,
   localEntries,
   behaviorEntries,

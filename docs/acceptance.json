@@ -1470,6 +1470,22 @@
         "docs/evidence/fast-dev/qualification-2026-11-25-mac.json"
       ],
       "blocker": "Run on local DEV app 92700 (macOS, APEX 26.2): 240 measured ships, per-scenario decisions D05 promote, D07 promote (multi-page), D06 and D02 retain-experimental. p95 not reported (<20 samples per arm). Native Codex/Claude host cohorts and a second target remain open."
+    },
+    {
+      "id": "FAST-WORKERS",
+      "criterion": "A pinned module or change set assigns disjoint page tasks, fences reassignment and binds one source commit to immutable handoffs and a verified aggregate.",
+      "implementation": "implemented",
+      "verification": "partial",
+      "evidence": [
+        "packages/core/src/worker-contract.ts",
+        "packages/core/src/worker-exchange.ts",
+        "packages/core/src/worker-aggregate.ts",
+        "tests/unit/worker-coordinator.test.ts",
+        "tests/unit/worker-exchange.test.ts",
+        "tests/contracts/author.test.mjs",
+        "docs/implementation-status.md"
+      ],
+      "blocker": "Verified with deterministic local executors, including isolated project copies. Cross-machine transport and independent host qualification remain outside this evidence."
     }
   ]
 }

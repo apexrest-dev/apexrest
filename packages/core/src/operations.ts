@@ -824,7 +824,11 @@ export const schemas = {
     request: z.string().trim().min(1).max(4000).optional().describe('select: public UI needs'),
     query: z.string().min(1).max(256).optional(),
     id: z.string().min(1).max(200).optional().describe('read: exact ID, offline'),
-    corpus: z.enum(['apexlang', 'components', 'patterns', 'blocks', 'blueprints']).optional(),
+    // Search applies this default at dispatch. Read infers the namespace of an unqualified input.
+    corpus: z
+      .enum(['apexlang', 'components', 'patterns', 'blocks', 'blueprints'])
+      .optional()
+      .meta({ default: 'apexlang', description: 'Search default. Read infers from ID unless pinned.' }),
     version: z.string().optional(),
     kind: z.enum(['grammar', 'template', 'contract', 'guide']).optional(),
     family: z.string().min(1).max(200).optional(),
@@ -968,7 +972,7 @@ export const toolCatalog: {
     name: 'apexrest_project',
     operation: 'project',
     description:
-      'App init/adopt/inspect/scaffold: native 26.1/26.2 pages from JSON. Connections add/list/test; private passwordFile/envFile.',
+      'App init/adopt/inspect/scaffold. Native 26.1/26.2. Author requests use version + kind (work reference). Connections add/list/test via private passwordFile/envFile.',
     readOnly: false,
     destructive: false,
     openWorld: true,

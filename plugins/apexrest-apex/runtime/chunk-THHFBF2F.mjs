@@ -1,8 +1,9 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   lovContext
-} from "./chunk-SHRBIV3Z.mjs";
+} from "./chunk-3Y2J5RNP.mjs";
 import {
+  scaffoldSchema,
   sharedLovLines
 } from "./chunk-3NGWQXJM.mjs";
 import {
@@ -70,7 +71,8 @@ var shape = external_exports.strictObject({
   source: external_exports.record(relativePath, sha),
   readSet: reads,
   records: external_exports.array(journalEntry).max(256),
-  details: external_exports.record(external_exports.string(), external_exports.unknown())
+  details: external_exports.record(external_exports.string(), external_exports.unknown()),
+  emission: scaffoldSchema.optional()
 });
 var active = ".apexrest/authoring/journal.json";
 var frozen = (digest2) => ".apexrest/authoring/plans/" + sha.parse(digest2) + ".json";
@@ -93,7 +95,7 @@ function assertScope(ctx, plan) {
   const paths = /* @__PURE__ */ new Set();
   for (const entry of plan.records) {
     const file = entry.path, within = file.startsWith(pathFor(ctx, "")), app = within ? file.slice(pathFor(ctx, "").length) : "";
-    const module = ["module", "scaffold"].includes(plan.kind);
+    const module = ["module", "scaffold", "workers"].includes(plan.kind);
     const local = module && (file === ".apexrest/scaffold.json" || /^\.apexrest\/modules\/[a-z][a-z0-9-]{0,62}\.json$/u.test(file));
     const allowed = within && app.endsWith(".apx") && (module || /^pages\/[^/]+\.apx$/u.test(app) || /^shared-components\/lovs\/[^/]+\.apx$/u.test(app));
     if (!local && !allowed || file.includes("\\") || file.split("/").some((s) => ["", ".", "..", ".apex", ".apex-local"].includes(s)) || paths.has(file) || entry.before !== (entry.preimage === null ? null : hash(entry.preimage)) || entry.after !== (entry.content === null ? null : hash(entry.content)) || entry.before !== plan.readSet[file] || within && (plan.source[app] ?? null) !== entry.before)
@@ -128,7 +130,8 @@ async function planWrites(ctx, options) {
         configuration: digest(ctx.config),
         readSet,
         records,
-        details
+        details,
+        ...options.emission ? { emission: options.emission } : {}
       })
     )
   );
@@ -329,7 +332,7 @@ function commitWrites(ctx, expected, options = {}) {
       await inspect(ctx, plan, "after");
       return result(ctx, previous, plan, true);
     }
-    if (plan.kind === "repair" && !options.verify)
+    if ((plan.kind === "repair" || plan.kind === "workers") && !options.verify)
       throw new Fault("REPAIR_PROOF_INVALID", "Recheck the compiler identity before commit.", 5);
     await options.verify?.(plan);
     const { observed } = await inspect(ctx, plan, "before");
@@ -633,7 +636,10 @@ async function planRecipeAllocations(ctx, spec) {
 export {
   sha,
   planWrites,
+  projected,
   freezeWrites,
+  readAuthorPlan,
+  inspect,
   commitWrites,
   recoveryRequest,
   recoverWrites,

@@ -2,32 +2,32 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   dispatch
-} from "./chunk-64EAUU4X.mjs";
-import "./chunk-TBGNJFXF.mjs";
-import "./chunk-DK2B4A4A.mjs";
-import "./chunk-AP47FJ2R.mjs";
+} from "./chunk-ITQXJQOL.mjs";
+import "./chunk-HBW3KV2F.mjs";
+import "./chunk-JDE7PFVN.mjs";
+import "./chunk-THHFBF2F.mjs";
 import {
   internalOperations,
   schemas,
   toolCatalog
-} from "./chunk-XUBNBQV6.mjs";
+} from "./chunk-E6JUOKZX.mjs";
 import "./chunk-VMU4C57R.mjs";
-import "./chunk-SHRBIV3Z.mjs";
+import "./chunk-3Y2J5RNP.mjs";
 import {
   setPreviewOwner
 } from "./chunk-NNGEJKZX.mjs";
-import "./chunk-7O63AQ4V.mjs";
+import "./chunk-DW3VUSPH.mjs";
 import "./chunk-3NGWQXJM.mjs";
-import "./chunk-7UAQSFP4.mjs";
-import "./chunk-DQXYEUPH.mjs";
+import "./chunk-DLX4XIHX.mjs";
+import "./chunk-3QLSWJPC.mjs";
 import "./chunk-G2LVGEGE.mjs";
 import "./chunk-M6DJBPCX.mjs";
 import "./chunk-PKXJBND5.mjs";
-import "./chunk-3YQEG5QP.mjs";
+import "./chunk-HAK5E437.mjs";
 import {
   executeJob,
   failQueuedJob
-} from "./chunk-JHF66DTZ.mjs";
+} from "./chunk-FKAD346K.mjs";
 import "./chunk-Q7JTHMRV.mjs";
 import "./chunk-6SLDDDW7.mjs";
 import "./chunk-6BXMD5K2.mjs";
@@ -161,6 +161,15 @@ function help() {
       "--json emits one structured JSON result; diagnostics use stderr.",
       "Use --project PATH for project operations. Environment never defaults.",
       "ship --env NAME --mode plan|apply|recover --user-request TEXT validates, plans and (apply) imports with a plan-bound grant."
+    );
+  if (key === "project.author")
+    lines.push(
+      "",
+      'Use --project PATH --request JSON. Start with {"version":1,"kind":"snapshot"}.',
+      "The bundled resources/schemas/author.schema.json covers draft/finalize, pack, changeSet, module, repair, commit and recover.",
+      "Experimental workers action plan accepts a module or changeSet planDigest. Review contractDigest before run.",
+      "Concurrency defaults to 1. Only commit:true writes the validated revision. Exchange is an offline coordinator protocol.",
+      "See the work skill references/author.md for examples and boundaries. Shipping remains separate."
     );
   if (key === "apex.sync")
     lines.push(
@@ -330,12 +339,12 @@ try {
     }
   } else if (argv[0] === "--broker") {
     if (argv.length !== 2) throw new Fault("INVALID_INPUT", "Invalid internal broker request.", 2);
-    const { runBroker } = await import("./chunk-34RAMAIL.mjs");
+    const { runBroker } = await import("./chunk-TEJUMWXH.mjs");
     await runBroker(await loadProject(argv[1]), dispatch);
     await new Promise(() => void 0);
   } else if (argv[0] === "mcp") {
     if (argv.length !== 1) throw new Fault("INVALID_INPUT", "mcp accepts no arguments.", 2);
-    const { startMcp } = await import("./chunk-4DEVA54Y.mjs");
+    const { startMcp } = await import("./chunk-A23ZJ3JA.mjs");
     await startMcp();
   } else {
     const selectedOp = argv[0] === "--version" ? { op: "version", start: 1 } : selected;
@@ -383,7 +392,7 @@ try {
     }
     const servesPreview = ["preview.start", "compose.workflow", "compose.resume"].includes(selectedOp.op);
     if (servesPreview) setPreviewOwner("cli");
-    let result = selectedOp.op === "ship" ? await (await import("./chunk-AA5XKIM6.mjs")).shipThroughBroker(input, dispatch) : void 0;
+    let result = selectedOp.op === "ship" ? await (await import("./chunk-UXY7PTUL.mjs")).shipThroughBroker(input, dispatch) : void 0;
     if (!result) {
       result = await dispatch(selectedOp.op, input);
       if (selectedOp.op === "ship" && input.mode === "apply" && result.data && typeof result.data === "object")

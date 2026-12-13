@@ -44,6 +44,45 @@ const property = (name: string, value: string, level = 3) => `${'    '.repeat(le
 const block = (head: string, body: string, level = 1) =>
   `${'    '.repeat(level)}${head} (\n${body}\n${'    '.repeat(level)})`;
 
+/** Render the preallocated file without consulting or updating any shared resource. */
+export function standalonePage(page: ScaffoldSpec['pages'][number], name: string, body: string) {
+  return (
+    block(
+      `page ${page.id}`,
+      [
+        property('name', q(page.name), 1),
+        property(
+          'alias',
+          // The compiler requires upper-case aliases (VALUE_NOT_UPPERCASE), given or derived.
+          q(
+            (
+              page.alias ??
+              path
+                .basename(name)
+                .replace(/^p\d+-/, '')
+                .replace(/\.apx$/, '')
+            ).toUpperCase(),
+          ),
+          1,
+        ),
+        property('title', q(page.name), 1),
+        group(
+          'appearance',
+          (page.mode === 'modalDialog'
+            ? property('pageMode', 'modalDialog', 2) + '\n' + property('dialogTemplate', '@/modal-dialog', 2)
+            : property('pageTemplate', '@/standard', 2)) +
+            '\n' +
+            property('templateOptions', '#DEFAULT#', 2),
+          1,
+        ),
+        pageGuards(page),
+        body,
+      ].join('\n'),
+      0,
+    ) + '\n'
+  );
+}
+
 /** Local source generation only. Oracle compiler, plan and import remain the ship workflow. */
 export async function scaffold(ctx: ProjectContext, specFile: string, name?: string) {
   const file = await contained(ctx.root, specFile);
@@ -224,41 +263,7 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec, m
       }
       writes[name] = shell
         ? shell.slice(0, shell.lastIndexOf(')')) + body + '\n' + shell.slice(shell.lastIndexOf(')'))
-        : block(
-            `page ${page.id}`,
-            [
-              property('name', q(page.name), 1),
-              property(
-                'alias',
-                // The compiler requires upper-case aliases (VALUE_NOT_UPPERCASE), given or derived.
-                q(
-                  (
-                    page.alias ??
-                    path
-                      .basename(name)
-                      .replace(/^p\d+-/, '')
-                      .replace(/\.apx$/, '')
-                  ).toUpperCase(),
-                ),
-                1,
-              ),
-              property('title', q(page.name), 1),
-              group(
-                'appearance',
-                (page.mode === 'modalDialog'
-                  ? property('pageMode', 'modalDialog', 2) +
-                    '\n' +
-                    property('dialogTemplate', '@/modal-dialog', 2)
-                  : property('pageTemplate', '@/standard', 2)) +
-                  '\n' +
-                  property('templateOptions', '#DEFAULT#', 2),
-                1,
-              ),
-              pageGuards(page),
-              body,
-            ].join('\n'),
-            0,
-          ) + '\n';
+        : standalonePage(page, name, body);
     }
     const entry = menu.children.find(
       (e) => e.type === 'entry' && String(get(e.props, 'link.target.page')) === String(page.id),

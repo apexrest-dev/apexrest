@@ -164,6 +164,15 @@ function help() {
       'Use --project PATH for project operations. Environment never defaults.',
       'ship --env NAME --mode plan|apply|recover --user-request TEXT validates, plans and (apply) imports with a plan-bound grant.',
     );
+  if (key === 'project.author')
+    lines.push(
+      '',
+      'Use --project PATH --request JSON. Start with {"version":1,"kind":"snapshot"}.',
+      'The bundled resources/schemas/author.schema.json covers draft/finalize, pack, changeSet, module, repair, commit and recover.',
+      'Experimental workers action plan accepts a module or changeSet planDigest. Review contractDigest before run.',
+      'Concurrency defaults to 1. Only commit:true writes the validated revision. Exchange is an offline coordinator protocol.',
+      'See the work skill references/author.md for examples and boundaries. Shipping remains separate.',
+    );
   if (key === 'apex.sync')
     lines.push(
       '',

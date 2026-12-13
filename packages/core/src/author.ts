@@ -9,10 +9,16 @@ import { repairRequest, repair, assertRepairProof } from './compiler-repair.ts';
 import { Fault } from './result.ts';
 
 import { packRequest, authorPack } from './author-pack.ts';
+import { exchange, exchangeRequest } from './worker-exchange.ts';
+import { workerRequest } from './worker-contract.ts';
+import { workers } from './worker-coordinator.ts';
+import { assertWorkerProof } from './worker-aggregate.ts';
 const snapshotRequest = z.strictObject({ kind: z.literal('snapshot'), version: z.literal(1) });
 const commitRequest = z.strictObject({ kind: z.literal('commit'), version: z.literal(1), planDigest: sha });
 export const authorRequest = z.union([
   snapshotRequest,
+  workerRequest,
+  exchangeRequest,
   packRequest,
   repairRequest,
   commitRequest,
@@ -28,6 +34,10 @@ export interface AuthorInput {
 /** Keep one small discovery surface. Each adapter owns its complete, strict request contract. */
 export async function author(ctx: ProjectContext, input: AuthorInput, deps: DraftDependencies) {
   switch (input.request.kind) {
+    case 'exchange':
+      return exchange(ctx, parse(exchangeRequest, input.request), deps.oracle, deps.signal);
+    case 'workers':
+      return workers(ctx, parse(workerRequest, input.request), deps.oracle, { signal: deps.signal });
     case 'pack':
       return authorPack(ctx, parse(packRequest, input.request));
     case 'repair':
@@ -42,7 +52,10 @@ export async function author(ctx: ProjectContext, input: AuthorInput, deps: Draf
     case 'commit':
       return commitWrites(ctx, parse(commitRequest, input.request).planDigest, {
         signal: deps.signal,
-        verify: (plan) => assertRepairProof(ctx, plan, deps.oracle, deps.signal),
+        verify: (plan) =>
+          plan.kind === 'workers'
+            ? assertWorkerProof(ctx, plan, deps.oracle, deps.signal)
+            : assertRepairProof(ctx, plan, deps.oracle, deps.signal),
       });
     case 'recover':
       return recoverWrites(ctx, parse(recoveryRequest, input.request), { signal: deps.signal });

@@ -5,7 +5,7 @@ import {
   freezeWrites,
   planWrites,
   resolveScaffoldLovs
-} from "./chunk-AP47FJ2R.mjs";
+} from "./chunk-THHFBF2F.mjs";
 import {
   pageGuards,
   renderPageBody,
@@ -103,6 +103,31 @@ var property = (name, value, level = 3) => `${"    ".repeat(level)}${name}: ${va
 var block = (head, body, level = 1) => `${"    ".repeat(level)}${head} (
 ${body}
 ${"    ".repeat(level)})`;
+function standalonePage(page, name, body) {
+  return block(
+    `page ${page.id}`,
+    [
+      property("name", q(page.name), 1),
+      property(
+        "alias",
+        // The compiler requires upper-case aliases (VALUE_NOT_UPPERCASE), given or derived.
+        q(
+          (page.alias ?? path2.basename(name).replace(/^p\d+-/, "").replace(/\.apx$/, "")).toUpperCase()
+        ),
+        1
+      ),
+      property("title", q(page.name), 1),
+      group(
+        "appearance",
+        (page.mode === "modalDialog" ? property("pageMode", "modalDialog", 2) + "\n" + property("dialogTemplate", "@/modal-dialog", 2) : property("pageTemplate", "@/standard", 2)) + "\n" + property("templateOptions", "#DEFAULT#", 2),
+        1
+      ),
+      pageGuards(page),
+      body
+    ].join("\n"),
+    0
+  ) + "\n";
+}
 async function scaffold(ctx, specFile, name) {
   const file = await contained(ctx.root, specFile);
   const raw = await readFile2(file, "utf8");
@@ -224,29 +249,7 @@ async function prepareScaffold(ctx, spec, moduleOwner) {
         shell = shell.replace(/^    name: .+$/m, () => "    name: " + q(page.name)).replace(/^    title: .+$/m, () => "    title: " + q(page.name));
         state.shells[name] = shell;
       }
-      writes[name] = shell ? shell.slice(0, shell.lastIndexOf(")")) + body + "\n" + shell.slice(shell.lastIndexOf(")")) : block(
-        `page ${page.id}`,
-        [
-          property("name", q(page.name), 1),
-          property(
-            "alias",
-            // The compiler requires upper-case aliases (VALUE_NOT_UPPERCASE), given or derived.
-            q(
-              (page.alias ?? path2.basename(name).replace(/^p\d+-/, "").replace(/\.apx$/, "")).toUpperCase()
-            ),
-            1
-          ),
-          property("title", q(page.name), 1),
-          group(
-            "appearance",
-            (page.mode === "modalDialog" ? property("pageMode", "modalDialog", 2) + "\n" + property("dialogTemplate", "@/modal-dialog", 2) : property("pageTemplate", "@/standard", 2)) + "\n" + property("templateOptions", "#DEFAULT#", 2),
-            1
-          ),
-          pageGuards(page),
-          body
-        ].join("\n"),
-        0
-      ) + "\n";
+      writes[name] = shell ? shell.slice(0, shell.lastIndexOf(")")) + body + "\n" + shell.slice(shell.lastIndexOf(")")) : standalonePage(page, name, body);
     }
     const entry = menu.children.find(
       (e) => e.type === "entry" && String(get(e.props, "link.target.page")) === String(page.id)
@@ -462,6 +465,7 @@ async function scaffoldSpec(ctx, spec, raw, name, recheck, dependencies = {}) {
 }
 
 export {
+  standalonePage,
   scaffold,
   prepareScaffold,
   scaffoldSpec

@@ -1,8 +1,9 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   prepareScaffold,
-  scaffoldSpec
-} from "./chunk-TBGNJFXF.mjs";
+  scaffoldSpec,
+  standalonePage
+} from "./chunk-HBW3KV2F.mjs";
 import {
   authorSnapshot,
   bindCompiler,
@@ -11,27 +12,31 @@ import {
   compilerBinding,
   loadReport,
   makeReport,
+  planChangeSet,
   planRepairEdit,
   ruleId,
   storeReport
-} from "./chunk-DK2B4A4A.mjs";
+} from "./chunk-JDE7PFVN.mjs";
 import {
   checkReadSet,
   commitWrites,
   freezeWrites,
+  inspect,
   planRecipeAllocations,
   planWrites,
+  projected,
+  readAuthorPlan,
   recipeDescriptor,
   recipeProfile,
   recoverWrites,
   recoveryRequest,
   resolveScaffoldLovs,
   sha
-} from "./chunk-AP47FJ2R.mjs";
+} from "./chunk-THHFBF2F.mjs";
 import {
   composeWorkflow,
   schemas
-} from "./chunk-XUBNBQV6.mjs";
+} from "./chunk-E6JUOKZX.mjs";
 import {
   browserPreferences
 } from "./chunk-VMU4C57R.mjs";
@@ -39,14 +44,15 @@ import {
   lovContext,
   lovEdit,
   lovFile
-} from "./chunk-SHRBIV3Z.mjs";
+} from "./chunk-3Y2J5RNP.mjs";
 import {
   editPage,
   insertComponents,
   pageContext,
   patchPage
-} from "./chunk-7O63AQ4V.mjs";
+} from "./chunk-DW3VUSPH.mjs";
 import {
+  renderPageBody,
   scaffoldSchema,
   validateSpec
 } from "./chunk-3NGWQXJM.mjs";
@@ -54,12 +60,15 @@ import {
   editHistory,
   redoEdit,
   undoEdit
-} from "./chunk-7UAQSFP4.mjs";
+} from "./chunk-DLX4XIHX.mjs";
 import {
+  address,
+  addressSchema,
+  descendants,
   fragment,
   targetedContext,
   taskContextRequest
-} from "./chunk-DQXYEUPH.mjs";
+} from "./chunk-3QLSWJPC.mjs";
 import {
   fallbackCompilerDiagnostics,
   planPreview,
@@ -78,6 +87,7 @@ import {
   composeMaterialize,
   composePlan,
   coordinationBoundary,
+  currentHash,
   deployPlanSchema,
   executionMapping,
   exportCohort,
@@ -89,28 +99,34 @@ import {
   oracleName,
   oracleType,
   planDigest,
+  processMappings,
   readAttestation,
   readDeploymentJournal,
   readMetadataBatch,
   saveAttestation,
   scriptEvidence,
-  sourceInventory
+  sourceInventory,
+  validateEffective
 } from "./chunk-M6DJBPCX.mjs";
 import {
   ApexLangDocument,
+  COMPOSER_262_PROFILE,
   applyEdits,
   composerProfiles,
+  isObject,
+  isRef,
+  parseApexLang,
   safePath
 } from "./chunk-PKXJBND5.mjs";
 import {
   brokerStatus,
   startBroker,
   stopBroker
-} from "./chunk-3YQEG5QP.mjs";
+} from "./chunk-HAK5E437.mjs";
 import {
   JobService,
   jobToolResult
-} from "./chunk-JHF66DTZ.mjs";
+} from "./chunk-FKAD346K.mjs";
 import {
   recordRevision,
   revisionOf,
@@ -194,6 +210,7 @@ import {
   parse,
   policy,
   refuseProductionDeployment,
+  relativePath,
   targetDigest
 } from "./chunk-7QJOGEEY.mjs";
 import {
@@ -214,6 +231,7 @@ import {
   exists,
   hash,
   inventory,
+  publishOnce,
   readJson,
   withLock,
   withoutPreviewState,
@@ -255,7 +273,7 @@ async function calibrateExports(ctx, input, oracle, outer, clock = () => perform
       "blocked"
     );
   const connection = await resolveConnection(env.readConnectionRef);
-  const relative = profileFile(digest3), file2 = await syncPath(ctx, relative);
+  const relative = profileFile(digest3), file3 = await syncPath(ctx, relative);
   const reportPath = relative.replace(/\.json$/u, "." + randomUUID() + ".calibration.json");
   const reportFile = await syncPath(ctx, reportPath);
   const samples = [];
@@ -270,7 +288,7 @@ async function calibrateExports(ctx, input, oracle, outer, clock = () => perform
         "cancelled"
       );
   };
-  const files2 = pages.map((id6) => "pages/p" + String(id6).padStart(5, "0") + ".apx");
+  const files2 = pages.map((id7) => "pages/p" + String(id7).padStart(5, "0") + ".apx");
   const source2 = await syncPath(ctx, ctx.config.application.sourceDir);
   const started = clock();
   const details = {
@@ -286,7 +304,7 @@ async function calibrateExports(ctx, input, oracle, outer, clock = () => perform
   };
   const report = async (status) => writeJson(reportFile, { ...details, status, attempts: samples.length, wallMs: clock() - started });
   return withLock(
-    file2 + ".lock",
+    file3 + ".lock",
     () => withSqlclTimings(
       () => withConnectedReads(async () => {
         try {
@@ -448,7 +466,7 @@ async function calibrateExports(ctx, input, oracle, outer, clock = () => perform
           Object.assign(details, { profile, crossoverPages, decision });
           await report("complete");
           cancelled2();
-          await writeJson(file2, profile);
+          await writeJson(file3, profile);
           return {
             profile,
             profileFile: relative,
@@ -478,7 +496,7 @@ async function calibrateExports(ctx, input, oracle, outer, clock = () => perform
 
 // packages/core/src/service.ts
 import { fileURLToPath } from "node:url";
-import path13 from "node:path";
+import path15 from "node:path";
 
 // packages/core/src/references.ts
 import path4 from "node:path";
@@ -511,32 +529,32 @@ function recipeRegion(page3) {
 }
 async function load() {
   const catalog4 = path2.join(resourceRoot(), "components-26.2");
-  let registry;
+  let registry2;
   let evidence;
   try {
-    registry = JSON.parse(await readFile(path2.join(catalog4, "recipes/registry.json"), "utf8"));
+    registry2 = JSON.parse(await readFile(path2.join(catalog4, "recipes/registry.json"), "utf8"));
     evidence = JSON.parse(await readFile(path2.join(catalog4, "recipes/compiler-evidence.json"), "utf8"));
   } catch {
     return [];
   }
-  if (registry.apexVersion !== "26.2" || !/^26\.2\./u.test(registry.mmdVersion)) return [];
-  if (evidence.mock || evidence.mmdVersion !== registry.mmdVersion || evidence.compiler !== registry.compilerVersion)
+  if (registry2.apexVersion !== "26.2" || !/^26\.2\./u.test(registry2.mmdVersion)) return [];
+  if (evidence.mock || evidence.mmdVersion !== registry2.mmdVersion || evidence.compiler !== registry2.compilerVersion)
     return [];
-  const scaffoldDir = path2.join(catalog4, registry.scaffold.directory);
+  const scaffoldDir = path2.join(catalog4, registry2.scaffold.directory);
   const scaffold = {};
-  for (const file2 of await files(scaffoldDir))
-    scaffold[file2] = sha2(await readFile(path2.join(scaffoldDir, file2)));
+  for (const file3 of await files(scaffoldDir))
+    scaffold[file3] = sha2(await readFile(path2.join(scaffoldDir, file3)));
   if (sha2(JSON.stringify(sorted(scaffold))) !== evidence.scaffoldSha256) return [];
   const qualified2 = [];
-  for (const recipe2 of registry.recipes) {
+  for (const recipe2 of registry2.recipes) {
     const run = evidence.runs.find((entry) => entry.recipeId === recipe2.id);
     if (recipe2.readiness !== "ready" || recipe2.verification.compiler.status !== "passed" || !run?.passed)
       continue;
     const inputs = { ...scaffold };
     const texts = {};
-    for (const file2 of recipe2.files) {
-      texts[file2] = await readFile(path2.join(catalog4, recipe2.directory, file2), "utf8");
-      inputs[file2] = sha2(texts[file2]);
+    for (const file3 of recipe2.files) {
+      texts[file3] = await readFile(path2.join(catalog4, recipe2.directory, file3), "utf8");
+      inputs[file3] = sha2(texts[file3]);
     }
     const digest3 = sha2(JSON.stringify(sorted(inputs)));
     if (digest3 !== run.sourceSha256 || digest3 !== recipe2.verification.compiler.sourceSha256) continue;
@@ -555,8 +573,8 @@ async function load() {
       source: recipe2.provenance.sourceUrl,
       qualification: {
         compiler: "passed",
-        compilerVersion: registry.compilerVersion,
-        mmdVersion: registry.mmdVersion,
+        compilerVersion: registry2.compilerVersion,
+        mmdVersion: registry2.mmdVersion,
         import: "not-run",
         browser: "not-run"
       },
@@ -577,8 +595,8 @@ async function recipeFor262(kind, type, request) {
   const { page: _page, region, ...identity } = best;
   return region.length <= RECIPE_TEXT_LIMIT ? { ...identity, text: region } : { ...identity, read: `apexrest_reference mode:read id:${best.id}` };
 }
-async function recipe262Read(id6, offset, limit) {
-  const recipe2 = (await qualifiedRecipes262()).find((entry) => entry.id === id6);
+async function recipe262Read(id7, offset, limit) {
+  const recipe2 = (await qualifiedRecipes262()).find((entry) => entry.id === id7);
   if (!recipe2) throw new Fault("REFERENCE_NOT_FOUND", "No qualified 26.2 recipe with this ID.", 2);
   const content = recipe2.page.slice(offset, offset + limit);
   return {
@@ -616,10 +634,10 @@ var nameAliases = {
 var named = (phrase, name) => [name.replace(/-/g, " "), ...nameAliases[name] ?? []].some(
   (words) => phrase.includes(stemmedReference(words))
 );
-function componentNameBoost(id6, phrase) {
-  const at = id6.indexOf("inventory/");
+function componentNameBoost(id7, phrase) {
+  const at = id7.indexOf("inventory/");
   if (at < 0) return 0;
-  const segments = id6.slice(at).split("/").filter((segment) => !structural.has(segment));
+  const segments = id7.slice(at).split("/").filter((segment) => !structural.has(segment));
   const name = segments.at(-1);
   if (!name) return 0;
   const parent = [...segments].reverse().find((segment) => segment !== name);
@@ -694,26 +712,26 @@ function createReferenceCatalog(definition) {
   function invalid(message) {
     throw new Fault(`${definition.faultPrefix}_CATALOG_INVALID`, message, 3);
   }
-  function relativeFile(file2) {
-    if (!/^[A-Za-z0-9_./-]+$/.test(file2) || path3.isAbsolute(file2) || file2.split("/").some((part) => !part || part === "." || part === ".."))
+  function relativeFile(file3) {
+    if (!/^[A-Za-z0-9_./-]+$/.test(file3) || path3.isAbsolute(file3) || file3.split("/").some((part) => !part || part === "." || part === ".."))
       invalid(`${definition.label} catalog contains an unsafe file path.`);
-    return file2;
+    return file3;
   }
-  async function containedFile(root, file2) {
-    const resolved = await realpath(path3.join(root, relativeFile(file2)));
+  async function containedFile(root, file3) {
+    const resolved = await realpath(path3.join(root, relativeFile(file3)));
     const relative = path3.relative(root, resolved);
     if (!relative || relative.startsWith(".." + path3.sep) || relative === ".." || path3.isAbsolute(relative))
       invalid(`${definition.label} catalog file resolves outside its resource directory.`);
     return resolved;
   }
-  async function stamp(file2) {
-    const info = await stat(file2, { bigint: true });
+  async function stamp2(file3) {
+    const info = await stat(file3, { bigint: true });
     return `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`;
   }
   async function loadIndex(root, manifestFile, indexFile) {
     try {
       const manifest = manifestSchema.parse(JSON.parse(await readFile2(manifestFile, "utf8")));
-      for (const file2 of Object.keys(manifest.files)) relativeFile(file2);
+      for (const file3 of Object.keys(manifest.files)) relativeFile(file3);
       if (manifest.files["index.json"] !== manifest.indexSha256)
         invalid(`${definition.label} catalog manifest index hashes disagree.`);
       const raw = await readFile2(indexFile, "utf8");
@@ -744,8 +762,8 @@ function createReferenceCatalog(definition) {
         };
       });
       for (const entry of entries)
-        for (const id6 of [...entry.requires, ...entry.related])
-          if (id6.startsWith(definition.prefix) && !byId.has(id6))
+        for (const id7 of [...entry.requires, ...entry.related])
+          if (id7.startsWith(definition.prefix) && !byId.has(id7))
             invalid(
               `${definition.label} catalog contains an unresolved ${definition.label.toLowerCase()} reference.`
             );
@@ -762,7 +780,7 @@ function createReferenceCatalog(definition) {
       root = await realpath(path3.join(resourceRoot(), definition.directory));
       manifestFile = await containedFile(root, "manifest.json");
       indexFile = await containedFile(root, "index.json");
-      revision = await stamp(manifestFile) + ":" + await stamp(indexFile);
+      revision = await stamp2(manifestFile) + ":" + await stamp2(indexFile);
     } catch (error) {
       cached2 = void 0;
       if (error instanceof Fault) throw error;
@@ -797,9 +815,9 @@ function createReferenceCatalog(definition) {
     };
   }
   function links(entry, count3, byId, resolved) {
-    const link = (id6) => {
-      const target = byId.get(id6);
-      return { id: id6, title: target?.title ?? null, kind: target?.kind ?? null };
+    const link = (id7) => {
+      const target = byId.get(id7);
+      return { id: id7, title: target?.title ?? null, kind: target?.kind ?? null };
     };
     return {
       requires: entry.requires.slice(0, count3),
@@ -912,9 +930,9 @@ function createReferenceCatalog(definition) {
     }
     return candidate.code ? boundCode(candidate.code, CODE_LIMIT) : void 0;
   }
-  async function read(id6, offset, limit, version) {
+  async function read(id7, offset, limit, version) {
     const index = await catalogIndex();
-    const entry = index.byId.get(id6);
+    const entry = index.byId.get(id7);
     if (!entry || version && entry.version !== version && (version.includes("@") || entry.version.split("@")[0] !== version))
       throw new Fault(
         "REFERENCE_NOT_FOUND",
@@ -935,7 +953,7 @@ function createReferenceCatalog(definition) {
     const document = safeRaw + redact(navigation);
     const start = Math.max(0, offset);
     let count3 = Math.max(1, Math.min(8192, limit));
-    const create = () => artifactPage(document, "text", id6, start, count3, {
+    const create = () => artifactPage(document, "text", id7, start, count3, {
       ...metadata(entry),
       ...links(entry, 16, index.byId, 16),
       length: document.length,
@@ -953,12 +971,12 @@ function createReferenceCatalog(definition) {
     if (bytes2(result) > 3e4) invalid(`${definition.label} document metadata exceeds the response budget.`);
     return result;
   }
-  async function recipeGroups(id6, version) {
+  async function recipeGroups(id7, version) {
     const index = await catalogIndex();
-    const selected = index.byId.get(id6);
+    const selected = index.byId.get(id7);
     if (!selected || selected.version !== version && (version.includes("@") || selected.version.split("@")[0] !== version))
       throw new Fault("REFERENCE_NOT_FOUND", "No registered compatible component contract.", 2);
-    await read(id6, 0, 1, version);
+    await read(id7, 0, 1, version);
     const info = (entry) => ({
       ...metadata(entry),
       compatibility: { ...entry.compatibility },
@@ -971,17 +989,17 @@ function createReferenceCatalog(definition) {
     const roots = [
       selected,
       ...selected.related.map((target) => index.byId.get(target)).filter(
-        (entry) => !!entry && entry.kind === "contract" && entry.requires.includes(id6)
+        (entry) => !!entry && entry.kind === "contract" && entry.requires.includes(id7)
       )
     ];
     const groups = [];
     for (const root of new Map(roots.map((entry) => [entry.id, entry])).values()) {
       if (root.kind !== "contract" || !compatible(root)) continue;
       const recipes = root.related.map((target) => index.byId.get(target)).filter(
-        (entry) => !!entry && entry.kind === "template" && entry.readiness === "ready" && compatible(entry) && entry.requires.some((target) => target === id6 || root.requires.includes(target))
+        (entry) => !!entry && entry.kind === "template" && entry.readiness === "ready" && compatible(entry) && entry.requires.some((target) => target === id7 || root.requires.includes(target))
       );
       if (!recipes.length) continue;
-      if (root.id !== id6) await read(root.id, 0, 1, version);
+      if (root.id !== id7) await read(root.id, 0, 1, version);
       groups.push({ root: info(root), recipes: recipes.map(info) });
     }
     return { selected: info(selected), groups };
@@ -1058,12 +1076,12 @@ async function referenceText(entry) {
   if (!/^documents\/[a-z0-9/.-]+\.md$/.test(entry.document) || entry.document.split("/").includes("..") || !/^[a-f0-9]{64}$/.test(entry.contentSha256 ?? "") || !Number.isInteger(entry.contentLength))
     throw invalid();
   const root = await realpath2(path4.join(resourceRoot(), "references/26.2"));
-  const file2 = await realpath2(path4.join(root, entry.document));
-  const relative = path4.relative(root, file2);
+  const file3 = await realpath2(path4.join(root, entry.document));
+  const relative = path4.relative(root, file3);
   if (!relative || relative.startsWith(".." + path4.sep) || path4.isAbsolute(relative)) throw invalid();
-  const info = await stat2(file2);
+  const info = await stat2(file3);
   if (info.size > 4 * 1024 * 1024) throw invalid();
-  const text3 = await readFile3(file2, "utf8");
+  const text3 = await readFile3(file3, "utf8");
   if (text3.length !== entry.contentLength || hash(text3) !== entry.contentSha256) throw invalid();
   return text3;
 }
@@ -1103,9 +1121,9 @@ function grammarSymbols(text3) {
   }
   return quote2 || comment ? [] : [...symbols];
 }
-function indexReferences(upstream, file2, digest3, release = "26.1", searchDigest) {
+function indexReferences(upstream, file3, digest3, release2 = "26.1", searchDigest) {
   const builtins = references.filter(
-    (entry) => entry.version === release || entry.id === "deployment-safety"
+    (entry) => entry.version === release2 || entry.id === "deployment-safety"
   );
   const entries = [...builtins, ...upstream];
   const byId = /* @__PURE__ */ new Map();
@@ -1141,8 +1159,8 @@ function indexReferences(upstream, file2, digest3, release = "26.1", searchDiges
       const queue = [owner];
       let bounded = true;
       for (let cursor = 0; cursor < queue.length && bounded; cursor++) {
-        const id6 = bySymbol.get(queue[cursor]);
-        const production = id6 ? byId.get(id6) : void 0;
+        const id7 = bySymbol.get(queue[cursor]);
+        const production = id7 ? byId.get(id7) : void 0;
         if (production?.kind !== "grammar") continue;
         for (const child of grammarSymbols(production.text)) {
           if (!child.startsWith(owner + "-") || seen.has(child)) continue;
@@ -1185,9 +1203,9 @@ function indexReferences(upstream, file2, digest3, release = "26.1", searchDiges
   }
   let pendingPostings;
   const postings = () => pendingPostings ??= (async () => {
-    if (file2 && searchDigest && /^[a-f0-9]{64}$/.test(searchDigest)) {
+    if (file3 && searchDigest && /^[a-f0-9]{64}$/.test(searchDigest)) {
       try {
-        const rawSearch = await readFile3(path4.join(path4.dirname(file2), "search.json"), "utf8");
+        const rawSearch = await readFile3(path4.join(path4.dirname(file3), "search.json"), "utf8");
         const prebuilt = JSON.parse(rawSearch);
         if (hash(rawSearch) === searchDigest && prebuilt && prebuilt.schemaVersion === 1 && prebuilt.indexSha256 === digest3 && prebuilt.postings && !Array.isArray(prebuilt.postings) && Object.keys(prebuilt.postings).length > 0 && Object.values(prebuilt.postings).every(
           (list) => Array.isArray(list) && list.every(
@@ -1226,10 +1244,10 @@ function indexReferences(upstream, file2, digest3, release = "26.1", searchDiges
     stemSets.set(stem, set);
     return set;
   };
-  const link = (id6) => {
-    const position2 = positionById.get(id6);
+  const link = (id7) => {
+    const position2 = positionById.get(id7);
     const entry = position2 === void 0 ? void 0 : searchable[position2];
-    return { id: id6, title: entry?.title ?? null, kind: entry?.reference.kind ?? null };
+    return { id: id7, title: entry?.title ?? null, kind: entry?.reference.kind ?? null };
   };
   return {
     upstream,
@@ -1251,37 +1269,37 @@ async function resolveReferenceVersion(project, version) {
   return project ? (await loadProject(project)).config.toolchain.profile ?? "26.1" : "26.1";
 }
 async function referenceIndex(version = "26.1") {
-  const release = version.split("@")[0] === "26.2" ? "26.2" : "26.1";
-  const file2 = path4.join(resourceRoot(), "references", ...release === "26.2" ? ["26.2"] : [], "index.json");
+  const release2 = version.split("@")[0] === "26.2" ? "26.2" : "26.1";
+  const file3 = path4.join(resourceRoot(), "references", ...release2 === "26.2" ? ["26.2"] : [], "index.json");
   let info;
   try {
-    info = await stat2(file2, { bigint: true });
+    info = await stat2(file3, { bigint: true });
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
-    cached.delete(file2);
-    return indexReferences([], void 0, void 0, release);
+    cached.delete(file3);
+    return indexReferences([], void 0, void 0, release2);
   }
-  let stamp = `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`;
-  if (release === "26.2") {
-    const manifestInfo = await stat2(path4.join(path4.dirname(file2), "oracle-snapshot.json"), { bigint: true });
-    stamp += `:${manifestInfo.ino}:${manifestInfo.size}:${manifestInfo.mtimeNs}:${manifestInfo.ctimeNs}`;
+  let stamp2 = `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`;
+  if (release2 === "26.2") {
+    const manifestInfo = await stat2(path4.join(path4.dirname(file3), "oracle-snapshot.json"), { bigint: true });
+    stamp2 += `:${manifestInfo.ino}:${manifestInfo.size}:${manifestInfo.mtimeNs}:${manifestInfo.ctimeNs}`;
   }
   try {
-    const searchInfo = await stat2(path4.join(path4.dirname(file2), "search.json"), { bigint: true });
-    stamp += `:${searchInfo.ino}:${searchInfo.size}:${searchInfo.mtimeNs}:${searchInfo.ctimeNs}`;
+    const searchInfo = await stat2(path4.join(path4.dirname(file3), "search.json"), { bigint: true });
+    stamp2 += `:${searchInfo.ino}:${searchInfo.size}:${searchInfo.mtimeNs}:${searchInfo.ctimeNs}`;
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
-    stamp += ":no-search-accelerator";
+    stamp2 += ":no-search-accelerator";
   }
-  const prior = cached.get(file2);
-  if (prior?.stamp === stamp) return prior.pending;
-  const pending = readFile3(file2, "utf8").then(async (raw) => {
+  const prior = cached.get(file3);
+  if (prior?.stamp === stamp2) return prior.pending;
+  const pending = readFile3(file3, "utf8").then(async (raw) => {
     const entries = JSON.parse(raw);
     let searchDigest;
-    if (release === "26.2") {
-      const manifest = await readJson(path4.join(path4.dirname(file2), "oracle-snapshot.json"));
-      if (manifest.release !== release || manifest.indexSha256 !== hash(raw) || manifest.records !== entries.length || new Set(entries.map((entry) => entry.id)).size !== entries.length || entries.some(
-        (entry) => !entry.id.startsWith("oracle:26.2:") || !versionMatches(entry.version, release) || typeof entry.text !== "string" || entry.text.length > 6e5 || entry.sha256 !== hash(entry.text) || entry.document !== void 0 && (!/^documents\/[a-z0-9/.-]+\.md$/.test(entry.document) || entry.document.split("/").includes("..") || !/^[a-f0-9]{64}$/.test(entry.contentSha256 ?? "") || !Number.isInteger(entry.contentLength) || entry.contentLength < 0 || entry.contentLength > 4 * 1024 * 1024)
+    if (release2 === "26.2") {
+      const manifest = await readJson(path4.join(path4.dirname(file3), "oracle-snapshot.json"));
+      if (manifest.release !== release2 || manifest.indexSha256 !== hash(raw) || manifest.records !== entries.length || new Set(entries.map((entry) => entry.id)).size !== entries.length || entries.some(
+        (entry) => !entry.id.startsWith("oracle:26.2:") || !versionMatches(entry.version, release2) || typeof entry.text !== "string" || entry.text.length > 6e5 || entry.sha256 !== hash(entry.text) || entry.document !== void 0 && (!/^documents\/[a-z0-9/.-]+\.md$/.test(entry.document) || entry.document.split("/").includes("..") || !/^[a-f0-9]{64}$/.test(entry.contentSha256 ?? "") || !Number.isInteger(entry.contentLength) || entry.contentLength < 0 || entry.contentLength > 4 * 1024 * 1024)
       ))
         throw new Fault(
           "REFERENCE_CATALOG_INVALID",
@@ -1290,14 +1308,14 @@ async function referenceIndex(version = "26.1") {
         );
       searchDigest = manifest.searchSha256;
     }
-    return indexReferences(entries, file2, hash(raw), release, searchDigest);
+    return indexReferences(entries, file3, hash(raw), release2, searchDigest);
   });
   if (cached.size >= 8) cached.delete(cached.keys().next().value);
-  cached.set(file2, { stamp, pending });
+  cached.set(file3, { stamp: stamp2, pending });
   try {
     return await pending;
   } catch (error) {
-    if (cached.get(file2)?.pending === pending) cached.delete(file2);
+    if (cached.get(file3)?.pending === pending) cached.delete(file3);
     throw error;
   }
 }
@@ -1523,24 +1541,24 @@ async function referenceCandidates(request, version) {
   ]);
   return [...components, ...patterns].sort((a, b) => b.score - a.score || a.id.localeCompare(b.id, "en")).slice(0, 64);
 }
-async function referenceRead(id6, offset, limit, project, version) {
-  if (id6.startsWith("block:") || id6.startsWith("blueprint:")) return catalogRead(id6, offset, limit, project);
-  const qualifiedVersion = id6.startsWith("oracle:26.2:") ? "26.2" : void 0;
+async function referenceRead(id7, offset, limit, project, version) {
+  if (id7.startsWith("block:") || id7.startsWith("blueprint:")) return catalogRead(id7, offset, limit, project);
+  const qualifiedVersion = id7.startsWith("oracle:26.2:") ? "26.2" : void 0;
   if (version && qualifiedVersion && !versionMatches(version, qualifiedVersion))
     throw new Fault("REFERENCE_NOT_FOUND", "The reference ID belongs to a different APEX release.", 2);
   const selectedVersion = await resolveReferenceVersion(project, version ?? qualifiedVersion);
-  if (id6.startsWith("oracle:26.2:public-template/"))
-    return publicTemplateRead(id6, offset, limit, selectedVersion);
-  if (id6 === "apexlang-lifecycle" && selectedVersion.split("@")[0] === "26.2")
-    id6 = "oracle:26.2:guide/file-import";
-  if (id6.startsWith("component:") && selectedVersion.split("@")[0] === "26.2" && (await qualifiedRecipes262()).some((recipe2) => recipe2.id === id6))
-    return recipe262Read(id6, offset, limit);
-  if (id6.startsWith("component:"))
-    return componentRead(id6, offset, limit, version ?? (project ? void 0 : selectedVersion));
-  if (id6.startsWith("pattern:"))
-    return patternRead(id6, offset, limit, version ?? (project ? void 0 : selectedVersion));
+  if (id7.startsWith("oracle:26.2:public-template/"))
+    return publicTemplateRead(id7, offset, limit, selectedVersion);
+  if (id7 === "apexlang-lifecycle" && selectedVersion.split("@")[0] === "26.2")
+    id7 = "oracle:26.2:guide/file-import";
+  if (id7.startsWith("component:") && selectedVersion.split("@")[0] === "26.2" && (await qualifiedRecipes262()).some((recipe2) => recipe2.id === id7))
+    return recipe262Read(id7, offset, limit);
+  if (id7.startsWith("component:"))
+    return componentRead(id7, offset, limit, version ?? (project ? void 0 : selectedVersion));
+  if (id7.startsWith("pattern:"))
+    return patternRead(id7, offset, limit, version ?? (project ? void 0 : selectedVersion));
   const index = await referenceIndex(selectedVersion);
-  const item = index.byId.get(id6) ?? index.byId.get(index.bySymbol.get(id6.replace(/^grammar:/, "")) ?? "");
+  const item = index.byId.get(id7) ?? index.byId.get(index.bySymbol.get(id7.replace(/^grammar:/, "")) ?? "");
   if (!item || version && !versionMatches(item.version, version))
     throw new Fault("REFERENCE_NOT_FOUND", "No registered reference with this ID or grammar symbol.", 2);
   const text3 = await referenceText(item);
@@ -1579,30 +1597,30 @@ async function referenceRead(id6, offset, limit, project, version) {
   return item.document ? verifiedVendorReferencePage(page3) : page3;
 }
 async function exactReferenceRead(input) {
-  const { id: id6, project, version, offset, limit } = input;
-  const corpus = id6.startsWith("block:") ? "blocks" : id6.startsWith("blueprint:") ? "blueprints" : id6.startsWith("component:") || id6.startsWith("oracle:26.2:public-template/") ? "components" : id6.startsWith("pattern:") ? "patterns" : "apexlang";
+  const { id: id7, project, version, offset, limit } = input;
+  const corpus = id7.startsWith("block:") ? "blocks" : id7.startsWith("blueprint:") ? "blueprints" : id7.startsWith("component:") || id7.startsWith("oracle:26.2:public-template/") ? "components" : id7.startsWith("pattern:") ? "patterns" : "apexlang";
   if (input.corpus && input.corpus !== corpus)
     throw new Fault("REFERENCE_NAMESPACE_MISMATCH", "The ID belongs to " + corpus + ".", 2);
   const requested = input.profile;
   const pinned = requested ? composerProfiles[requested] : void 0;
-  const release = pinned?.mmd.match(/^\d+\.\d+/u)?.[0] ?? requested;
+  const release2 = pinned?.mmd.match(/^\d+\.\d+/u)?.[0] ?? requested;
   if (requested && !pinned && !["26.1", "26.2"].includes(requested))
     throw new Fault("REFERENCE_PROFILE_INCOMPATIBLE", "Unknown compatibility profile.", 2);
   const composer = corpus === "blocks" || corpus === "blueprints";
-  if (!composer && release && version && version.split("@")[0] !== release)
+  if (!composer && release2 && version && version.split("@")[0] !== release2)
     throw new Fault("REFERENCE_PROFILE_INCOMPATIBLE", "Profile and release differ.", 2);
-  const page3 = await referenceRead(id6, offset, limit, project, composer ? void 0 : version ?? release);
+  const page3 = await referenceRead(id7, offset, limit, project, composer ? void 0 : version ?? release2);
   const info = page3;
   const profiles = info.profiles;
   const compatibility = info.compatibility;
   const profile = profiles?.find(
-    (p) => p === requested || !pinned && composerProfiles[p]?.mmd.startsWith((release ?? "") + ".")
+    (p) => p === requested || !pinned && composerProfiles[p]?.mmd.startsWith((release2 ?? "") + ".")
   ) ?? profiles?.[0] ?? (page3.version.startsWith("26.") ? page3.version.split("@")[0] : null);
   if (info.readiness === "unresolved")
     throw new Fault("REFERENCE_UNRESOLVED", "This reference has unresolved dependencies.", 5);
   if (composer && version && version !== page3.version || requested && (composer ? !profile || !profiles?.some(
-    (p) => p === requested || !pinned && composerProfiles[p]?.mmd.startsWith(release + ".")
-  ) : page3.version.split("@")[0] !== release || pinned && compatibility?.mmdVersion && pinned.mmd !== compatibility.mmdVersion))
+    (p) => p === requested || !pinned && composerProfiles[p]?.mmd.startsWith(release2 + ".")
+  ) : page3.version.split("@")[0] !== release2 || pinned && compatibility?.mmdVersion && pinned.mmd !== compatibility.mmdVersion))
     throw new Fault(
       "REFERENCE_PROFILE_INCOMPATIBLE",
       "The registered version or profile does not match this exact ID.",
@@ -1658,7 +1676,7 @@ async function hydrate261Recipes(results, request, profile, size2, signal) {
     ));
   };
   const groups = [];
-  const owned = /* @__PURE__ */ new Set();
+  const owned2 = /* @__PURE__ */ new Set();
   for (const hit of working) {
     if (!hit.id.startsWith("component:") || hit.kind !== "contract" || hit.version.split("@")[0] !== "26.1")
       continue;
@@ -1666,8 +1684,8 @@ async function hydrate261Recipes(results, request, profile, size2, signal) {
     check(signal);
     if (!compatible(context.selected, hit)) continue;
     for (const group of context.groups) {
-      if (owned.has(group.root.id)) continue;
-      owned.add(group.root.id);
+      if (owned2.has(group.root.id)) continue;
+      owned2.add(group.root.id);
       const explicit = group.recipes.filter(named2);
       const recipes = explicit.length ? explicit.slice(0, 4) : [group.recipes.find((recipe2) => canonicalReference(recipe2.id)) ?? group.recipes[0]];
       groups.push({ owner: hit, root: group.root, recipes });
@@ -1740,8 +1758,8 @@ var settingsFile = () => path5.join(managedHome(), "settings.json");
 var recentFile = () => path5.join(managedHome(), "recent-projects.json");
 var empty = { schemaVersion: 1 };
 async function globalSettings() {
-  const file2 = settingsFile();
-  return await exists(file2) ? parse(globalSettingsSchema, await readJson(file2)) : empty;
+  const file3 = settingsFile();
+  return await exists(file3) ? parse(globalSettingsSchema, await readJson(file3)) : empty;
 }
 async function configureGlobalSettings(change) {
   if (change.decisionApi === void 0 && change.apiKeyEnv === void 0 && change.decisionTimeoutMs === void 0 && change.catalog === void 0 && change.usageLog === void 0)
@@ -1825,25 +1843,25 @@ async function recordProject(root, projectId, at = /* @__PURE__ */ new Date()) {
   if (!path5.isAbsolute(root) || !await recordable()) return;
   try {
     await withLock(path5.join(managedHome(), "recent-projects.lock"), async () => {
-      const file2 = recentFile();
+      const file3 = recentFile();
       let projects = [];
       try {
-        if (await exists(file2)) projects = parse(recentSchema, await readJson(file2)).projects;
+        if (await exists(file3)) projects = parse(recentSchema, await readJson(file3)).projects;
       } catch {
         projects = [];
       }
       const entry = { path: root, ...projectId ? { projectId } : {}, at: at.toISOString() };
       projects = [entry, ...projects.filter((p) => p.path !== root)].slice(0, RECENT_LIMIT);
-      await writeJson(file2, { schemaVersion: 1, projects });
+      await writeJson(file3, { schemaVersion: 1, projects });
     });
   } catch {
   }
 }
 async function recentProjects() {
   try {
-    const file2 = recentFile();
-    if (!await exists(file2)) return [];
-    const projects = parse(recentSchema, await readJson(file2)).projects;
+    const file3 = recentFile();
+    if (!await exists(file3)) return [];
+    const projects = parse(recentSchema, await readJson(file3)).projects;
     const live = [];
     for (const p of projects) if (await exists(path5.join(p.path, "apexrest.json"))) live.push(p);
     return live;
@@ -1939,8 +1957,8 @@ async function referenceSelect(input, signal, fetcher = fetch) {
     let key = process.env[settings.apiKeyEnv]?.trim();
     if (!key && settings.envFile) {
       try {
-        const file2 = await contained(ctx.root, settings.envFile);
-        key = (await readLocalEnv(file2))[settings.apiKeyEnv]?.trim();
+        const file3 = await contained(ctx.root, settings.envFile);
+        key = (await readLocalEnv(file3))[settings.apiKeyEnv]?.trim();
       } catch {
         fallbackReason = "credential_unavailable";
       }
@@ -2111,9 +2129,9 @@ async function referenceSelect(input, signal, fetcher = fetch) {
   for (const result of results) {
     if (result.kind !== "contract" || "example" in result || !String(result.version).startsWith("26.2"))
       continue;
-    const id6 = String(result.id);
-    if (!id6.includes("inventory/app/") || id6.includes("inventory/app/page/")) continue;
-    const skeleton = await contractSkeleton(id6);
+    const id7 = String(result.id);
+    if (!id7.includes("inventory/app/") || id7.includes("inventory/app/page/")) continue;
+    const skeleton = await contractSkeleton(id7);
     if (skeleton) Object.assign(result, { skeleton });
   }
   for (const result of results)
@@ -2486,10 +2504,10 @@ var directory = (ctx) => path6.join(ctx.root, "entities");
 async function readContract(ctx, entity) {
   if (!/^[a-z][a-z0-9-]{0,62}$/u.test(entity))
     throw new Fault("INVALID_INPUT", `${entity} is not an entity id.`, 2);
-  const file2 = await syncPath(ctx, path6.join(directory(ctx), entity + ".json"));
-  if (!await exists(file2))
+  const file3 = await syncPath(ctx, path6.join(directory(ctx), entity + ".json"));
+  if (!await exists(file3))
     throw new Fault("TARGET_NOT_FOUND", `No entity contract entities/${entity}.json.`, 2);
-  const raw = await readFile5(file2, "utf8");
+  const raw = await readFile5(file3, "utf8");
   if (Buffer.byteLength(raw) > 256 * 1024)
     throw new Fault("INVALID_INPUT", "Entity contracts are limited to 256 KiB.", 2);
   let input;
@@ -2515,7 +2533,7 @@ async function readContract(ctx, entity) {
     );
   return {
     id: entity,
-    file: path6.relative(ctx.root, file2).split(path6.sep).join("/"),
+    file: path6.relative(ctx.root, file3).split(path6.sep).join("/"),
     schemaVersion: parsed.data.schemaVersion,
     digest: entityDigest(parsed.data),
     contract: parsed.data,
@@ -2659,7 +2677,7 @@ async function checkEntityBinding(ctx, input, deps) {
         message: `${name} uses shared LOV ${field2.lov.shared}, which the application sources do not declare.`,
         path: `fields.${name}.lov`
       });
-  const base2 = {
+  const base3 = {
     entity: loaded2.id,
     file: loaded2.file,
     digest: loaded2.digest,
@@ -2667,7 +2685,7 @@ async function checkEntityBinding(ctx, input, deps) {
   };
   if (!input.env)
     return {
-      ...base2,
+      ...base3,
       mode: "offline",
       databaseCalls: 0,
       diagnostics,
@@ -2766,7 +2784,7 @@ async function checkEntityBinding(ctx, input, deps) {
     }
   }
   return {
-    ...base2,
+    ...base3,
     mode: "connected",
     target: {
       env: input.env,
@@ -3040,8 +3058,8 @@ async function entityDraft(ctx, request, env, deps) {
     entities
   };
   const draftDigest = hash(canonical(draft));
-  const file2 = ".apexrest/entity-drafts/" + request.destination + "/" + draftDigest + ".json";
-  const storage = await syncPath(ctx, file2);
+  const file3 = ".apexrest/entity-drafts/" + request.destination + "/" + draftDigest + ".json";
+  const storage = await syncPath(ctx, file3);
   if (request.kind === "finalize" && draftDigest !== request.expectedDraftDigest)
     throw new Fault(
       "METADATA_CHANGED",
@@ -3068,13 +3086,13 @@ async function entityDraft(ctx, request, env, deps) {
   });
   const summary = {
     draftDigest,
-    file: file2,
+    file: file3,
     targetDigest: target,
     ...proof,
     source: "dictionary-snapshot",
     dataClassification: "untrusted_database_content",
-    entities: entities.map(({ id: id6, object, ready, metadataDigest, unresolved, candidates, proposal }) => ({
-      id: id6,
+    entities: entities.map(({ id: id7, object, ready, metadataDigest, unresolved, candidates, proposal }) => ({
+      id: id7,
       object,
       ready,
       metadataDigest,
@@ -3383,13 +3401,13 @@ function call(c, version, page3, action) {
   const bad = (reason) => {
     throw new Fault("TRANSITION_BINDING_INVALID", action.id + ": " + reason, 2);
   };
-  const { signature, bindings, result, messages: messages2 } = action;
+  const { signature: signature2, bindings, result, messages: messages2 } = action;
   if (new Set(Object.values(messages2)).size !== 4 || result.stale === result.denied || result.adapter === "out-status" && [result.stale, result.denied].includes(result.success))
     bad("Results must distinguish success, conflict and denial.");
-  const names = signature.parameters.map((p) => oracleName(p.name)), used = /* @__PURE__ */ new Set();
+  const names = signature2.parameters.map((p) => oracleName(p.name)), used = /* @__PURE__ */ new Set();
   if (new Set(names).size !== names.length || Object.keys(bindings).length !== names.length)
     bad("One unambiguous binding per scalar argument is required.");
-  const actuals = signature.parameters.map((param) => {
+  const actuals = signature2.parameters.map((param) => {
     const name = param.name, binding = Object.hasOwn(bindings, name) ? bindings[name] : bad("Missing exact binding " + name);
     const from = binding.from;
     if (["key", "expected-version", "outcome"].includes(from) && used.has(from)) bad("Duplicate " + from);
@@ -3423,7 +3441,7 @@ function call(c, version, page3, action) {
   });
   if (!used.has("key") || !used.has("expected-version") || result.adapter === "out-status" !== used.has("outcome"))
     bad("The procedure must consume the record key and expected version and declare its outcome.");
-  const invoke = oracleName(signature.package) + "." + oracleName(signature.procedure) + "(" + actuals.join(", ") + ");";
+  const invoke = oracleName(signature2.package) + "." + oracleName(signature2.procedure) + "(" + actuals.join(", ") + ");";
   const fail = (n, s) => "raise_application_error(" + n + ", " + quote(s) + ");";
   const exception = result.adapter === "return-or-raise" ? [
     "if sqlcode = " + result.stale + " then " + fail(-20011, messages2.stale),
@@ -3483,11 +3501,11 @@ async function expandQueue(ctx, r, c) {
   ];
   const readSet = {}, bindings = [], blocked = [];
   if (r.actions) {
-    const file2 = "actions/" + r.actions.id + ".json", content = await bytes(ctx, file2);
+    const file3 = "actions/" + r.actions.id + ".json", content = await bytes(ctx, file3);
     if (!content || content.length > 128 * 1024 || hash(content) !== r.actions.digest)
       throw new Fault(
         "TRANSITION_DIGEST_CHANGED",
-        "The reviewed action catalog is unavailable or changed: " + file2,
+        "The reviewed action catalog is unavailable or changed: " + file3,
         5,
         "conflict"
       );
@@ -3510,24 +3528,24 @@ async function expandQueue(ctx, r, c) {
     delete token.label;
     second.processes = [];
     second.branches = [];
-    readSet[file2] = r.actions.digest;
+    readSet[file3] = r.actions.digest;
     for (const action of catalog4.actions) if (!r.actions.enabled.includes(action.id)) blocked.push(action.id);
-    for (const id6 of r.actions.enabled) {
-      const action = catalog4.actions.find((a) => a.id === id6);
-      if (!action) throw new Fault("TRANSITION_BINDING_INVALID", "No reviewed action " + id6, 2);
+    for (const id7 of r.actions.enabled) {
+      const action = catalog4.actions.find((a) => a.id === id7);
+      if (!action) throw new Fault("TRANSITION_BINDING_INVALID", "No reviewed action " + id7, 2);
       const guard = { authorizationScheme: action.authorization };
-      second.buttons.push({ id: id6, label: action.label, region, action: "submitPage", ...guard });
+      second.buttons.push({ id: id7, label: action.label, region, action: "submitPage", ...guard });
       second.processes.push({
-        id: "perform-" + id6,
-        button: id6,
+        id: "perform-" + id7,
+        button: id7,
         point: "processing",
         plsql: call(c, version.name, detail, action),
         successMessage: action.messages.success,
         ...guard
       });
-      second.branches.push({ id: "readback-" + id6, button: id6, target: back, ...guard });
+      second.branches.push({ id: "readback-" + id7, button: id7, target: back, ...guard });
       bindings.push({
-        id: id6,
+        id: id7,
         signature: action.signature,
         version: version.name,
         authorization: action.authorization,
@@ -4437,7 +4455,7 @@ async function runRecipe(ctx, input) {
     specDigest: hash(canonical(spec))
   };
   const raw = JSON.stringify(spec, null, 2) + "\n";
-  const base2 = {
+  const base3 = {
     recipe: request.recipe,
     entity: entity.id,
     entityDigest: entity.digest,
@@ -4452,7 +4470,7 @@ async function runRecipe(ctx, input) {
     spec,
     ...warnings.length ? { warnings } : {}
   };
-  if (request.expectedPlanDigest && request.expectedPlanDigest !== base2.planDigest)
+  if (request.expectedPlanDigest && request.expectedPlanDigest !== base3.planDigest)
     throw new Fault(
       "SOURCE_DRIFT",
       "Recipe allocation, source or dependency changed since review.",
@@ -4460,7 +4478,7 @@ async function runRecipe(ctx, input) {
       "conflict"
     );
   if (input.dryRun)
-    return { ...base2, written: false, next: "Review the expanded specification, then run without dryRun." };
+    return { ...base3, written: false, next: "Review the expanded specification, then run without dryRun." };
   const result = await scaffoldSpec(
     ctx,
     spec,
@@ -4477,7 +4495,7 @@ async function runRecipe(ctx, input) {
     },
     readSet
   );
-  return { ...base2, written: true, noOp: result.manifest.count === 0, scaffold: result };
+  return { ...base3, written: true, noOp: result.manifest.count === 0, scaffold: result };
 }
 
 // packages/core/src/module-authoring.ts
@@ -4505,11 +4523,11 @@ function graph(input) {
   const order = [], active = /* @__PURE__ */ new Set();
   const visit = (key) => {
     if (order.includes(key)) return;
-    const node = recipes.get(key);
-    if (!node || active.has(key))
+    const node2 = recipes.get(key);
+    if (!node2 || active.has(key))
       throw new Fault("MODULE_DEPENDENCY", "Missing or cyclic instance dependency " + key, 2);
     active.add(key);
-    for (const parent of [...node.requires].sort()) visit(parent);
+    for (const parent of [...node2.requires].sort()) visit(parent);
     active.delete(key);
     order.push(key);
   };
@@ -4535,10 +4553,10 @@ async function planModule(ctx, input, env) {
         issues
       });
   };
-  for (const [id6, digest3] of expected) {
+  for (const [id7, digest3] of expected) {
     try {
-      const loaded2 = await loadEntity(ctx, id6);
-      if (loaded2.digest !== digest3) throw new Fault("TRANSFORM_CONFLICT", id6 + " changed after review.", 5);
+      const loaded2 = await loadEntity(ctx, id7);
+      if (loaded2.digest !== digest3) throw new Fault("TRANSFORM_CONFLICT", id7 + " changed after review.", 5);
       if (loaded2.diagnostics.length)
         throw new Fault("ENTITY_INVALID", loaded2.diagnostics.map((d) => d.message).join(", "), 2);
       readSet[loaded2.file] = loaded2.fileDigest;
@@ -4552,36 +4570,36 @@ async function planModule(ctx, input, env) {
         readSet[dependency.file] = dependency.fileDigest;
       }
     } catch (error) {
-      problem(id6, error);
+      problem(id7, error);
     }
   }
   const pages = [], initial = /* @__PURE__ */ new Map(), claimed = /* @__PURE__ */ new Set();
   const instances = [];
-  for (const node of ordered) {
+  for (const node2 of ordered) {
     try {
-      const r = node.request;
+      const r = node2.request;
       if (typeof r.entity !== "string" || !expected.has(r.entity) || r.entityDigest && r.entityDigest !== expected.get(r.entity) || Array.isArray(r.layers) && r.layers.some(
         (layer) => !layer || typeof layer.entity !== "string" || !expected.has(layer.entity) || expected.get(layer.entity) !== layer.digest
       ) || r.detail && (!expected.has(String(r.detail)) || r.detailDigest && r.detailDigest !== expected.get(String(r.detail))))
         throw new Fault("MODULE_DEPENDENCY", "Every referenced entity must match a reviewed digest.", 2);
-      if (r.instance !== void 0 && r.instance !== node.id)
+      if (r.instance !== void 0 && r.instance !== node2.id)
         throw new Fault("MODULE_DEPENDENCY", "Recipe and module instance IDs disagree.", 2);
       const request = {
         ...r,
         entityDigest: expected.get(r.entity),
         ...r.detail ? { detailDigest: expected.get(String(r.detail)) } : {},
-        ...["report-form", "filtered-dashboard"].includes(String(r.recipe)) ? {} : { instance: node.id }
+        ...["report-form", "filtered-dashboard"].includes(String(r.recipe)) ? {} : { instance: node2.id }
       };
       const expanded = await runRecipe(ctx, { request, env, dryRun: true });
       const primary = expanded.spec.pages[0];
       if (expanded.profile.profile !== snap.profile || expanded.allocations.sourceDigest !== snap.sourceRevision)
         throw new Fault("SOURCE_DRIFT", "Application changed during module planning.", 5);
-      for (const [file2, digest3] of Object.entries(expanded.readSet)) {
-        if (Object.hasOwn(readSet, file2) && readSet[file2] !== digest3)
-          throw new Fault("SOURCE_DRIFT", "Inconsistent module dependency " + file2, 5);
+      for (const [file3, digest3] of Object.entries(expanded.readSet)) {
+        if (Object.hasOwn(readSet, file3) && readSet[file3] !== digest3)
+          throw new Fault("SOURCE_DRIFT", "Inconsistent module dependency " + file3, 5);
         if (typeof digest3 !== "string")
-          throw new Fault("SOURCE_DRIFT", "Missing dependency digest " + file2, 5);
-        readSet[file2] = digest3;
+          throw new Fault("SOURCE_DRIFT", "Missing dependency digest " + file3, 5);
+        readSet[file3] = digest3;
       }
       for (const page3 of expanded.spec.pages) {
         if (claimed.has(page3.id))
@@ -4589,17 +4607,17 @@ async function planModule(ctx, input, env) {
         claimed.add(page3.id);
         pages.push(page3);
       }
-      initial.set(node.id, primary);
+      initial.set(node2.id, primary);
       instances.push({
-        id: node.id,
-        requires: node.requires,
+        id: node2.id,
+        requires: node2.requires,
         descriptor: expanded.descriptor,
         binding: expanded.binding,
         pages: expanded.spec.pages.map((p) => p.id),
         requestDigest: fingerprint(request)
       });
     } catch (error) {
-      problem(node.id, error);
+      problem(node2.id, error);
     }
   }
   if (input.navigation) {
@@ -4653,7 +4671,7 @@ async function planModule(ctx, input, env) {
     throw new Fault("SOURCE_DRIFT", "Snapshot changed before emission.", 5);
   const moduleFile = ".apexrest/modules/" + input.instance + ".json", previous = await bytes(ctx, moduleFile);
   const files2 = Object.fromEntries(
-    Object.entries(prepared.writes).filter(([file2]) => file2.startsWith("pages/")).map(([file2, text3]) => [file2, hash(text3)])
+    Object.entries(prepared.writes).filter(([file3]) => file3.startsWith("pages/")).map(([file3, text3]) => [file3, hash(text3)])
   );
   const navigation = Object.fromEntries(
     pages.map((page3) => "scaffold-p" + page3.id).filter((key) => prepared.state.navigation?.[key]).map((key) => [key, prepared.state.navigation[key]])
@@ -4667,7 +4685,7 @@ async function planModule(ctx, input, env) {
     }
     const { digest: digest3, ...body } = stored;
     if (digest3 !== fingerprint(body) || body.instance !== input.instance || body.project !== ctx.config.projectId || body.profile !== snap.profile || !body.files || Object.entries(body.files).some(
-      ([file2, sha3]) => !Object.hasOwn(files2, file2) || sha3 !== snap.source[file2]
+      ([file3, sha3]) => !Object.hasOwn(files2, file3) || sha3 !== snap.source[file3]
     ))
       throw new Fault(
         "LOCAL_EDITS_CONFLICT",
@@ -4675,7 +4693,7 @@ async function planModule(ctx, input, env) {
         5,
         "conflict"
       );
-  } else if (Object.keys(files2).some((file2) => snap.source[file2]))
+  } else if (Object.keys(files2).some((file3) => snap.source[file3]))
     throw new Fault("LOCAL_EDITS_CONFLICT", "Existing page cannot be adopted.", 5);
   const manifest = {
     version: 1,
@@ -4698,6 +4716,7 @@ async function planModule(ctx, input, env) {
     profile: snap.profile,
     source: snap.source,
     writes: prepared.planned,
+    emission: spec,
     readSet: { ...prepared.inputs, ...readSet, [moduleFile]: previous ? hash(previous) : null },
     details: {
       instance: input.instance,
@@ -4740,13 +4759,13 @@ async function identify(ctx, profile, source2, oracle, signal) {
 }
 async function assertRepairProof(ctx, plan, oracle, signal) {
   if (plan.kind !== "repair") return;
-  const binding = compilerBinding.parse(plan.details.validated), projected = { ...plan.source }, prefix2 = ctx.config.application.sourceDir + "/";
+  const binding = compilerBinding.parse(plan.details.validated), projected2 = { ...plan.source }, prefix2 = ctx.config.application.sourceDir + "/";
   for (const record of plan.records) {
     if (!record.path.startsWith(prefix2) || !record.after || !record.path.endsWith(".apx"))
       throw new Fault("REPAIR_PROOF_INVALID", "Expected only validated application files.", 5);
-    projected[record.path.slice(prefix2.length)] = record.after;
+    projected2[record.path.slice(prefix2.length)] = record.after;
   }
-  const current = await identify(ctx, plan.profile, projected, oracle, signal);
+  const current = await identify(ctx, plan.profile, projected2, oracle, signal);
   if (canonical(current) !== canonical(binding))
     throw new Fault("REPAIR_PROOF_INVALID", "Compiler, source or proof changed.", 5);
 }
@@ -4769,35 +4788,35 @@ async function propose2(stage, source2, request, report) {
   const pending = /* @__PURE__ */ new Map(), changes = [];
   const seen = /* @__PURE__ */ new Set();
   for (const d of report.diagnostics) {
-    const file2 = d.file;
-    if (!file2 || !d.component || seen.has(d.id) || !Object.hasOwn(source2, file2)) continue;
+    const file3 = d.file;
+    if (!file3 || !d.component || seen.has(d.id) || !Object.hasOwn(source2, file3)) continue;
     seen.add(d.id);
     const value = request.values[d.id];
     if (!d.suggestedEdits.length && !value) continue;
-    if (!pending.has(file2)) {
-      const text3 = await readFile7(await safePath(stage, file2), "utf8");
-      if (hash(text3) !== source2[file2]) throw new Fault("SOURCE_DRIFT", "Repair file changed.", 5);
-      pending.set(file2, { doc: new ApexLangDocument(text3), edits: [] });
+    if (!pending.has(file3)) {
+      const text3 = await readFile7(await safePath(stage, file3), "utf8");
+      if (hash(text3) !== source2[file3]) throw new Fault("SOURCE_DRIFT", "Repair file changed.", 5);
+      pending.set(file3, { doc: new ApexLangDocument(text3), edits: [] });
     }
-    const entry = pending.get(file2);
+    const entry = pending.get(file3);
     const candidate = await planRepairEdit(report.binding, d, entry.doc, value);
     if (candidate.status === "stale") throw new Fault("REPAIR_REPORT_STALE", candidate.reason, 5);
     if (!("suggestion" in candidate) || !candidate.suggestion || !request.allow.includes(candidate.suggestion.rule))
       continue;
     entry.edits.push(...candidate.edits);
     changes.push({
-      file: file2,
+      file: file3,
       diagnostic: d.id,
       rule: candidate.suggestion.rule,
       ranges: candidate.suggestion.ranges
     });
   }
   const files2 = {};
-  for (const [file2, { doc, edits }] of pending) {
+  for (const [file3, { doc, edits }] of pending) {
     if (!edits.length) continue;
     const next = batchChanges(doc.source, edits);
     new ApexLangDocument(next);
-    if (next !== doc.source) files2[file2] = next;
+    if (next !== doc.source) files2[file3] = next;
   }
   return { changes, files: files2 };
 }
@@ -4806,17 +4825,17 @@ async function repair(ctx, input, oracle, external) {
   const snapshot = await authorSnapshot(ctx);
   if (snapshot.profile !== input.profile || snapshot.sourceRevision !== input.sourceRevision)
     throw new Fault("REPAIR_REPORT_STALE", "Start from the current profile and source snapshot.", 5);
-  const active = await safePath(ctx.root, ctx.config.application.sourceDir), expected = { ...snapshot.source }, base2 = await safePath(ctx.root, ".apexrest/authoring/stage");
+  const active = await safePath(ctx.root, ctx.config.application.sourceDir), expected = { ...snapshot.source }, base3 = await safePath(ctx.root, ".apexrest/authoring/stage");
   const check2 = () => {
     if (signal.aborted || performance.now() - started >= input.timeoutMs)
       throw new Fault(external?.aborted ? "CANCELLED" : "REPAIR_TIMEOUT", "Repair stopped before commit.", 6);
   };
-  const confirm = async (directory2, files2) => {
+  const confirm2 = async (directory2, files2) => {
     assertReadable(ctx.root);
     if (revisionOf(await inventory(directory2)) !== revisionOf(files2))
       throw new Fault("SOURCE_DRIFT", "Source changed during repair.", 5);
   };
-  const checks = [], history = /* @__PURE__ */ new Set(), revisions = /* @__PURE__ */ new Set([snapshot.sourceRevision]);
+  const checks = [], history2 = /* @__PURE__ */ new Set(), revisions = /* @__PURE__ */ new Set([snapshot.sourceRevision]);
   let compilerCalls = 0, compilerMs = 0, pass = 0, report, reused = false;
   const applied = [], writes2 = {}, diff = /* @__PURE__ */ new Map();
   const finish = async (status, extra = {}) => {
@@ -4840,15 +4859,15 @@ async function repair(ctx, input, oracle, external) {
       ...extra
     };
   };
-  await mkdir(base2, { recursive: true, mode: 448 });
-  const owned = await mkdtemp(path7.join(base2, "repair-")), stage = path7.join(owned, "application");
+  await mkdir(base3, { recursive: true, mode: 448 });
+  const owned2 = await mkdtemp(path7.join(base3, "repair-")), stage = path7.join(owned2, "application");
   try {
     check2();
     const binding = await identify(ctx, input.profile, expected, oracle, signal);
     check2();
     await cp(active, stage, { recursive: true, filter: withoutPreviewState(active) });
-    await confirm(stage, expected);
-    await confirm(active, snapshot.source);
+    await confirm2(stage, expected);
+    await confirm2(active, snapshot.source);
     if (input.report) {
       report = await loadReport(ctx, input.report.id, input.report.digest, binding);
       reused = true;
@@ -4857,8 +4876,8 @@ async function repair(ctx, input, oracle, external) {
       check2();
       const current = { ...binding, sourceRevision: revisionOf(expected) };
       if (!report) {
-        await confirm(stage, expected);
-        await confirm(active, snapshot.source);
+        await confirm2(stage, expected);
+        await confirm2(active, snapshot.source);
         check2();
         const start = performance.now();
         compilerCalls++;
@@ -4885,8 +4904,8 @@ async function repair(ctx, input, oracle, external) {
           compilerMs += performance.now() - start;
         }
         check2();
-        await confirm(stage, expected);
-        await confirm(active, snapshot.source);
+        await confirm2(stage, expected);
+        await confirm2(active, snapshot.source);
         if (await oracle.compilerInstallation() !== binding.installation)
           throw new Fault("SOURCE_DRIFT", "Compiler changed during repair.", 5);
         checks.push(current.sourceRevision);
@@ -4912,8 +4931,8 @@ async function repair(ctx, input, oracle, external) {
           return await finish("ready-to-apply", frozen);
         }
       }
-      if (history.has(reportDigest(report))) return await finish("repeated-diagnostics");
-      history.add(reportDigest(report));
+      if (history2.has(reportDigest(report))) return await finish("repeated-diagnostics");
+      history2.add(reportDigest(report));
       if (pass >= input.passes) return await finish("pass-limit");
       const proposed = await propose2(stage, expected, input, report);
       if (!Object.keys(proposed.files).length) return await finish("no-applicable-rules");
@@ -4924,11 +4943,11 @@ async function repair(ctx, input, oracle, external) {
       if (revisions.has(revisionOf(next))) return await finish("repeated-revision");
       revisions.add(revisionOf(next));
       check2();
-      for (const [file2, added] of Object.entries(proposed.files)) {
-        const target = await safePath(stage, file2), before = await readFile7(target, "utf8");
-        if (hash(before) !== expected[file2]) throw new Fault("SOURCE_DRIFT", "Repair preimage changed.", 5);
+      for (const [file3, added] of Object.entries(proposed.files)) {
+        const target = await safePath(stage, file3), before = await readFile7(target, "utf8");
+        if (hash(before) !== expected[file3]) throw new Fault("SOURCE_DRIFT", "Repair preimage changed.", 5);
         await atomicWrite(target, added);
-        const key = ctx.config.application.sourceDir + "/" + file2;
+        const key = ctx.config.application.sourceDir + "/" + file3;
         diff.set(key, { file: key, removed: diff.get(key)?.removed ?? before, added });
         writes2[key] = added;
       }
@@ -4945,7 +4964,7 @@ async function repair(ctx, input, oracle, external) {
     if (error instanceof Fault && error.code === "REPAIR_OVERLAP") return await finish("overlap");
     throw error;
   } finally {
-    await rm(owned, { recursive: true, force: true });
+    await rm(owned2, { recursive: true, force: true });
   }
 }
 
@@ -5077,20 +5096,20 @@ async function authorPack(ctx, input, reader = exactReferenceRead) {
     .../* @__PURE__ */ new Set([...priorities[family].slice(0, 2), ...input.properties, ...priorities[family].slice(2)])
   ];
   const seen = /* @__PURE__ */ new Set(), resolved = /* @__PURE__ */ new Set(), requires = [], contracts = [];
-  const read = async (id6, full) => {
+  const read = async (id7, full) => {
     let offset = 0, text3 = "", page3;
     do {
       const value = await reader({
-        id: id6,
+        id: id7,
         version: "26.2",
         profile: profile.profile,
         offset,
         limit: 8192
       });
-      if (value.id !== id6 || !value.sha256 || page3 && page3.sha256 !== value.sha256 || value.nextOffset !== null && value.nextOffset <= offset)
+      if (value.id !== id7 || !value.sha256 || page3 && page3.sha256 !== value.sha256 || value.nextOffset !== null && value.nextOffset <= offset)
         throw new Fault("REFERENCE_CHANGED", "Reference identity or cursor mismatch.", 5);
       page3 = value;
-      reads.push({ id: id6, offset, sha256: value.sha256 });
+      reads.push({ id: id7, offset, sha256: value.sha256 });
       text3 += value.content;
       if (!full || value.nextOffset === null) break;
       offset = value.nextOffset;
@@ -5098,7 +5117,7 @@ async function authorPack(ctx, input, reader = exactReferenceRead) {
     } while (true);
     return { ...page3, content: text3, requires: page3.requires ?? [] };
   };
-  const roots = contractIds[input.operation].map((file2) => prefix + file2);
+  const roots = contractIds[input.operation].map((file3) => prefix + file3);
   const queue = [...roots];
   const [sample, kind, component] = recipe[input.operation];
   let example;
@@ -5123,18 +5142,18 @@ async function authorPack(ctx, input, reader = exactReferenceRead) {
     missing.add("Primary example unavailable.");
   }
   while (queue.length) {
-    const id6 = queue.shift();
-    if (seen.has(id6)) continue;
-    seen.add(id6);
+    const id7 = queue.shift();
+    if (seen.has(id7)) continue;
+    seen.add(id7);
     if (seen.size > 32) {
       missing.add("Reference closure limit");
       break;
     }
-    const primary = roots.includes(id6);
+    const primary = roots.includes(id7);
     try {
-      const page3 = await read(id6, primary);
+      const page3 = await read(id7, primary);
       const meta = {
-        id: id6,
+        id: id7,
         sha256: page3.sha256,
         profile: profile.profile,
         requires: page3.requires,
@@ -5145,7 +5164,7 @@ async function authorPack(ctx, input, reader = exactReferenceRead) {
         requires.push(meta);
         continue;
       }
-      const contract = parseContract(page3.content, id6.split("inventory/app/")[1].split("/").slice(0, -1));
+      const contract = parseContract(page3.content, id7.split("inventory/app/")[1].split("/").slice(0, -1));
       if (!contract) throw Error("Missing formal contract.");
       const properties = contract.properties.map((p) => ({
         ...p,
@@ -5162,7 +5181,7 @@ async function authorPack(ctx, input, reader = exactReferenceRead) {
         fragmentDigest: fingerprint2({ required, requested })
       });
     } catch {
-      missing.add("Required reference unavailable: " + id6);
+      missing.add("Required reference unavailable: " + id7);
     }
   }
   for (const field2 of input.properties)
@@ -5241,11 +5260,1257 @@ async function authorPack(ctx, input, reader = exactReferenceRead) {
   return answer();
 }
 
+// packages/core/src/worker-exchange.ts
+import { randomUUID as randomUUID3 } from "node:crypto";
+
+// packages/core/src/worker-aggregate.ts
+import path9 from "node:path";
+import { rm as rm3 } from "node:fs/promises";
+
+// packages/core/src/worker-contract.ts
+var workerHash = (a) => hash(canonical(a));
+var workerId = external_exports.string().regex(/^[a-z][a-z0-9-]{0,62}$/u);
+var pageId = external_exports.number().int().min(1).max(99999);
+var taskShape = external_exports.strictObject({
+  id: workerId,
+  pages: external_exports.array(pageId).min(1).max(32),
+  requires: external_exports.array(workerId).max(64).default([])
+});
+var graphInput = external_exports.strictObject({
+  version: external_exports.literal(1),
+  kind: external_exports.literal("workers"),
+  planDigest: sha,
+  tasks: external_exports.array(taskShape).min(1).max(64).optional()
+});
+var runOptions = external_exports.strictObject({
+  timeoutMs: external_exports.number().int().min(1).max(6e5).default(12e4),
+  commit: external_exports.boolean().default(false),
+  repair: repairRequest.pick({ allow: true, passes: true, values: true }).optional()
+});
+var workerRequest = external_exports.discriminatedUnion("action", [
+  graphInput.extend({ action: external_exports.literal("plan") }),
+  graphInput.extend({
+    action: external_exports.literal("run"),
+    contractDigest: sha,
+    concurrency: external_exports.number().int().min(1).max(8).default(1),
+    attempts: external_exports.number().int().min(1).max(3).default(1),
+    ...runOptions.shape
+  })
+]);
+function workerError(message, code2 = "WORKER_SCOPE_INVALID") {
+  throw new Fault(code2, message, 5, "conflict");
+}
+var pageOf = (file3) => Number(/^pages\/p(\d{1,5})(?:-[^/]+)?\.apx$/u.exec(file3)?.[1]);
+var sort = (s) => [...new Set(s)].sort();
+var signature = (s) => workerHash(s);
+function describePage(project, file3, page3, content) {
+  const doc = new ApexLangDocument(content);
+  if (doc.roots.length !== 1 || doc.roots[0].kind !== "page" || doc.roots[0].key !== String(page3))
+    workerError("Page declaration differs from " + file3);
+  const seen = /* @__PURE__ */ new Set(), mappings = processMappings(content, doc);
+  const declarations = descendants(doc.roots).map((node2) => {
+    const siblings = node2.parent?.children ?? doc.roots;
+    if (node2.key) ApexLangDocument.one(siblings, node2.kind, node2.key, file3);
+    const positions = [];
+    for (let p = node2, level = 0; p; p = p.parent, level++) {
+      const current = p;
+      if (!current.key) {
+        const peers = (current.parent?.children ?? doc.roots).filter(
+          (n) => n.kind === current.kind && !n.key
+        );
+        positions.push({ level, ordinal: peers.indexOf(current) });
+      }
+    }
+    const identity = {
+      namespace: "apexlang",
+      ...address(project, file3, node2),
+      ...positions.length ? { positions } : {}
+    };
+    const key = signature(identity);
+    if (seen.has(key)) workerError("Ambiguous allocation in " + file3);
+    seen.add(key);
+    const report = node2.properties.get("advanced.savedReportMappingIdentifier") ?? node2.properties.get("savedReportMappingIdentifier");
+    return {
+      ...identity,
+      key,
+      ...report && report.value !== "null" ? { savedReportMappingIdentifier: executionMapping(report.value) } : {},
+      ...node2.kind === "process" && mappings.has(node2.key) ? { executionMappingIdentifier: mappings.get(node2.key) } : {}
+    };
+  });
+  const references2 = /* @__PURE__ */ new Set();
+  const visit = (v) => {
+    if (isRef(v)) references2.add(v.ref);
+    else if (Array.isArray(v)) v.forEach(visit);
+    else if (isObject(v)) Object.values(v).forEach(visit);
+  };
+  const tree = parseApexLang(content, file3);
+  const scan = (nodes) => {
+    for (const node2 of nodes) {
+      visit(node2.props);
+      scan(node2.children);
+    }
+  };
+  scan(tree);
+  const refs = [...references2].sort();
+  return {
+    file: file3,
+    page: page3,
+    declarations,
+    references: refs,
+    allocationDigest: signature(declarations),
+    referenceDigest: signature(refs)
+  };
+}
+function edges(plan) {
+  const pairs = [];
+  if (plan.kind === "module") {
+    const instances = external_exports.array(external_exports.object({ id: workerId, pages: external_exports.array(pageId), requires: external_exports.array(workerId) })).parse(plan.details.instances);
+    for (const instance2 of instances)
+      for (const id7 of instance2.requires) {
+        const parent = instances.find((n) => n.id === id7);
+        if (!parent) workerError("Missing recipe dependency.");
+        for (const to of instance2.pages) for (const from of parent.pages) pairs.push([from, to]);
+      }
+  } else {
+    const operations = changeSetRequest.shape.operations.parse(plan.details.operations);
+    for (const op of operations)
+      if ("page" in op)
+        for (const id7 of op.after) {
+          const source2 = operations.find((t) => t.id === id7);
+          if (!source2) workerError("Missing change dependency.");
+          if ("page" in source2) pairs.push([source2.page, op.page]);
+        }
+  }
+  return pairs;
+}
+async function freshBaseline(ctx, plan) {
+  assertReadable(ctx.root);
+  await inspect(ctx, plan, "before");
+  const pinned = await recipeProfile(ctx, true);
+  if (plan.profile !== COMPOSER_262_PROFILE || pinned.profile !== plan.profile || plan.configuration !== pinned.configurationDigest || pinned.lockDigest !== plan.readSet[ctx.config.toolchain.lockFile])
+    workerError("The source profile, project or compiler lock differs. Re-plan.", "SOURCE_DRIFT");
+  assertReadable(ctx.root);
+  return pinned;
+}
+async function workerGraph(ctx, input) {
+  const plan = await readAuthorPlan(ctx, input.planDigest);
+  if (!["module", "changeSet"].includes(plan.kind) || plan.kind === "module" && !plan.emission)
+    workerError("Freeze a new module or change set plan with exact emission inputs.");
+  const pin = await freshBaseline(ctx, plan);
+  const prefix2 = ctx.config.application.sourceDir + "/";
+  const pages = /* @__PURE__ */ new Map(), assigned2 = /* @__PURE__ */ new Map();
+  const shared = [];
+  for (const record of plan.records) {
+    const relative = record.path.startsWith(prefix2) ? record.path.slice(prefix2.length) : "";
+    const page3 = pageOf(relative);
+    if (!page3) {
+      shared.push({ file: record.path, before: record.before, after: record.after, owner: "coordinator" });
+      continue;
+    }
+    if (!record.content || !record.after || pages.has(page3))
+      workerError("Invalid or overlapping page " + page3);
+    pages.set(page3, {
+      ...describePage(plan.project, record.path, page3, record.content),
+      before: record.before,
+      after: record.after
+    });
+  }
+  const all = projected(ctx, plan), mapped = /* @__PURE__ */ new Map(), activePages = /* @__PURE__ */ new Set();
+  for (const [file3, sha3] of Object.entries(all).filter(([f]) => /^pages\/[^/]+\.apx$/u.test(f))) {
+    const n = pageOf(file3);
+    if (!Number.isSafeInteger(n) || activePages.has(n))
+      workerError("Unrecognized or duplicate page file " + file3);
+    activePages.add(n);
+    const entry = plan.records.find((e) => e.path === prefix2 + file3);
+    const content = entry?.content ?? (await bytes(ctx, prefix2 + file3))?.toString("utf8");
+    if (!content || hash(content) !== sha3) workerError("Stale page " + file3, "SOURCE_DRIFT");
+    if (!content.includes("executionMappingIdentifier") && !entry?.preimage?.includes("executionMappingIdentifier"))
+      continue;
+    const previous = entry?.preimage ? processMappings(entry.preimage) : /* @__PURE__ */ new Map();
+    const declared = processMappings(content);
+    for (const [name, value] of previous)
+      if (declared.get(name) !== value)
+        workerError("Existing execution mapping changed: " + file3 + "/" + name);
+    for (const [name, value] of declared) {
+      if (mapped.has(value))
+        workerError(
+          "Duplicate execution mapping " + value + " in " + file3 + " and " + mapped.get(value),
+          "ALLOCATION_CONFLICT"
+        );
+      mapped.set(value, file3 + "/" + name);
+    }
+  }
+  const tasks = (input.tasks ?? [...pages.keys()].map((page3) => ({ id: "page-" + page3, pages: [page3], requires: [] }))).map((t) => ({ ...t, pages: [...t.pages].sort((a, b) => a - b), requires: [...t.requires] })).sort((a, b) => a.id.localeCompare(b.id));
+  if (!tasks.length || tasks.length > 64) workerError("Use 1 to 64 independent page tasks.");
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  if (byId.size !== tasks.length || byId.has("coordinator"))
+    workerError("Duplicate task or reserved coordinator ID.");
+  for (const task of tasks)
+    for (const page3 of task.pages) {
+      if (!pages.has(page3) || assigned2.has(page3))
+        workerError("Unknown page or shared output ownership for page " + page3);
+      assigned2.set(page3, task.id);
+    }
+  if (assigned2.size !== pages.size) workerError("Every changed page needs exactly one owner.");
+  for (const [a, b] of edges(plan)) {
+    const source2 = assigned2.get(a), target = assigned2.get(b);
+    if (source2 && target && source2 !== target) byId.get(target).requires.push(source2);
+  }
+  const done = /* @__PURE__ */ new Set(), visiting = /* @__PURE__ */ new Set();
+  const visit = (id7) => {
+    if (done.has(id7)) return;
+    const current = byId.get(id7);
+    if (!current || visiting.has(id7))
+      workerError("Missing or cyclic task dependency: " + id7, "WORKER_DAG_INVALID");
+    visiting.add(id7);
+    current.requires = sort(current.requires);
+    current.requires.forEach(visit);
+    visiting.delete(id7);
+    done.add(id7);
+  };
+  for (const task of tasks) visit(task.id);
+  const scope = {
+    version: 1,
+    project: plan.project,
+    kind: plan.kind,
+    planDigest: input.planDigest,
+    sourceRevision: signature(plan.source),
+    effectiveRevision: signature(all),
+    profile: plan.profile,
+    toolchain: pin,
+    readSet: {
+      ...Object.fromEntries(Object.entries(plan.source).map(([k, v]) => [prefix2 + k, v])),
+      ...plan.readSet
+    },
+    shared,
+    completion: "exact-allocated-files-and-no-errors",
+    tasks: tasks.map((t) => ({ id: t.id, requires: t.requires, outputs: t.pages.map((n) => pages.get(n)) }))
+  };
+  await freshBaseline(ctx, plan);
+  return { scope, plan, contractDigest: signature(scope) };
+}
+var outputSchema = external_exports.strictObject({
+  version: external_exports.literal(1),
+  task: workerId,
+  contractDigest: sha,
+  sourceRevision: sha,
+  profile: external_exports.string(),
+  planDigest: sha,
+  files: external_exports.array(
+    external_exports.strictObject({
+      file: relativePath,
+      content: external_exports.string().max(8 * 1024 * 1024),
+      digest: sha,
+      allocationDigest: sha,
+      referenceDigest: sha
+    })
+  ).min(1).max(32),
+  diagnostics: external_exports.array(
+    external_exports.strictObject({
+      code: external_exports.string().regex(/^[A-Z0-9_]{1,100}$/u),
+      severity: external_exports.enum(["warning", "error"])
+    })
+  ).max(32)
+});
+function verifyWorkerOutput(graph2, task, raw) {
+  const out = outputSchema.safeParse(raw);
+  if (!out.success) workerError("Invalid worker output.", "WORKER_OUTPUT_INVALID");
+  const result = out.data;
+  if (result.task !== task.id || result.contractDigest !== graph2.contractDigest || result.planDigest !== graph2.scope.planDigest || result.profile !== graph2.scope.profile || result.sourceRevision !== graph2.scope.sourceRevision || result.diagnostics.some((d) => d.severity === "error") || result.files.length !== task.outputs.length)
+    workerError("Worker scope or completion mismatch.", "WORKER_OUTPUT_INVALID");
+  const seen = /* @__PURE__ */ new Set();
+  for (const supplied of result.files) {
+    const expected = task.outputs.find((o) => o.file === supplied.file);
+    if (!expected || seen.has(supplied.file) || supplied.digest !== expected.after || hash(supplied.content) !== expected.after || supplied.allocationDigest !== expected.allocationDigest || supplied.referenceDigest !== expected.referenceDigest)
+      workerError("Foreign, incomplete or changed output for " + task.id, "WORKER_OUTPUT_INVALID");
+    const actual = describePage(graph2.scope.project, supplied.file, expected.page, supplied.content);
+    if (actual.allocationDigest !== expected.allocationDigest || actual.referenceDigest !== expected.referenceDigest)
+      workerError("Worker changed allocated identities or references.", "WORKER_OUTPUT_INVALID");
+    seen.add(supplied.file);
+  }
+  return { ...result, files: result.files.sort((a, b) => a.file.localeCompare(b.file)) };
+}
+
+// packages/core/src/worker-host.ts
+import path8 from "node:path";
+import { mkdir as mkdir2, mkdtemp as mkdtemp2, cp as cp2, rm as rm2, readFile as readFile8 } from "node:fs/promises";
+var decimal = external_exports.string().regex(/^[1-9]\d{0,37}$/u);
+var allocated = addressSchema.extend({
+  namespace: external_exports.literal("apexlang"),
+  key: sha,
+  positions: external_exports.array(external_exports.strictObject({ level: external_exports.number().int().nonnegative(), ordinal: external_exports.number().int().nonnegative() })).optional(),
+  executionMappingIdentifier: decimal.optional(),
+  savedReportMappingIdentifier: decimal.optional()
+});
+var assigned = external_exports.strictObject({
+  file: relativePath,
+  page: external_exports.number().int().min(1).max(99999),
+  before: sha.nullable(),
+  after: sha,
+  declarations: external_exports.array(allocated).min(1),
+  references: external_exports.array(external_exports.string()),
+  allocationDigest: sha,
+  referenceDigest: sha
+});
+var instructions = external_exports.discriminatedUnion("kind", [
+  external_exports.strictObject({
+    kind: external_exports.literal("module"),
+    pages: scaffoldSchema.shape.pages,
+    shells: external_exports.record(relativePath, external_exports.string())
+  }),
+  external_exports.strictObject({ kind: external_exports.literal("changeSet"), operations: changeSetRequest.shape.operations })
+]);
+var packetSchema = external_exports.strictObject({
+  version: external_exports.literal(1),
+  task: workerId,
+  contractDigest: sha,
+  sourceRevision: sha,
+  profile: external_exports.literal(COMPOSER_262_PROFILE),
+  planDigest: sha,
+  project: external_exports.string(),
+  requires: external_exports.array(workerId),
+  toolchain: external_exports.strictObject({
+    profile: external_exports.string(),
+    release: external_exports.string(),
+    mmd: external_exports.string(),
+    sqlcl: external_exports.string(),
+    lockDigest: sha,
+    configurationDigest: sha
+  }),
+  readSet: external_exports.record(relativePath, sha.nullable()),
+  outputs: external_exports.array(assigned).min(1).max(32),
+  shared: external_exports.array(
+    external_exports.strictObject({
+      file: relativePath,
+      before: sha.nullable(),
+      after: sha.nullable(),
+      owner: external_exports.literal("coordinator")
+    })
+  ),
+  completion: external_exports.literal("exact-allocated-files-and-no-errors"),
+  instructions
+});
+function materialize(graph2, task) {
+  const { plan } = graph2, pages = new Set(task.outputs.map((o) => o.page));
+  if (plan.kind === "module") {
+    const state = plan.records.find((e) => e.path === ".apexrest/scaffold.json")?.content;
+    const all = state ? external_exports.object({ shells: external_exports.record(relativePath, external_exports.string()) }).parse(JSON.parse(state)).shells : {};
+    const shells = Object.fromEntries(
+      Object.entries(all).filter(([file3]) => task.outputs.some((o) => o.file.endsWith("/" + file3)))
+    );
+    return { kind: "module", pages: plan.emission.pages.filter((p) => pages.has(p.id)), shells };
+  }
+  const ops = changeSetRequest.shape.operations.parse(plan.details.operations).filter((o) => !("page" in o) || pages.has(o.page));
+  const ids = new Set(ops.map((o) => o.id));
+  return {
+    kind: "changeSet",
+    operations: ops.map((o) => ({ ...o, after: o.after.filter((id7) => ids.has(id7)) }))
+  };
+}
+function packet(graph2, task) {
+  const { scope } = graph2;
+  return parse(packetSchema, {
+    version: 1,
+    task: task.id,
+    requires: task.requires,
+    outputs: task.outputs,
+    project: scope.project,
+    contractDigest: graph2.contractDigest,
+    sourceRevision: scope.sourceRevision,
+    planDigest: scope.planDigest,
+    toolchain: scope.toolchain,
+    profile: scope.profile,
+    readSet: scope.readSet,
+    shared: scope.shared,
+    completion: scope.completion,
+    instructions: materialize(graph2, task)
+  });
+}
+function checkWorkers(signal) {
+  if (signal.aborted)
+    throw new Fault(
+      signal.reason?.name === "TimeoutError" ? "WORKER_TIMEOUT" : "CANCELLED",
+      "Worker operation interrupted.",
+      6,
+      "cancelled"
+    );
+}
+async function staging(ctx, run) {
+  const base3 = await safePath(ctx.root, ".apexrest/authoring/staging");
+  await mkdir2(base3, { recursive: true, mode: 448 });
+  const dir = await mkdtemp2(path8.join(base3, "workers-"));
+  try {
+    return await run(dir);
+  } finally {
+    await rm2(dir, { recursive: true, force: true });
+  }
+}
+async function assertTree(dir, digest3) {
+  if (workerHash(await inventory(dir)) !== digest3)
+    workerError("Frozen application snapshot changed.", "SOURCE_DRIFT");
+}
+async function copySource(ctx, target, digest3) {
+  const src = await safePath(ctx.root, ctx.config.application.sourceDir);
+  await cp2(src, target, {
+    recursive: true,
+    errorOnExist: true,
+    force: false,
+    filter: withoutPreviewState(src)
+  });
+  await assertTree(target, digest3);
+}
+async function confirm(ctx, p) {
+  assertReadable(ctx.root);
+  const pin = await recipeProfile(ctx, true);
+  if (ctx.config.projectId !== p.project || canonical(pin) !== canonical(p.toolchain) || pin.profile !== p.profile)
+    workerError("Worker profile or project changed.", "SOURCE_DRIFT");
+  const snap = await authorSnapshot(ctx), prefix2 = ctx.config.application.sourceDir + "/";
+  if (snap.sourceRevision !== p.sourceRevision || Object.entries(snap.source).some(([k, v]) => p.readSet[prefix2 + k] !== v))
+    workerError("Worker source snapshot is stale.", "SOURCE_DRIFT");
+  for (const [file3, before] of Object.entries(p.readSet)) {
+    if (file3.startsWith(prefix2)) {
+      if ((snap.source[file3.slice(prefix2.length)] ?? null) !== before)
+        workerError("Stale page input.", "SOURCE_DRIFT");
+    } else if (await currentHash(ctx, file3) !== before)
+      workerError("Worker dependency changed.", "SOURCE_DRIFT");
+  }
+  for (const o of p.outputs) {
+    if (!o.file.startsWith(prefix2 + "pages/") || o.file !== prefix2 + path8.posix.normalize(o.file.slice(prefix2.length)) || o.before !== p.readSet[o.file] || workerHash(o.declarations) !== o.allocationDigest || workerHash(o.references) !== o.referenceDigest)
+      workerError("Invalid allocated input.", "WORKER_SCOPE_INVALID");
+  }
+  assertReadable(ctx.root);
+}
+async function render(ctx, p) {
+  const i = p.instructions;
+  if (i.kind === "changeSet") {
+    const local = await planChangeSet(ctx, {
+      ...i,
+      version: 1,
+      profile: p.profile,
+      sourceRevision: p.sourceRevision
+    });
+    const pages2 = /* @__PURE__ */ new Map();
+    for (const entry of local.records) {
+      if (entry.content !== null && p.outputs.some((o) => o.file === entry.path))
+        pages2.set(entry.path, entry.content);
+      else if (!p.shared.some((s) => s.file === entry.path && s.after === entry.after))
+        workerError("Undeclared generated file.");
+    }
+    return pages2;
+  }
+  const pages = /* @__PURE__ */ new Map();
+  for (const o of p.outputs) {
+    const page3 = i.pages.find((s) => s.id === o.page), file3 = o.file.slice(ctx.config.application.sourceDir.length + 1);
+    if (!page3) workerError("Missing page instructions.");
+    const mappings = o.before ? processMappings(await readFile8(await safePath(ctx.root, o.file), "utf8")) : /* @__PURE__ */ new Map();
+    const body = renderPageBody(page3, "26.2", { mappings }), shell = i.shells[file3], pos = shell?.lastIndexOf(")") ?? -1;
+    pages.set(
+      o.file,
+      shell ? shell.slice(0, pos) + body + "\n" + shell.slice(pos) : standalonePage(page3, file3, body)
+    );
+  }
+  return pages;
+}
+async function renderPacket(ctx, raw, digest3, signal) {
+  const p = parse(packetSchema, raw);
+  if (workerHash(p) !== digest3) workerError("Assignment digest mismatch.", "WORKER_OUTPUT_INVALID");
+  checkWorkers(signal);
+  await confirm(ctx, p);
+  return staging(ctx, async (root) => {
+    checkWorkers(signal);
+    const local = { ...ctx, root }, source2 = path8.join(root, ctx.config.application.sourceDir);
+    await copySource(ctx, source2, p.sourceRevision);
+    for (const file3 of ["apexrest.json", ctx.config.toolchain.lockFile]) {
+      const content = await bytes(ctx, file3);
+      if (!content || hash(content) !== p.readSet[file3]) workerError("Definition changed.", "SOURCE_DRIFT");
+      await atomicWrite(await safePath(root, file3), content.toString("utf8"));
+    }
+    checkWorkers(signal);
+    const emitted = await render(local, p);
+    const files2 = p.outputs.map((o) => {
+      const content = emitted.get(o.file);
+      if (!content || hash(content) !== o.after)
+        workerError("Unexpected emitted bytes for " + o.file, "WORKER_OUTPUT_INVALID");
+      const actual = describePage(p.project, o.file, o.page, content);
+      if (actual.allocationDigest !== o.allocationDigest || actual.referenceDigest !== o.referenceDigest)
+        workerError("Emitted declaration or reference outside assigned scope.", "WORKER_OUTPUT_INVALID");
+      return {
+        file: o.file,
+        content,
+        digest: o.after,
+        allocationDigest: o.allocationDigest,
+        referenceDigest: o.referenceDigest
+      };
+    });
+    await assertTree(source2, p.sourceRevision);
+    await confirm(ctx, p);
+    checkWorkers(signal);
+    return parse(outputSchema, {
+      version: 1,
+      task: p.task,
+      profile: p.profile,
+      sourceRevision: p.sourceRevision,
+      contractDigest: p.contractDigest,
+      planDigest: p.planDigest,
+      files: files2,
+      diagnostics: []
+    });
+  });
+}
+
+// packages/core/src/worker-scheduler.ts
+import { randomUUID as randomUUID2 } from "node:crypto";
+var runFolder = (id7) => ".apexrest/authoring/workers/" + id7;
+function begin(graph2, executor) {
+  const tasks = graph2.scope.tasks.map(({ id: id7, requires }) => ({
+    id: id7,
+    requires,
+    state: "pending",
+    attempts: [],
+    executor
+  }));
+  return {
+    version: 1,
+    runId: String(randomUUID2()),
+    contractDigest: graph2.contractDigest,
+    planDigest: graph2.scope.planDigest,
+    sourceRevision: graph2.scope.sourceRevision,
+    executor,
+    startedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    tasks,
+    peakConcurrency: 0,
+    criticalPathMs: 0,
+    criticalPath: [],
+    retries: 0,
+    schedulerMs: 0,
+    mergeMs: 0,
+    compilerMs: 0,
+    validationMs: 0,
+    commitMs: 0,
+    elapsedMs: 0,
+    validations: 0,
+    compilerCalls: 0,
+    receiptHits: 0,
+    repairPasses: 0,
+    commits: 0,
+    revisions: [],
+    handoffChecks: 0,
+    status: "pending"
+  };
+}
+async function saveRecord(ctx, record) {
+  const reportFile = runFolder(record.runId) + "/report.json";
+  await writeJson(await safePath(ctx.root, reportFile), record);
+  return reportFile;
+}
+async function seal(ctx, graph2, task, runId, raw) {
+  const output = verifyWorkerOutput(graph2, task, raw), data = JSON.stringify(output) + "\n";
+  const file3 = runFolder(runId) + "/" + task.id + "-" + randomUUID2() + ".json";
+  await publishOnce(await safePath(ctx.root, file3), data);
+  const handoff = { file: file3, digest: hash(data) };
+  await unseal(ctx, graph2, task, runId, handoff);
+  return handoff;
+}
+async function unseal(ctx, graph2, task, runId, handoff) {
+  if (!handoff.file.startsWith(runFolder(runId) + "/" + task.id + "-"))
+    workerError("Handoff owner differs.", "WORKER_OUTPUT_INVALID");
+  const raw = await bytes(ctx, handoff.file);
+  if (!raw || hash(raw) !== handoff.digest)
+    workerError("The handed-off file changed.", "WORKER_OUTPUT_INVALID");
+  return verifyWorkerOutput(graph2, task, JSON.parse(raw.toString("utf8")));
+}
+async function collected(ctx, graph2, run) {
+  const outputs = [];
+  if (run.tasks.length !== graph2.scope.tasks.length || run.contractDigest !== graph2.contractDigest)
+    workerError("Incomplete run.");
+  for (const task of graph2.scope.tasks) {
+    const found = run.tasks.find((t) => t.id === task.id);
+    if (!found?.handoff || found.state !== "completed")
+      workerError("Missing completed handoff for " + task.id);
+    outputs.push(await unseal(ctx, graph2, task, run.runId, found.handoff));
+  }
+  run.handoffChecks++;
+  return outputs;
+}
+function critical(run) {
+  const cost = /* @__PURE__ */ new Map();
+  const longest = (id7) => {
+    if (cost.has(id7)) return cost.get(id7);
+    const task = run.tasks.find((t) => t.id === id7);
+    const prior = task.requires.map(longest).sort((a, b) => b.ms - a.ms)[0];
+    const value = {
+      ms: (prior?.ms ?? 0) + task.attempts.reduce((n, a) => n + a.elapsedMs, 0),
+      ids: [...prior?.ids ?? [], id7]
+    };
+    cost.set(id7, value);
+    return value;
+  };
+  const peak = run.tasks.map((t) => longest(t.id)).sort((a, b) => b.ms - a.ms)[0];
+  run.criticalPath = peak.ids;
+  run.criticalPathMs = peak.ms;
+  run.retries = run.tasks.reduce((n, t) => n + Math.max(0, t.attempts.length - 1), 0);
+}
+function errorCode(error) {
+  return error instanceof Fault ? error.code : ["EAGAIN", "EMFILE", "EBUSY"].includes(String(error?.code)) ? "WORKER_TRANSIENT" : "WORKER_EXECUTION_FAILED";
+}
+async function schedule(ctx, graph2, request, run, external, host) {
+  const start = performance.now(), abort = new AbortController(), signal = AbortSignal.any([external, abort.signal]);
+  const jobs = /* @__PURE__ */ new Map();
+  let failure2;
+  const execute = async (task, state) => {
+    state.state = "running";
+    const original = packet(graph2, task), digest3 = workerHash(original);
+    for (let n = 1; n <= request.attempts; n++) {
+      checkWorkers(signal);
+      const started = performance.now(), a = { attempt: n, startedMs: started - start, elapsedMs: 0, state: "running" };
+      state.attempts.push(a);
+      try {
+        if (n > 1) await freshBaseline(ctx, graph2.plan);
+        const out = await (host ? host.execute(structuredClone(original), digest3, n, signal) : renderPacket(ctx, original, digest3, signal));
+        checkWorkers(signal);
+        state.handoff = await seal(ctx, graph2, task, run.runId, out);
+        checkWorkers(signal);
+        a.state = state.state = "completed";
+        return;
+      } catch (error) {
+        a.code = errorCode(error);
+        a.state = signal.aborted ? "cancelled" : "failed";
+        if (signal.aborted || n === request.attempts || a.code !== "WORKER_TRANSIENT") throw error;
+      } finally {
+        a.elapsedMs = performance.now() - started;
+      }
+    }
+  };
+  try {
+    for (; ; ) {
+      checkWorkers(external);
+      if (abort.signal.aborted) throw failure2;
+      const complete = new Set(run.tasks.filter((t) => t.state === "completed").map((t) => t.id));
+      if (complete.size === run.tasks.length) return;
+      for (const state of run.tasks) {
+        if (jobs.size >= request.concurrency) break;
+        if (state.state !== "pending" || !state.requires.every((d) => complete.has(d))) continue;
+        const task = graph2.scope.tasks.find((t) => t.id === state.id);
+        const job = execute(task, state).catch((error) => {
+          state.state = signal.aborted ? "cancelled" : "failed";
+          if (!signal.aborted) {
+            failure2 = error;
+            abort.abort();
+          }
+        }).finally(() => {
+          jobs.delete(state.id);
+        });
+        jobs.set(state.id, job);
+        run.peakConcurrency = Math.max(run.peakConcurrency, jobs.size);
+      }
+      if (!jobs.size) workerError("No runnable task in graph.", "WORKER_DAG_INVALID");
+      await Promise.race(jobs.values());
+    }
+  } finally {
+    abort.abort();
+    await Promise.allSettled(jobs.values());
+    for (const s of run.tasks) if (s.state === "running" || s.state === "pending") s.state = "cancelled";
+    critical(run);
+    run.schedulerMs = performance.now() - start;
+  }
+}
+
+// packages/core/src/worker-aggregate.ts
+var handoffs = external_exports.array(external_exports.strictObject({ file: relativePath, digest: sha })).min(1).max(64);
+async function assertWorkerProof(ctx, plan, oracle, signal) {
+  if (plan.kind !== "workers") return;
+  const binding = compilerBinding.parse(plan.details.validated), id7 = external_exports.uuid().parse(plan.details.runId);
+  const check2 = await identify(ctx, plan.profile, projected(ctx, plan), oracle, signal);
+  if (canonical(binding) !== canonical(check2))
+    workerError("Aggregate compiler or revision changed.", "WORKER_PROOF_INVALID");
+  for (const item of handoffs.parse(plan.details.handoffs))
+    if (!item.file.startsWith(runFolder(id7) + "/") || await currentHash(ctx, item.file) !== item.digest)
+      workerError("Handoff changed after validation.", "WORKER_OUTPUT_INVALID");
+}
+function revisedOwnership(writes2, repairs) {
+  for (const [key, text3] of Object.entries(writes2)) {
+    if (!key.startsWith(".apexrest/") || !text3) continue;
+    const { digest: digest3, ...body } = JSON.parse(text3);
+    if (digest3 && workerHash(body) !== digest3) workerError("Invalid ownership manifest.");
+    for (const [file3, content] of Object.entries(repairs))
+      if (Object.hasOwn(body.files, file3)) body.files[file3] = hash(content);
+    writes2[key] = JSON.stringify(digest3 ? { ...body, digest: workerHash(body) } : body, null, 2) + "\n";
+  }
+}
+async function assemble(ctx, graph2, run) {
+  const outputs = await collected(ctx, graph2, run);
+  const writes2 = {};
+  const shared = new Set(graph2.scope.shared.map((s) => s.file));
+  for (const entry of graph2.plan.records) if (shared.has(entry.path)) writes2[entry.path] = entry.content;
+  for (const out of outputs)
+    for (const f of out.files) {
+      if (Object.hasOwn(writes2, f.file)) workerError("Worker ownership conflict.");
+      writes2[f.file] = f.content;
+    }
+  if (graph2.plan.records.length !== Object.keys(writes2).length || graph2.plan.records.some((e) => writes2[e.path] !== e.content))
+    workerError("Incomplete aggregate.", "WORKER_OUTPUT_INVALID");
+  return writes2;
+}
+async function aggregate(ctx, graph2, run, options, oracle, signal, boundary) {
+  const { plan, scope } = graph2, start = performance.now(), prefix2 = ctx.config.application.sourceDir + "/";
+  checkWorkers(signal);
+  await freshBaseline(ctx, plan);
+  const writes2 = await assemble(ctx, graph2, run);
+  const expected = projected(ctx, plan), seen = /* @__PURE__ */ new Set();
+  const applied = [];
+  const identity = await identify(ctx, plan.profile, expected, oracle, signal);
+  run.mergeMs = performance.now() - start;
+  const compiler = {
+    validationInstallation: () => oracle.validationInstallation(),
+    requireCapability: (...args) => oracle.requireCapability(...args),
+    validate: async (...args) => {
+      const began = performance.now();
+      run.compilerCalls++;
+      try {
+        return await oracle.validate(...args);
+      } finally {
+        run.compilerMs += performance.now() - began;
+      }
+    }
+  };
+  return staging(ctx, async (base3) => {
+    for (; ; ) {
+      checkWorkers(signal);
+      const started = performance.now(), revision = workerHash(expected), stage = path9.join(base3, "revision-" + run.repairPasses);
+      if (seen.has(revision)) workerError("Repeated repair revision.", "REPAIR_CYCLE");
+      seen.add(revision);
+      await copySource(ctx, stage, scope.sourceRevision);
+      for (const [key, text3] of Object.entries(writes2)) {
+        if (!key.startsWith(prefix2)) continue;
+        const target = await safePath(stage, key.slice(prefix2.length));
+        if (text3 === null) await rm3(target);
+        else await atomicWrite(target, text3);
+      }
+      const verify = async () => {
+        checkWorkers(signal);
+        await assertTree(stage, revision);
+        await freshBaseline(ctx, plan);
+        await collected(ctx, graph2, run);
+        checkWorkers(signal);
+      };
+      await verify();
+      run.mergeMs += performance.now() - started;
+      const binding = { ...identity, sourceRevision: revision }, previous = run.compilerCalls, began = performance.now();
+      let failure2, status = "failed";
+      run.validations++;
+      try {
+        const result = await validateEffective(ctx, compiler, stage, "aggregate", signal, revision, verify);
+        if (result.status !== "passed" || result.sourceDigest !== revision || result.compiler.version !== binding.compiler || result.compiler.helpHash !== binding.helpHash)
+          workerError("The compiler did not confirm the requested aggregate.", "WORKER_PROOF_INVALID");
+        if (result.validationReceipt?.validationReused) {
+          status = "reused";
+          run.receiptHits++;
+        } else status = "passed";
+      } catch (error) {
+        checkWorkers(signal);
+        if (!(error instanceof Fault) || !["VALIDATION_FAILED", "VALIDATION_UNCONFIRMED", "ORACLE_COMMAND_FAILED"].includes(error.code))
+          throw error;
+        failure2 = error;
+      } finally {
+        const elapsedMs = performance.now() - began;
+        run.validationMs += elapsedMs;
+        run.revisions.push({
+          sourceRevision: revision,
+          status,
+          compilerCalls: run.compilerCalls - previous,
+          elapsedMs
+        });
+      }
+      await verify();
+      if (canonical(await identify(ctx, plan.profile, expected, oracle, signal)) !== canonical(binding))
+        workerError("Compiler changed during aggregate validation.", "WORKER_PROOF_INVALID");
+      if (failure2) {
+        const report = await makeReport(
+          stage,
+          expected,
+          binding,
+          failure2.details?.diagnostics ?? [],
+          String(failure2.details?.output ?? failure2.message)
+        );
+        const diff = plan.records.map((e) => ({ file: e.path, removed: e.preimage, added: writes2[e.path] }));
+        const file3 = runFolder(run.runId) + "/failure-" + run.repairPasses + ".json";
+        const data = JSON.stringify({ revision, diff, report }) + "\n";
+        await publishOnce(await safePath(ctx.root, file3), data);
+        if (await currentHash(ctx, file3) !== hash(data)) workerError("Diagnostic artifact changed.");
+        const stop = async (reason) => {
+          throw new Fault(
+            "WORKER_VALIDATION_FAILED",
+            "The staged aggregate failed validation.",
+            5,
+            "blocked",
+            {
+              reason,
+              revision,
+              diff,
+              diagnostics: failure2.details?.diagnostics ?? [],
+              file: file3,
+              digest: hash(data),
+              ...await storeReport(ctx, report)
+            }
+          );
+        };
+        if (!options.repair || run.repairPasses >= options.repair.passes)
+          return stop(options.repair ? "pass-limit" : "repair-off");
+        const proposed = await propose2(
+          stage,
+          expected,
+          repairRequest.parse({
+            version: 1,
+            kind: "repair",
+            profile: scope.profile,
+            sourceRevision: revision,
+            ...options.repair
+          }),
+          report
+        );
+        if (!proposed.changes.length) return stop("no-applicable-rules");
+        for (const [file4, content] of Object.entries(proposed.files)) {
+          const key = prefix2 + file4, owner = scope.tasks.flatMap((t) => t.outputs).find((o) => o.file === key);
+          if (!owner) return stop("unassigned-repair");
+          const page3 = describePage(scope.project, key, owner.page, content);
+          if (page3.referenceDigest !== owner.referenceDigest || page3.allocationDigest !== owner.allocationDigest)
+            return stop("changed-allocation");
+          expected[file4] = hash(content);
+          writes2[key] = content;
+        }
+        if (seen.has(workerHash(expected))) return stop("repeated-revision");
+        revisedOwnership(writes2, proposed.files);
+        applied.push(...proposed.changes);
+        run.repairPasses++;
+        continue;
+      }
+      const next = await planWrites(ctx, {
+        kind: "workers",
+        profile: plan.profile,
+        source: plan.source,
+        readSet: plan.readSet,
+        writes: writes2,
+        details: {
+          originDigest: scope.planDigest,
+          contractDigest: graph2.contractDigest,
+          runId: run.runId,
+          validated: binding,
+          handoffs: run.tasks.map((t) => t.handoff),
+          applied,
+          compilerCalls: run.compilerCalls,
+          repairPasses: run.repairPasses
+        }
+      });
+      await verify();
+      if (workerHash(projected(ctx, next)) !== revision)
+        workerError("Commit differs from staged validation.", "WORKER_PROOF_INVALID");
+      const frozen = await freezeWrites(ctx, next);
+      await verify();
+      if (!options.commit) return { ...frozen, status: "ready-to-apply" };
+      const committing = performance.now();
+      try {
+        const commit = await commitWrites(ctx, frozen.planDigest, {
+          signal,
+          boundary,
+          verify: async (p) => {
+            await assertTree(stage, revision);
+            await assertWorkerProof(ctx, p, oracle, signal);
+          }
+        });
+        run.commits = commit.reused ? 0 : 1;
+        return { ...frozen, status: "committed", commit };
+      } finally {
+        run.commitMs += performance.now() - committing;
+      }
+    }
+  });
+}
+
+// packages/core/src/worker-coordinator.ts
+function deadline(ms, external) {
+  const timeout = AbortSignal.timeout(ms);
+  return external ? AbortSignal.any([external, timeout]) : timeout;
+}
+async function coordinate(ctx, graph2, options, oracle, run, signal, started, adapter = {}, dispatch2) {
+  const finish = async (status) => {
+    run.status = status;
+    run.elapsedMs = performance.now() - started;
+    const reportFile = await saveRecord(ctx, run).catch(() => void 0);
+    return { execution: run, reportFile, reportSaved: Boolean(reportFile), artifacts: runFolder(run.runId) };
+  };
+  try {
+    checkWorkers(signal);
+    await dispatch2?.();
+    await adapter.beforeMerge?.(structuredClone(run.tasks));
+    const result = await aggregate(ctx, graph2, run, options, oracle, signal, adapter.boundary);
+    return { ...result, ...await finish(result.status) };
+  } catch (error) {
+    const fault = error instanceof Fault ? error : new Fault("WORKER_EXECUTION_FAILED", "Worker execution failed.", 5);
+    if (signal.aborted && fault.code !== "RECOVERY_REQUIRED") {
+      fault.code = signal.reason?.name === "TimeoutError" ? "WORKER_TIMEOUT" : "CANCELLED";
+      fault.exitCode = 6;
+      fault.status = "cancelled";
+    }
+    fault.details = {
+      ...fault.details,
+      ...await finish(fault.code === "RECOVERY_REQUIRED" ? "recovery-required" : fault.status)
+    };
+    throw fault;
+  }
+}
+async function workers(ctx, request, oracle, adapter = {}) {
+  const start = performance.now(), signal = deadline(request.action === "run" ? request.timeoutMs : 12e4, adapter.signal);
+  const graph2 = await workerGraph(
+    ctx,
+    graphInput.parse({ version: 1, kind: "workers", planDigest: request.planDigest, tasks: request.tasks })
+  );
+  checkWorkers(signal);
+  if (request.action === "plan")
+    return {
+      kind: "workers",
+      status: "planned",
+      contractDigest: graph2.contractDigest,
+      contract: graph2.scope,
+      planningMs: performance.now() - start
+    };
+  if (request.contractDigest !== graph2.contractDigest)
+    workerError("Reviewed worker contract differs.", "WORKER_CONTRACT_CHANGED");
+  const record = begin(graph2, adapter.host?.name ?? "deterministic-local");
+  return coordinate(
+    ctx,
+    graph2,
+    request,
+    oracle,
+    record,
+    signal,
+    start,
+    adapter,
+    () => schedule(ctx, graph2, request, record, signal, adapter.host)
+  );
+}
+
+// packages/core/src/worker-exchange.ts
+var id6 = external_exports.uuid();
+var stamp = external_exports.number().int().nonnegative();
+var base2 = external_exports.strictObject({ version: external_exports.literal(1), kind: external_exports.literal("exchange") });
+var scoped = base2.extend({ session: id6 });
+var node = external_exports.strictObject({
+  id: workerId,
+  capacity: external_exports.number().int().min(1).max(8),
+  allow: external_exports.array(workerId).min(1).max(64)
+});
+var admission = external_exports.strictObject({
+  graph: graphInput,
+  contractDigest: sha,
+  nodes: external_exports.array(node).min(1).max(16),
+  ttlMs: external_exports.number().int().min(1e3).max(6e5).default(6e4),
+  attempts: external_exports.number().int().min(1).max(3).default(2)
+});
+var ticket = external_exports.strictObject({
+  session: id6,
+  task: workerId,
+  node: workerId,
+  epoch: external_exports.number().int().min(1).max(3),
+  packetDigest: sha
+});
+var owned = scoped.extend({ ticket });
+var exchangeRequest = external_exports.discriminatedUnion("action", [
+  base2.extend({ action: external_exports.literal("open"), ...admission.shape }),
+  base2.extend({ action: external_exports.literal("status") }),
+  scoped.extend({ action: external_exports.literal("claim"), node: workerId, task: workerId.optional() }),
+  owned.extend({ action: external_exports.literal("heartbeat") }),
+  owned.extend({ action: external_exports.literal("submit"), output: outputSchema }),
+  // All network transport and authentication belong to the explicitly selected host.
+  base2.extend({ action: external_exports.literal("render"), ticket, packet: packetSchema }),
+  scoped.extend({ action: external_exports.literal("revoke"), task: workerId, epoch: ticket.shape.epoch }),
+  scoped.extend({ action: external_exports.literal("finish"), ...runOptions.shape }),
+  scoped.extend({ action: external_exports.literal("abort") })
+]);
+var history = external_exports.strictObject({
+  node: workerId,
+  start: stamp,
+  end: stamp,
+  outcome: external_exports.enum(["expired", "revoked", "completed"])
+});
+var slot = external_exports.strictObject({
+  id: workerId,
+  history: external_exports.array(history).max(3),
+  active: external_exports.strictObject({ ticket, started: stamp, expires: stamp }).nullable(),
+  handoff: external_exports.strictObject({ file: relativePath, digest: sha }).nullable()
+});
+var sessionSchema = external_exports.strictObject({
+  version: external_exports.literal(1),
+  id: id6,
+  project: external_exports.string(),
+  phase: external_exports.enum(["open", "prepared", "completed", "aborted"]),
+  definition: admission,
+  started: stamp,
+  last: stamp,
+  peak: external_exports.number().int().min(0).max(64),
+  tasks: external_exports.array(slot).min(1).max(64),
+  planDigest: sha.optional(),
+  committed: external_exports.boolean()
+});
+var file = ".apexrest/authoring/exchange.json";
+async function registry(ctx) {
+  const raw = await bytes(ctx, file);
+  if (!raw) return;
+  try {
+    const { state, digest: digest3 } = external_exports.strictObject({ state: sessionSchema, digest: sha }).parse(JSON.parse(raw.toString("utf8")));
+    if (state.project !== ctx.config.projectId || workerHash(state) !== digest3)
+      workerError("Changed registry.");
+    return state;
+  } catch {
+    workerError("Coordinator registry is unreadable or has been modified.", "WORKER_REGISTRY_INVALID");
+  }
+}
+function present(s) {
+  return {
+    kind: "exchange",
+    session: s.id,
+    status: s.phase,
+    contractDigest: s.definition.contractDigest,
+    planDigest: s.planDigest,
+    committed: s.committed,
+    tasks: s.tasks.map((t) => ({
+      id: t.id,
+      owner: t.active?.ticket.node,
+      expires: t.active?.expires,
+      epoch: t.active?.ticket.epoch ?? t.history.length,
+      status: t.handoff ? "completed" : t.active ? "running" : t.history.length >= s.definition.attempts ? "failed" : s.phase === "aborted" ? "cancelled" : "pending",
+      history: t.history
+    }))
+  };
+}
+function release(t, now, outcome) {
+  const a = t.active;
+  t.history.push({ node: a.ticket.node, start: a.started, end: Math.min(now, a.expires), outcome });
+  t.active = null;
+}
+function expire(s, now) {
+  for (const t of s.tasks) if (t.active && now >= t.active.expires) release(t, now, "expired");
+}
+function ownership(s, v, now) {
+  const target = s.tasks.find((t) => t.id === v.task);
+  if (!target?.active || workerHash(target.active.ticket) !== workerHash(v) || now >= target.active.expires)
+    workerError("Lost, expired or superseded task lease.", "WORKER_LEASE_LOST");
+  return target;
+}
+async function graphFor(ctx, definition) {
+  const g = await workerGraph(ctx, definition.graph);
+  if (g.contractDigest !== definition.contractDigest)
+    workerError("The reviewed graph changed.", "WORKER_CONTRACT_CHANGED");
+  return g;
+}
+function open(ctx, def, g, now) {
+  const ids = g.scope.tasks.map((t) => t.id), nodes = def.nodes;
+  if (new Set(nodes.map((n) => n.id)).size !== nodes.length || nodes.some(
+    (n) => new Set(n.allow).size !== n.allow.length || n.allow.some((key) => !ids.includes(key))
+  ) || ids.some((key) => !nodes.some((n) => n.allow.includes(key))))
+    workerError("Use unique nodes with explicit coverage of exactly the approved tasks.");
+  return {
+    id: randomUUID3(),
+    version: 1,
+    project: ctx.config.projectId,
+    phase: "open",
+    started: now,
+    last: now,
+    peak: 0,
+    definition: def,
+    tasks: ids.map((id7) => ({ id: id7, history: [], active: null, handoff: null })),
+    committed: false
+  };
+}
+function claim(s, g, input, now) {
+  const node2 = s.definition.nodes.find((n) => n.id === input.node);
+  if (!node2 || s.tasks.filter((t) => t.active?.ticket.node === input.node).length >= node2.capacity)
+    workerError("Unknown or full node.", "WORKER_NODE_UNAVAILABLE");
+  const target = s.tasks.find(
+    (t) => (!input.task || input.task === t.id) && node2.allow.includes(t.id) && !t.active && !t.handoff && t.history.length < s.definition.attempts && g.scope.tasks.find((x) => x.id === t.id).requires.every((dep) => s.tasks.find((p) => p.id === dep)?.handoff)
+  );
+  if (!target) workerError("No matching runnable task for this node.", "WORKER_NODE_UNAVAILABLE");
+  const msg = packet(
+    g,
+    g.scope.tasks.find((t) => t.id === target.id)
+  );
+  const permit = {
+    session: s.id,
+    task: target.id,
+    node: node2.id,
+    epoch: target.history.length + 1,
+    packetDigest: workerHash(msg)
+  };
+  target.active = { ticket: permit, started: now, expires: now + s.definition.ttlMs };
+  s.peak = Math.max(s.peak, s.tasks.filter((t) => t.active).length);
+  return {
+    kind: "exchange",
+    status: "assigned",
+    ticket: permit,
+    packet: msg,
+    expires: target.active.expires
+  };
+}
+function transcript(s, g, now) {
+  const run = begin(g, "coordinated-handoff");
+  run.runId = s.id;
+  run.startedAt = new Date(s.started).toISOString();
+  run.peakConcurrency = s.peak;
+  run.schedulerMs = now - s.started;
+  for (const t of run.tasks) {
+    const found = s.tasks.find((x) => x.id === t.id);
+    if (!found?.handoff || found.active || found.history.at(-1)?.outcome !== "completed")
+      workerError("Every task must have an accepted handoff.", "WORKER_INCOMPLETE");
+    t.executor = found.history.at(-1).node;
+    t.state = "completed";
+    t.handoff = found.handoff;
+    t.attempts = found.history.map((a, i) => ({
+      attempt: i + 1,
+      startedMs: a.start - s.started,
+      elapsedMs: a.end - a.start,
+      state: a.outcome === "completed" ? "completed" : "cancelled",
+      code: a.outcome
+    }));
+  }
+  critical(run);
+  return run;
+}
+async function exchange(ctx, input, oracle, external, clock = Date.now) {
+  const signal = deadline(input.action === "finish" ? input.timeoutMs : 12e4, external);
+  checkWorkers(signal);
+  if (input.action === "render") {
+    if (input.packet.task !== input.ticket.task) workerError("Ticket belongs to another task.");
+    const output = await renderPacket(ctx, input.packet, input.ticket.packetDigest, signal);
+    return { kind: "exchange", status: "rendered", ticket: input.ticket, output };
+  }
+  return withLock(await safePath(ctx.root, file + ".lock"), async (held) => {
+    const active = await registry(ctx);
+    const time = () => {
+      const now2 = clock();
+      if (active && active.last > now2)
+        workerError("Coordinator clock moved backwards.", "WORKER_CLOCK_DRIFT");
+      return now2;
+    };
+    const save2 = async (s) => {
+      s.last = time();
+      const state = sessionSchema.parse(s);
+      await atomicWrite(
+        await safePath(ctx.root, file),
+        JSON.stringify({ state, digest: workerHash(state) }) + "\n",
+        held
+      );
+      return present(s);
+    };
+    if (input.action === "open") {
+      if (active && ["open", "prepared"].includes(active.phase))
+        workerError("One session already owns the project.", "WORKER_SESSION_ACTIVE");
+      const { graph: graph3, contractDigest, nodes, ttlMs, attempts } = input, def = { graph: graph3, contractDigest, nodes, ttlMs, attempts };
+      const g = await graphFor(ctx, def);
+      checkWorkers(signal);
+      return save2(open(ctx, def, g, time()));
+    }
+    if (!active) {
+      if (input.action === "status") return { kind: "exchange", status: "idle" };
+      workerError("Coordinator has no open session.", "WORKER_LEASE_LOST");
+    }
+    if (input.action === "status") {
+      expire(active, time());
+      return save2(active);
+    }
+    if (input.session !== active.id) workerError("Session was superseded.", "WORKER_LEASE_LOST");
+    if (input.action === "abort" && ["open", "prepared"].includes(active.phase)) {
+      if (active.phase === "prepared") assertReadable(ctx.root);
+      for (const t of active.tasks) if (t.active) release(t, time(), "revoked");
+      active.phase = "aborted";
+      return save2(active);
+    }
+    if (input.action === "finish" && active.phase === "completed")
+      return { ...present(active), reused: true };
+    const commit = async () => {
+      const r = await commitWrites(ctx, active.planDigest, {
+        signal,
+        verify: async (p) => {
+          await held();
+          await assertWorkerProof(ctx, p, oracle, signal);
+        }
+      });
+      active.phase = "completed";
+      active.committed = true;
+      await save2(active);
+      return r;
+    };
+    if (input.action === "finish" && active.phase === "prepared") {
+      if (!input.commit) return present(active);
+      const result2 = await commit();
+      return { ...present(active), commit: result2 };
+    }
+    if (active.phase !== "open") workerError("The session is closed.", "WORKER_LEASE_LOST");
+    expire(active, time());
+    if (input.action === "revoke") {
+      const t = active.tasks.find((t2) => t2.id === input.task);
+      if (!t?.active || t.active.ticket.epoch !== input.epoch)
+        workerError("Cannot revoke a stale owner.", "WORKER_LEASE_LOST");
+      release(t, time(), "revoked");
+      return save2(active);
+    }
+    const graph2 = await graphFor(ctx, active.definition), now = time();
+    expire(active, now);
+    checkWorkers(signal);
+    if (input.action === "claim") {
+      const grant = claim(active, graph2, input, now);
+      await save2(active);
+      return grant;
+    }
+    if (input.action === "heartbeat" || input.action === "submit") {
+      const t = ownership(active, input.ticket, now);
+      if (input.action === "heartbeat") {
+        t.active.expires = now + active.definition.ttlMs;
+      } else {
+        const task = graph2.scope.tasks.find((task2) => task2.id === t.id);
+        if (workerHash(packet(graph2, task)) !== input.ticket.packetDigest)
+          workerError("Issued instructions differ.", "WORKER_LEASE_LOST");
+        const handoff = await seal(ctx, graph2, task, active.id, input.output);
+        const accepted = time();
+        ownership(active, input.ticket, accepted);
+        checkWorkers(signal);
+        t.handoff = handoff;
+        release(t, accepted, "completed");
+      }
+      return save2(active);
+    }
+    if (input.action !== "finish") workerError("Invalid session transition.");
+    const run = transcript(active, graph2, now);
+    const started = performance.now() - run.schedulerMs;
+    const result = await coordinate(ctx, graph2, { ...input, commit: false }, oracle, run, signal, started);
+    active.planDigest = result.planDigest;
+    active.phase = input.commit ? "prepared" : "completed";
+    await save2(active);
+    if (!input.commit) return { ...result, session: active.id };
+    const began = performance.now();
+    const outcome = await commit();
+    run.commits = outcome.reused ? 0 : 1;
+    run.commitMs = performance.now() - began;
+    run.elapsedMs = performance.now() - started;
+    run.status = "committed";
+    const reportFile = await saveRecord(ctx, run).catch(() => void 0);
+    return {
+      ...result,
+      session: active.id,
+      status: "committed",
+      commit: outcome,
+      execution: run,
+      reportSaved: Boolean(reportFile),
+      reportFile
+    };
+  });
+}
+
 // packages/core/src/author.ts
 var snapshotRequest = external_exports.strictObject({ kind: external_exports.literal("snapshot"), version: external_exports.literal(1) });
 var commitRequest = external_exports.strictObject({ kind: external_exports.literal("commit"), version: external_exports.literal(1), planDigest: sha });
 var authorRequest = external_exports.union([
   snapshotRequest,
+  workerRequest,
+  exchangeRequest,
   packRequest,
   repairRequest,
   commitRequest,
@@ -5256,6 +6521,10 @@ var authorRequest = external_exports.union([
 ]);
 async function author(ctx, input, deps) {
   switch (input.request.kind) {
+    case "exchange":
+      return exchange(ctx, parse(exchangeRequest, input.request), deps.oracle, deps.signal);
+    case "workers":
+      return workers(ctx, parse(workerRequest, input.request), deps.oracle, { signal: deps.signal });
     case "pack":
       return authorPack(ctx, parse(packRequest, input.request));
     case "repair":
@@ -5270,7 +6539,7 @@ async function author(ctx, input, deps) {
     case "commit":
       return commitWrites(ctx, parse(commitRequest, input.request).planDigest, {
         signal: deps.signal,
-        verify: (plan) => assertRepairProof(ctx, plan, deps.oracle, deps.signal)
+        verify: (plan) => plan.kind === "workers" ? assertWorkerProof(ctx, plan, deps.oracle, deps.signal) : assertRepairProof(ctx, plan, deps.oracle, deps.signal)
       });
     case "recover":
       return recoverWrites(ctx, parse(recoveryRequest, input.request), { signal: deps.signal });
@@ -5283,7 +6552,7 @@ async function author(ctx, input, deps) {
 }
 
 // packages/core/src/deploy-reconcile.ts
-import path8 from "node:path";
+import path10 from "node:path";
 async function reconcileRun(ctx, input) {
   if (!external_exports.uuid().safeParse(input.run).success)
     throw new Fault("INVALID_INPUT", "Expected a deployment run UUID.", 2);
@@ -5294,10 +6563,10 @@ async function reconcileRun(ctx, input) {
       2
     );
   const directory2 = await syncPath(ctx, ".apexrest/deployments/" + input.run);
-  if (!await exists(path8.join(directory2, "plan.json")))
+  if (!await exists(path10.join(directory2, "plan.json")))
     throw new Fault("RUN_NOT_FOUND", "No deployment run exists in this project.", 2, "not_found");
   return withSourceWriter(ctx, async () => {
-    const result = deployPlanSchema.safeParse(await readJson(path8.join(directory2, "plan.json")));
+    const result = deployPlanSchema.safeParse(await readJson(path10.join(directory2, "plan.json")));
     if (!result.success) throw new Fault("PLAN_TAMPERED", "Original deployment plan is unreadable.", 5);
     const plan = result.data;
     const env = environment(ctx, plan.environment);
@@ -5328,14 +6597,14 @@ async function reconcileRun(ctx, input) {
         { unresolved }
       );
     const statements = scripts.map((op) => {
-      const file2 = op.file, checksum2 = op.sha256, entry = stated.get(file2), confirmed = known.find((k) => k.file === file2);
+      const file3 = op.file, checksum2 = op.sha256, entry = stated.get(file3), confirmed = known.find((k) => k.file === file3);
       if (entry && (!["applied", "not_applied"].includes(entry.outcome) || entry.checksum !== void 0 && entry.checksum !== checksum2))
         throw new Fault(
           "RECONCILIATION_CHECKSUM_MISMATCH",
           "Decision must name the exact file and reviewed checksum.",
           5,
           "blocked",
-          { file: file2, checksum: checksum2 }
+          { file: file3, checksum: checksum2 }
         );
       if (!confirmed && journal.phases.size && !entry?.checksum)
         throw new Fault(
@@ -5349,8 +6618,8 @@ async function reconcileRun(ctx, input) {
         throw new Fault("RECONCILIATION_CONFLICT", "Completion evidence cannot be reversed.", 5);
       return confirmed ?? {
         kind: op.kind,
-        file: file2,
-        version: path8.basename(file2),
+        file: file3,
+        version: path10.basename(file3),
         checksum: checksum2,
         applied: entry.outcome === "applied"
       };
@@ -5454,7 +6723,7 @@ async function reconcileRun(ctx, input) {
 }
 
 // packages/core/src/panel.ts
-import path9 from "node:path";
+import path11 from "node:path";
 import { readdir as readdir3, realpath as realpath3, stat as stat3 } from "node:fs/promises";
 var safe = (value) => sanitized(value);
 var historyLimit = 2e3;
@@ -5467,9 +6736,9 @@ var PanelService = class {
     return browserPreferences(this.root);
   }
   async records(folder) {
-    const base2 = await contained(this.root, ".apexrest/" + folder);
-    if (!await exists(base2)) return { rows: [], omitted: 0 };
-    let entries = (await readdir3(base2, { withFileTypes: true })).filter(
+    const base3 = await contained(this.root, ".apexrest/" + folder);
+    if (!await exists(base3)) return { rows: [], omitted: 0 };
+    let entries = (await readdir3(base3, { withFileTypes: true })).filter(
       (e) => e.isDirectory() && external_exports.uuid().safeParse(e.name).success
     );
     let omitted = 0;
@@ -5477,7 +6746,7 @@ var PanelService = class {
       const dated = await Promise.all(
         entries.map(async (entry) => ({
           entry,
-          at: (await stat3(path9.join(base2, entry.name)).catch(() => null))?.mtimeMs ?? 0
+          at: (await stat3(path11.join(base3, entry.name)).catch(() => null))?.mtimeMs ?? 0
         }))
       );
       omitted = entries.length - historyLimit;
@@ -5485,9 +6754,9 @@ var PanelService = class {
     }
     const files2 = await Promise.all(
       entries.map(async (entry) => {
-        const file2 = await contained(base2, entry.name + "/state.json");
-        const info = await stat3(file2).catch(() => null);
-        return { id: entry.name, file: file2, at: info?.mtimeMs ?? 0, size: info?.size ?? 0 };
+        const file3 = await contained(base3, entry.name + "/state.json");
+        const info = await stat3(file3).catch(() => null);
+        return { id: entry.name, file: file3, at: info?.mtimeMs ?? 0, size: info?.size ?? 0 };
       })
     );
     const rows = await Promise.all(
@@ -5579,9 +6848,9 @@ var PanelService = class {
     }
     let toolchain = null;
     if (ctx) {
-      const file2 = await contained(this.root, ctx.config.toolchain.lockFile);
-      if (await exists(file2)) {
-        if ((await stat3(file2)).size <= 128e3) toolchain = { digest: hash(canonical(await readJson(file2))) };
+      const file3 = await contained(this.root, ctx.config.toolchain.lockFile);
+      if (await exists(file3)) {
+        if ((await stat3(file3)).size <= 128e3) toolchain = { digest: hash(canonical(await readJson(file3))) };
       }
     }
     const sync = ctx ? await Promise.all(
@@ -5632,8 +6901,8 @@ var PanelService = class {
 
 // packages/core/src/usage.ts
 import { AsyncLocalStorage } from "node:async_hooks";
-import { constants, lstat, open } from "node:fs/promises";
-import path10 from "node:path";
+import { constants, lstat, open as open2 } from "node:fs/promises";
+import path12 from "node:path";
 var count2 = external_exports.number().int().nonnegative().safe();
 var duration = external_exports.number().finite().nonnegative().max(7 * 864e5);
 var modelName = external_exports.string().max(120).regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/);
@@ -5693,12 +6962,12 @@ function retain(store) {
   store.entries = store.entries.slice(discarded);
   return store;
 }
-var file = () => path10.join(managedHome(), "usage-log.json");
-async function readPrivate(file2, maximum) {
-  const before = await lstat(file2);
+var file2 = () => path12.join(managedHome(), "usage-log.json");
+async function readPrivate(file3, maximum) {
+  const before = await lstat(file3);
   if (!before.isFile() || before.isSymbolicLink() || before.size > maximum)
     throw new Fault("USAGE_SOURCE_UNSAFE", "Usage sources must be bounded regular local files.", 2);
-  const handle = await open(file2, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  const handle = await open2(file3, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
     const info = await handle.stat();
     if (!info.isFile() || info.size > maximum || info.dev !== before.dev || info.ino !== before.ino || typeof process.getuid === "function" && info.uid !== process.getuid())
@@ -5718,13 +6987,13 @@ async function readPrivate(file2, maximum) {
   }
 }
 async function readStore() {
-  if (!await exists(file())) return { schemaVersion: 1, entries: [] };
-  return retain(parse(storeSchema, JSON.parse(await readPrivate(file(), STORE_MIGRATION_READ_BYTES))));
+  if (!await exists(file2())) return { schemaVersion: 1, entries: [] };
+  return retain(parse(storeSchema, JSON.parse(await readPrivate(file2(), STORE_MIGRATION_READ_BYTES))));
 }
 async function saveLocked(entry) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await withLock(path10.join(managedHome(), "usage-log.lock"), async () => {
+      return await withLock(path12.join(managedHome(), "usage-log.lock"), async () => {
         const store = await readStore();
         const existing = entry.importDigest && store.entries.find((old) => old.importDigest === entry.importDigest);
         if (existing) return { recorded: false, duplicate: true, entry: existing };
@@ -5768,11 +7037,11 @@ async function saveLocked(entry) {
             );
           store.entries.splice(sessionIndex, 1);
           store.entries.push(entry);
-          await writeJson(file(), retain(store));
+          await writeJson(file2(), retain(store));
           return { recorded: true, duplicate: false, revised: true, entry };
         }
         store.entries.push(entry);
-        await writeJson(file(), retain(store));
+        await writeJson(file2(), retain(store));
         return { recorded: true, duplicate: false, entry };
       });
     } catch (error) {
@@ -6018,7 +7287,7 @@ async function importUsage(host, source2, elapsedMs, counterMode) {
       "Enable local usage logging with settings configure --usage-log on.",
       2
     );
-  const contents = await readPrivate(path10.resolve(source2), 8 * 1024 * 1024);
+  const contents = await readPrivate(path12.resolve(source2), 8 * 1024 * 1024);
   const native = nativeUsage(host, records(contents), counterMode);
   const elapsed = elapsedMs === void 0 ? native.elapsed : parse(duration, elapsedMs);
   const entry = parse(entrySchema2, {
@@ -6085,7 +7354,7 @@ async function usageStatus(limit = 20) {
   }
   return {
     enabled: await usageLogEnabled(),
-    file: file(),
+    file: file2(),
     retainedEntries: store.entries.length,
     maximumEntries: STORE_MAXIMUM_ENTRIES,
     maximumBytes: STORE_MAXIMUM_BYTES,
@@ -6096,14 +7365,14 @@ async function usageStatus(limit = 20) {
 }
 
 // packages/core/src/peer-review.ts
-import path12 from "node:path";
-import { randomUUID as randomUUID2 } from "node:crypto";
-import { mkdir as mkdir2, readFile as readFile9, rm as rm2 } from "node:fs/promises";
+import path14 from "node:path";
+import { randomUUID as randomUUID4 } from "node:crypto";
+import { mkdir as mkdir3, readFile as readFile10, rm as rm4 } from "node:fs/promises";
 import { performance as performance2 } from "node:perf_hooks";
 
 // packages/core/src/cli-command.ts
-import path11 from "node:path";
-import { readFile as readFile8, stat as stat4 } from "node:fs/promises";
+import path13 from "node:path";
+import { readFile as readFile9, stat as stat4 } from "node:fs/promises";
 var SHIM_LIMIT = 64 * 1024;
 var NODE_FLAG = /^--?[A-Za-z0-9][\w-]*(?:=[\w./:-]*)?$/u;
 function npmShimTarget(text3) {
@@ -6121,9 +7390,9 @@ function npmShimTarget(text3) {
   if (!line.startsWith('"%dp0%\\') || !/\.(?:exe|com)$/iu.test(target)) return void 0;
   return { target, node: false, nodeArgs: [] };
 }
-async function isFile(file2) {
+async function isFile(file3) {
   try {
-    return (await stat4(file2)).isFile();
+    return (await stat4(file3)).isFile();
   } catch {
     return false;
   }
@@ -6139,12 +7408,12 @@ async function resolveCliCommand(command, args, host = {}) {
       3,
       "dependency_missing"
     );
-  const extension = path11.extname(located).toLowerCase();
+  const extension = path13.extname(located).toLowerCase();
   if (extension === ".cmd" || extension === ".bat") {
-    const content = await readFile8(located);
+    const content = await readFile9(located);
     const shim = content.length <= SHIM_LIMIT ? npmShimTarget(content.toString("utf8")) : void 0;
     if (shim) {
-      const target = path11.join(path11.dirname(located), ...shim.target.split(/[\\/]/u));
+      const target = path13.join(path13.dirname(located), ...shim.target.split(/[\\/]/u));
       if (await isFile(target))
         return shim.node ? { executable: host.execPath ?? process.execPath, args: [...shim.nodeArgs, target, ...args] } : { executable: target, args };
     }
@@ -6210,8 +7479,8 @@ var verdictJsonSchema = {
 };
 var executable = (vendor) => (vendor === "codex" ? process.env.APEXREST_CODEX_BIN : process.env.APEXREST_CLAUDE_BIN) || vendor;
 async function peerCommand(vendor, args) {
-  const file2 = executable(vendor);
-  return /\.(?:c|m)?js$/iu.test(file2) ? { executable: process.execPath, args: [file2, ...args] } : resolveCliCommand(file2, args);
+  const file3 = executable(vendor);
+  return /\.(?:c|m)?js$/iu.test(file3) ? { executable: process.execPath, args: [file3, ...args] } : resolveCliCommand(file3, args);
 }
 function hostAgent(env = process.env) {
   if (env.APEXREST_HOST === "codex" || env.APEXREST_HOST === "claude") return env.APEXREST_HOST;
@@ -6295,9 +7564,9 @@ async function peerStatus(ctx) {
 var reviewPath = (digest3) => ".apexrest/reviews/" + digest3 + ".json";
 var sourceReviewPath = (digest3) => ".apexrest/reviews/source-" + digest3 + ".json";
 async function readPeerReview(ctx, digest3) {
-  const file2 = await contained(ctx.root, reviewPath(digest3));
-  if (!await exists(file2)) return void 0;
-  const parsed = peerReviewRecordSchema.safeParse(await readJson(file2).catch(() => void 0));
+  const file3 = await contained(ctx.root, reviewPath(digest3));
+  if (!await exists(file3)) return void 0;
+  const parsed = peerReviewRecordSchema.safeParse(await readJson(file3).catch(() => void 0));
   return parsed.success && parsed.data.planDigest === digest3 ? parsed.data : void 0;
 }
 async function sourceDiff(ctx, signal) {
@@ -6365,11 +7634,11 @@ function parseVerdict(text3) {
   return parsed.data;
 }
 async function runPeer(vendor, ctx, prompt, options) {
-  const scratch = await contained(ctx.root, ".apexrest/reviews/run-" + randomUUID2());
-  await mkdir2(scratch, { recursive: true });
+  const scratch = await contained(ctx.root, ".apexrest/reviews/run-" + randomUUID4());
+  await mkdir3(scratch, { recursive: true });
   try {
-    const schemaFile = path12.join(scratch, "verdict.schema.json");
-    const lastFile = path12.join(scratch, "last-message.json");
+    const schemaFile = path14.join(scratch, "verdict.schema.json");
+    const lastFile = path14.join(scratch, "last-message.json");
     await writeJson(schemaFile, verdictJsonSchema);
     const args = vendor === "codex" ? [
       "exec",
@@ -6420,7 +7689,7 @@ async function runPeer(vendor, ctx, prompt, options) {
         `The ${vendor} reviewer exited with code ${result.code}: ${result.stderr.trim().slice(-600) || "no diagnostics"}`,
         1
       );
-    if (vendor === "codex") return parseVerdict(await readFile9(lastFile, "utf8"));
+    if (vendor === "codex") return parseVerdict(await readFile10(lastFile, "utf8"));
     const envelope = JSON.parse(result.stdout);
     if (envelope.is_error)
       throw new Fault("PEER_FAILED", "The claude reviewer reported an error: " + (envelope.result ?? ""), 1);
@@ -6444,7 +7713,7 @@ async function runPeer(vendor, ctx, prompt, options) {
       );
     throw error;
   } finally {
-    await rm2(scratch, { recursive: true, force: true });
+    await rm4(scratch, { recursive: true, force: true });
   }
 }
 async function peerReview(ctx, input, verify, signal) {
@@ -6507,11 +7776,11 @@ async function peerReview(ctx, input, verify, signal) {
     durationMs: Math.round(performance2.now() - started),
     ...verdict
   };
-  const file2 = plan ? reviewPath(plan.digest) : sourceReviewPath(sourceDigest);
-  await writeJson(await contained(ctx.root, file2), record);
+  const file3 = plan ? reviewPath(plan.digest) : sourceReviewPath(sourceDigest);
+  await writeJson(await contained(ctx.root, file3), record);
   return {
     ...record,
-    reviewPath: file2,
+    reviewPath: file3,
     gate: ctx.config.peerReview?.mode ?? "off",
     nextActions: !plan ? [
       record.verdict === "approve" ? "Source review approved. It is advisory: a deployment still needs apexrest_ship mode:plan and, when peerReview.mode is required, a review of that plan." : "Address the findings and rerun apexrest_peer_review on the updated sources. Report every finding to the user."
@@ -6564,8 +7833,8 @@ async function peerReviewGate(ctx, plan) {
 // packages/core/src/service.ts
 var engine = oracle_exports;
 var parseDiagnostics = (output) => (engine.parseCompilerDiagnostics ?? fallbackCompilerDiagnostics)(output);
-async function readRequestedPlan(root, file2, env) {
-  const plan = parse(deployPlanSchema, await readJson(await contained(root, file2)));
+async function readRequestedPlan(root, file3, env) {
+  const plan = parse(deployPlanSchema, await readJson(await contained(root, file3)));
   if (env !== plan.environment)
     throw new Fault("PLAN_ENVIRONMENT_MISMATCH", "The saved plan belongs to another environment.", 5);
   return plan;
@@ -6582,7 +7851,7 @@ function prewarmCompiler(project) {
       try {
         const ctx = await loadProject(project);
         const source2 = await contained(ctx.root, ctx.config.application.sourceDir);
-        if (!await exists(path13.join(source2, ".apex/apexlang.json"))) {
+        if (!await exists(path15.join(source2, ".apex/apexlang.json"))) {
           compilerPrewarms.delete(project);
           return;
         }
@@ -6690,7 +7959,7 @@ function routeProject(parsed) {
   }
 }
 function routeReference(parsed) {
-  const { mode, query, id: id6, request, limit, offset, ...rest } = parsed;
+  const { mode, query, id: id7, request, limit, offset, ...rest } = parsed;
   if (mode === "select") {
     if (!rest.project) throw new Fault("INVALID_INPUT", "project: required for mode select", 2);
     return {
@@ -6705,7 +7974,7 @@ function routeReference(parsed) {
   }
   if (request !== void 0) throw new Fault("INVALID_INPUT", "request: supported only for mode select", 2);
   if (mode === "read") {
-    if (typeof id6 !== "string") throw new Fault("INVALID_INPUT", "id: required for mode read", 2);
+    if (typeof id7 !== "string") throw new Fault("INVALID_INPUT", "id: required for mode read", 2);
     return {
       operation: "docs.read",
       input: {
@@ -6713,7 +7982,7 @@ function routeReference(parsed) {
         version: rest.version,
         corpus: rest.corpus,
         profile: rest.profile,
-        id: id6,
+        id: id7,
         offset,
         ...typeof limit === "number" ? { limit: Math.min(limit, 8192) } : {}
       }
@@ -6812,7 +8081,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
           ...validation.validationReceipt ? { validationReceipt: validation.validationReceipt } : {},
           sourceDigest: validation.sourceDigest,
           operationCount: operations.length,
-          operations: operations.slice(0, 8).map(({ path: path14, reason }) => ({ path: path14, reason })),
+          operations: operations.slice(0, 8).map(({ path: path16, reason }) => ({ path: path16, reason })),
           diagnosticCount: diagnostics.length,
           diagnostics: diagnostics.slice(0, 5)
         }
@@ -6850,7 +8119,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       return { ...result, operation };
     }
     if (operation === "preview" || operation.startsWith("preview.")) {
-      const { previewDispatch } = await import("./chunk-JTZJ3VKB.mjs");
+      const { previewDispatch } = await import("./chunk-OOYYADXW.mjs");
       return success(operation, await previewDispatch(operation, parsed, root, signal));
     }
     const oracle = await sharedOracle();
@@ -6892,17 +8161,17 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       case "setup":
       case "plugin.install":
       case "plugin.update": {
-        const { setup } = await import("./chunk-UBEJHUV2.mjs");
+        const { setup } = await import("./chunk-XFEJB4M4.mjs");
         data = await setup(parsed);
         break;
       }
       case "plugin.validate": {
-        const { validateNative } = await import("./chunk-UBEJHUV2.mjs");
+        const { validateNative } = await import("./chunk-XFEJB4M4.mjs");
         data = await validateNative(text3("from"));
         break;
       }
       case "plugin.uninstall": {
-        const { uninstallNative } = await import("./chunk-UBEJHUV2.mjs");
+        const { uninstallNative } = await import("./chunk-XFEJB4M4.mjs");
         data = await uninstallNative(text3("home") ?? managedHome(), Boolean(parsed.keepRuntime), {
           ...text3("codex") ? { codex: text3("codex") } : {}
         });
@@ -6912,14 +8181,14 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         data = await projectInit(
           text3("directory"),
           text3("template"),
-          text3("alias") ?? path13.basename(path13.resolve(text3("directory"))).toLowerCase().replace(/[^a-z0-9-]/g, "-"),
+          text3("alias") ?? path15.basename(path15.resolve(text3("directory"))).toLowerCase().replace(/[^a-z0-9-]/g, "-"),
           schemas["project.init"].parse(parsed),
           oracle,
           signal
         );
         break;
       case "project.scaffold": {
-        const { scaffold } = await import("./chunk-2VLIXU43.mjs");
+        const { scaffold } = await import("./chunk-RJLI27SV.mjs");
         data = await scaffold(await loadProject(root), text3("specFile"), text3("env"));
         break;
       }
@@ -7014,7 +8283,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         } catch (error) {
           if (bound && error instanceof Fault && error.code === "VALIDATION_FAILED") {
             try {
-              await (await import("./chunk-HRKSLXND.mjs")).annotateCompilerFault(await loadProject(bound.root), error);
+              await (await import("./chunk-DPASK7UB.mjs")).annotateCompilerFault(await loadProject(bound.root), error);
             } catch {
               error.details = { ...error.details, repairReport: "unavailable" };
             }
@@ -7052,7 +8321,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
           case "dev.start":
             data = await startBroker(
               ctx,
-              path13.join(path13.dirname(fileURLToPath(import.meta.url)), "apexrest.mjs")
+              path15.join(path15.dirname(fileURLToPath(import.meta.url)), "apexrest.mjs")
             );
             break;
           case "dev.status":
@@ -7066,7 +8335,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           case "project.context":
             if (parsed.request) {
-              const { taskContextRequest: taskContextRequest2, targetedContext: targetedContext2 } = await import("./chunk-L4HNIXFK.mjs");
+              const { taskContextRequest: taskContextRequest2, targetedContext: targetedContext2 } = await import("./chunk-6MT6UL4C.mjs");
               data = await targetedContext2(
                 ctx,
                 String(parsed.page),
@@ -7277,7 +8546,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           }
           case "ship.intent": {
-            const { runShipIntent } = await import("./chunk-AA5XKIM6.mjs");
+            const { runShipIntent } = await import("./chunk-UXY7PTUL.mjs");
             data = await runShipIntent(ctx, text3("intent"), deployment, parseDiagnostics, signal, progress);
             break;
           }
@@ -7316,10 +8585,10 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
               scope: "full-application-import",
               completeness: "textual-file-hashes-only",
               provenance,
-              changes: [.../* @__PURE__ */ new Set([...Object.keys(exported.files), ...Object.keys(local ?? {})])].filter((f) => exported.files[f] !== local?.[f]).map((file2) => ({
-                file: file2,
-                before: exported.files[file2] ?? null,
-                after: local?.[file2] ?? null
+              changes: [.../* @__PURE__ */ new Set([...Object.keys(exported.files), ...Object.keys(local ?? {})])].filter((f) => exported.files[f] !== local?.[f]).map((file3) => ({
+                file: file3,
+                before: exported.files[file3] ?? null,
+                after: local?.[file3] ?? null
               }))
             };
             break;
@@ -7405,7 +8674,7 @@ var observationOnly = /* @__PURE__ */ new Set([
 ]);
 async function rememberProject(root) {
   try {
-    const ctx = await loadProject(path13.resolve(root));
+    const ctx = await loadProject(path15.resolve(root));
     await recordProject(ctx.root, ctx.config.projectId);
   } catch {
   }

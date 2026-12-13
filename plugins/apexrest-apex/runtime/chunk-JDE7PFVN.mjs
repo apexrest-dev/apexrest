@@ -4,13 +4,13 @@ import {
   planWrites,
   recipeProfile,
   sha
-} from "./chunk-AP47FJ2R.mjs";
+} from "./chunk-THHFBF2F.mjs";
 import {
   schemas
-} from "./chunk-XUBNBQV6.mjs";
+} from "./chunk-E6JUOKZX.mjs";
 import {
   editGroups
-} from "./chunk-7O63AQ4V.mjs";
+} from "./chunk-DW3VUSPH.mjs";
 import {
   condition,
   guards,
@@ -20,14 +20,14 @@ import {
 } from "./chunk-3NGWQXJM.mjs";
 import {
   transformPage
-} from "./chunk-7UAQSFP4.mjs";
+} from "./chunk-DLX4XIHX.mjs";
 import {
   address,
   addressSchema,
   componentAt,
   fragment,
   lookupAddress
-} from "./chunk-DQXYEUPH.mjs";
+} from "./chunk-3QLSWJPC.mjs";
 import {
   ArtifactService,
   bytes,
@@ -965,6 +965,7 @@ async function annotateCompilerFault(ctx, error) {
 export {
   changeSetRequest,
   authorSnapshot,
+  planChangeSet,
   changeSet,
   compilerBinding,
   ruleId,
