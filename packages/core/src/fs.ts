@@ -1,4 +1,5 @@
 import { mkdir, open, readFile, readdir, realpath, rename, lstat, rm, link } from 'node:fs/promises';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { hostname } from 'node:os';
@@ -30,7 +31,15 @@ export function canonical(value: unknown): string {
     );
   return JSON.stringify(value);
 }
-export async function atomicWrite(file: string, value: string | Buffer | AsyncIterable<Uint8Array>) {
+const writeGuard = new AsyncLocalStorage<() => Promise<void>>();
+export function guardWrites<T>(guard: () => Promise<void>, body: () => Promise<T>) {
+  return writeGuard.run(guard, body);
+}
+export async function atomicWrite(
+  file: string,
+  value: string | Buffer | AsyncIterable<Uint8Array>,
+  precondition?: () => Promise<void>,
+) {
   await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
   const temporary = file + '.' + randomUUID() + '.tmp';
   const handle = await open(temporary, 'wx', 0o600);
@@ -42,6 +51,8 @@ export async function atomicWrite(file: string, value: string | Buffer | AsyncIt
     } finally {
       await handle.close();
     }
+    await precondition?.();
+    await writeGuard.getStore()?.();
     await rename(temporary, file);
   } catch (error) {
     await rm(temporary, { force: true });
@@ -188,7 +199,10 @@ async function createLock(file: string, owner: string) {
     await rm(temporary, { force: true });
   }
 }
-export async function withLock<T>(file: string, action: () => Promise<T>): Promise<T> {
+export async function withLock<T>(
+  file: string,
+  action: (assertHeld: () => Promise<void>) => Promise<T>,
+): Promise<T> {
   await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
   const recovery = file + '.recovery';
   if (await exists(recovery))
@@ -242,11 +256,14 @@ export async function withLock<T>(file: string, action: () => Promise<T>): Promi
       }
     }
   }
+  const ownerBytes = JSON.stringify({
+    pid: process.pid,
+    hostname: hostname(),
+    nonce: randomUUID(),
+    createdAt: new Date().toISOString(),
+  });
   try {
-    await createLock(
-      file,
-      JSON.stringify({ pid: process.pid, hostname: hostname(), createdAt: new Date().toISOString() }),
-    );
+    await createLock(file, ownerBytes);
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'EEXIST')
       throw new Fault(
@@ -257,9 +274,16 @@ export async function withLock<T>(file: string, action: () => Promise<T>): Promi
       );
     throw e;
   }
+  const held = async () =>
+    !(await exists(recovery)) && (await readFile(file, 'utf8').catch(() => undefined)) === ownerBytes;
+  const assertHeld = async () => {
+    if (!(await held()))
+      throw new Fault('LEASE_LOST', 'Writer ownership changed. Reconcile before retrying.', 5, 'conflict');
+  };
   try {
-    return await action();
+    await assertHeld();
+    return await action(assertHeld);
   } finally {
-    await rm(file, { force: true });
+    if (await held()) await rm(file, { force: true });
   }
 }

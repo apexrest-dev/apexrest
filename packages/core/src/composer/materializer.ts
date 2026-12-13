@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { bytes, durable, journalEntry, prepareEntry, writeEntry } from './journal-writes.ts';
 import { relativePath } from '../config.ts';
+import { withSourceWriter } from '../source-lease.ts';
 import path from 'node:path';
-import { readFile, mkdir, mkdtemp, cp, rm, open } from 'node:fs/promises';
+import { readFile, mkdir, mkdtemp, cp, rm } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { hash, inventory, exists, atomicWrite, withLock, withoutPreviewState } from '../fs.ts';
+import { hash, inventory, exists, atomicWrite, withoutPreviewState } from '../fs.ts';
 import { loadProject, type ProjectContext } from '../config.ts';
 import { Fault } from '../result.ts';
 import {
@@ -36,17 +38,7 @@ const journalSchema = z.strictObject({
   phase: z.enum(['prepared', 'writing', 'completed']),
   plan: planSchema,
   previousReceipt: z.string().nullable(),
-  records: z
-    .array(
-      z.strictObject({
-        path: relativePath,
-        before: z.string().nullable(),
-        after: z.string().nullable(),
-        preimage: z.string().nullable(),
-        content: z.string().nullable(),
-      }),
-    )
-    .max(2050),
+  records: z.array(journalEntry).max(2050),
   completed: z.array(relativePath),
 });
 export type Journal = z.infer<typeof journalSchema>;
@@ -95,26 +87,6 @@ async function requireFrozenPlan(ctx: ProjectContext, plan: CompositionPlan) {
   }
   if (canonical(frozen) !== canonical(plan))
     throw new Fault('JOURNAL_CORRUPT', 'Journal plan differs from its immutable reviewed record.', 5);
-}
-async function bytes(ctx: ProjectContext, relative: string) {
-  const file = await safePath(ctx.root, relative);
-  return (await exists(file)) ? await readFile(file) : null;
-}
-async function durable(ctx: ProjectContext, relative: string, content: string | null) {
-  const file = await safePath(ctx.root, relative);
-  await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
-  if (content === null) await rm(file, { force: true });
-  else await atomicWrite(file, content);
-  try {
-    const handle = await open(path.dirname(file), 'r');
-    try {
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
-  } catch (error) {
-    if (process.platform !== 'win32') throw error;
-  }
 }
 export async function journal(ctx: ProjectContext): Promise<Journal | null> {
   const file = await safePath(ctx.root, activeJournal);
@@ -371,161 +343,139 @@ export async function materialize(
   if (plan.status !== 'materializable' || planDigest(plan) !== plan.digest)
     throw new Fault('PLAN_BLOCKED', 'Only an intact materializable plan can be applied.', 5);
   await readPlan(ctx, `.apexrest/composer/plans/${plan.digest}.json`, plan.digest);
-  return withLock(await safePath(ctx.root, '.apexrest/composer/ownership.lock'), async () => {
-    const previous = await journal(ctx);
-    if (plan.kind !== 'composition') return applyRecovery(ctx, plan, previous, options);
-    if (previous && previous.phase !== 'completed')
-      throw new Fault(
-        'RECOVERY_REQUIRED',
-        'Inspect the interrupted composition and create an explicit recovery plan.',
-        5,
-      );
-    await checkPreconditions(ctx, plan);
-    if (options.signal?.aborted)
-      throw new Fault('CANCELLED', 'Composition cancelled before committing.', 6, 'cancelled');
-    if (!plan.state || !plan.lock)
-      throw new Fault('PLAN_BLOCKED', 'Materializable plan lacks durable state.', 5);
-    const stateText = documentText(plan.state),
-      lockText = documentText(plan.lock);
-    const requested = [
-      ...plan.operations.map((op) => ({
-        path: op.path,
-        before: op.before,
-        after: op.after,
-        content: op.content,
-      })),
-    ];
-    for (const [file, content] of [
-      ['.apexrest-composer/lock.json', lockText],
-      ['.apexrest-composer/state.json', stateText],
-    ] as const) {
-      const current = await bytes(ctx, file);
-      if (current?.toString('utf8') !== content)
-        requested.push({ path: file, before: current ? hash(current) : null, after: hash(content), content });
-    }
-    if (!requested.length) {
-      const receiptFile = '.apexrest/composer/receipt.json',
-        existing = await bytes(ctx, receiptFile);
-      const receipt = receiptFor(plan);
-      // A fresh checkout has tracked generation state but no private receipt, and a stale
-      // receipt may name an older plan or qualification. Re-establish it only after the
-      // reviewed plan has passed all current source/context checks.
-      let current: unknown = null;
-      try {
-        current = existing ? JSON.parse(existing.toString('utf8')) : null;
-      } catch {
-        current = null;
-      }
-      if (current === null || canonical(current) !== canonical(receipt))
-        await durable(ctx, receiptFile, documentText(receipt));
-      return {
-        status: 'no-op',
-        manifest: await applicationManifest(ctx, plan.sourceInventory, plan.sourceInventory),
-        generationDigest: plan.state.generationDigest,
-        stateDigest: semanticDigest(plan.state),
-        changedFiles: [],
-        qualification: plan.validation === 'compiler' ? 'offline-compiler' : 'source-only',
-      };
-    }
-    if (previous)
-      await durable(
-        ctx,
-        `.apexrest/composer/journals/${previous.id}.json`,
-        JSON.stringify(previous, null, 2) + '\n',
-      );
-    const record: Journal = {
-      schemaVersion: 1,
-      id: randomUUID(),
-      phase: 'prepared',
-      plan,
-      records: [],
-      completed: [],
-      previousReceipt: (await bytes(ctx, '.apexrest/composer/receipt.json'))?.toString('utf8') ?? null,
-    };
-    for (const entry of requested) {
-      const preimage = await bytes(ctx, entry.path);
-      if (
-        (preimage ? hash(preimage) : null) !== entry.before ||
-        (preimage && !Buffer.from(preimage.toString('utf8')).equals(preimage))
-      )
+  return withSourceWriter(
+    ctx,
+    async () => {
+      const previous = await journal(ctx);
+      if (plan.kind !== 'composition') return applyRecovery(ctx, plan, previous, options);
+      if (previous && previous.phase !== 'completed')
         throw new Fault(
-          'COMPOSITION_DRIFT',
-          'Expected exact UTF-8 preimages before journal preparation.',
+          'RECOVERY_REQUIRED',
+          'Inspect the interrupted composition and create an explicit recovery plan.',
           5,
-          'conflict',
         );
-      record.records.push({ ...entry, preimage: preimage?.toString('utf8') ?? null });
-    }
-    await durable(ctx, activeJournal, JSON.stringify(record, null, 2) + '\n');
-    try {
-      await options.boundary?.('prepared', activeJournal);
-      record.phase = 'writing';
-      await durable(ctx, activeJournal, JSON.stringify(record, null, 2) + '\n');
-      await options.boundary?.('writing', activeJournal);
-      for (const entry of record.records) {
-        if (options.signal?.aborted)
-          throw new Fault(
-            'RECOVERY_REQUIRED',
-            'Composition interrupted; inspect journal before retry.',
-            6,
-            'cancelled',
-          );
-        const current = await bytes(ctx, entry.path);
-        if ((current ? hash(current) : null) !== entry.before)
-          throw new Fault('RECOVERY_REQUIRED', 'Concurrent edits interrupted composition.', 5);
-        await options.boundary?.('before-write', entry.path);
-        const recheck = await bytes(ctx, entry.path);
-        if ((recheck ? hash(recheck) : null) !== entry.before)
-          throw new Fault('RECOVERY_REQUIRED', 'Concurrent edit before the write.', 5);
-        await durable(ctx, entry.path, entry.content);
-        await options.boundary?.('after-write', entry.path);
-        const after = await bytes(ctx, entry.path);
-        if ((after ? hash(after) : null) !== entry.after)
-          throw new Fault('RECOVERY_REQUIRED', 'Postimage differs after local write.', 5);
-        record.completed.push(entry.path);
-        await durable(ctx, activeJournal, JSON.stringify(record, null, 2) + '\n');
-        await options.boundary?.('checkpoint', entry.path);
+      await checkPreconditions(ctx, plan);
+      if (options.signal?.aborted)
+        throw new Fault('CANCELLED', 'Composition cancelled before committing.', 6, 'cancelled');
+      if (!plan.state || !plan.lock)
+        throw new Fault('PLAN_BLOCKED', 'Materializable plan lacks durable state.', 5);
+      const stateText = documentText(plan.state),
+        lockText = documentText(plan.lock);
+      const requested = [
+        ...plan.operations.map((op) => ({
+          path: op.path,
+          before: op.before,
+          after: op.after,
+          content: op.content,
+        })),
+      ];
+      for (const [file, content] of [
+        ['.apexrest-composer/lock.json', lockText],
+        ['.apexrest-composer/state.json', stateText],
+      ] as const) {
+        const current = await bytes(ctx, file);
+        if (current?.toString('utf8') !== content)
+          requested.push({
+            path: file,
+            before: current ? hash(current) : null,
+            after: hash(content),
+            content,
+          });
       }
-      const expectedSources = effectiveInventory(ctx, plan);
-      const checkPostimages = async () => {
-        for (const entry of record.records) {
-          const after = await bytes(ctx, entry.path);
-          if ((after ? hash(after) : null) !== entry.after)
-            throw new Fault('RECOVERY_REQUIRED', 'Concurrent changes detected before completion.', 5);
+      if (!requested.length) {
+        const receiptFile = '.apexrest/composer/receipt.json',
+          existing = await bytes(ctx, receiptFile);
+        const receipt = receiptFor(plan);
+        // A fresh checkout has tracked generation state but no private receipt, and a stale
+        // receipt may name an older plan or qualification. Re-establish it only after the
+        // reviewed plan has passed all current source/context checks.
+        let current: unknown = null;
+        try {
+          current = existing ? JSON.parse(existing.toString('utf8')) : null;
+        } catch {
+          current = null;
         }
-        if (
-          semanticDigest(await inventory(await safePath(ctx.root, ctx.config.application.sourceDir))) !==
-          semanticDigest(expectedSources)
-        )
-          throw new Fault('RECOVERY_REQUIRED', 'Application changed during materialization.', 5);
+        if (current === null || canonical(current) !== canonical(receipt))
+          await durable(ctx, receiptFile, documentText(receipt));
+        return {
+          status: 'no-op',
+          manifest: await applicationManifest(ctx, plan.sourceInventory, plan.sourceInventory),
+          generationDigest: plan.state.generationDigest,
+          stateDigest: semanticDigest(plan.state),
+          changedFiles: [],
+          qualification: plan.validation === 'compiler' ? 'offline-compiler' : 'source-only',
+        };
+      }
+      if (previous)
+        await durable(
+          ctx,
+          `.apexrest/composer/journals/${previous.id}.json`,
+          JSON.stringify(previous, null, 2) + '\n',
+        );
+      const record: Journal = {
+        schemaVersion: 1,
+        id: randomUUID(),
+        phase: 'prepared',
+        plan,
+        records: [],
+        completed: [],
+        previousReceipt: (await bytes(ctx, '.apexrest/composer/receipt.json'))?.toString('utf8') ?? null,
       };
-      await checkPostimages();
-      const receipt = receiptFor(plan),
-        receiptText = JSON.stringify(receipt, null, 2) + '\n';
-      await options.boundary?.('before-receipt', '.apexrest/composer/receipt.json');
-      await durable(ctx, '.apexrest/composer/receipt.json', receiptText);
-      await options.boundary?.('after-receipt', '.apexrest/composer/receipt.json');
-      await options.boundary?.('before-complete', activeJournal);
-      await checkPostimages();
-      if ((await bytes(ctx, '.apexrest/composer/receipt.json'))?.toString('utf8') !== receiptText)
-        throw new Fault('RECOVERY_REQUIRED', 'Composition receipt changed before completion.', 5);
-      record.phase = 'completed';
+      for (const entry of requested) record.records.push(await prepareEntry(ctx, entry, 'COMPOSITION_DRIFT'));
       await durable(ctx, activeJournal, JSON.stringify(record, null, 2) + '\n');
-      return {
-        status: 'materialized',
-        ...receipt,
-        manifest: await applicationManifest(ctx, plan.sourceInventory, expectedSources, record.id),
-        changedFiles: record.records.map((e) => e.path),
-      };
-    } catch (error) {
-      if (error instanceof Fault && error.code === 'RECOVERY_REQUIRED') throw error;
-      throw new Fault(
-        'RECOVERY_REQUIRED',
-        'Local writes may be partial. Preserve the journal and request explicit recovery.',
-        5,
-      );
-    }
-  });
+      try {
+        await options.boundary?.('prepared', activeJournal);
+        record.phase = 'writing';
+        await durable(ctx, activeJournal, JSON.stringify(record, null, 2) + '\n');
+        await options.boundary?.('writing', activeJournal);
+        for (const entry of record.records) {
+          await writeEntry(ctx, entry, 'write', options);
+          record.completed.push(entry.path);
+          await durable(ctx, activeJournal, JSON.stringify(record, null, 2) + '\n');
+          await options.boundary?.('checkpoint', entry.path);
+        }
+        const expectedSources = effectiveInventory(ctx, plan);
+        const checkPostimages = async () => {
+          for (const entry of record.records) {
+            const after = await bytes(ctx, entry.path);
+            if ((after ? hash(after) : null) !== entry.after)
+              throw new Fault('RECOVERY_REQUIRED', 'Concurrent changes detected before completion.', 5);
+          }
+          if (
+            semanticDigest(await inventory(await safePath(ctx.root, ctx.config.application.sourceDir))) !==
+            semanticDigest(expectedSources)
+          )
+            throw new Fault('RECOVERY_REQUIRED', 'Application changed during materialization.', 5);
+        };
+        await checkPostimages();
+        const receipt = receiptFor(plan),
+          receiptText = JSON.stringify(receipt, null, 2) + '\n';
+        await options.boundary?.('before-receipt', '.apexrest/composer/receipt.json');
+        await durable(ctx, '.apexrest/composer/receipt.json', receiptText);
+        await options.boundary?.('after-receipt', '.apexrest/composer/receipt.json');
+        await options.boundary?.('before-complete', activeJournal);
+        await checkPostimages();
+        if ((await bytes(ctx, '.apexrest/composer/receipt.json'))?.toString('utf8') !== receiptText)
+          throw new Fault('RECOVERY_REQUIRED', 'Composition receipt changed before completion.', 5);
+        record.phase = 'completed';
+        await durable(ctx, activeJournal, JSON.stringify(record, null, 2) + '\n');
+        return {
+          status: 'materialized',
+          ...receipt,
+          manifest: await applicationManifest(ctx, plan.sourceInventory, expectedSources, record.id),
+          changedFiles: record.records.map((e) => e.path),
+        };
+      } catch (error) {
+        if (error instanceof Fault && error.code === 'RECOVERY_REQUIRED') throw error;
+        throw new Fault(
+          'RECOVERY_REQUIRED',
+          'Local writes may be partial. Preserve the journal and request explicit recovery.',
+          5,
+        );
+      }
+    },
+    'composer',
+  );
 }
 export async function recoveryPlan(
   ctx: ProjectContext,
@@ -609,23 +559,7 @@ async function applyRecovery(
       ? record.records.indexOf(b) - record.records.indexOf(a)
       : record.records.indexOf(a) - record.records.indexOf(b),
   )) {
-    if (options.signal?.aborted)
-      throw new Fault('RECOVERY_REQUIRED', 'Recovery interrupted; preserve journal.', 6, 'cancelled');
-    const current = await bytes(ctx, entry.path),
-      actual = current ? hash(current) : null;
-    if (actual !== entry.before && actual !== entry.after)
-      throw new Fault('RECOVERY_CONFLICT', 'Unknown local edit blocks recovery.', 5);
-    const content = restore ? entry.preimage : entry.content,
-      expected = restore ? entry.before : entry.after;
-    await options.boundary?.('before-recovery-write', entry.path);
-    const recheck = await bytes(ctx, entry.path);
-    if ((recheck ? hash(recheck) : null) !== actual)
-      throw new Fault('RECOVERY_CONFLICT', 'Concurrent edit before recovery write.', 5);
-    await durable(ctx, entry.path, content);
-    await options.boundary?.('after-recovery-write', entry.path);
-    const after = await bytes(ctx, entry.path);
-    if ((after ? hash(after) : null) !== expected)
-      throw new Fault('RECOVERY_CONFLICT', 'Recovery postimage differs.', 5);
+    await writeEntry(ctx, entry, restore ? 'restore' : 'resume', options);
   }
   for (const entry of record.records) {
     const current = await bytes(ctx, entry.path);
@@ -635,6 +569,7 @@ async function applyRecovery(
   if (restore) await durable(ctx, '.apexrest/composer/receipt.json', record.previousReceipt);
   if (!restore && plan.state && plan.lock)
     await durable(ctx, '.apexrest/composer/receipt.json', documentText(receiptFor(record.plan)));
+  record.completed = record.records.map((e) => e.path);
   record.phase = 'completed';
   await durable(ctx, activeJournal, JSON.stringify(record, null, 2) + '\n');
   return {

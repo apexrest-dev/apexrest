@@ -2,7 +2,7 @@ import type { ProjectContext } from '../config.ts';
 import { Fault } from '../result.ts';
 import type { ApxComponent } from '../preview/apexlang.ts';
 import { renderPageBody, renderRegion } from '../scaffold-renderer.ts';
-import { scaffoldSchema, type ScaffoldPage } from '../scaffold-spec.ts';
+import { fragmentSchema, type ScaffoldPage } from '../scaffold-spec.ts';
 import { appendChild } from './apexlang-edit.ts';
 import {
   runPageTransaction,
@@ -44,25 +44,14 @@ function merged(list: Components[]): Components {
 export function planInsert(snapshot: PageSnapshot, list: Components[]): PlannedEdit {
   const { doc, node, parsed, pageId, release } = snapshot;
   const components = merged(list);
-  const spec = scaffoldSchema.safeParse({
-    applicationName: 'insert',
-    pages: [
-      {
-        id: Number(pageId),
-        name: 'insert',
-        regions: components.regions ?? [],
-        ...(components.items?.length ? { items: components.items } : {}),
-        ...(components.refreshes?.length ? { refreshes: components.refreshes } : {}),
-      },
-    ],
-  });
+  const spec = fragmentSchema.safeParse(components);
   if (!spec.success)
     throw new Fault(
       'INVALID_INPUT',
       `Invalid components: ${spec.error.issues[0]?.path.join('.')} ${spec.error.issues[0]?.message}`,
       2,
     );
-  const page = spec.data.pages[0]! as ScaffoldPage;
+  const page: ScaffoldPage = { id: Number(pageId), name: 'insert', ...spec.data };
   if (!page.regions.length && !page.items?.length && !page.refreshes?.length)
     throw new Fault('INVALID_INPUT', 'Give regions, items or refreshes to insert.', 2);
   const existing = (type: string) =>
@@ -76,6 +65,12 @@ export function planInsert(snapshot: PageSnapshot, list: Components[]): PlannedE
   }
   const items = existing('pageItem');
   for (const item of page.items ?? []) {
+    if (item.lov && !Array.isArray(item.lov) && 'shared' in item.lov)
+      throw new Fault(
+        'OPERATION_UNSUPPORTED',
+        'Use bindLov to resolve an existing shared list under its own digest.',
+        2,
+      );
     if (!new RegExp(`^P${pageId}_`, 'u').test(item.name.toUpperCase()))
       throw new Fault('INVALID_INPUT', `Item ${item.name} must start with P${pageId}_.`, 2);
     if (items.has(item.name.toUpperCase()))

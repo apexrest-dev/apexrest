@@ -1,3 +1,4 @@
+import { assertReadable } from '../source-lease.ts';
 import path from 'node:path';
 import { readFile, readdir } from 'node:fs/promises';
 import type { ProjectContext } from '../config.ts';
@@ -168,6 +169,7 @@ export async function lovFile(ctx: ProjectContext, key: string): Promise<string>
 }
 
 export async function lovContext(ctx: ProjectContext, key: string) {
+  assertReadable(ctx.root);
   const located = await locate(ctx, key);
   return {
     file: located.relative,

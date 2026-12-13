@@ -1,8 +1,9 @@
+import { withSourceWriter } from './source-lease.ts';
 import path from 'node:path';
 import { z } from 'zod';
 import { environment, refuseProductionDeployment, targetDigest, type ProjectContext } from './config.ts';
 import { LocalDeploymentControl, coordination } from './deployment-control.ts';
-import { canonical, exists, hash, readJson, withLock } from './fs.ts';
+import { canonical, exists, hash, readJson } from './fs.ts';
 import { Fault } from './result.ts';
 import { SyncStore, syncPath } from './sync.ts';
 import { deployPlanSchema, planDigest } from './deploy.ts';
@@ -39,7 +40,7 @@ export async function reconcileRun(ctx: ProjectContext, input: ReconcileInput) {
   const directory = await syncPath(ctx, '.apexrest/deployments/' + input.run);
   if (!(await exists(path.join(directory, 'plan.json'))))
     throw new Fault('RUN_NOT_FOUND', 'No deployment run exists in this project.', 2, 'not_found');
-  return withLock(await syncPath(ctx, '.apexrest/composer/ownership.lock'), async () => {
+  return withSourceWriter(ctx, async () => {
     const result = deployPlanSchema.safeParse(await readJson(path.join(directory, 'plan.json')));
     if (!result.success) throw new Fault('PLAN_TAMPERED', 'Original deployment plan is unreadable.', 5);
     const plan = result.data;

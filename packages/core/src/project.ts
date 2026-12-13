@@ -1,3 +1,4 @@
+import { assertReadable } from './source-lease.ts';
 import path from 'node:path';
 import { cp, mkdir, lstat, readdir, writeFile, mkdtemp, rm, rename } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -332,6 +333,7 @@ export function projectInspect(
   detail: 'full' | 'summary',
 ): Promise<Awaited<ReturnType<typeof projectInventory>> | ReturnType<typeof projectSummary>>;
 export async function projectInspect(ctx: ProjectContext, detail: 'full' | 'summary' = 'full') {
+  assertReadable(ctx.root);
   return detail === 'summary' ? projectSummary(ctx) : projectInventory(ctx);
 }
 async function projectInventory(ctx: ProjectContext) {

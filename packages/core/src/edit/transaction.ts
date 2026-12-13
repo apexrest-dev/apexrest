@@ -1,7 +1,8 @@
+import { withSourceWriter, assertReadable } from '../source-lease.ts';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import type { ProjectContext } from '../config.ts';
-import { atomicWrite, contained, withLock } from '../fs.ts';
+import { atomicWrite, contained } from '../fs.ts';
 import { sourceRelease } from '../partial-import.ts';
 import { Fault } from '../result.ts';
 import { sourceInventory } from '../deploy.ts';
@@ -270,6 +271,7 @@ export async function guardedEdit<P extends { source: string; digest: string; re
 ): Promise<{ planned: P; written: boolean; change?: SourceChange; manifest: ChangeManifest }> {
   const { file, relative } = input;
   if (input.dryRun || !input.expectedDigest) {
+    assertReadable(ctx.root);
     const planned = await input.plan();
     if (!input.dryRun)
       throw new Fault(
@@ -288,7 +290,7 @@ export async function guardedEdit<P extends { source: string; digest: string; re
     );
     return { planned, written: false, manifest };
   }
-  return withLock(path.join(ctx.root, '.apexrest', 'source-edit.lock'), async () => {
+  return withSourceWriter(ctx, async () => {
     const before = await sourceInventory(ctx);
     const planned = await input.plan();
     if (planned.digest !== input.expectedDigest)

@@ -2,6 +2,10 @@
 
 The current source and bundled plugin version is **2.9.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
 
+## Local journals and change sets (FAST-024–025)
+
+The bounded 26.2 planner resolves typed dependencies in memory. An offline CLI run added a static shared list and bound and refreshed items on pages 1 and 30. SQLcl 26.3.0.260.1620 validated that application without compiler diagnostics. The repository tests exercise concurrent writers, unknown bytes, lease loss, cancellation boundaries, interrupted journal detection and explicit resume or restore. Composer retains its original plan and receipt format. Local source generation and import remain separate operations.
+
 ## Metadata drafts (FAST-006, 042)
 
 The project author adapter reads selected dictionary metadata with target verification and pagination. Separate draft and finalize requests protect the reviewed selection, target and destination. Native Oracle privilege visibility and dictionary variations still require a test instance. The repository fixtures cover pagination, exact owners, omitted decisions, cross-owner candidates and changed observations.

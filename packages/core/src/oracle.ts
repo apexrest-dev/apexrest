@@ -2009,7 +2009,12 @@ export function compilerSucceeded(output: string) {
     !parseCompilerDiagnostics(output).some((entry) => entry.severity === 'error')
   );
 }
-export async function installSources(source: string, root: string, destination: string) {
+export async function installSources(
+  source: string,
+  root: string,
+  destination: string,
+  guard?: () => Promise<void>,
+) {
   const target = await contained(root, destination);
   if (await exists(target))
     throw new Fault(
@@ -2022,6 +2027,14 @@ export async function installSources(source: string, root: string, destination: 
   const staging = await mkdtemp(path.join(path.dirname(target), '.apexrest-copy-'));
   await inventory(source);
   await cp(source, staging, { recursive: true, filter: withoutPreviewState(source) });
+  await guard?.();
+  if (await exists(target))
+    throw new Fault(
+      'LOCAL_EDITS_CONFLICT',
+      'Destination was created while staging. Preserve it for review.',
+      5,
+      'conflict',
+    );
   await rename(staging, target);
   return { directory: target, files: await inventory(target) };
 }

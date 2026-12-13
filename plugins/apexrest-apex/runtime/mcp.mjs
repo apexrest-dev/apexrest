@@ -5,5 +5,5 @@ if (Number(process.versions.node.split(".")[0]) < 24) {
   process.stderr.write("APEXREST requires Node.js 24 or newer.\n");
   process.exit(3);
 }
-var { startMcp } = await import("./chunk-2XLGB755.mjs");
+var { startMcp } = await import("./chunk-E27L4RAB.mjs");
 await startMcp();

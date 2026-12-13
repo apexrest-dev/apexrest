@@ -75,7 +75,10 @@ export async function changeManifest(
   };
   if (paths.length <= 20 && pages.length <= 20 && Buffer.byteLength(JSON.stringify(detail)) <= 4096)
     return manifest;
-  const artifactId = await new ArtifactService(ctx).saveJson(manifest, 'change-manifest');
+  // A diagnostic archive failure after a durable commit cannot turn it into an interrupted write.
+  const artifactId = await new ArtifactService(ctx)
+    .saveJson(manifest, 'change-manifest')
+    .catch(() => undefined);
   const { observed: _observed, ...base } = manifest;
   return {
     ...base,
@@ -83,9 +86,9 @@ export async function changeManifest(
     addedFiles: [],
     deletedFiles: [],
     affectedPages: [],
-    artifactId,
+    ...(artifactId ? { artifactId } : {}),
     scopeCompleteness: 'full-check-required',
-    reasons: [...reasons, 'read-full-artifact'],
+    reasons: [...reasons, artifactId ? 'read-full-artifact' : 'manifest-artifact-unavailable'],
   };
 }
 
@@ -94,6 +97,7 @@ export async function applicationManifest(
   before: Inventory,
   after: Inventory,
   operationId?: string,
+  planned = false,
 ) {
   const prefix = ctx.config.application.sourceDir;
   const asProject = (files: Inventory) =>
@@ -104,7 +108,7 @@ export async function applicationManifest(
   return changeManifest(
     ctx,
     { ...change, revision: revisionOf(after), previousRevision: revisionOf(before) },
-    { application: true, before: previous, after: next, ...(operationId ? { operationId } : {}) },
+    { application: true, planned, before: previous, after: next, ...(operationId ? { operationId } : {}) },
   );
 }
 

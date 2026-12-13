@@ -1,4 +1,5 @@
 import { readFile, mkdir } from 'node:fs/promises';
+import { withSourceWriter, assertReadable } from '../source-lease.ts';
 import path from 'node:path';
 import { z } from 'zod';
 import { environment, relativePath, refName, type Environment, type ProjectContext } from '../config.ts';
@@ -6,7 +7,7 @@ import { resolveConnection, type Connection } from '../connections.ts';
 import { OracleAdapter } from '../oracle.ts';
 import { metadataRead } from '../metadata.ts';
 import { ArtifactService } from '../artifacts.ts';
-import { atomicWrite, writeJson, exists, inventory, withLock } from '../fs.ts';
+import { atomicWrite, writeJson, exists, inventory } from '../fs.ts';
 import { Fault } from '../result.ts';
 import { blueprintSchema, digest, instanceSchema } from './schemas.ts';
 import { snapshot, planComposition } from './planner.ts';
@@ -207,6 +208,7 @@ export async function composePlan(
   if (request.action !== 'compose' && request.mode !== 'offline')
     throw new Fault('INVALID_INPUT', 'Local recovery has no connected mode.', 2);
   const pending = await journal(ctx);
+  if (!pending || pending.phase === 'completed') assertReadable(ctx.root);
   if (request.action === 'compose' && pending && pending.phase !== 'completed')
     throw new Fault(
       'RECOVERY_REQUIRED',
@@ -340,7 +342,7 @@ export async function blueprintAdd(
     // A second read detects concurrent UI/filesystem edits immediately before the write.
     if (semanticDigest(await readDocument(ctx.root, file, blueprintSchema)) !== expectedDigest)
       throw new Fault('BLUEPRINT_CONFLICT', 'Concurrent blueprint edit.', 5);
-    await withLock(await safePath(ctx.root, '.apexrest/composer/ownership.lock'), async () => {
+    await withSourceWriter(ctx, async () => {
       if (semanticDigest(await readDocument(ctx.root, file, blueprintSchema)) !== expectedDigest)
         throw new Fault('BLUEPRINT_CONFLICT', 'Concurrent blueprint edit.', 5);
       await atomicWrite(await safePath(ctx.root, file), content);

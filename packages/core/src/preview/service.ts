@@ -1,3 +1,4 @@
+import { assertReadableApplication } from '../source-lease.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadProject, type ProjectContext } from '../config.ts';
@@ -51,6 +52,7 @@ async function resolveSource(root: string, explicit: string | undefined): Promis
       `${source} has no application.apx. Pass sourceDir with the APEXlang application folder.`,
       2,
     );
+  assertReadableApplication(fs.realpathSync(source));
   return fs.realpathSync(source);
 }
 

@@ -1,8 +1,8 @@
-import path from 'node:path';
+import { withSourceWriter } from '../source-lease.ts';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import type { ProjectContext } from '../config.ts';
-import { atomicWrite, contained, exists, withLock } from '../fs.ts';
+import { atomicWrite, contained, exists } from '../fs.ts';
 import { Fault } from '../result.ts';
 import { sourceInventory } from '../deploy.ts';
 import { changeManifest } from '../change-manifest.ts';
@@ -126,7 +126,7 @@ export async function editHistory(ctx: ProjectContext) {
 }
 
 async function step(ctx: ProjectContext, direction: 'undo' | 'redo') {
-  return withLock(path.join(ctx.root, '.apexrest', 'source-edit.lock'), async () => {
+  return withSourceWriter(ctx, async () => {
     const history = await load(ctx);
     const entry = (direction === 'undo' ? history.undo : history.redo).at(-1);
     if (!entry) throw new Fault('HISTORY_EMPTY', `Nothing to ${direction}.`, 2);

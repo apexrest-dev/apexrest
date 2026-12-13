@@ -1,3 +1,4 @@
+import { assertReadable } from '../source-lease.ts';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import type { ProjectContext } from '../config.ts';
@@ -363,6 +364,7 @@ export function queryEdits(
 
 /** Compact, digest-bound context of one page for an agent: components and their editable values. */
 export async function pageContext(ctx: ProjectContext, page: string) {
+  assertReadable(ctx.root);
   if (!/^\d{1,5}$/u.test(page)) throw new Fault('INVALID_INPUT', 'page is a page number.', 2);
   const file = await pageFile(ctx, String(Number(page)));
   return contextOf(await readFile(file, 'utf8'), path.relative(ctx.root, file).split(path.sep).join('/'));

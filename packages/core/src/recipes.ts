@@ -428,18 +428,25 @@ export async function runRecipe(
     );
   if (input.dryRun)
     return { ...base, written: false, next: 'Review the expanded specification, then run without dryRun.' };
-  const result = await scaffoldSpec(ctx, spec, raw, input.env, async () => {
-    await checkReadSet(ctx, readSet);
-    if (
-      canonical(await planRecipeAllocations(ctx, spec)) !== canonical(allocations) ||
-      canonical(await recipeProfile(ctx)) !== canonical(profile) ||
-      (await loadEntity(ctx, request.entity)).digest !== entity.digest
-    )
-      throw new Fault(
-        'SOURCE_DRIFT',
-        `${entity.file} changed before writing; the staged exact input is retained.`,
-        5,
-      );
-  });
-  return { ...base, written: true, scaffold: { ...result, manifest: { ...result.manifest, readSet } } };
+  const result = await scaffoldSpec(
+    ctx,
+    spec,
+    raw,
+    input.env,
+    async () => {
+      await checkReadSet(ctx, readSet);
+      if (
+        canonical(await planRecipeAllocations(ctx, spec)) !== canonical(allocations) ||
+        canonical(await recipeProfile(ctx)) !== canonical(profile) ||
+        (await loadEntity(ctx, request.entity)).digest !== entity.digest
+      )
+        throw new Fault(
+          'SOURCE_DRIFT',
+          `${entity.file} changed before writing; the staged exact input is retained.`,
+          5,
+        );
+    },
+    readSet,
+  );
+  return { ...base, written: true, scaffold: result };
 }

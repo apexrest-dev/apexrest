@@ -1,3 +1,4 @@
+import { assertReadableApplication } from '../source-lease.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -326,6 +327,7 @@ export function loadApplication(
   cache?: ApxParseCache,
   snapshot?: Map<string, string>,
 ): ApxApplication {
+  assertReadableApplication(root);
   const appFile = path.join(root, 'application.apx');
   if (!fs.existsSync(appFile)) throw new Error(`${root} does not contain application.apx`);
   const substitutions = deploymentSubstitutions(root, deployment);
@@ -369,6 +371,7 @@ export function loadApplication(
       if (pages.has(child.id)) ambiguousPages.add(child.id);
       else pages.set(child.id, child);
     }
+  assertReadableApplication(root);
   return {
     root,
     app,

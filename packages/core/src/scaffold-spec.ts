@@ -289,6 +289,18 @@ export const scaffoldSchema = z.strictObject({
     .min(1)
     .max(30),
 });
+/** Only fragments may target existing components without declaring another region. */
+const fullPage = scaffoldSchema.shape.pages.element;
+export const fragmentSchema = z
+  .strictObject({
+    regions: z.array(regions).max(30).default([]),
+    items: fullPage.shape.items,
+    refreshes: fullPage.shape.refreshes,
+  })
+  .refine(
+    (value) => value.regions.length || value.items?.length || value.refreshes?.length,
+    'An insert needs at least one component.',
+  );
 export type ScaffoldSpec = z.infer<typeof scaffoldSchema>;
 export type ScaffoldPage = ScaffoldSpec['pages'][number];
 export type ScaffoldRegion = ScaffoldPage['regions'][number];

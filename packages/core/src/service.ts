@@ -29,6 +29,7 @@ import { editPage } from './edit/page-edit.ts';
 import { lovContext, lovEdit, lovFile } from './edit/lov.ts';
 import { listEntities } from './entities.ts';
 import { checkEntityBinding } from './entity-check.ts';
+import { withSourceWriter, assertSourceLease, assertReadable } from './source-lease.ts';
 import { author } from './author.ts';
 import { runRecipe } from './recipes.ts';
 import { editHistory, redoEdit, undoEdit } from './edit/history.ts';
@@ -126,6 +127,7 @@ async function validationRevision(root: string): Promise<{ root: string; revisio
   } catch {
     return undefined;
   }
+  assertReadable(ctx.root);
   return { root: ctx.root, revision: revisionOf(await sourceInventory(ctx)) };
 }
 /** Wait for a running preload so a validation reuses its server instead of starting a second one. */
@@ -687,7 +689,9 @@ async function dispatchObserved(
             );
             try {
               data = {
-                ...(await installSources(generated.directory, ctx.root, text('output'))),
+                ...(await withSourceWriter(ctx, () =>
+                  installSources(generated.directory, ctx.root, text('output'), () => assertSourceLease(ctx)),
+                )),
                 compiler: generated.compiler,
               };
             } finally {
@@ -724,10 +728,13 @@ async function dispatchObserved(
             await oracle.verifyTarget(env, connection);
             const exported = await oracle.exportApplication(env, connection, 'APEXLANG', signal);
             try {
-              data = await installSources(
-                exported.directory,
-                ctx.root,
-                operation === 'project.adopt' ? ctx.config.application.sourceDir : text('output'),
+              data = await withSourceWriter(ctx, () =>
+                installSources(
+                  exported.directory,
+                  ctx.root,
+                  operation === 'project.adopt' ? ctx.config.application.sourceDir : text('output'),
+                  () => assertSourceLease(ctx),
+                ),
               );
             } finally {
               await oracle.discardStage?.(exported.stage);

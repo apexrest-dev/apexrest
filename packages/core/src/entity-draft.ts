@@ -1,3 +1,4 @@
+import { withSourceWriter } from './source-lease.ts';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
@@ -371,7 +372,7 @@ export async function entityDraft(
   const contract = entityContractV2Schema.parse(entity.proposal);
   const destination = 'entities/' + contract.id + '.json';
   const out = await syncPath(ctx, destination);
-  return withLock(await syncPath(ctx, '.apexrest/composer/ownership.lock'), async () => {
+  return withSourceWriter(ctx, async () => {
     deps.signal?.throwIfAborted();
     const inspected = await validateRelationships(ctx, {
       id: contract.id,
