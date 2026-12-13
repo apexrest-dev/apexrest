@@ -172,7 +172,7 @@ function routeProject(parsed: Record<string, unknown>) {
     case 'redo':
       return { operation: 'project.redo', input: pick('project') };
     case 'recipe':
-      return { operation: 'project.recipe', input: pick('project', 'request', 'env') };
+      return { operation: 'project.recipe', input: pick('project', 'request', 'env', 'dryRun') };
     case 'entity_check':
       return { operation: 'entity.check', input: pick('project', 'entity', 'env', 'expectedDigest') };
     case 'lov_context':

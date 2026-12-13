@@ -747,6 +747,7 @@ export const schemas = {
       'connection_list',
       'connection_test',
     ]),
+    dryRun: z.boolean().optional(),
     specFile: relativePath.optional().describe('scaffold: JSON spec; see work skill scaffold guide'),
     page: z.string().optional(),
     operations: z.array(z.unknown()).optional(),

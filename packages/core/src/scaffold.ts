@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { processMappings } from './authoring-identities.ts';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -29,6 +30,7 @@ import {
 } from './scaffold-renderer.ts';
 import { declarations, editSpans } from './composer/reader.ts';
 
+import { resolveScaffoldLovs, checkReadSet } from './recipe-catalog.ts';
 export { scaffoldSchema, renderRegion };
 const stateSchema = z.strictObject({
   version: z.literal(1),
@@ -83,6 +85,9 @@ export async function scaffoldSpec(
   name: string | undefined,
   recheck: () => Promise<void>,
 ) {
+  const resolved = await resolveScaffoldLovs(ctx, spec);
+  spec = resolved.spec;
+  const readSet = Object.fromEntries(resolved.dependencies.map((d) => [d.file, d.digest]));
   const specDigest = hash(raw);
   const target = name ? environment(ctx, name) : undefined;
   validateSpec(spec);
@@ -179,7 +184,11 @@ export async function scaffoldSpec(
             .replace(/\.apx$/, '')
       )
         throw conflict('Changing a page alias requires an explicit source rename.');
-      const body = renderPageBody(page, release);
+      const mappings =
+        files[0] && state.files[name]
+          ? processMappings(await readFile(await contained(root, name), 'utf8'))
+          : new Map<string, string>();
+      const body = renderPageBody(page, release, { mappings });
       if (
         (state.shells[name] || (page.id === 1 && files[0] && !state.files[name])) &&
         (page.condition || page.authorizationScheme || page.buildOption)
@@ -431,6 +440,7 @@ export async function scaffoldSpec(
     if (canonical(await inventory(root)) !== canonical(before))
       throw new Fault('SOURCE_DRIFT', 'Source changed during scaffolding; staged outputs retained.', 5);
     await recheck();
+    await checkReadSet(ctx, readSet);
     for (const [name, value] of Object.entries(writes)) {
       const target = await contained(root, name);
       const current = (await exists(target)) ? hash(await readFile(target)) : undefined;
@@ -442,7 +452,8 @@ export async function scaffoldSpec(
     await writeJson(stateFile, state);
     const after = await inventory(root);
     return {
-      manifest: await applicationManifest(ctx, before, after, path.basename(stage)),
+      manifest: { ...(await applicationManifest(ctx, before, after, path.basename(stage))), readSet },
+      dependencies: resolved.dependencies,
       files: Object.keys(writes),
       pages: spec.pages.map((p) => ({ id: p.id, name: p.name })),
       sourceDigest: hash(canonical(after)),

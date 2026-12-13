@@ -1,20 +1,8 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
-  ArtifactService,
-  appearance,
-  applicationManifest,
-  declarations,
-  fence,
-  group,
-  inventorySymbols,
-  node,
-  parseApexLang,
-  refreshAction,
-  threeWay
-} from "./chunk-FKMKVHEZ.mjs";
-import {
   recordRevision,
-  revisionOf
+  revisionOf,
+  sourceChange
 } from "./chunk-I7QYUIQ7.mjs";
 import {
   correlationId,
@@ -60,12 +48,13 @@ import {
   syncPath,
   targetIdentitySql,
   withRecoveryRead
-} from "./chunk-NCNFBIUD.mjs";
+} from "./chunk-DQR7XC3H.mjs";
 import {
   environment,
   identifier,
   isProductionTarget,
   loadProject,
+  managedHome,
   parse,
   policy,
   refName,
@@ -98,7 +87,10 @@ import {
 } from "./chunk-ZKXWMR63.mjs";
 import {
   Fault,
-  external_exports
+  artifactPage,
+  external_exports,
+  redact,
+  sanitized
 } from "./chunk-D2BESFNI.mjs";
 import {
   __commonJS,
@@ -183,17 +175,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    function visit_(key, node2, visitor, path9) {
-      const ctrl = callVisitor(key, node2, visitor, path9);
+    function visit_(key, node2, visitor, path11) {
+      const ctrl = callVisitor(key, node2, visitor, path11);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path9, ctrl);
-        return visit_(key, ctrl, visitor, path9);
+        replaceNode(key, path11, ctrl);
+        return visit_(key, ctrl, visitor, path11);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node2)) {
-          path9 = Object.freeze(path9.concat(node2));
+          path11 = Object.freeze(path11.concat(node2));
           for (let i = 0; i < node2.items.length; ++i) {
-            const ci = visit_(i, node2.items[i], visitor, path9);
+            const ci = visit_(i, node2.items[i], visitor, path11);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -204,13 +196,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node2)) {
-          path9 = Object.freeze(path9.concat(node2));
-          const ck = visit_("key", node2.key, visitor, path9);
+          path11 = Object.freeze(path11.concat(node2));
+          const ck = visit_("key", node2.key, visitor, path11);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node2.key = null;
-          const cv = visit_("value", node2.value, visitor, path9);
+          const cv = visit_("value", node2.value, visitor, path11);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -231,17 +223,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node2, visitor, path9) {
-      const ctrl = await callVisitor(key, node2, visitor, path9);
+    async function visitAsync_(key, node2, visitor, path11) {
+      const ctrl = await callVisitor(key, node2, visitor, path11);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path9, ctrl);
-        return visitAsync_(key, ctrl, visitor, path9);
+        replaceNode(key, path11, ctrl);
+        return visitAsync_(key, ctrl, visitor, path11);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node2)) {
-          path9 = Object.freeze(path9.concat(node2));
+          path11 = Object.freeze(path11.concat(node2));
           for (let i = 0; i < node2.items.length; ++i) {
-            const ci = await visitAsync_(i, node2.items[i], visitor, path9);
+            const ci = await visitAsync_(i, node2.items[i], visitor, path11);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -252,13 +244,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node2)) {
-          path9 = Object.freeze(path9.concat(node2));
-          const ck = await visitAsync_("key", node2.key, visitor, path9);
+          path11 = Object.freeze(path11.concat(node2));
+          const ck = await visitAsync_("key", node2.key, visitor, path11);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node2.key = null;
-          const cv = await visitAsync_("value", node2.value, visitor, path9);
+          const cv = await visitAsync_("value", node2.value, visitor, path11);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -285,23 +277,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node2, visitor, path9) {
+    function callVisitor(key, node2, visitor, path11) {
       if (typeof visitor === "function")
-        return visitor(key, node2, path9);
+        return visitor(key, node2, path11);
       if (identity.isMap(node2))
-        return visitor.Map?.(key, node2, path9);
+        return visitor.Map?.(key, node2, path11);
       if (identity.isSeq(node2))
-        return visitor.Seq?.(key, node2, path9);
+        return visitor.Seq?.(key, node2, path11);
       if (identity.isPair(node2))
-        return visitor.Pair?.(key, node2, path9);
+        return visitor.Pair?.(key, node2, path11);
       if (identity.isScalar(node2))
-        return visitor.Scalar?.(key, node2, path9);
+        return visitor.Scalar?.(key, node2, path11);
       if (identity.isAlias(node2))
-        return visitor.Alias?.(key, node2, path9);
+        return visitor.Alias?.(key, node2, path11);
       return void 0;
     }
-    function replaceNode(key, path9, node2) {
-      const parent = path9[path9.length - 1];
+    function replaceNode(key, path11, node2) {
+      const parent = path11[path11.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node2;
       } else if (identity.isPair(parent)) {
@@ -542,9 +534,9 @@ var require_anchors = __commonJS({
          */
         setAnchors: () => {
           for (const source2 of aliasObjects) {
-            const ref = sourceObjects.get(source2);
-            if (typeof ref === "object" && ref.anchor && (identity.isScalar(ref.node) || identity.isCollection(ref.node))) {
-              ref.node.anchor = ref.anchor;
+            const ref2 = sourceObjects.get(source2);
+            if (typeof ref2 === "object" && ref2.anchor && (identity.isScalar(ref2.node) || identity.isCollection(ref2.node))) {
+              ref2.node.anchor = ref2.anchor;
             } else {
               const error = new Error("Failed to resolve repeated object (this should not happen)");
               error.source = source2;
@@ -863,15 +855,15 @@ var require_createNode = __commonJS({
         value = value.valueOf();
       }
       const { aliasDuplicateObjects, onAnchor, onTagObj, schema, sourceObjects } = ctx;
-      let ref = void 0;
+      let ref2 = void 0;
       if (aliasDuplicateObjects && value && typeof value === "object") {
-        ref = sourceObjects.get(value);
-        if (ref) {
-          ref.anchor ?? (ref.anchor = onAnchor(value));
-          return new Alias.Alias(ref.anchor);
+        ref2 = sourceObjects.get(value);
+        if (ref2) {
+          ref2.anchor ?? (ref2.anchor = onAnchor(value));
+          return new Alias.Alias(ref2.anchor);
         } else {
-          ref = { anchor: null, node: null };
-          sourceObjects.set(value, ref);
+          ref2 = { anchor: null, node: null };
+          sourceObjects.set(value, ref2);
         }
       }
       if (tagName?.startsWith("!!"))
@@ -883,8 +875,8 @@ var require_createNode = __commonJS({
         }
         if (!value || typeof value !== "object") {
           const node3 = new Scalar.Scalar(value);
-          if (ref)
-            ref.node = node3;
+          if (ref2)
+            ref2.node = node3;
           return node3;
         }
         tagObj = value instanceof Map ? schema[identity.MAP] : Symbol.iterator in Object(value) ? schema[identity.SEQ] : schema[identity.MAP];
@@ -898,8 +890,8 @@ var require_createNode = __commonJS({
         node2.tag = tagName;
       else if (!tagObj.default)
         node2.tag = tagObj.tag;
-      if (ref)
-        ref.node = node2;
+      if (ref2)
+        ref2.node = node2;
       return node2;
     }
     exports.createNode = createNode;
@@ -913,10 +905,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path9, value) {
+    function collectionFromPath(schema, path11, value) {
       let v = value;
-      for (let i = path9.length - 1; i >= 0; --i) {
-        const k = path9[i];
+      for (let i = path11.length - 1; i >= 0; --i) {
+        const k = path11[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -935,7 +927,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path9) => path9 == null || typeof path9 === "object" && !!path9[Symbol.iterator]().next().done;
+    var isEmptyPath = (path11) => path11 == null || typeof path11 === "object" && !!path11[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -965,11 +957,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path9, value) {
-        if (isEmptyPath(path9))
+      addIn(path11, value) {
+        if (isEmptyPath(path11))
           this.add(value);
         else {
-          const [key, ...rest] = path9;
+          const [key, ...rest] = path11;
           const node2 = this.get(key, true);
           if (identity.isCollection(node2))
             node2.addIn(rest, value);
@@ -983,8 +975,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path9) {
-        const [key, ...rest] = path9;
+      deleteIn(path11) {
+        const [key, ...rest] = path11;
         if (rest.length === 0)
           return this.delete(key);
         const node2 = this.get(key, true);
@@ -998,8 +990,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path9, keepScalar) {
-        const [key, ...rest] = path9;
+      getIn(path11, keepScalar) {
+        const [key, ...rest] = path11;
         const node2 = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node2) ? node2.value : node2;
@@ -1017,8 +1009,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path9) {
-        const [key, ...rest] = path9;
+      hasIn(path11) {
+        const [key, ...rest] = path11;
         if (rest.length === 0)
           return this.has(key);
         const node2 = this.get(key, true);
@@ -1028,8 +1020,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path9, value) {
-        const [key, ...rest] = path9;
+      setIn(path11, value) {
+        const [key, ...rest] = path11;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -1053,13 +1045,13 @@ var require_Collection = __commonJS({
 var require_stringifyComment = __commonJS({
   "node_modules/yaml/dist/stringify/stringifyComment.js"(exports) {
     "use strict";
-    var stringifyComment = (str) => str.replace(/^(?!$)(?: $)?/gm, "#");
-    function indentComment(comment, indent) {
+    var stringifyComment = (str2) => str2.replace(/^(?!$)(?: $)?/gm, "#");
+    function indentComment(comment, indent2) {
       if (/^\n+$/.test(comment))
         return comment.substring(1);
-      return indent ? comment.replace(/^(?! *$)/gm, indent) : comment;
+      return indent2 ? comment.replace(/^(?! *$)/gm, indent2) : comment;
     }
-    var lineComment = (str, indent, comment) => str.endsWith("\n") ? indentComment(comment, indent) : comment.includes("\n") ? "\n" + indentComment(comment, indent) : (str.endsWith(" ") ? "" : " ") + comment;
+    var lineComment = (str2, indent2, comment) => str2.endsWith("\n") ? indentComment(comment, indent2) : comment.includes("\n") ? "\n" + indentComment(comment, indent2) : (str2.endsWith(" ") ? "" : " ") + comment;
     exports.indentComment = indentComment;
     exports.lineComment = lineComment;
     exports.stringifyComment = stringifyComment;
@@ -1073,17 +1065,17 @@ var require_foldFlowLines = __commonJS({
     var FOLD_FLOW = "flow";
     var FOLD_BLOCK = "block";
     var FOLD_QUOTED = "quoted";
-    function foldFlowLines(text2, indent, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
+    function foldFlowLines(text2, indent2, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
       if (!lineWidth || lineWidth < 0)
         return text2;
       if (lineWidth < minContentWidth)
         minContentWidth = 0;
-      const endStep = Math.max(1 + minContentWidth, 1 + lineWidth - indent.length);
+      const endStep = Math.max(1 + minContentWidth, 1 + lineWidth - indent2.length);
       if (text2.length <= endStep)
         return text2;
       const folds = [];
       const escapedFolds = {};
-      let end = lineWidth - indent.length;
+      let end = lineWidth - indent2.length;
       if (typeof indentAtStart === "number") {
         if (indentAtStart > lineWidth - Math.max(2, minContentWidth))
           folds.push(0);
@@ -1097,7 +1089,7 @@ var require_foldFlowLines = __commonJS({
       let escStart = -1;
       let escEnd = -1;
       if (mode === FOLD_BLOCK) {
-        i = consumeMoreIndentedLines(text2, i, indent.length);
+        i = consumeMoreIndentedLines(text2, i, indent2.length);
         if (i !== -1)
           end = i + endStep;
       }
@@ -1121,8 +1113,8 @@ var require_foldFlowLines = __commonJS({
         }
         if (ch === "\n") {
           if (mode === FOLD_BLOCK)
-            i = consumeMoreIndentedLines(text2, i, indent.length);
-          end = i + indent.length + endStep;
+            i = consumeMoreIndentedLines(text2, i, indent2.length);
+          end = i + indent2.length + endStep;
           split = void 0;
         } else {
           if (ch === " " && prev && prev !== " " && prev !== "\n" && prev !== "	") {
@@ -1167,22 +1159,22 @@ var require_foldFlowLines = __commonJS({
         const end2 = folds[i2 + 1] || text2.length;
         if (fold === 0)
           res = `
-${indent}${text2.slice(0, end2)}`;
+${indent2}${text2.slice(0, end2)}`;
         else {
           if (mode === FOLD_QUOTED && escapedFolds[fold])
             res += `${text2[fold]}\\`;
           res += `
-${indent}${text2.slice(fold + 1, end2)}`;
+${indent2}${text2.slice(fold + 1, end2)}`;
         }
       }
       return res;
     }
-    function consumeMoreIndentedLines(text2, i, indent) {
+    function consumeMoreIndentedLines(text2, i, indent2) {
       let end = i;
       let start = i + 1;
       let ch = text2[start];
       while (ch === " " || ch === "	") {
-        if (i < start + indent) {
+        if (i < start + indent2) {
           ch = text2[++i];
         } else {
           do {
@@ -1213,16 +1205,16 @@ var require_stringifyString = __commonJS({
       lineWidth: ctx.options.lineWidth,
       minContentWidth: ctx.options.minContentWidth
     });
-    var containsDocumentMarker = (str) => /^(%|---|\.\.\.)/m.test(str);
-    function lineLengthOverLimit(str, lineWidth, indentLength) {
+    var containsDocumentMarker = (str2) => /^(%|---|\.\.\.)/m.test(str2);
+    function lineLengthOverLimit(str2, lineWidth, indentLength) {
       if (!lineWidth || lineWidth < 0)
         return false;
       const limit2 = lineWidth - indentLength;
-      const strLen = str.length;
+      const strLen = str2.length;
       if (strLen <= limit2)
         return false;
       for (let i = 0, start = 0; i < strLen; ++i) {
-        if (str[i] === "\n") {
+        if (str2[i] === "\n") {
           if (i - start > limit2)
             return true;
           start = i + 1;
@@ -1238,12 +1230,12 @@ var require_stringifyString = __commonJS({
         return json;
       const { implicitKey } = ctx;
       const minMultiLineLength = ctx.options.doubleQuotedMinMultiLineLength;
-      const indent = ctx.indent || (containsDocumentMarker(value) ? "  " : "");
-      let str = "";
+      const indent2 = ctx.indent || (containsDocumentMarker(value) ? "  " : "");
+      let str2 = "";
       let start = 0;
       for (let i = 0, ch = json[i]; ch; ch = json[++i]) {
         if (ch === " " && json[i + 1] === "\\" && json[i + 2] === "n") {
-          str += json.slice(start, i) + "\\ ";
+          str2 += json.slice(start, i) + "\\ ";
           i += 1;
           start = i;
           ch = "\\";
@@ -1252,38 +1244,38 @@ var require_stringifyString = __commonJS({
           switch (json[i + 1]) {
             case "u":
               {
-                str += json.slice(start, i);
+                str2 += json.slice(start, i);
                 const code = json.substr(i + 2, 4);
                 switch (code) {
                   case "0000":
-                    str += "\\0";
+                    str2 += "\\0";
                     break;
                   case "0007":
-                    str += "\\a";
+                    str2 += "\\a";
                     break;
                   case "000b":
-                    str += "\\v";
+                    str2 += "\\v";
                     break;
                   case "001b":
-                    str += "\\e";
+                    str2 += "\\e";
                     break;
                   case "0085":
-                    str += "\\N";
+                    str2 += "\\N";
                     break;
                   case "00a0":
-                    str += "\\_";
+                    str2 += "\\_";
                     break;
                   case "2028":
-                    str += "\\L";
+                    str2 += "\\L";
                     break;
                   case "2029":
-                    str += "\\P";
+                    str2 += "\\P";
                     break;
                   default:
                     if (code.substr(0, 2) === "00")
-                      str += "\\x" + code.substr(2);
+                      str2 += "\\x" + code.substr(2);
                     else
-                      str += json.substr(i, 6);
+                      str2 += json.substr(i, 6);
                 }
                 i += 5;
                 start = i + 1;
@@ -1293,14 +1285,14 @@ var require_stringifyString = __commonJS({
               if (implicitKey || json[i + 2] === '"' || json.length < minMultiLineLength) {
                 i += 1;
               } else {
-                str += json.slice(start, i) + "\n\n";
+                str2 += json.slice(start, i) + "\n\n";
                 while (json[i + 2] === "\\" && json[i + 3] === "n" && json[i + 4] !== '"') {
-                  str += "\n";
+                  str2 += "\n";
                   i += 2;
                 }
-                str += indent;
+                str2 += indent2;
                 if (json[i + 2] === " ")
-                  str += "\\";
+                  str2 += "\\";
                 i += 1;
                 start = i + 1;
               }
@@ -1309,16 +1301,16 @@ var require_stringifyString = __commonJS({
               i += 1;
           }
       }
-      str = start ? str + json.slice(start) : json;
-      return implicitKey ? str : foldFlowLines.foldFlowLines(str, indent, foldFlowLines.FOLD_QUOTED, getFoldOptions(ctx, false));
+      str2 = start ? str2 + json.slice(start) : json;
+      return implicitKey ? str2 : foldFlowLines.foldFlowLines(str2, indent2, foldFlowLines.FOLD_QUOTED, getFoldOptions(ctx, false));
     }
     function singleQuotedString(value, ctx) {
       if (ctx.options.singleQuote === false || ctx.implicitKey && value.includes("\n") || /[ \t]\n|\n[ \t]/.test(value))
         return doubleQuotedString(value, ctx);
-      const indent = ctx.indent || (containsDocumentMarker(value) ? "  " : "");
+      const indent2 = ctx.indent || (containsDocumentMarker(value) ? "  " : "");
       const res = "'" + value.replace(/'/g, "''").replace(/\n+/g, `$&
-${indent}`) + "'";
-      return ctx.implicitKey ? res : foldFlowLines.foldFlowLines(res, indent, foldFlowLines.FOLD_FLOW, getFoldOptions(ctx, false));
+${indent2}`) + "'";
+      return ctx.implicitKey ? res : foldFlowLines.foldFlowLines(res, indent2, foldFlowLines.FOLD_FLOW, getFoldOptions(ctx, false));
     }
     function quotedString(value, ctx) {
       const { singleQuote } = ctx.options;
@@ -1348,8 +1340,8 @@ ${indent}`) + "'";
       if (!blockQuote || /\n[\t ]+$/.test(value)) {
         return quotedString(value, ctx);
       }
-      const indent = ctx.indent || (ctx.forceBlockIndent || containsDocumentMarker(value) ? "  " : "");
-      const literal = blockQuote === "literal" ? true : blockQuote === "folded" || type === Scalar.Scalar.BLOCK_FOLDED ? false : type === Scalar.Scalar.BLOCK_LITERAL ? true : !lineLengthOverLimit(value, lineWidth, indent.length);
+      const indent2 = ctx.indent || (ctx.forceBlockIndent || containsDocumentMarker(value) ? "  " : "");
+      const literal = blockQuote === "literal" ? true : blockQuote === "folded" || type === Scalar.Scalar.BLOCK_FOLDED ? false : type === Scalar.Scalar.BLOCK_LITERAL ? true : !lineLengthOverLimit(value, lineWidth, indent2.length);
       if (!value)
         return literal ? "|\n" : ">\n";
       let chomp;
@@ -1374,7 +1366,7 @@ ${indent}`) + "'";
         value = value.slice(0, -end.length);
         if (end[end.length - 1] === "\n")
           end = end.slice(0, -1);
-        end = end.replace(blockEndNewlines, `$&${indent}`);
+        end = end.replace(blockEndNewlines, `$&${indent2}`);
       }
       let startWithSpace = false;
       let startEnd;
@@ -1391,9 +1383,9 @@ ${indent}`) + "'";
       let start = value.substring(0, startNlPos < startEnd ? startNlPos + 1 : startEnd);
       if (start) {
         value = value.substring(start.length);
-        start = start.replace(/\n+/g, `$&${indent}`);
+        start = start.replace(/\n+/g, `$&${indent2}`);
       }
-      const indentSize = indent ? "2" : "1";
+      const indentSize = indent2 ? "2" : "1";
       let header = (startWithSpace ? indentSize : "") + chomp;
       if (comment) {
         header += " " + commentString(comment.replace(/ ?[\r\n]+/g, " "));
@@ -1401,7 +1393,7 @@ ${indent}`) + "'";
           onComment();
       }
       if (!literal) {
-        const foldedValue = value.replace(/\n+/g, "\n$&").replace(/(?:^|\n)([\t ].*)(?:([\n\t ]*)\n(?![\n\t ]))?/g, "$1$2").replace(/\n+/g, `$&${indent}`);
+        const foldedValue = value.replace(/\n+/g, "\n$&").replace(/(?:^|\n)([\t ].*)(?:([\n\t ]*)\n(?![\n\t ]))?/g, "$1$2").replace(/\n+/g, `$&${indent2}`);
         let literalFallback = false;
         const foldOptions = getFoldOptions(ctx, true);
         if (blockQuote !== "folded" && type !== Scalar.Scalar.BLOCK_FOLDED) {
@@ -1409,18 +1401,18 @@ ${indent}`) + "'";
             literalFallback = true;
           };
         }
-        const body = foldFlowLines.foldFlowLines(`${start}${foldedValue}${end}`, indent, foldFlowLines.FOLD_BLOCK, foldOptions);
+        const body = foldFlowLines.foldFlowLines(`${start}${foldedValue}${end}`, indent2, foldFlowLines.FOLD_BLOCK, foldOptions);
         if (!literalFallback)
           return `>${header}
-${indent}${body}`;
+${indent2}${body}`;
       }
-      value = value.replace(/\n+/g, `$&${indent}`);
+      value = value.replace(/\n+/g, `$&${indent2}`);
       return `|${header}
-${indent}${start}${value}${end}`;
+${indent2}${start}${value}${end}`;
     }
     function plainString(item2, ctx, onComment, onChompKeep) {
       const { type, value } = item2;
-      const { actualString, implicitKey, indent, indentStep, inFlow } = ctx;
+      const { actualString, implicitKey, indent: indent2, indentStep, inFlow } = ctx;
       if (implicitKey && value.includes("\n") || inFlow && /[[\]{},]/.test(value)) {
         return quotedString(value, ctx);
       }
@@ -1431,22 +1423,22 @@ ${indent}${start}${value}${end}`;
         return blockString(item2, ctx, onComment, onChompKeep);
       }
       if (containsDocumentMarker(value)) {
-        if (indent === "") {
+        if (indent2 === "") {
           ctx.forceBlockIndent = true;
           return blockString(item2, ctx, onComment, onChompKeep);
-        } else if (implicitKey && indent === indentStep) {
+        } else if (implicitKey && indent2 === indentStep) {
           return quotedString(value, ctx);
         }
       }
-      const str = value.replace(/\n+/g, `$&
-${indent}`);
+      const str2 = value.replace(/\n+/g, `$&
+${indent2}`);
       if (actualString) {
-        const test = (tag) => tag.default && tag.tag !== "tag:yaml.org,2002:str" && tag.test?.test(str);
+        const test = (tag) => tag.default && tag.tag !== "tag:yaml.org,2002:str" && tag.test?.test(str2);
         const { compat, tags } = ctx.doc.schema;
         if (tags.some(test) || compat?.some(test))
           return quotedString(value, ctx);
       }
-      return implicitKey ? str : foldFlowLines.foldFlowLines(str, indent, foldFlowLines.FOLD_FLOW, getFoldOptions(ctx, false));
+      return implicitKey ? str2 : foldFlowLines.foldFlowLines(str2, indent2, foldFlowLines.FOLD_FLOW, getFoldOptions(ctx, false));
     }
     function stringifyString(item2, ctx, onComment, onChompKeep) {
       const { implicitKey, inFlow } = ctx;
@@ -1598,11 +1590,11 @@ var require_stringify = __commonJS({
       const props = stringifyProps(node2, tagObj, ctx);
       if (props.length > 0)
         ctx.indentAtStart = (ctx.indentAtStart ?? 0) + props.length + 1;
-      const str = typeof tagObj.stringify === "function" ? tagObj.stringify(node2, ctx, onComment, onChompKeep) : identity.isScalar(node2) ? stringifyString.stringifyString(node2, ctx, onComment, onChompKeep) : node2.toString(ctx, onComment, onChompKeep);
+      const str2 = typeof tagObj.stringify === "function" ? tagObj.stringify(node2, ctx, onComment, onChompKeep) : identity.isScalar(node2) ? stringifyString.stringifyString(node2, ctx, onComment, onChompKeep) : node2.toString(ctx, onComment, onChompKeep);
       if (!props)
-        return str;
-      return identity.isScalar(node2) || str[0] === "{" || str[0] === "[" ? `${props} ${str}` : `${props}
-${ctx.indent}${str}`;
+        return str2;
+      return identity.isScalar(node2) || str2[0] === "{" || str2[0] === "[" ? `${props} ${str2}` : `${props}
+${ctx.indent}${str2}`;
     }
     exports.createStringifyContext = createStringifyContext;
     exports.stringify = stringify;
@@ -1618,7 +1610,7 @@ var require_stringifyPair = __commonJS({
     var stringify = require_stringify();
     var stringifyComment = require_stringifyComment();
     function stringifyPair({ key, value }, ctx, onComment, onChompKeep) {
-      const { allNullValues, doc, indent, indentStep, options: { commentString, indentSeq, simpleKeys } } = ctx;
+      const { allNullValues, doc, indent: indent2, indentStep, options: { commentString, indentSeq, simpleKeys } } = ctx;
       let keyComment = identity.isNode(key) && key.comment || null;
       if (simpleKeys) {
         if (keyComment) {
@@ -1633,12 +1625,12 @@ var require_stringifyPair = __commonJS({
       ctx = Object.assign({}, ctx, {
         allNullValues: false,
         implicitKey: !explicitKey && (simpleKeys || !allNullValues),
-        indent: indent + indentStep
+        indent: indent2 + indentStep
       });
       let keyCommentDone = false;
       let chompKeep = false;
-      let str = stringify.stringify(key, ctx, () => keyCommentDone = true, () => chompKeep = true);
-      if (!explicitKey && !ctx.inFlow && str.length > 1024) {
+      let str2 = stringify.stringify(key, ctx, () => keyCommentDone = true, () => chompKeep = true);
+      if (!explicitKey && !ctx.inFlow && str2.length > 1024) {
         if (simpleKeys)
           throw new Error("With simple keys, single line scalar must not span more than 1024 characters");
         explicitKey = true;
@@ -1647,27 +1639,27 @@ var require_stringifyPair = __commonJS({
         if (allNullValues || value == null) {
           if (keyCommentDone && onComment)
             onComment();
-          return str === "" ? "?" : explicitKey ? `? ${str}` : str;
+          return str2 === "" ? "?" : explicitKey ? `? ${str2}` : str2;
         }
       } else if (allNullValues && !simpleKeys || value == null && explicitKey) {
-        str = `? ${str}`;
+        str2 = `? ${str2}`;
         if (keyComment && !keyCommentDone) {
-          str += stringifyComment.lineComment(str, ctx.indent, commentString(keyComment));
+          str2 += stringifyComment.lineComment(str2, ctx.indent, commentString(keyComment));
         } else if (chompKeep && onChompKeep)
           onChompKeep();
-        return str;
+        return str2;
       }
       if (keyCommentDone)
         keyComment = null;
       if (explicitKey) {
         if (keyComment)
-          str += stringifyComment.lineComment(str, ctx.indent, commentString(keyComment));
-        str = `? ${str}
-${indent}:`;
+          str2 += stringifyComment.lineComment(str2, ctx.indent, commentString(keyComment));
+        str2 = `? ${str2}
+${indent2}:`;
       } else {
-        str = `${str}:`;
+        str2 = `${str2}:`;
         if (keyComment)
-          str += stringifyComment.lineComment(str, ctx.indent, commentString(keyComment));
+          str2 += stringifyComment.lineComment(str2, ctx.indent, commentString(keyComment));
       }
       let vsb, vcb, valueComment;
       if (identity.isNode(value)) {
@@ -1683,7 +1675,7 @@ ${indent}:`;
       }
       ctx.implicitKey = false;
       if (!explicitKey && !keyComment && identity.isScalar(value))
-        ctx.indentAtStart = str.length + 1;
+        ctx.indentAtStart = str2.length + 1;
       chompKeep = false;
       if (!indentSeq && indentStep.length >= 2 && !ctx.inFlow && !explicitKey && identity.isSeq(value) && !value.flow && !value.tag && !value.anchor) {
         ctx.indent = ctx.indent.substring(2);
@@ -1727,16 +1719,16 @@ ${ctx.indent}`;
       } else if (valueStr === "" || valueStr[0] === "\n") {
         ws = "";
       }
-      str += ws + valueStr;
+      str2 += ws + valueStr;
       if (ctx.inFlow) {
         if (valueCommentDone && onComment)
           onComment();
       } else if (valueComment && !valueCommentDone) {
-        str += stringifyComment.lineComment(str, ctx.indent, commentString(valueComment));
+        str2 += stringifyComment.lineComment(str2, ctx.indent, commentString(valueComment));
       } else if (chompKeep && onChompKeep) {
         onChompKeep();
       }
-      return str;
+      return str2;
     }
     exports.stringifyPair = stringifyPair;
   }
@@ -1941,7 +1933,7 @@ var require_stringifyCollection = __commonJS({
       return stringify2(collection, ctx, options);
     }
     function stringifyBlockCollection({ comment, items }, ctx, { blockItemPrefix, flowChars, itemIndent, onChompKeep, onComment }) {
-      const { indent, options: { commentString } } = ctx;
+      const { indent: indent2, options: { commentString } } = ctx;
       const itemCtx = Object.assign({}, ctx, { indent: itemIndent, type: null });
       let chompKeep = false;
       const lines = [];
@@ -1963,34 +1955,34 @@ var require_stringifyCollection = __commonJS({
           }
         }
         chompKeep = false;
-        let str2 = stringify.stringify(item2, itemCtx, () => comment2 = null, () => chompKeep = true);
+        let str3 = stringify.stringify(item2, itemCtx, () => comment2 = null, () => chompKeep = true);
         if (comment2)
-          str2 += stringifyComment.lineComment(str2, itemIndent, commentString(comment2));
+          str3 += stringifyComment.lineComment(str3, itemIndent, commentString(comment2));
         if (chompKeep && comment2)
           chompKeep = false;
-        lines.push(blockItemPrefix + str2);
+        lines.push(blockItemPrefix + str3);
       }
-      let str;
+      let str2;
       if (lines.length === 0) {
-        str = flowChars.start + flowChars.end;
+        str2 = flowChars.start + flowChars.end;
       } else {
-        str = lines[0];
+        str2 = lines[0];
         for (let i = 1; i < lines.length; ++i) {
           const line = lines[i];
-          str += line ? `
-${indent}${line}` : "\n";
+          str2 += line ? `
+${indent2}${line}` : "\n";
         }
       }
       if (comment) {
-        str += "\n" + stringifyComment.indentComment(commentString(comment), indent);
+        str2 += "\n" + stringifyComment.indentComment(commentString(comment), indent2);
         if (onComment)
           onComment();
       } else if (chompKeep && onChompKeep)
         onChompKeep();
-      return str;
+      return str2;
     }
     function stringifyFlowCollection({ items }, ctx, { flowChars, itemIndent }) {
-      const { indent, indentStep, flowCollectionPadding: fcPadding, options: { commentString } } = ctx;
+      const { indent: indent2, indentStep, flowCollectionPadding: fcPadding, options: { commentString } } = ctx;
       itemIndent += indentStep;
       const itemCtx = Object.assign({}, ctx, {
         indent: itemIndent,
@@ -2030,21 +2022,21 @@ ${indent}${line}` : "\n";
         }
         if (comment)
           reqNewline = true;
-        let str = stringify.stringify(item2, itemCtx, () => comment = null);
-        reqNewline || (reqNewline = lines.length > linesAtValue || str.includes("\n"));
+        let str2 = stringify.stringify(item2, itemCtx, () => comment = null);
+        reqNewline || (reqNewline = lines.length > linesAtValue || str2.includes("\n"));
         if (i < items.length - 1) {
-          str += ",";
+          str2 += ",";
         } else if (ctx.options.trailingComma) {
           if (ctx.options.lineWidth > 0) {
-            reqNewline || (reqNewline = lines.reduce((sum, line) => sum + line.length + 2, 2) + (str.length + 2) > ctx.options.lineWidth);
+            reqNewline || (reqNewline = lines.reduce((sum, line) => sum + line.length + 2, 2) + (str2.length + 2) > ctx.options.lineWidth);
           }
           if (reqNewline) {
-            str += ",";
+            str2 += ",";
           }
         }
         if (comment)
-          str += stringifyComment.lineComment(str, itemIndent, commentString(comment));
-        lines.push(str);
+          str2 += stringifyComment.lineComment(str2, itemIndent, commentString(comment));
+        lines.push(str2);
         linesAtValue = lines.length;
       }
       const { start, end } = flowChars;
@@ -2056,22 +2048,22 @@ ${indent}${line}` : "\n";
           reqNewline = ctx.options.lineWidth > 0 && len > ctx.options.lineWidth;
         }
         if (reqNewline) {
-          let str = start;
+          let str2 = start;
           for (const line of lines)
-            str += line ? `
-${indentStep}${indent}${line}` : "\n";
-          return `${str}
-${indent}${end}`;
+            str2 += line ? `
+${indentStep}${indent2}${line}` : "\n";
+          return `${str2}
+${indent2}${end}`;
         } else {
           return `${start}${fcPadding}${lines.join(" ")}${fcPadding}${end}`;
         }
       }
     }
-    function addCommentBefore({ indent, options: { commentString } }, lines, comment, chompKeep) {
+    function addCommentBefore({ indent: indent2, options: { commentString } }, lines, comment, chompKeep) {
       if (comment && chompKeep)
         comment = comment.replace(/^\n+/, "");
       if (comment) {
-        const ic = stringifyComment.indentComment(commentString(comment), indent);
+        const ic = stringifyComment.indentComment(commentString(comment), indent2);
         lines.push(ic.trimStart());
       }
     }
@@ -2392,7 +2384,7 @@ var require_string = __commonJS({
       identify: (value) => typeof value === "string",
       default: true,
       tag: "tag:yaml.org,2002:str",
-      resolve: (str) => str,
+      resolve: (str2) => str2,
       stringify(item2, ctx, onComment, onChompKeep) {
         ctx = Object.assign({ actualString: true }, ctx);
         return stringifyString.stringifyString(item2, ctx, onComment, onChompKeep);
@@ -2430,7 +2422,7 @@ var require_bool = __commonJS({
       default: true,
       tag: "tag:yaml.org,2002:bool",
       test: /^(?:[Tt]rue|TRUE|[Ff]alse|FALSE)$/,
-      resolve: (str) => new Scalar.Scalar(str[0] === "t" || str[0] === "T"),
+      resolve: (str2) => new Scalar.Scalar(str2[0] === "t" || str2[0] === "T"),
       stringify({ source: source2, value }, ctx) {
         if (source2 && boolTag.test.test(source2)) {
           const sv = source2[0] === "t" || source2[0] === "T";
@@ -2451,9 +2443,9 @@ var require_stringifyNumber = __commonJS({
     function stringifyNumber({ format, minFractionDigits, tag, value }) {
       if (typeof value === "bigint")
         return String(value);
-      const num = typeof value === "number" ? value : Number(value);
-      if (!isFinite(num))
-        return isNaN(num) ? ".nan" : num < 0 ? "-.inf" : ".inf";
+      const num2 = typeof value === "number" ? value : Number(value);
+      if (!isFinite(num2))
+        return isNaN(num2) ? ".nan" : num2 < 0 ? "-.inf" : ".inf";
       let n = Object.is(value, -0) ? "-0" : JSON.stringify(value);
       if (!format && minFractionDigits && (!tag || tag === "tag:yaml.org,2002:float") && /^-?\d/.test(n) && !n.includes("e")) {
         let i = n.indexOf(".");
@@ -2482,7 +2474,7 @@ var require_float = __commonJS({
       default: true,
       tag: "tag:yaml.org,2002:float",
       test: /^(?:[-+]?\.(?:inf|Inf|INF)|\.nan|\.NaN|\.NAN)$/,
-      resolve: (str) => str.slice(-3).toLowerCase() === "nan" ? NaN : str[0] === "-" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
+      resolve: (str2) => str2.slice(-3).toLowerCase() === "nan" ? NaN : str2[0] === "-" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
       stringify: stringifyNumber.stringifyNumber
     };
     var floatExp = {
@@ -2491,10 +2483,10 @@ var require_float = __commonJS({
       tag: "tag:yaml.org,2002:float",
       format: "EXP",
       test: /^[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)[eE][-+]?[0-9]+$/,
-      resolve: (str) => parseFloat(str),
+      resolve: (str2) => parseFloat(str2),
       stringify(node2) {
-        const num = Number(node2.value);
-        return isFinite(num) ? num.toExponential() : stringifyNumber.stringifyNumber(node2);
+        const num2 = Number(node2.value);
+        return isFinite(num2) ? num2.toExponential() : stringifyNumber.stringifyNumber(node2);
       }
     };
     var float = {
@@ -2502,11 +2494,11 @@ var require_float = __commonJS({
       default: true,
       tag: "tag:yaml.org,2002:float",
       test: /^[-+]?(?:\.[0-9]+|[0-9]+\.[0-9]*)$/,
-      resolve(str) {
-        const node2 = new Scalar.Scalar(parseFloat(str));
-        const dot = str.indexOf(".");
-        if (dot !== -1 && str[str.length - 1] === "0")
-          node2.minFractionDigits = str.length - dot - 1;
+      resolve(str2) {
+        const node2 = new Scalar.Scalar(parseFloat(str2));
+        const dot = str2.indexOf(".");
+        if (dot !== -1 && str2[str2.length - 1] === "0")
+          node2.minFractionDigits = str2.length - dot - 1;
         return node2;
       },
       stringify: stringifyNumber.stringifyNumber
@@ -2523,7 +2515,7 @@ var require_int = __commonJS({
     "use strict";
     var stringifyNumber = require_stringifyNumber();
     var intIdentify = (value) => typeof value === "bigint" || Number.isInteger(value);
-    var intResolve = (str, offset, radix, { intAsBigInt }) => intAsBigInt ? BigInt(str) : parseInt(str.substring(offset), radix);
+    var intResolve = (str2, offset, radix, { intAsBigInt }) => intAsBigInt ? BigInt(str2) : parseInt(str2.substring(offset), radix);
     function intStringify(node2, radix, prefix) {
       const { value } = node2;
       if (intIdentify(value) && value >= 0)
@@ -2536,7 +2528,7 @@ var require_int = __commonJS({
       tag: "tag:yaml.org,2002:int",
       format: "OCT",
       test: /^0o[0-7]+$/,
-      resolve: (str, _onError, opt) => intResolve(str, 2, 8, opt),
+      resolve: (str2, _onError, opt) => intResolve(str2, 2, 8, opt),
       stringify: (node2) => intStringify(node2, 8, "0o")
     };
     var int = {
@@ -2544,7 +2536,7 @@ var require_int = __commonJS({
       default: true,
       tag: "tag:yaml.org,2002:int",
       test: /^[-+]?[0-9]+$/,
-      resolve: (str, _onError, opt) => intResolve(str, 0, 10, opt),
+      resolve: (str2, _onError, opt) => intResolve(str2, 0, 10, opt),
       stringify: stringifyNumber.stringifyNumber
     };
     var intHex = {
@@ -2553,7 +2545,7 @@ var require_int = __commonJS({
       tag: "tag:yaml.org,2002:int",
       format: "HEX",
       test: /^0x[0-9a-fA-F]+$/,
-      resolve: (str, _onError, opt) => intResolve(str, 2, 16, opt),
+      resolve: (str2, _onError, opt) => intResolve(str2, 2, 16, opt),
       stringify: (node2) => intStringify(node2, 16, "0x")
     };
     exports.int = int;
@@ -2570,7 +2562,7 @@ var require_schema = __commonJS({
     var _null = require_null();
     var seq = require_seq();
     var string = require_string();
-    var bool = require_bool();
+    var bool2 = require_bool();
     var float = require_float();
     var int = require_int();
     var schema = [
@@ -2578,7 +2570,7 @@ var require_schema = __commonJS({
       seq.seq,
       string.string,
       _null.nullTag,
-      bool.boolTag,
+      bool2.boolTag,
       int.intOct,
       int.int,
       int.intHex,
@@ -2606,7 +2598,7 @@ var require_schema2 = __commonJS({
         identify: (value) => typeof value === "string",
         default: true,
         tag: "tag:yaml.org,2002:str",
-        resolve: (str) => str,
+        resolve: (str2) => str2,
         stringify: stringifyJSON
       },
       {
@@ -2623,7 +2615,7 @@ var require_schema2 = __commonJS({
         default: true,
         tag: "tag:yaml.org,2002:bool",
         test: /^true$|^false$/,
-        resolve: (str) => str === "true",
+        resolve: (str2) => str2 === "true",
         stringify: stringifyJSON
       },
       {
@@ -2631,7 +2623,7 @@ var require_schema2 = __commonJS({
         default: true,
         tag: "tag:yaml.org,2002:int",
         test: /^-?(?:0|[1-9][0-9]*)$/,
-        resolve: (str, _onError, { intAsBigInt }) => intAsBigInt ? BigInt(str) : parseInt(str, 10),
+        resolve: (str2, _onError, { intAsBigInt }) => intAsBigInt ? BigInt(str2) : parseInt(str2, 10),
         stringify: ({ value }) => intIdentify(value) ? value.toString() : JSON.stringify(value)
       },
       {
@@ -2639,7 +2631,7 @@ var require_schema2 = __commonJS({
         default: true,
         tag: "tag:yaml.org,2002:float",
         test: /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]*)?(?:[eE][-+]?[0-9]+)?$/,
-        resolve: (str) => parseFloat(str),
+        resolve: (str2) => parseFloat(str2),
         stringify: stringifyJSON
       }
     ];
@@ -2647,9 +2639,9 @@ var require_schema2 = __commonJS({
       default: true,
       tag: "",
       test: /^/,
-      resolve(str, onError) {
-        onError(`Unresolved plain scalar ${JSON.stringify(str)}`);
-        return str;
+      resolve(str2, onError) {
+        onError(`Unresolved plain scalar ${JSON.stringify(str2)}`);
+        return str2;
       }
     };
     var schema = [map.map, seq.seq].concat(jsonScalars, jsonError);
@@ -2681,10 +2673,10 @@ var require_binary = __commonJS({
         if (typeof node_buffer.Buffer === "function") {
           return node_buffer.Buffer.from(src, "base64");
         } else if (typeof atob === "function") {
-          const str = atob(src.replace(/[\n\r]/g, ""));
-          const buffer = new Uint8Array(str.length);
-          for (let i = 0; i < str.length; ++i)
-            buffer[i] = str.charCodeAt(i);
+          const str2 = atob(src.replace(/[\n\r]/g, ""));
+          const buffer = new Uint8Array(str2.length);
+          for (let i = 0; i < str2.length; ++i)
+            buffer[i] = str2.charCodeAt(i);
           return buffer;
         } else {
           onError("This environment does not support reading binary tags; either Buffer or atob is required");
@@ -2695,28 +2687,28 @@ var require_binary = __commonJS({
         if (!value)
           return "";
         const buf = value;
-        let str;
+        let str2;
         if (typeof node_buffer.Buffer === "function") {
-          str = buf instanceof node_buffer.Buffer ? buf.toString("base64") : node_buffer.Buffer.from(buf.buffer).toString("base64");
+          str2 = buf instanceof node_buffer.Buffer ? buf.toString("base64") : node_buffer.Buffer.from(buf.buffer).toString("base64");
         } else if (typeof btoa === "function") {
           let s = "";
           for (let i = 0; i < buf.length; ++i)
             s += String.fromCharCode(buf[i]);
-          str = btoa(s);
+          str2 = btoa(s);
         } else {
           throw new Error("This environment does not support writing binary tags; either Buffer or btoa is required");
         }
         type ?? (type = Scalar.Scalar.BLOCK_LITERAL);
         if (type !== Scalar.Scalar.QUOTE_DOUBLE) {
           const lineWidth = Math.max(ctx.options.lineWidth - ctx.indent.length, ctx.options.minContentWidth);
-          const n = Math.ceil(str.length / lineWidth);
+          const n = Math.ceil(str2.length / lineWidth);
           const lines = new Array(n);
           for (let i = 0, o = 0; i < n; ++i, o += lineWidth) {
-            lines[i] = str.substr(o, lineWidth);
+            lines[i] = str2.substr(o, lineWidth);
           }
-          str = lines.join(type === Scalar.Scalar.BLOCK_LITERAL ? "\n" : " ");
+          str2 = lines.join(type === Scalar.Scalar.BLOCK_LITERAL ? "\n" : " ");
         }
-        return stringifyString.stringifyString({ comment, type, value: str }, ctx, onComment, onChompKeep);
+        return stringifyString.stringifyString({ comment, type, value: str2 }, ctx, onComment, onChompKeep);
       }
     };
     exports.binary = binary;
@@ -2922,7 +2914,7 @@ var require_float2 = __commonJS({
       default: true,
       tag: "tag:yaml.org,2002:float",
       test: /^(?:[-+]?\.(?:inf|Inf|INF)|\.nan|\.NaN|\.NAN)$/,
-      resolve: (str) => str.slice(-3).toLowerCase() === "nan" ? NaN : str[0] === "-" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
+      resolve: (str2) => str2.slice(-3).toLowerCase() === "nan" ? NaN : str2[0] === "-" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
       stringify: stringifyNumber.stringifyNumber
     };
     var floatExp = {
@@ -2931,10 +2923,10 @@ var require_float2 = __commonJS({
       tag: "tag:yaml.org,2002:float",
       format: "EXP",
       test: /^[-+]?(?:[0-9][0-9_]*)?(?:\.[0-9_]*)?[eE][-+]?[0-9]+$/,
-      resolve: (str) => parseFloat(str.replace(/_/g, "")),
+      resolve: (str2) => parseFloat(str2.replace(/_/g, "")),
       stringify(node2) {
-        const num = Number(node2.value);
-        return isFinite(num) ? num.toExponential() : stringifyNumber.stringifyNumber(node2);
+        const num2 = Number(node2.value);
+        return isFinite(num2) ? num2.toExponential() : stringifyNumber.stringifyNumber(node2);
       }
     };
     var float = {
@@ -2942,11 +2934,11 @@ var require_float2 = __commonJS({
       default: true,
       tag: "tag:yaml.org,2002:float",
       test: /^[-+]?(?:[0-9][0-9_]*)?\.[0-9_]*$/,
-      resolve(str) {
-        const node2 = new Scalar.Scalar(parseFloat(str.replace(/_/g, "")));
-        const dot = str.indexOf(".");
+      resolve(str2) {
+        const node2 = new Scalar.Scalar(parseFloat(str2.replace(/_/g, "")));
+        const dot = str2.indexOf(".");
         if (dot !== -1) {
-          const f = str.substring(dot + 1).replace(/_/g, "");
+          const f = str2.substring(dot + 1).replace(/_/g, "");
           if (f[f.length - 1] === "0")
             node2.minFractionDigits = f.length;
         }
@@ -2966,34 +2958,34 @@ var require_int2 = __commonJS({
     "use strict";
     var stringifyNumber = require_stringifyNumber();
     var intIdentify = (value) => typeof value === "bigint" || Number.isInteger(value);
-    function intResolve(str, offset, radix, { intAsBigInt }) {
-      const sign = str[0];
+    function intResolve(str2, offset, radix, { intAsBigInt }) {
+      const sign = str2[0];
       if (sign === "-" || sign === "+")
         offset += 1;
-      str = str.substring(offset).replace(/_/g, "");
+      str2 = str2.substring(offset).replace(/_/g, "");
       if (intAsBigInt) {
         switch (radix) {
           case 2:
-            str = `0b${str}`;
+            str2 = `0b${str2}`;
             break;
           case 8:
-            str = `0o${str}`;
+            str2 = `0o${str2}`;
             break;
           case 16:
-            str = `0x${str}`;
+            str2 = `0x${str2}`;
             break;
         }
-        const n2 = BigInt(str);
+        const n2 = BigInt(str2);
         return sign === "-" ? BigInt(-1) * n2 : n2;
       }
-      const n = parseInt(str, radix);
+      const n = parseInt(str2, radix);
       return sign === "-" ? -1 * n : n;
     }
     function intStringify(node2, radix, prefix) {
       const { value } = node2;
       if (intIdentify(value)) {
-        const str = value.toString(radix);
-        return value < 0 ? "-" + prefix + str.substr(1) : prefix + str;
+        const str2 = value.toString(radix);
+        return value < 0 ? "-" + prefix + str2.substr(1) : prefix + str2;
       }
       return stringifyNumber.stringifyNumber(node2);
     }
@@ -3003,7 +2995,7 @@ var require_int2 = __commonJS({
       tag: "tag:yaml.org,2002:int",
       format: "BIN",
       test: /^[-+]?0b[0-1_]+$/,
-      resolve: (str, _onError, opt) => intResolve(str, 2, 2, opt),
+      resolve: (str2, _onError, opt) => intResolve(str2, 2, 2, opt),
       stringify: (node2) => intStringify(node2, 2, "0b")
     };
     var intOct = {
@@ -3012,7 +3004,7 @@ var require_int2 = __commonJS({
       tag: "tag:yaml.org,2002:int",
       format: "OCT",
       test: /^[-+]?0[0-7_]+$/,
-      resolve: (str, _onError, opt) => intResolve(str, 1, 8, opt),
+      resolve: (str2, _onError, opt) => intResolve(str2, 1, 8, opt),
       stringify: (node2) => intStringify(node2, 8, "0")
     };
     var int = {
@@ -3020,7 +3012,7 @@ var require_int2 = __commonJS({
       default: true,
       tag: "tag:yaml.org,2002:int",
       test: /^[-+]?[0-9][0-9_]*$/,
-      resolve: (str, _onError, opt) => intResolve(str, 0, 10, opt),
+      resolve: (str2, _onError, opt) => intResolve(str2, 0, 10, opt),
       stringify: stringifyNumber.stringifyNumber
     };
     var intHex = {
@@ -3029,7 +3021,7 @@ var require_int2 = __commonJS({
       tag: "tag:yaml.org,2002:int",
       format: "HEX",
       test: /^[-+]?0x[0-9a-fA-F_]+$/,
-      resolve: (str, _onError, opt) => intResolve(str, 2, 16, opt),
+      resolve: (str2, _onError, opt) => intResolve(str2, 2, 16, opt),
       stringify: (node2) => intStringify(node2, 16, "0x")
     };
     exports.int = int;
@@ -3133,26 +3125,26 @@ var require_timestamp = __commonJS({
   "node_modules/yaml/dist/schema/yaml-1.1/timestamp.js"(exports) {
     "use strict";
     var stringifyNumber = require_stringifyNumber();
-    function parseSexagesimal(str, asBigInt) {
-      const sign = str[0];
-      const parts = sign === "-" || sign === "+" ? str.substring(1) : str;
-      const num = (n) => asBigInt ? BigInt(n) : Number(n);
-      const res = parts.replace(/_/g, "").split(":").reduce((res2, p) => res2 * num(60) + num(p), num(0));
-      return sign === "-" ? num(-1) * res : res;
+    function parseSexagesimal(str2, asBigInt) {
+      const sign = str2[0];
+      const parts = sign === "-" || sign === "+" ? str2.substring(1) : str2;
+      const num2 = (n) => asBigInt ? BigInt(n) : Number(n);
+      const res = parts.replace(/_/g, "").split(":").reduce((res2, p) => res2 * num2(60) + num2(p), num2(0));
+      return sign === "-" ? num2(-1) * res : res;
     }
     function stringifySexagesimal(node2) {
       let { value } = node2;
-      let num = (n) => n;
+      let num2 = (n) => n;
       if (typeof value === "bigint")
-        num = (n) => BigInt(n);
+        num2 = (n) => BigInt(n);
       else if (isNaN(value) || !isFinite(value))
         return stringifyNumber.stringifyNumber(node2);
       let sign = "";
       if (value < 0) {
         sign = "-";
-        value *= num(-1);
+        value *= num2(-1);
       }
-      const _60 = num(60);
+      const _60 = num2(60);
       const parts = [value % _60];
       if (value < 60) {
         parts.unshift(0);
@@ -3172,7 +3164,7 @@ var require_timestamp = __commonJS({
       tag: "tag:yaml.org,2002:int",
       format: "TIME",
       test: /^[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+$/,
-      resolve: (str, _onError, { intAsBigInt }) => parseSexagesimal(str, intAsBigInt),
+      resolve: (str2, _onError, { intAsBigInt }) => parseSexagesimal(str2, intAsBigInt),
       stringify: stringifySexagesimal
     };
     var floatTime = {
@@ -3181,7 +3173,7 @@ var require_timestamp = __commonJS({
       tag: "tag:yaml.org,2002:float",
       format: "TIME",
       test: /^[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*$/,
-      resolve: (str) => parseSexagesimal(str, false),
+      resolve: (str2) => parseSexagesimal(str2, false),
       stringify: stringifySexagesimal
     };
     var timestamp = {
@@ -3192,8 +3184,8 @@ var require_timestamp = __commonJS({
       // may be omitted altogether, resulting in a date format. In such a case, the time part is
       // assumed to be 00:00:00Z (start of day, UTC).
       test: RegExp("^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?:(?:t|T|[ \\t]+)([0-9]{1,2}):([0-9]{1,2}):([0-9]{1,2}(\\.[0-9]+)?)(?:[ \\t]*(Z|[-+][012]?[0-9](?::[0-9]{2})?))?)?$"),
-      resolve(str) {
-        const match2 = str.match(timestamp.test);
+      resolve(str2) {
+        const match2 = str2.match(timestamp.test);
         if (!match2)
           throw new Error("!!timestamp expects a date, starting with yyyy-mm-dd");
         const [, year, month, day2, hour, minute, second] = match2.map(Number);
@@ -3225,7 +3217,7 @@ var require_schema3 = __commonJS({
     var seq = require_seq();
     var string = require_string();
     var binary = require_binary();
-    var bool = require_bool2();
+    var bool2 = require_bool2();
     var float = require_float2();
     var int = require_int2();
     var merge = require_merge();
@@ -3238,8 +3230,8 @@ var require_schema3 = __commonJS({
       seq.seq,
       string.string,
       _null.nullTag,
-      bool.trueTag,
-      bool.falseTag,
+      bool2.trueTag,
+      bool2.falseTag,
       int.intBin,
       int.intOct,
       int.int,
@@ -3268,7 +3260,7 @@ var require_tags = __commonJS({
     var _null = require_null();
     var seq = require_seq();
     var string = require_string();
-    var bool = require_bool();
+    var bool2 = require_bool();
     var float = require_float();
     var int = require_int();
     var schema = require_schema();
@@ -3289,7 +3281,7 @@ var require_tags = __commonJS({
     ]);
     var tagsByName = {
       binary: binary.binary,
-      bool: bool.boolTag,
+      bool: bool2.boolTag,
       float: float.float,
       floatExp: float.floatExp,
       floatNaN: float.floatNaN,
@@ -3544,9 +3536,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path9, value) {
+      addIn(path11, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path9, value);
+          this.contents.addIn(path11, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3621,14 +3613,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path9) {
-        if (Collection.isEmptyPath(path9)) {
+      deleteIn(path11) {
+        if (Collection.isEmptyPath(path11)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path9) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path11) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3643,10 +3635,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path9, keepScalar) {
-        if (Collection.isEmptyPath(path9))
+      getIn(path11, keepScalar) {
+        if (Collection.isEmptyPath(path11))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path9, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path11, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3657,10 +3649,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path9) {
-        if (Collection.isEmptyPath(path9))
+      hasIn(path11) {
+        if (Collection.isEmptyPath(path11))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path9) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path11) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3677,13 +3669,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path9, value) {
-        if (Collection.isEmptyPath(path9)) {
+      setIn(path11, value) {
+        if (Collection.isEmptyPath(path11)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path9), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path11), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path9, value);
+          this.contents.setIn(path11, value);
         }
       }
       /**
@@ -4021,10 +4013,10 @@ var require_util_flow_indent_check = __commonJS({
   "node_modules/yaml/dist/compose/util-flow-indent-check.js"(exports) {
     "use strict";
     var utilContainsNewline = require_util_contains_newline();
-    function flowIndentCheck(indent, fc, onError) {
+    function flowIndentCheck(indent2, fc, onError) {
       if (fc?.type === "flow-collection") {
         const end = fc.end[0];
-        if (end.indent === indent && (end.source === "]" || end.source === "}") && utilContainsNewline.containsNewline(fc)) {
+        if (end.indent === indent2 && (end.source === "]" || end.source === "}") && utilContainsNewline.containsNewline(fc)) {
           const msg = "Flow end indicator should be more indented than parent";
           onError(end, "BAD_INDENT", msg, true);
         }
@@ -4516,13 +4508,13 @@ var require_resolve_block_scalar = __commonJS({
   "node_modules/yaml/dist/compose/resolve-block-scalar.js"(exports) {
     "use strict";
     var Scalar = require_Scalar();
-    function resolveBlockScalar(ctx, scalar2, onError) {
-      const start = scalar2.offset;
-      const header = parseBlockScalarHeader(scalar2, ctx.options.strict, onError);
+    function resolveBlockScalar(ctx, scalar3, onError) {
+      const start = scalar3.offset;
+      const header = parseBlockScalarHeader(scalar3, ctx.options.strict, onError);
       if (!header)
         return { value: "", type: null, comment: "", range: [start, start, start] };
       const type = header.mode === ">" ? Scalar.Scalar.BLOCK_FOLDED : Scalar.Scalar.BLOCK_LITERAL;
-      const lines = scalar2.source ? splitLines(scalar2.source) : [];
+      const lines = scalar3.source ? splitLines(scalar3.source) : [];
       let chompStart = lines.length;
       for (let i = lines.length - 1; i >= 0; --i) {
         const content = lines[i][1];
@@ -4534,25 +4526,25 @@ var require_resolve_block_scalar = __commonJS({
       if (chompStart === 0) {
         const value2 = header.chomp === "+" && lines.length > 0 ? "\n".repeat(Math.max(1, lines.length - 1)) : "";
         let end2 = start + header.length;
-        if (scalar2.source)
-          end2 += scalar2.source.length;
+        if (scalar3.source)
+          end2 += scalar3.source.length;
         return { value: value2, type, comment: header.comment, range: [start, end2, end2] };
       }
-      let trimIndent = scalar2.indent + header.indent;
-      let offset = scalar2.offset + header.length;
+      let trimIndent = scalar3.indent + header.indent;
+      let offset = scalar3.offset + header.length;
       let contentStart = 0;
       for (let i = 0; i < chompStart; ++i) {
-        const [indent, content] = lines[i];
+        const [indent2, content] = lines[i];
         if (content === "" || content === "\r") {
-          if (header.indent === 0 && indent.length > trimIndent)
-            trimIndent = indent.length;
+          if (header.indent === 0 && indent2.length > trimIndent)
+            trimIndent = indent2.length;
         } else {
-          if (indent.length < trimIndent) {
+          if (indent2.length < trimIndent) {
             const message = "Block scalars with more-indented leading empty lines must use an explicit indentation indicator";
-            onError(offset + indent.length, "MISSING_CHAR", message);
+            onError(offset + indent2.length, "MISSING_CHAR", message);
           }
           if (header.indent === 0)
-            trimIndent = indent.length;
+            trimIndent = indent2.length;
           contentStart = i;
           if (trimIndent === 0 && !ctx.atRoot) {
             const message = "Block scalar values in collections must be indented";
@@ -4560,7 +4552,7 @@ var require_resolve_block_scalar = __commonJS({
           }
           break;
         }
-        offset += indent.length + content.length + 1;
+        offset += indent2.length + content.length + 1;
       }
       for (let i = lines.length - 1; i >= chompStart; --i) {
         if (lines[i][0].length > trimIndent)
@@ -4572,26 +4564,26 @@ var require_resolve_block_scalar = __commonJS({
       for (let i = 0; i < contentStart; ++i)
         value += lines[i][0].slice(trimIndent) + "\n";
       for (let i = contentStart; i < chompStart; ++i) {
-        let [indent, content] = lines[i];
-        offset += indent.length + content.length + 1;
+        let [indent2, content] = lines[i];
+        offset += indent2.length + content.length + 1;
         const crlf = content[content.length - 1] === "\r";
         if (crlf)
           content = content.slice(0, -1);
-        if (content && indent.length < trimIndent) {
+        if (content && indent2.length < trimIndent) {
           const src = header.indent ? "explicit indentation indicator" : "first line";
           const message = `Block scalar lines must not be less indented than their ${src}`;
           onError(offset - content.length - (crlf ? 2 : 1), "BAD_INDENT", message);
-          indent = "";
+          indent2 = "";
         }
         if (type === Scalar.Scalar.BLOCK_LITERAL) {
-          value += sep + indent.slice(trimIndent) + content;
+          value += sep + indent2.slice(trimIndent) + content;
           sep = "\n";
-        } else if (indent.length > trimIndent || content[0] === "	") {
+        } else if (indent2.length > trimIndent || content[0] === "	") {
           if (sep === " ")
             sep = "\n";
           else if (!prevMoreIndented && sep === "\n")
             sep = "\n\n";
-          value += sep + indent.slice(trimIndent) + content;
+          value += sep + indent2.slice(trimIndent) + content;
           sep = "\n";
           prevMoreIndented = true;
         } else if (content === "") {
@@ -4617,7 +4609,7 @@ var require_resolve_block_scalar = __commonJS({
         default:
           value += "\n";
       }
-      const end = start + header.length + scalar2.source.length;
+      const end = start + header.length + scalar3.source.length;
       return { value, type, comment: header.comment, range: [start, end, end] };
     }
     function parseBlockScalarHeader({ offset, props }, strict, onError) {
@@ -4627,7 +4619,7 @@ var require_resolve_block_scalar = __commonJS({
       }
       const { source: source2 } = props[0];
       const mode = source2[0];
-      let indent = 0;
+      let indent2 = 0;
       let chomp = "";
       let error = -1;
       for (let i = 1; i < source2.length; ++i) {
@@ -4636,8 +4628,8 @@ var require_resolve_block_scalar = __commonJS({
           chomp = ch;
         else {
           const n = Number(ch);
-          if (!indent && n)
-            indent = n;
+          if (!indent2 && n)
+            indent2 = n;
           else if (error === -1)
             error = offset + i;
         }
@@ -4678,7 +4670,7 @@ var require_resolve_block_scalar = __commonJS({
           }
         }
       }
-      return { mode, indent, chomp, comment, length };
+      return { mode, indent: indent2, chomp, comment, length };
     }
     function splitLines(source2) {
       const split = source2.split(/\n( *)/);
@@ -4700,8 +4692,8 @@ var require_resolve_flow_scalar = __commonJS({
     "use strict";
     var Scalar = require_Scalar();
     var resolveEnd = require_resolve_end();
-    function resolveFlowScalar(scalar2, strict, onError) {
-      const { offset, type, source: source2, end } = scalar2;
+    function resolveFlowScalar(scalar3, strict, onError) {
+      const { offset, type, source: source2, end } = scalar3;
       let _type;
       let value;
       const _onError = (rel, code, msg) => onError(offset + rel, code, msg);
@@ -4720,7 +4712,7 @@ var require_resolve_flow_scalar = __commonJS({
           break;
         /* istanbul ignore next should not happen */
         default:
-          onError(scalar2, "UNEXPECTED_TOKEN", `Expected a flow scalar value, but found: ${type}`);
+          onError(scalar3, "UNEXPECTED_TOKEN", `Expected a flow scalar value, but found: ${type}`);
           return {
             value: "",
             type: null,
@@ -4935,26 +4927,26 @@ var require_compose_scalar = __commonJS({
         tag = findScalarTagByTest(ctx, value, token, onError);
       else
         tag = ctx.schema[identity.SCALAR];
-      let scalar2;
+      let scalar3;
       try {
         const res = tag.resolve(value, (msg) => onError(tagToken ?? token, "TAG_RESOLVE_FAILED", msg), ctx.options);
-        scalar2 = identity.isScalar(res) ? res : new Scalar.Scalar(res);
+        scalar3 = identity.isScalar(res) ? res : new Scalar.Scalar(res);
       } catch (error) {
         const msg = error instanceof Error ? error.message : String(error);
         onError(tagToken ?? token, "TAG_RESOLVE_FAILED", msg);
-        scalar2 = new Scalar.Scalar(value);
+        scalar3 = new Scalar.Scalar(value);
       }
-      scalar2.range = range;
-      scalar2.source = value;
+      scalar3.range = range;
+      scalar3.source = value;
       if (type)
-        scalar2.type = type;
+        scalar3.type = type;
       if (tagName)
-        scalar2.tag = tagName;
+        scalar3.tag = tagName;
       if (tag.format)
-        scalar2.format = tag.format;
+        scalar3.format = tag.format;
       if (comment)
-        scalar2.comment = comment;
-      return scalar2;
+        scalar3.comment = comment;
+      return scalar3;
     }
     function findScalarTagByName(schema, value, tagName, tagToken, onError) {
       if (tagName === "!")
@@ -5412,15 +5404,15 @@ var require_cst_scalar = __commonJS({
       return null;
     }
     function createScalarToken(value, context2) {
-      const { implicitKey = false, indent, inFlow = false, offset = -1, type = "PLAIN" } = context2;
+      const { implicitKey = false, indent: indent2, inFlow = false, offset = -1, type = "PLAIN" } = context2;
       const source2 = stringifyString.stringifyString({ type, value }, {
         implicitKey,
-        indent: indent > 0 ? " ".repeat(indent) : "",
+        indent: indent2 > 0 ? " ".repeat(indent2) : "",
         inFlow,
         options: { blockQuote: true, lineWidth: -1 }
       });
       const end = context2.end ?? [
-        { type: "newline", offset: -1, indent, source: "\n" }
+        { type: "newline", offset: -1, indent: indent2, source: "\n" }
       ];
       switch (source2[0]) {
         case "|":
@@ -5429,25 +5421,25 @@ var require_cst_scalar = __commonJS({
           const head = source2.substring(0, he);
           const body = source2.substring(he + 1) + "\n";
           const props = [
-            { type: "block-scalar-header", offset, indent, source: head }
+            { type: "block-scalar-header", offset, indent: indent2, source: head }
           ];
           if (!addEndtoBlockProps(props, end))
-            props.push({ type: "newline", offset: -1, indent, source: "\n" });
-          return { type: "block-scalar", offset, indent, props, source: body };
+            props.push({ type: "newline", offset: -1, indent: indent2, source: "\n" });
+          return { type: "block-scalar", offset, indent: indent2, props, source: body };
         }
         case '"':
-          return { type: "double-quoted-scalar", offset, indent, source: source2, end };
+          return { type: "double-quoted-scalar", offset, indent: indent2, source: source2, end };
         case "'":
-          return { type: "single-quoted-scalar", offset, indent, source: source2, end };
+          return { type: "single-quoted-scalar", offset, indent: indent2, source: source2, end };
         default:
-          return { type: "scalar", offset, indent, source: source2, end };
+          return { type: "scalar", offset, indent: indent2, source: source2, end };
       }
     }
     function setScalarValue(token, value, context2 = {}) {
       let { afterKey = false, implicitKey = false, inFlow = false, type } = context2;
-      let indent = "indent" in token ? token.indent : null;
-      if (afterKey && typeof indent === "number")
-        indent += 2;
+      let indent2 = "indent" in token ? token.indent : null;
+      if (afterKey && typeof indent2 === "number")
+        indent2 += 2;
       if (!type)
         switch (token.type) {
           case "single-quoted-scalar":
@@ -5467,8 +5459,8 @@ var require_cst_scalar = __commonJS({
             type = "PLAIN";
         }
       const source2 = stringifyString.stringifyString({ type, value }, {
-        implicitKey: implicitKey || indent === null,
-        indent: indent !== null && indent > 0 ? " ".repeat(indent) : "",
+        implicitKey: implicitKey || indent2 === null,
+        indent: indent2 !== null && indent2 > 0 ? " ".repeat(indent2) : "",
         inFlow,
         options: { blockQuote: true, lineWidth: -1 }
       });
@@ -5499,16 +5491,16 @@ var require_cst_scalar = __commonJS({
         token.source = body;
       } else {
         const { offset } = token;
-        const indent = "indent" in token ? token.indent : -1;
+        const indent2 = "indent" in token ? token.indent : -1;
         const props = [
-          { type: "block-scalar-header", offset, indent, source: head }
+          { type: "block-scalar-header", offset, indent: indent2, source: head }
         ];
         if (!addEndtoBlockProps(props, "end" in token ? token.end : void 0))
-          props.push({ type: "newline", offset: -1, indent, source: "\n" });
+          props.push({ type: "newline", offset: -1, indent: indent2, source: "\n" });
         for (const key of Object.keys(token))
           if (key !== "type" && key !== "offset")
             delete token[key];
-        Object.assign(token, { type: "block-scalar", indent, props, source: body });
+        Object.assign(token, { type: "block-scalar", indent: indent2, props, source: body });
       }
     }
     function addEndtoBlockProps(props, end) {
@@ -5553,12 +5545,12 @@ var require_cst_scalar = __commonJS({
           break;
         }
         default: {
-          const indent = "indent" in token ? token.indent : -1;
+          const indent2 = "indent" in token ? token.indent : -1;
           const end = "end" in token && Array.isArray(token.end) ? token.end.filter((st) => st.type === "space" || st.type === "comment" || st.type === "newline") : [];
           for (const key of Object.keys(token))
             if (key !== "type" && key !== "offset")
               delete token[key];
-          Object.assign(token, { type, indent, source: source2, end });
+          Object.assign(token, { type, indent: indent2, source: source2, end });
         }
       }
     }
@@ -5644,9 +5636,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path9) => {
+    visit.itemAtPath = (cst, path11) => {
       let item2 = cst;
-      for (const [field, index] of path9) {
+      for (const [field, index] of path11) {
         const tok = item2?.[field];
         if (tok && "items" in tok) {
           item2 = tok.items[index];
@@ -5655,23 +5647,23 @@ var require_cst_visit = __commonJS({
       }
       return item2;
     };
-    visit.parentCollection = (cst, path9) => {
-      const parent = visit.itemAtPath(cst, path9.slice(0, -1));
-      const field = path9[path9.length - 1][0];
+    visit.parentCollection = (cst, path11) => {
+      const parent = visit.itemAtPath(cst, path11.slice(0, -1));
+      const field = path11[path11.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path9, item2, visitor) {
-      let ctrl = visitor(item2, path9);
+    function _visit(path11, item2, visitor) {
+      let ctrl = visitor(item2, path11);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item2[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path9.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path11.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5682,10 +5674,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item2, path9);
+            ctrl = ctrl(item2, path11);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item2, path9) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item2, path11) : ctrl;
     }
     exports.visit = visit;
   }
@@ -5864,15 +5856,15 @@ var require_lexer = __commonJS({
       continueScalar(offset) {
         let ch = this.buffer[offset];
         if (this.indentNext > 0) {
-          let indent = 0;
+          let indent2 = 0;
           while (ch === " ")
-            ch = this.buffer[++indent + offset];
+            ch = this.buffer[++indent2 + offset];
           if (ch === "\r") {
-            const next2 = this.buffer[indent + offset + 1];
+            const next2 = this.buffer[indent2 + offset + 1];
             if (next2 === "\n" || !next2 && !this.atEnd)
-              return offset + indent + 1;
+              return offset + indent2 + 1;
           }
-          return ch === "\n" || indent >= this.indentNext || !ch && !this.atEnd ? offset + indent : -1;
+          return ch === "\n" || indent2 >= this.indentNext || !ch && !this.atEnd ? offset + indent2 : -1;
         }
         if (ch === "-" || ch === ".") {
           const dt = this.buffer.substr(offset, 3);
@@ -6041,12 +6033,12 @@ var require_lexer = __commonJS({
       }
       *parseFlowCollection() {
         let nl, sp;
-        let indent = -1;
+        let indent2 = -1;
         do {
           nl = yield* this.pushNewline();
           if (nl > 0) {
             sp = yield* this.pushSpaces(false);
-            this.indentValue = indent = sp;
+            this.indentValue = indent2 = sp;
           } else {
             sp = 0;
           }
@@ -6055,8 +6047,8 @@ var require_lexer = __commonJS({
         const line = this.getLine();
         if (line === null)
           return this.setNext("flow");
-        if (indent !== -1 && indent < this.indentNext && line[0] !== "#" || indent === 0 && (line.startsWith("---") || line.startsWith("...")) && isEmpty(line[3])) {
-          const atFlowEndMarker = indent === this.indentNext - 1 && this.flowLevel === 1 && (line[0] === "]" || line[0] === "}");
+        if (indent2 !== -1 && indent2 < this.indentNext && line[0] !== "#" || indent2 === 0 && (line.startsWith("---") || line.startsWith("...")) && isEmpty(line[3])) {
+          const atFlowEndMarker = indent2 === this.indentNext - 1 && this.flowLevel === 1 && (line[0] === "]" || line[0] === "}");
           if (!atFlowEndMarker) {
             this.flowLevel = 0;
             yield cst.FLOW_END;
@@ -6164,16 +6156,16 @@ var require_lexer = __commonJS({
       }
       *parseBlockScalar() {
         let nl = this.pos - 1;
-        let indent = 0;
+        let indent2 = 0;
         let ch;
         loop: for (let i2 = this.pos; ch = this.buffer[i2]; ++i2) {
           switch (ch) {
             case " ":
-              indent += 1;
+              indent2 += 1;
               break;
             case "\n":
               nl = i2;
-              indent = 0;
+              indent2 = 0;
               break;
             case "\r": {
               const next2 = this.buffer[i2 + 1];
@@ -6189,9 +6181,9 @@ var require_lexer = __commonJS({
         }
         if (!ch && !this.atEnd)
           return this.setNext("block-scalar");
-        if (indent >= this.indentNext) {
+        if (indent2 >= this.indentNext) {
           if (this.blockScalarIndent === -1)
-            this.indentNext = indent;
+            this.indentNext = indent2;
           else {
             this.indentNext = this.blockScalarIndent + (this.indentNext === 0 ? 1 : this.indentNext);
           }
@@ -6224,7 +6216,7 @@ var require_lexer = __commonJS({
             const lastChar = i2;
             while (ch2 === " ")
               ch2 = this.buffer[--i2];
-            if (ch2 === "\n" && i2 >= this.pos && i2 + 1 + indent > lastChar)
+            if (ch2 === "\n" && i2 >= this.pos && i2 + 1 + indent2 > lastChar)
               nl = i2;
             else
               break;
@@ -6420,15 +6412,15 @@ var require_parser = __commonJS({
     var node_process = __require("process");
     var cst = require_cst();
     var lexer = require_lexer();
-    function includesToken(list, type) {
-      for (let i = 0; i < list.length; ++i)
-        if (list[i].type === type)
+    function includesToken(list2, type) {
+      for (let i = 0; i < list2.length; ++i)
+        if (list2[i].type === type)
           return true;
       return false;
     }
-    function findNonEmptyIndex(list) {
-      for (let i = 0; i < list.length; ++i) {
-        switch (list[i].type) {
+    function findNonEmptyIndex(list2) {
+      for (let i = 0; i < list2.length; ++i) {
+        switch (list2[i].type) {
           case "space":
           case "comment":
           case "newline":
@@ -6782,37 +6774,37 @@ var require_parser = __commonJS({
           };
         }
       }
-      *scalar(scalar2) {
+      *scalar(scalar3) {
         if (this.type === "map-value-ind") {
           const prev = getPrevProps(this.peek(2));
           const start = getFirstKeyStartProps(prev);
           let sep;
-          if (scalar2.end) {
-            sep = scalar2.end;
+          if (scalar3.end) {
+            sep = scalar3.end;
             sep.push(this.sourceToken);
-            delete scalar2.end;
+            delete scalar3.end;
           } else
             sep = [this.sourceToken];
           const map = {
             type: "block-map",
-            offset: scalar2.offset,
-            indent: scalar2.indent,
-            items: [{ start, key: scalar2, sep }]
+            offset: scalar3.offset,
+            indent: scalar3.indent,
+            items: [{ start, key: scalar3, sep }]
           };
           this.onKeyLine = true;
           this.stack[this.stack.length - 1] = map;
         } else
-          yield* this.lineEnd(scalar2);
+          yield* this.lineEnd(scalar3);
       }
-      *blockScalar(scalar2) {
+      *blockScalar(scalar3) {
         switch (this.type) {
           case "space":
           case "comment":
           case "newline":
-            scalar2.props.push(this.sourceToken);
+            scalar3.props.push(this.sourceToken);
             return;
           case "scalar":
-            scalar2.source = this.source;
+            scalar3.source = this.source;
             this.atNewLine = true;
             this.indent = 0;
             if (this.onNewLine) {
@@ -6987,14 +6979,14 @@ var require_parser = __commonJS({
             case "scalar":
             case "single-quoted-scalar":
             case "double-quoted-scalar": {
-              const fs = this.flowScalar(this.type);
+              const fs2 = this.flowScalar(this.type);
               if (atNextItem || it.value) {
-                map.items.push({ start, key: fs, sep: [] });
+                map.items.push({ start, key: fs2, sep: [] });
                 this.onKeyLine = true;
               } else if (it.sep) {
-                this.stack.push(fs);
+                this.stack.push(fs2);
               } else {
-                Object.assign(it, { key: fs, sep: [] });
+                Object.assign(it, { key: fs2, sep: [] });
                 this.onKeyLine = true;
               }
               return;
@@ -7122,13 +7114,13 @@ var require_parser = __commonJS({
             case "scalar":
             case "single-quoted-scalar":
             case "double-quoted-scalar": {
-              const fs = this.flowScalar(this.type);
+              const fs2 = this.flowScalar(this.type);
               if (!it || it.value)
-                fc.items.push({ start: [], key: fs, sep: [] });
+                fc.items.push({ start: [], key: fs2, sep: [] });
               else if (it.sep)
-                this.stack.push(fs);
+                this.stack.push(fs2);
               else
-                Object.assign(it, { key: fs, sep: [] });
+                Object.assign(it, { key: fs2, sep: [] });
               return;
             }
             case "flow-map-end":
@@ -7240,10 +7232,10 @@ var require_parser = __commonJS({
         }
         return null;
       }
-      atIndentedComment(start, indent) {
+      atIndentedComment(start, indent2) {
         if (this.type !== "comment")
           return false;
-        if (this.indent <= indent)
+        if (this.indent <= indent2)
           return false;
         return start.every((st) => st.type === "newline" || st.type === "space");
       }
@@ -7365,8 +7357,8 @@ var require_public_api = __commonJS({
       if (typeof options === "string")
         options = options.length;
       if (typeof options === "number") {
-        const indent = Math.round(options);
-        options = indent < 1 ? void 0 : indent > 8 ? { indent: 8 } : { indent };
+        const indent2 = Math.round(options);
+        options = indent2 < 1 ? void 0 : indent2 > 8 ? { indent: 8 } : { indent: indent2 };
       }
       if (value === void 0) {
         const { keepUndefined } = options ?? replacer ?? {};
@@ -8372,7 +8364,7 @@ function replayExportProfile(profile, samples, now, host = exportCohort()) {
     const reason = recommend ? "At least three comparable exports differ from the calibrated median by 30% or more." : "Insufficient comparable drift.";
     cohorts.push({ mode, pageCount: page2.length, fullCount: full.length, pageMs, fullMs, recommend, reason });
     const crossover = (one, all) => Math.floor(all / one) + 1;
-    const tight = (list, center) => median(list.map((s) => Math.abs(s.durationMs - center))) / center <= 0.2;
+    const tight = (list2, center) => median(list2.map((s) => Math.abs(s.durationMs - center))) / center <= 0.2;
     if (!candidate && recommend && page2.length >= 5 && full.length >= 5 && tight(page2, pageMs) && tight(full, fullMs) && crossover(pageMs, fullMs) !== crossover(profile.pageExportMs, profile.fullExportMs) && isFresh(profile.measuredAt, now, PROFILE_MAX_AGE_DAYS)) {
       const measuredAt = [page2.at(-1).capturedAt, full.at(-1).capturedAt].sort()[0];
       candidate = exportProfileSchema.parse({
@@ -8540,14 +8532,14 @@ async function observeExport(ctx, identity, selection, scope, run) {
 }
 
 // packages/core/src/deploy.ts
-import path8 from "node:path";
-import { readFile as readFile9, mkdir as mkdir5, cp as cp3, readdir as readdir4, rename, rm as rm2, rmdir } from "node:fs/promises";
-import { randomUUID as randomUUID2 } from "node:crypto";
+import path10 from "node:path";
+import { readFile as readFile10, mkdir as mkdir6, cp as cp3, readdir as readdir5, rename, rm as rm3, rmdir } from "node:fs/promises";
+import { randomUUID as randomUUID4 } from "node:crypto";
 
 // packages/core/src/composer/materializer.ts
-import path6 from "node:path";
-import { readFile as readFile5, mkdir as mkdir3, mkdtemp, cp as cp2, rm, open as open2 } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import path8 from "node:path";
+import { readFile as readFile6, mkdir as mkdir4, mkdtemp, cp as cp2, rm as rm2, open as open2 } from "node:fs/promises";
+import { randomUUID as randomUUID3 } from "node:crypto";
 
 // packages/core/src/composer/schemas.ts
 var digest3 = external_exports.string().regex(/^[a-f0-9]{64}$/);
@@ -9167,6 +9159,331 @@ async function catalogRead(id, offset = 0, limit2 = 4096, project) {
   };
 }
 
+// packages/core/src/change-manifest.ts
+import { randomUUID as randomUUID2 } from "node:crypto";
+
+// packages/core/src/artifacts.ts
+import path6 from "node:path";
+import { randomUUID } from "node:crypto";
+import { readFile as readFile5, readdir as readdir3, rm, mkdir as mkdir3 } from "node:fs/promises";
+var ArtifactService = class {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+  ctx;
+  async save(content, kind) {
+    return this.persist(redact(content), kind, "text");
+  }
+  async saveJson(value, kind) {
+    return this.persist(JSON.stringify(sanitized(value)), kind, "json");
+  }
+  /** Only a project-bound managed result with matching registered bytes can stand in for a plan. */
+  async verifyJson(id, kind, expected) {
+    parse(external_exports.uuid(), id);
+    const directory = await this.resultDirectory();
+    if (!directory || !await exists(directory))
+      throw new Fault("ARTIFACT_NOT_FOUND", "Unregistered result.", 2);
+    const metadata = await readJson(await contained(directory, id + ".json"));
+    if (metadata.id !== id || metadata.kind !== kind || metadata.format !== "json" || !(Date.parse(metadata.expiresAt) >= Date.now()))
+      throw new Fault("ARTIFACT_CHANGED", "Result type, identity or retention differs.", 5);
+    const content = await readFile5(await contained(directory, id + ".txt"), "utf8");
+    if (hash(content) !== metadata.sha256 || canonical(JSON.parse(content)) !== canonical(sanitized(expected)))
+      throw new Fault("ARTIFACT_CHANGED", "Result bytes differ from the frozen plan.", 5);
+  }
+  async resultDirectory(create = false) {
+    const home = managedHome();
+    if (create) await mkdir3(home, { recursive: true, mode: 448 });
+    if (!await exists(home)) return null;
+    return contained(home, path6.join("results", hash(this.ctx.root)));
+  }
+  async persist(content, kind, format) {
+    const id = randomUUID(), directory = format === "json" ? await this.resultDirectory(true) : await contained(this.ctx.root, this.ctx.config.artifacts.directory);
+    await atomicWrite(path6.join(directory, id + ".txt"), content);
+    await writeJson(path6.join(directory, id + ".json"), {
+      id,
+      kind,
+      sha256: hash(content),
+      format,
+      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+      expiresAt: new Date(Date.now() + this.ctx.config.artifacts.retentionDays * 864e5).toISOString(),
+      classification: "private-sanitized-text"
+    });
+    return id;
+  }
+  async read(id, offset = 0, limit2 = 4096) {
+    parse(external_exports.uuid(), id);
+    parse(external_exports.number().int().min(0).max(1e7), offset);
+    parse(external_exports.number().int().min(1).max(16384), limit2);
+    const results = await this.resultDirectory();
+    const directory = results && await exists(path6.join(results, id + ".json")) ? results : await contained(this.ctx.root, this.ctx.config.artifacts.directory);
+    const metadataFile = await contained(directory, id + ".json");
+    if (!await exists(metadataFile))
+      throw new Fault(
+        "ARTIFACT_NOT_FOUND",
+        `No registered artifact ${id} exists in this project.`,
+        2,
+        "not_found"
+      );
+    const metadata = await readJson(metadataFile);
+    if (Date.parse(metadata.expiresAt) < Date.now())
+      throw new Fault("ARTIFACT_EXPIRED", "Artifact retention has expired.", 3);
+    if (/auth|wallet|credential/i.test(metadata.kind))
+      throw new Fault(
+        "PRIVATE_ARTIFACT_DENIED",
+        "Authentication and credential artifacts cannot be read through tools.",
+        4
+      );
+    const content = await readFile5(await contained(directory, id + ".txt"), "utf8");
+    if (hash(content) !== metadata.sha256)
+      throw new Fault("ARTIFACT_CHANGED", "Artifact integrity check failed.", 5);
+    return artifactPage(content, metadata.format ?? "text", id, offset, limit2);
+  }
+  // `results` limits pruning to the managed MCP result archive, so automatic
+  // cleanup never scans a project-configured directory.
+  async prune(scope = "all") {
+    const directories = [
+      ...scope === "all" ? [await contained(this.ctx.root, this.ctx.config.artifacts.directory)] : [],
+      await this.resultDirectory()
+    ];
+    let removed = 0;
+    for (const directory of directories) {
+      if (!directory || !await exists(directory)) continue;
+      const relative = path6.relative(this.ctx.root, directory).split(path6.sep).join("/");
+      if ([".apexrest/sync", ".apexrest/backups", ".apexrest/deployments", ".apexrest/plans"].some(
+        (root) => relative === root || relative.startsWith(root + "/")
+      ))
+        continue;
+      for (const file of await readdir3(directory))
+        if (/^[a-f0-9-]{36}\.json$/.test(file)) {
+          const metadata = await readJson(path6.join(directory, file)).catch(() => null);
+          if (typeof metadata?.expiresAt === "string" && Date.parse(metadata.expiresAt) < Date.now()) {
+            await rm(path6.join(directory, file));
+            await rm(path6.join(directory, file.replace(".json", ".txt")), { force: true });
+            removed++;
+          }
+        }
+    }
+    return { removed };
+  }
+};
+
+// packages/core/src/change-manifest.ts
+async function changeManifest(ctx, change, options = {}) {
+  const { changedFiles: changedFiles2, addedFiles, removedFiles: deletedFiles } = change;
+  const paths = [...changedFiles2, ...addedFiles, ...deletedFiles];
+  const reasons = [];
+  if (options.planned) reasons.push("planned-only");
+  if (change.previousRevision === null) reasons.push("missing-baseline");
+  if (change.affectedPages === "unknown") reasons.push("shared-global-or-unresolved");
+  if (deletedFiles.length) reasons.push("removed-source");
+  if (!paths.length) reasons.push("empty-change");
+  const pages = change.affectedPages === "unknown" ? options.consumers ?? [] : change.affectedPages;
+  if (!pages.length && !reasons.length) reasons.push("no-page-identity");
+  const detail = {
+    changedFiles: changedFiles2,
+    addedFiles,
+    deletedFiles,
+    affectedPages: pages,
+    ...options.before && options.after ? {
+      observed: Object.fromEntries(
+        paths.map((file) => [
+          file,
+          { before: options.before[file] ?? null, after: options.after[file] ?? null }
+        ])
+      )
+    } : {}
+  };
+  const manifest = {
+    version: 1,
+    operationId: options.operationId ?? correlationId() ?? randomUUID2(),
+    status: options.planned ? "planned" : "written",
+    revisionKind: options.planned ? "partial" : options.application ? "application" : "project",
+    revision: options.planned ? null : change.revision,
+    previousRevision: options.planned ? null : change.previousRevision,
+    scopeCompleteness: reasons.length ? "full-check-required" : "page-only",
+    reasons,
+    count: paths.length,
+    ...detail
+  };
+  if (paths.length <= 20 && pages.length <= 20 && Buffer.byteLength(JSON.stringify(detail)) <= 4096)
+    return manifest;
+  const artifactId = await new ArtifactService(ctx).saveJson(manifest, "change-manifest");
+  const { observed: _observed, ...base } = manifest;
+  return {
+    ...base,
+    changedFiles: [],
+    addedFiles: [],
+    deletedFiles: [],
+    affectedPages: [],
+    artifactId,
+    scopeCompleteness: "full-check-required",
+    reasons: [...reasons, "read-full-artifact"]
+  };
+}
+async function applicationManifest(ctx, before, after, operationId) {
+  const prefix = ctx.config.application.sourceDir;
+  const asProject = (files) => Object.fromEntries(Object.entries(files).map(([file, sha]) => [prefix + "/" + file, sha]));
+  const previous = asProject(before), next2 = asProject(after);
+  const change = sourceChange(previous, next2, prefix);
+  return changeManifest(
+    ctx,
+    { ...change, revision: revisionOf(after), previousRevision: revisionOf(before) },
+    { application: true, before: previous, after: next2, ...operationId ? { operationId } : {} }
+  );
+}
+function previewPages(manifest, currentRevision) {
+  if (manifest.status !== "written" || manifest.revisionKind === "partial" || manifest.scopeCompleteness !== "page-only" || manifest.revision !== currentRevision || !manifest.affectedPages.length || manifest.deletedFiles.length || manifest.artifactId)
+    return void 0;
+  return manifest.affectedPages;
+}
+
+// packages/core/src/composer/reader.ts
+function declarations(source2) {
+  if (Buffer.byteLength(source2) > 8 * 1024 * 1024)
+    throw new Fault("TRANSFORM_UNSUPPORTED", "Source exceeds the bounded reader limit.", 5);
+  const lines = [...source2.matchAll(/[^\r\n]*(?:\r\n|\r|\n|$)/g)].filter((m) => m[0].length);
+  const stack = [], out = [];
+  let fence2 = false;
+  for (const line of lines) {
+    const text2 = line[0].replace(/[\r\n]+$/, "");
+    if (/^\s*```/.test(text2)) {
+      fence2 = !fence2;
+      continue;
+    }
+    if (fence2) continue;
+    const open3 = text2.match(/^( *)([A-Za-z][\w]*)(?:\s+(.*?))?\s*\(\s*$/);
+    if (open3) stack.push({ kind: open3[2], key: open3[3] ?? "", start: line.index, depth: open3[1].length });
+    else if (/^ *\)\s*$/.test(text2)) {
+      const node2 = stack.pop();
+      if (!node2 || node2.depth !== text2.indexOf(")"))
+        throw new Fault("TRANSFORM_UNSUPPORTED", "Unbalanced declaration boundary.", 5);
+      const end = line.index + line[0].length;
+      out.push({ ...node2, end, digest: hash(source2.slice(node2.start, end)) });
+    }
+  }
+  if (fence2 || stack.length) throw new Fault("TRANSFORM_UNSUPPORTED", "Unclosed literal or declaration.", 5);
+  return out.sort((a, b) => a.start - b.start);
+}
+function inventorySymbols(sources) {
+  const pages = /* @__PURE__ */ new Set(), symbols = /* @__PURE__ */ new Set();
+  for (const source2 of Object.values(sources))
+    for (const node2 of declarations(source2)) {
+      if (node2.kind === "page" && /^\d+$/.test(node2.key)) pages.add(Number(node2.key));
+      if (node2.key) symbols.add(node2.key.toUpperCase());
+    }
+  return { pages, symbols };
+}
+function editSpans(source2, edits) {
+  let result = source2, previous = source2.length + 1;
+  for (const edit of [...edits].sort((a, b) => b.start - a.start)) {
+    if (edit.start < 0 || edit.end > previous || edit.start > edit.end || hash(source2.slice(edit.start, edit.end)) !== edit.expectedDigest)
+      throw new Fault("TRANSFORM_CONFLICT", "Overlapping or stale structural edit.", 5);
+    result = result.slice(0, edit.start) + edit.content + result.slice(edit.end);
+    previous = edit.start;
+  }
+  return result;
+}
+function threeWay(base, local, next2) {
+  if (local === base) return next2;
+  if (next2 === base || local === next2) return local;
+  const variants = [base, local, next2], roots = variants.map(declarations);
+  const rootDepth = roots[0]?.[0]?.depth;
+  if (rootDepth !== void 0 && roots.every((nodes) => nodes[0]?.depth === rootDepth)) {
+    const children = roots.map((nodes) => nodes.filter((node2) => node2.depth === rootDepth + 4));
+    const maps = children.map(
+      (nodes, i) => new Map(
+        nodes.map((node2) => [
+          node2.kind + ":" + node2.key,
+          { node: node2, content: variants[i].slice(node2.start, node2.end) }
+        ])
+      )
+    );
+    if (maps.some((map, i) => map.size !== children[i].length))
+      throw new Fault("COMPOSITION_CONFLICT", "Repeated sibling anchors are unsupported.", 5);
+    const scaffold = (value, nodes) => editSpans(
+      value,
+      nodes.map((node2) => ({ ...node2, expectedDigest: node2.digest, content: "" }))
+    );
+    const wrappers = variants.map((v, i) => scaffold(v, children[i]));
+    const wrapper = mergeLines(wrappers[0], wrappers[1], wrappers[2]);
+    const edits = [];
+    const additions = [];
+    for (const key of /* @__PURE__ */ new Set([...maps[1].keys(), ...maps[2].keys()])) {
+      const b = maps[0].get(key), l = maps[1].get(key), n = maps[2].get(key);
+      let content;
+      if (!b) {
+        if (l && n && l.content !== n.content)
+          throw new Fault("COMPOSITION_CONFLICT", "New declaration collides with local source.", 5);
+        content = l?.content ?? n?.content;
+      } else if (!n) {
+        if (l && l.content !== b.content)
+          throw new Fault("COMPOSITION_CONFLICT", "Removing an edited declaration requires detach.", 5);
+        content = "";
+      } else if (!l) {
+        if (n.content !== b.content)
+          throw new Fault(
+            "COMPOSITION_CONFLICT",
+            "A locally removed declaration changed in the generator.",
+            5
+          );
+      } else content = threeWay(b.content, l.content, n.content);
+      if (l && content !== void 0 && content !== l.content)
+        edits.push({ ...l.node, expectedDigest: l.node.digest, content });
+      else if (!l && !b && content) additions.push(content);
+    }
+    const translate = (offset) => {
+      let skipped = 0;
+      for (const child of children[1]) {
+        if (child.start - skipped > offset) break;
+        skipped += child.end - child.start;
+      }
+      return offset + skipped;
+    };
+    let cursor = 0;
+    const originalLines = wrappers[1].split("\n"), mergedLines = wrapper.split("\n");
+    originalLines.forEach((line, i) => {
+      if (line !== mergedLines[i]) {
+        const start = translate(cursor), end = start + line.length;
+        edits.push({ start, end, expectedDigest: hash(local.slice(start, end)), content: mergedLines[i] });
+      }
+      cursor += line.length + 1;
+    });
+    if (additions.length) {
+      const root = roots[1][0], close = local.lastIndexOf(")", root.end - 1), start = local.lastIndexOf("\n", close) + 1;
+      edits.push({ start, end: start, expectedDigest: hash(""), content: additions.join("") });
+    }
+    return editSpans(local, edits);
+  }
+  return mergeLines(base, local, next2);
+}
+function mergeLines(base, local, next2) {
+  if (local === base) return next2;
+  if (next2 === base || local === next2) return local;
+  const literals = [base, local, next2].map(
+    (source2) => [...source2.matchAll(/```[^\r\n]*[\r\n]+[\s\S]*?^[ \t]*```/gm)].map((match2) => match2[0])
+  );
+  if (literals[0].length !== literals[1].length || literals[0].length !== literals[2].length || literals[0].some(
+    (value, i) => value !== literals[1][i] && value !== literals[2][i] && literals[1][i] !== literals[2][i]
+  ))
+    throw new Fault(
+      "COMPOSITION_CONFLICT",
+      "Concurrent changes to an opaque code literal require explicit review.",
+      5
+    );
+  const b = base.split("\n"), l = local.split("\n"), n = next2.split("\n");
+  if (b.length !== l.length || b.length !== n.length)
+    throw new Fault(
+      "COMPOSITION_CONFLICT",
+      "Structural changes require explicit adoption or conflict resolution.",
+      5
+    );
+  return b.map((line, i) => {
+    if (l[i] === line) return n[i];
+    if (n[i] === line || l[i] === n[i]) return l[i];
+    throw new Fault("COMPOSITION_CONFLICT", `Both local and generated source changed line ${i + 1}.`, 5);
+  }).join("\n");
+}
+
 // packages/core/src/composer/profiles.ts
 var COMPOSER_262_PROFILE = "profile:apex262-ut262-mmd3479";
 var composerProfiles = {
@@ -9207,6 +9524,310 @@ function requireComposerCompiler(profile, actual, blueprintsFor = () => []) {
       nextActions
     }
   );
+}
+
+// packages/core/src/preview/apexlang.ts
+import fs from "node:fs";
+import path7 from "node:path";
+var ApexLangError = class extends Error {
+  file;
+  line;
+  constructor(message, file, line) {
+    super(`${file}:${line}: ${message}`);
+    this.file = file;
+    this.line = line;
+  }
+};
+var PROPERTY = /^("(?:[^"\\]|\\.)*"|[A-Za-z0-9_$.#-]+)\s*:(?:\s+(.*))?$/u;
+var GROUP = /^([A-Za-z][\w-]*)\s*\{$/u;
+var COMPONENT = /^([A-Za-z][\w]*)(?:\s+(.+?))?\s*\($/u;
+function isRef(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value) && typeof value.ref === "string" && Object.keys(value).length === 2 && "global" in value;
+}
+function isObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value) && !isRef(value);
+}
+function unquote(raw) {
+  if (raw.startsWith('"') && raw.endsWith('"') && raw.length >= 2) {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return raw.slice(1, -1);
+    }
+  }
+  return raw;
+}
+function scalar(raw) {
+  const text2 = raw.trim();
+  if (text2 === "true") return true;
+  if (text2 === "false") return false;
+  if (text2.startsWith('"') && text2.endsWith('"') && text2.length >= 2) return unquote(text2);
+  if (text2.length >= 2 && text2.startsWith("\\") && text2.endsWith("\\")) return text2.slice(1, -1);
+  if (/^@\S+$/u.test(text2) && !text2.endsWith("@")) {
+    return text2.startsWith("@/") ? { ref: text2.slice(2), global: true } : { ref: text2.slice(1), global: false };
+  }
+  return text2;
+}
+function inlineArray(text2) {
+  const body = text2.slice(1, -1).trim();
+  if (!body) return [];
+  const values = [];
+  for (const match2 of body.matchAll(/"(?:[^"\\]|\\.)*"|\S+/gu)) values.push(scalar(match2[0]));
+  return values;
+}
+function stripComments(lines) {
+  let block = false;
+  let fence2 = false;
+  return lines.map((line) => {
+    const trimmed = line.trim();
+    if (fence2) {
+      if (trimmed === "```") fence2 = false;
+      return line;
+    }
+    if (trimmed.startsWith("```")) {
+      fence2 = !(trimmed.length >= 6 && trimmed.endsWith("```"));
+      return line;
+    }
+    if (block) {
+      const end = line.indexOf("*/");
+      if (end === -1) return "";
+      block = false;
+      return line.slice(end + 2);
+    }
+    if (trimmed.startsWith("//")) return "";
+    if (trimmed.startsWith("/*")) {
+      const end = line.indexOf("*/", line.indexOf("/*") + 2);
+      if (end === -1) {
+        block = true;
+        return "";
+      }
+      return line.slice(0, line.indexOf("/*")) + line.slice(end + 2);
+    }
+    return line;
+  });
+}
+function parseApexLang(source2, file = "<memory>") {
+  const lines = stripComments(source2.replace(/\r\n?/gu, "\n").split("\n"));
+  let index = 0;
+  const fail = (message) => {
+    throw new ApexLangError(message, file, index + 1);
+  };
+  const readFence = () => {
+    const opening = lines[index] ?? "";
+    const indent2 = opening.length - opening.trimStart().length;
+    const body = [];
+    index += 1;
+    while (index < lines.length && (lines[index] ?? "").trim() !== "```") {
+      const line = lines[index] ?? "";
+      const leading = line.length - line.trimStart().length;
+      body.push(line.slice(Math.min(indent2, leading)));
+      index += 1;
+    }
+    if (index >= lines.length) fail("unterminated ``` block");
+    index += 1;
+    return body.join("\n");
+  };
+  const readValue = (raw) => {
+    const text2 = (raw ?? "").trim();
+    if (text2 === "") {
+      const next2 = (lines[index] ?? "").trim();
+      if (next2.startsWith("```")) return readFence();
+      return "";
+    }
+    if (text2 === "{") return readBlock("}");
+    if (text2 === "[") return readArray();
+    if (text2.startsWith("[") && text2.endsWith("]")) return inlineArray(text2);
+    if (text2.startsWith("```") && text2.endsWith("```") && text2.length >= 6) return text2.slice(3, -3);
+    return scalar(text2);
+  };
+  const readArray = () => {
+    const values = [];
+    while (index < lines.length) {
+      const text2 = (lines[index] ?? "").trim();
+      index += 1;
+      if (!text2) continue;
+      if (text2 === "]") return values;
+      if (text2 === "{") values.push(readBlock("}"));
+      else if (text2.startsWith("```")) {
+        index -= 1;
+        values.push(readFence());
+      } else values.push(scalar(text2));
+    }
+    return fail("unterminated array");
+  };
+  function readBlock(close, children) {
+    const props = {};
+    while (index < lines.length) {
+      const text2 = (lines[index] ?? "").trim();
+      const lineNumber = index + 1;
+      index += 1;
+      if (!text2) continue;
+      if (text2 === close) return props;
+      const property = PROPERTY.exec(text2);
+      if (property) {
+        props[unquote(property[1])] = readValue(property[2]);
+        continue;
+      }
+      const group2 = GROUP.exec(text2);
+      if (group2) {
+        const nested = readBlock("}", children);
+        const existing = props[group2[1]];
+        props[group2[1]] = isObject(existing) ? { ...existing, ...nested } : nested;
+        continue;
+      }
+      const component = COMPONENT.exec(text2);
+      if (component && children) {
+        children.push(readComponent(component[1], component[2] ?? "", lineNumber));
+        continue;
+      }
+      index -= 1;
+      fail(`unexpected line: ${text2.slice(0, 120)}`);
+    }
+    if (close === "") return props;
+    return fail(`missing closing "${close}"`);
+  }
+  function readComponent(type, rawId, line) {
+    const children = [];
+    const props = readBlock(")", children);
+    return { type, id: unquote(rawId.trim()), props, children, file, line };
+  }
+  const components = [];
+  while (index < lines.length) {
+    const text2 = (lines[index] ?? "").trim();
+    const lineNumber = index + 1;
+    index += 1;
+    if (!text2) continue;
+    const component = COMPONENT.exec(text2);
+    if (!component) {
+      index -= 1;
+      fail(`expected a component declaration, found: ${text2.slice(0, 120)}`);
+    }
+    components.push(readComponent(component[1], component[2] ?? "", lineNumber));
+  }
+  return components;
+}
+function get(props, dotted) {
+  let value = props;
+  for (const part of dotted.split(".")) {
+    if (!isObject(value)) return void 0;
+    value = value[part];
+  }
+  return value;
+}
+function str(props, dotted, fallback = "") {
+  const value = get(props, dotted);
+  if (typeof value === "string") return value;
+  if (typeof value === "boolean") return String(value);
+  if (isRef(value)) return value.ref;
+  return fallback;
+}
+function num(props, dotted, fallback) {
+  const value = Number(str(props, dotted, ""));
+  return str(props, dotted, "") !== "" && Number.isFinite(value) ? value : fallback;
+}
+function bool(props, dotted, fallback) {
+  const value = get(props, dotted);
+  return typeof value === "boolean" ? value : fallback;
+}
+function ref(props, dotted) {
+  const value = get(props, dotted);
+  if (isRef(value)) return value.ref;
+  return typeof value === "string" && value ? value : void 0;
+}
+function list(props, dotted) {
+  const value = get(props, dotted);
+  if (Array.isArray(value)) return value;
+  return value === void 0 || value === "" ? [] : [value];
+}
+function walk(directory) {
+  if (!fs.existsSync(directory)) return [];
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry2) => {
+    const full = path7.join(directory, entry2.name);
+    if (entry2.isDirectory()) return entry2.name === "static-files" ? [] : walk(full);
+    return entry2.name.endsWith(".apx") ? [full] : [];
+  });
+}
+function deploymentSubstitutions(root, deployment) {
+  const file = path7.join(root, "deployments", `${deployment}.json`);
+  if (!fs.existsSync(file)) return {};
+  const values = {};
+  const collect = (value) => {
+    if (!value || typeof value !== "object") return;
+    for (const [key, nested] of Object.entries(value)) {
+      if (typeof nested === "string" || typeof nested === "number")
+        values[key.toUpperCase()] = String(nested);
+      else collect(nested);
+    }
+  };
+  try {
+    collect(JSON.parse(fs.readFileSync(file, "utf8")));
+  } catch {
+    return {};
+  }
+  return values;
+}
+function loadApplication(root, deployment = "default", cache, snapshot2) {
+  const appFile = path7.join(root, "application.apx");
+  if (!fs.existsSync(appFile)) throw new Error(`${root} does not contain application.apx`);
+  const substitutions = deploymentSubstitutions(root, deployment);
+  const files = snapshot2 ? [...snapshot2.keys()].sort().map((relative) => path7.join(root, relative)) : walk(root).sort();
+  const parsedFiles = [];
+  const pages = /* @__PURE__ */ new Map();
+  const ambiguousPages = /* @__PURE__ */ new Set();
+  const shared = [];
+  let app;
+  const relatives = files.map((file) => path7.relative(root, file).split(path7.sep).join("/"));
+  const present = new Set(relatives);
+  for (const [index, file] of files.entries()) {
+    const relative = relatives[index];
+    const signature = cache ? snapshot2?.get(relative) ?? statSignature(file) : void 0;
+    const key = signature ? `${signature}:${JSON.stringify(substitutions)}` : "";
+    const cached = cache?.get(relative);
+    const parsed = cached && cached.key === key ? cached.components : parseFile(file, relative, root, substitutions);
+    if (cache && cached?.components !== parsed) {
+      cache.set(relative, { key, components: parsed });
+      parsedFiles.push(relative);
+    }
+    for (const component of parsed) {
+      if (component.type === "app") app = component;
+      else if (component.type === "page") {
+        if (pages.has(component.id)) ambiguousPages.add(component.id);
+        pages.set(component.id, component);
+      } else shared.push(component);
+    }
+  }
+  if (cache) {
+    for (const relative of [...cache.keys()]) if (!present.has(relative)) cache.delete(relative);
+  }
+  if (!app) throw new Error(`${appFile} does not declare an app component`);
+  for (const child of app.children)
+    if (child.type === "page") {
+      if (pages.has(child.id)) ambiguousPages.add(child.id);
+      else pages.set(child.id, child);
+    }
+  return {
+    root,
+    app,
+    pages,
+    shared,
+    substitutions,
+    files,
+    ...ambiguousPages.size ? { ambiguousPages: [...ambiguousPages] } : {},
+    ...cache ? { parsedFiles } : {}
+  };
+}
+function statSignature(file) {
+  const info = fs.statSync(file);
+  return `${info.size}:${info.mtimeMs}`;
+}
+function parseFile(file, relative, root, substitutions) {
+  {
+    const text2 = fs.readFileSync(file, "utf8").replace(
+      /@([A-Z][A-Z0-9_]*)@/gu,
+      (whole, name3) => substitutions[name3] ?? (name3 === "APP_ALIAS" ? path7.basename(root).toLowerCase() : name3 === "APP_NAME" ? path7.basename(root) : whole)
+    );
+    return parseApexLang(text2, relative);
+  }
 }
 
 // packages/core/src/composer/shared-lovs.ts
@@ -9433,15 +10054,15 @@ async function requireFrozenPlan(ctx, plan) {
 }
 async function bytes(ctx, relative) {
   const file = await safePath(ctx.root, relative);
-  return await exists(file) ? await readFile5(file) : null;
+  return await exists(file) ? await readFile6(file) : null;
 }
 async function durable(ctx, relative, content) {
   const file = await safePath(ctx.root, relative);
-  await mkdir3(path6.dirname(file), { recursive: true, mode: 448 });
-  if (content === null) await rm(file, { force: true });
+  await mkdir4(path8.dirname(file), { recursive: true, mode: 448 });
+  if (content === null) await rm2(file, { force: true });
   else await atomicWrite(file, content);
   try {
-    const handle = await open2(path6.dirname(file), "r");
+    const handle = await open2(path8.dirname(file), "r");
     try {
       await handle.sync();
     } finally {
@@ -9454,7 +10075,7 @@ async function durable(ctx, relative, content) {
 async function journal(ctx) {
   const file = await safePath(ctx.root, activeJournal);
   if (!await exists(file)) return null;
-  const value = validate(journalSchema, JSON.parse(await readFile5(file, "utf8")));
+  const value = validate(journalSchema, JSON.parse(await readFile6(file, "utf8")));
   if (value.schemaVersion !== 1 || !["prepared", "writing", "completed"].includes(value.phase) || !Array.isArray(value.records) || !Array.isArray(value.completed))
     throw new Fault("JOURNAL_CORRUPT", "Composition journal requires explicit inspection.", 5);
   value.plan = validate(planSchema, value.plan);
@@ -9509,7 +10130,7 @@ async function checkPreconditions(ctx, plan) {
   const sources = await inventory(await safePath(ctx.root, ctx.config.application.sourceDir));
   const stateFile = await safePath(ctx.root, ".apexrest-composer/state.json");
   const state = await exists(stateFile) ? await readDocument(ctx.root, ".apexrest-composer/state.json", stateSchema) : null;
-  if (plan.projectId !== ctx.config.projectId || plan.configurationDigest !== semanticDigest(ctx.config) || plan.configurationDigest !== semanticDigest((await loadProject(ctx.root)).config) || plan.toolchainDigest !== hash(await readFile5(await safePath(ctx.root, ctx.config.toolchain.lockFile))) || semanticDigest(sources) !== semanticDigest(plan.sourceInventory) || (state ? semanticDigest(state) : null) !== plan.stateDigest || plan.blueprintDigest !== semanticDigest(await readDocument(ctx.root, plan.blueprintPath, blueprintSchema)) || plan.catalogDigest !== (await loadCatalog(ctx.root)).digest)
+  if (plan.projectId !== ctx.config.projectId || plan.configurationDigest !== semanticDigest(ctx.config) || plan.configurationDigest !== semanticDigest((await loadProject(ctx.root)).config) || plan.toolchainDigest !== hash(await readFile6(await safePath(ctx.root, ctx.config.toolchain.lockFile))) || semanticDigest(sources) !== semanticDigest(plan.sourceInventory) || (state ? semanticDigest(state) : null) !== plan.stateDigest || plan.blueprintDigest !== semanticDigest(await readDocument(ctx.root, plan.blueprintPath, blueprintSchema)) || plan.catalogDigest !== (await loadCatalog(ctx.root)).digest)
     throw new Fault(
       "COMPOSITION_DRIFT",
       "Blueprint, catalog, state, source or configuration changed after review.",
@@ -9543,9 +10164,9 @@ async function withStagedPlan(ctx, plan, compile, signal) {
   await checkPreconditions(ctx, plan);
   const source2 = await safePath(ctx.root, ctx.config.application.sourceDir);
   const parent = await safePath(ctx.root, ".apexrest/composer/staging");
-  await mkdir3(parent, { recursive: true, mode: 448 });
-  const base = await mkdtemp(path6.join(parent, "plan-"));
-  const directory = path6.join(base, "application");
+  await mkdir4(parent, { recursive: true, mode: 448 });
+  const base = await mkdtemp(path8.join(parent, "plan-"));
+  const directory = path8.join(base, "application");
   const expected = semanticDigest(effectiveInventory(ctx, plan));
   async function checkInput() {
     checkCancelled();
@@ -9566,7 +10187,7 @@ async function withStagedPlan(ctx, plan, compile, signal) {
     for (const op of plan.operations) {
       if (!op.path.startsWith(ctx.config.application.sourceDir + "/")) continue;
       const file = await safePath(directory, op.path.slice(ctx.config.application.sourceDir.length + 1));
-      if (op.content === null) await rm(file, { force: true });
+      if (op.content === null) await rm2(file, { force: true });
       else await atomicWrite(file, op.content);
     }
     await checkInput();
@@ -9574,14 +10195,14 @@ async function withStagedPlan(ctx, plan, compile, signal) {
     await checkInput();
     return result;
   } finally {
-    await rm(base, { recursive: true, force: true });
+    await rm2(base, { recursive: true, force: true });
   }
 }
 async function freeze(ctx, plan, out) {
   const text2 = documentText(validate(planSchema, plan));
   const frozen = await safePath(ctx.root, `.apexrest/composer/plans/${plan.digest}.json`);
   if (await exists(frozen)) {
-    if (await readFile5(frozen, "utf8") !== text2)
+    if (await readFile6(frozen, "utf8") !== text2)
       throw new Fault("PLAN_TAMPERED", "Immutable plan record changed.", 5);
   } else await atomicWrite(frozen, text2);
   const destination = await safePath(ctx.root, out);
@@ -9684,7 +10305,7 @@ async function materialize(ctx, plan, options = {}) {
       );
     const record = {
       schemaVersion: 1,
-      id: randomUUID(),
+      id: randomUUID3(),
       phase: "prepared",
       plan,
       records: [],
@@ -9877,7 +10498,7 @@ async function deploymentBinding(ctx) {
       );
     return null;
   }
-  const receipt = JSON.parse(await readFile5(file, "utf8"));
+  const receipt = JSON.parse(await readFile6(file, "utf8"));
   if (receipt.qualification !== "offline-compiler")
     throw new Fault(
       "COMPOSITION_UNQUALIFIED",
@@ -9925,7 +10546,7 @@ async function deploymentBinding(ctx) {
 }
 
 // packages/core/src/composer/service.ts
-import { readFile as readFile7 } from "node:fs/promises";
+import { readFile as readFile8 } from "node:fs/promises";
 
 // packages/core/src/apex-capabilities.ts
 var apexCapabilitiesQuery = `with
@@ -10095,7 +10716,343 @@ async function metadataRead(adapter, env, connection, value, debugTimings = fals
 }
 
 // packages/core/src/composer/planner.ts
-import { readFile as readFile6, readdir as readdir3 } from "node:fs/promises";
+import { readFile as readFile7, readdir as readdir4 } from "node:fs/promises";
+
+// packages/core/src/edit/apexlang-edit.ts
+import { createHash } from "node:crypto";
+var MAX_BYTES = 8 * 1024 * 1024;
+var COMPONENT2 = /^( *)([A-Za-z]\w*)(?:\s+(.+?))?\s*\(\s*$/u;
+var GROUP2 = /^( *)([A-Za-z][\w-]*)\s*\{\s*$/u;
+var PROPERTY2 = /^( *)("(?:[^"\\]|\\.)*"|[A-Za-z0-9_$.#-]+)\s*:(?:([ \t]+)(.*?))?\s*$/u;
+var unsupported = (message) => new Fault("TRANSFORM_UNSUPPORTED", message, 5);
+var unquote2 = (raw) => {
+  if (!raw.startsWith('"')) return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw unsupported(`Invalid quoted identifier ${raw}`);
+  }
+};
+var digestOf = (text2) => createHash("sha256").update(text2, "utf8").digest("hex");
+var ApexLangDocument = class {
+  constructor(source2) {
+    this.source = source2;
+    if (Buffer.byteLength(source2) > MAX_BYTES) throw unsupported("Source exceeds the bounded editor limit.");
+    this.lines = [...source2.matchAll(/([^\r\n]*)(\r\n|\r|\n|$)/gu)].filter((match2) => match2[0].length).map((match2) => ({ text: match2[1], eol: match2[2], offset: match2.index }));
+    this.eol = this.lines.find((line) => line.eol)?.eol ?? "\n";
+    this.scan();
+  }
+  source;
+  lines;
+  roots = [];
+  eol;
+  scan() {
+    const stack = [];
+    const component = () => {
+      for (let i = stack.length - 1; i >= 0; i--) {
+        const frame = stack[i];
+        if (frame.type === "component") return frame.node;
+      }
+      return void 0;
+    };
+    const groupPath = () => {
+      const parts = [];
+      for (let i = stack.length - 1; i >= 0; i--) {
+        const frame = stack[i];
+        if (frame.type === "component") break;
+        if (frame.type === "group") parts.unshift(frame.path);
+      }
+      return parts.join(".");
+    };
+    let fence2 = false;
+    let block = false;
+    let pendingFence;
+    let fenceOwner;
+    for (let index = 0; index < this.lines.length; index++) {
+      const line = this.lines[index];
+      const text2 = line.text;
+      const trimmed = text2.trim();
+      if (fence2) {
+        if (trimmed === "```") {
+          fence2 = false;
+          if (fenceOwner?.fence) fenceOwner.fence.close = index;
+          fenceOwner = void 0;
+        }
+        continue;
+      }
+      if (block) {
+        const end = text2.indexOf("*/");
+        if (end === -1) continue;
+        if (text2.slice(end + 2).trim()) throw unsupported("Content after a block comment is not supported.");
+        block = false;
+        continue;
+      }
+      if (!trimmed || trimmed.startsWith("//")) continue;
+      if (trimmed.startsWith("/*")) {
+        const end = text2.indexOf("*/", text2.indexOf("/*") + 2);
+        if (end === -1) block = true;
+        else if (text2.slice(end + 2).trim())
+          throw unsupported("Content after a block comment is not supported.");
+        continue;
+      }
+      if (trimmed.startsWith("```")) {
+        if (!pendingFence) throw unsupported(`Unexpected literal at line ${index + 1}.`);
+        fence2 = !(trimmed.length >= 6 && trimmed.endsWith("```"));
+        if (fence2) {
+          pendingFence.fence = { open: index, close: -1 };
+          fenceOwner = pendingFence;
+        }
+        pendingFence = void 0;
+        continue;
+      }
+      pendingFence = void 0;
+      const top = stack.at(-1);
+      if (top?.type === "value") {
+        if (trimmed === top.close) stack.pop();
+        else if (trimmed === "{" || /:\s*\{$/u.test(trimmed)) stack.push({ type: "value", close: "}" });
+        else if (trimmed === "[" || /:\s*\[$/u.test(trimmed)) stack.push({ type: "value", close: "]" });
+        continue;
+      }
+      if (trimmed === ")") {
+        const frame = stack.pop();
+        if (frame?.type !== "component") throw unsupported(`Unbalanced component at line ${index + 1}.`);
+        frame.node.close = index;
+        continue;
+      }
+      if (trimmed === "}") {
+        const frame = stack.pop();
+        if (frame?.type !== "group") throw unsupported(`Unbalanced group at line ${index + 1}.`);
+        const owner = component();
+        if (!owner) throw unsupported(`Group outside a component at line ${index + 1}.`);
+        const parent = groupPath();
+        owner.groups.set(parent ? `${parent}.${frame.path}` : frame.path, {
+          open: frame.start,
+          close: index,
+          indent: frame.indent
+        });
+        continue;
+      }
+      const open3 = COMPONENT2.exec(text2);
+      if (open3) {
+        const parent = component();
+        if (stack.at(-1)?.type === "group")
+          throw unsupported(`Component inside a group at line ${index + 1}.`);
+        const node2 = {
+          kind: open3[2],
+          key: unquote2((open3[3] ?? "").trim()),
+          indent: open3[1].length,
+          open: index,
+          close: -1,
+          parent,
+          children: [],
+          properties: /* @__PURE__ */ new Map(),
+          groups: /* @__PURE__ */ new Map()
+        };
+        (parent ? parent.children : this.roots).push(node2);
+        stack.push({ type: "component", node: node2 });
+        continue;
+      }
+      const group2 = GROUP2.exec(text2);
+      if (group2) {
+        if (!component()) throw unsupported(`Group outside a component at line ${index + 1}.`);
+        stack.push({ type: "group", path: group2[2], start: index, indent: group2[1].length });
+        continue;
+      }
+      const property = PROPERTY2.exec(text2);
+      if (property) {
+        const owner = component();
+        if (!owner) throw unsupported(`Property outside a component at line ${index + 1}.`);
+        const key = unquote2(property[2]);
+        const prefix = groupPath();
+        const path11 = prefix ? `${prefix}.${key}` : key;
+        const value = property[4] ?? "";
+        const colon = text2.indexOf(":", property[1].length + property[2].length);
+        const valueStart = property[3] ? line.offset + colon + 1 + property[3].length : line.offset + colon + 1;
+        const entry2 = {
+          line: index,
+          valueStart,
+          valueEnd: valueStart + value.length,
+          value,
+          opaque: value === "" || value === "{" || value === "[" || value.startsWith("```")
+        };
+        if (owner.properties.has(path11)) throw unsupported(`Duplicate property ${path11} at line ${index + 1}.`);
+        owner.properties.set(path11, entry2);
+        if (value === "") pendingFence = entry2;
+        else if (value === "{") stack.push({ type: "value", close: "}" });
+        else if (value === "[") stack.push({ type: "value", close: "]" });
+        continue;
+      }
+      throw unsupported(`Unsupported line ${index + 1}: ${trimmed.slice(0, 80)}`);
+    }
+    if (fence2 || block || stack.length) throw unsupported("Unclosed literal, comment, group or component.");
+  }
+  /** Finds exactly one component by kind and key among the given nodes (case-insensitive key). */
+  static one(nodes, kind, key, where) {
+    const found = nodes.filter((node2) => node2.kind === kind && node2.key.toUpperCase() === key.toUpperCase());
+    if (found.length === 1) return found[0];
+    throw new Fault(
+      found.length ? "TARGET_AMBIGUOUS" : "TARGET_NOT_FOUND",
+      found.length ? `${where} has ${found.length} ${kind} components named ${key}.` : `${where} has no ${kind} ${key}.`,
+      found.length ? 5 : 2
+    );
+  }
+};
+function scalarText(value) {
+  if (/[\r\n]/u.test(value)) throw new Fault("INVALID_INPUT", "Values must be single-line text.", 2);
+  if (value.length > 4e3) throw new Fault("INVALID_INPUT", "Values are limited to 4000 characters.", 2);
+  const plain = value !== "" && value === value.trim() && !["true", "false", "{", "["].includes(value) && !/^["@\\[{]|^```|^\/\/|^\/\*/u.test(value);
+  return plain ? value : JSON.stringify(value);
+}
+function setProperty(doc, node2, path11, value) {
+  return setPropertyText(doc, node2, path11, scalarText(value));
+}
+function referenceText(id) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9_.$#-]{0,254}$/u.test(id))
+    throw new Fault("INVALID_INPUT", `${id} is not a component id.`, 2);
+  return "@" + id;
+}
+function setPropertyText(doc, node2, path11, text2) {
+  const existing = node2.properties.get(path11);
+  if (existing) {
+    if (existing.opaque) throw unsupported(`${path11} holds a multi-line value; edit it in source.`);
+    return { start: existing.valueStart, end: existing.valueEnd, content: text2 };
+  }
+  const parts = path11.split(".");
+  if (parts.length > 2) throw unsupported(`Nested property ${path11} is not supported.`);
+  const indent2 = " ".repeat(node2.indent + 4);
+  const eol = doc.eol;
+  if (parts.length === 2) {
+    const group2 = node2.groups.get(parts[0]);
+    if (group2) {
+      const close = doc.lines[group2.close];
+      return {
+        start: close.offset,
+        end: close.offset,
+        content: `${" ".repeat(group2.indent + 4)}${parts[1]}: ${text2}${eol}`
+      };
+    }
+    const before = node2.children[0]?.open ?? node2.close;
+    const anchor = doc.lines[before];
+    return {
+      start: anchor.offset,
+      end: anchor.offset,
+      content: `${indent2}${parts[0]} {${eol}${indent2}    ${parts[1]}: ${text2}${eol}${indent2}}${eol}`
+    };
+  }
+  const after = node2.properties.get("name")?.line ?? node2.open;
+  const line = doc.lines[after];
+  const at = line.offset + line.text.length + line.eol.length;
+  return { start: at, end: at, content: `${indent2}${path11}: ${text2}${eol}` };
+}
+function removeProperty(doc, node2, path11) {
+  const property = node2.properties.get(path11);
+  if (!property) return void 0;
+  if (property.opaque) throw unsupported(`${path11} holds a multi-line value; edit it in source.`);
+  const line = doc.lines[property.line];
+  return { start: line.offset, end: line.offset + line.text.length + line.eol.length, content: "" };
+}
+function applyEdits(source2, edits) {
+  let result = source2;
+  let previous = source2.length + 1;
+  for (const edit of [...edits].sort((a, b) => b.start - a.start || b.end - a.end)) {
+    if (edit.end > previous || edit.start > edit.end)
+      throw new Fault("TRANSFORM_CONFLICT", "Two operations change the same property.", 5);
+    result = result.slice(0, edit.start) + edit.content + result.slice(edit.end);
+    previous = edit.start;
+  }
+  return result;
+}
+function setFencedText(doc, node2, path11, text2) {
+  const property = node2.properties.get(path11);
+  if (/^\s*```/mu.test(text2))
+    throw new Fault("INVALID_INPUT", "The text cannot contain a ``` fence line.", 2);
+  if (property && !property.fence && !property.opaque && property.value !== "") {
+    const line = doc.lines[property.line];
+    const indent3 = line.text.slice(0, line.text.length - line.text.trimStart().length);
+    const inner = indent3 + "    ";
+    const language = /plsql|code/iu.test(path11) ? "plsql" : "sql";
+    const body2 = text2.replace(/\r\n?/gu, "\n").replace(/\n+$/u, "").split("\n").map((entry2) => entry2 ? inner + entry2 : "").join(doc.eol);
+    const name3 = path11.split(".").at(-1);
+    return {
+      start: line.offset,
+      end: line.offset + line.text.length + line.eol.length,
+      content: `${indent3}${name3}:${doc.eol}${inner}\`\`\`${language}${doc.eol}${body2}${doc.eol}${inner}\`\`\`${doc.eol}`
+    };
+  }
+  if (!property?.fence || property.fence.close < 0)
+    throw unsupported(`${path11} is not a fenced literal of ${node2.kind} ${node2.key}.`);
+  const open3 = doc.lines[property.fence.open];
+  const close = doc.lines[property.fence.close];
+  const indent2 = open3.text.slice(0, open3.text.length - open3.text.trimStart().length);
+  const body = text2.replace(/\r\n?/gu, "\n").replace(/\n+$/u, "").split("\n").map((line) => line ? indent2 + line : "").join(doc.eol);
+  const start = open3.offset + open3.text.length + open3.eol.length;
+  return { start, end: close.offset, content: body + doc.eol };
+}
+function removeComponent(doc, node2) {
+  const open3 = doc.lines[node2.open];
+  const close = doc.lines[node2.close];
+  return { start: open3.offset, end: close.offset + close.text.length + close.eol.length, content: "" };
+}
+function appendChild(doc, parent, text2) {
+  const close = doc.lines[parent.close];
+  return { start: close.offset, end: close.offset, content: text2 };
+}
+function readProperty(component, path11) {
+  let value = component.props;
+  for (const part of path11.split(".")) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return void 0;
+    value = value[part];
+  }
+  return value;
+}
+
+// packages/core/src/authoring-identities.ts
+function allocatePage(used, requested) {
+  if (requested !== void 0) {
+    if (!Number.isSafeInteger(requested) || requested < 1 || requested > 99999 || used.has(requested))
+      throw new Fault("ALLOCATION_CONFLICT", "Occupied or invalid page " + requested + ".", 5, "conflict");
+    used.add(requested);
+    return requested;
+  }
+  for (let page2 = 100; page2 < 9999; page2++)
+    if (!used.has(page2)) {
+      used.add(page2);
+      return page2;
+    }
+  throw new Fault("ALLOCATION_EXHAUSTED", "No available page identity.", 5);
+}
+function declarationIdentity(project, file, page2, ancestors, kind, id) {
+  const key = { namespace: "apexlang", project, file, page: page2, ancestors, kind, id };
+  return { ...key, identity: hash(canonical(key)) };
+}
+function executionMapping(value) {
+  if (!/^[1-9]\d{0,37}$/u.test(value))
+    throw new Fault(
+      "EXECUTION_MAPPING_INVALID",
+      "Expected an exact positive Oracle decimal execution mapping identifier.",
+      2
+    );
+  return value;
+}
+function scaffoldMapping(page2, slot) {
+  if (!Number.isSafeInteger(page2) || page2 < 1 || page2 > 99999 || !Number.isSafeInteger(slot) || slot < 0 || slot >= 1e3)
+    throw new Fault("ALLOCATION_CONFLICT", "Invalid page process allocation.", 5);
+  return executionMapping((760000000000000n + BigInt(page2) * 1000n + BigInt(slot) + 1n).toString());
+}
+function processMappings(source2) {
+  const mappings = /* @__PURE__ */ new Map();
+  for (const page2 of new ApexLangDocument(source2).roots) {
+    if (page2.kind !== "page") continue;
+    for (const node2 of page2.children) {
+      if (node2.kind !== "process") continue;
+      const prop = node2.properties.get("advanced.executionMappingIdentifier");
+      if (!prop || prop.value === "null") continue;
+      if (mappings.has(node2.key)) throw new Fault("ALLOCATION_CONFLICT", "Ambiguous process " + node2.key, 5);
+      mappings.set(node2.key, executionMapping(prop.value));
+    }
+  }
+  return mappings;
+}
 
 // packages/core/src/composer/binding.ts
 function keyFields(entity) {
@@ -10213,10 +11170,10 @@ function oracleType(value) {
 }
 var entry = (record, name3) => Object.entries(record).find(([key]) => sameName(key, name3))?.[1];
 function bind(blueprint, instance, metadata) {
-  const ref = instance.bindings.records;
-  if (!ref.startsWith("entity:"))
+  const ref2 = instance.bindings.records;
+  if (!ref2.startsWith("entity:"))
     throw new Fault("BINDING_MISSING", "Expected an explicit entity binding.", 5);
-  const entity = blueprint.entities[ref.slice(7)];
+  const entity = blueprint.entities[ref2.slice(7)];
   if (!entity) throw new Fault("BINDING_MISSING", "Entity binding is absent.", 5);
   if (!Object.keys(entity.read.fields).length || Object.keys(entity.read.fields).length > 32)
     throw new Fault("CONTRACT_FIELD_LIMIT", "Entities support 1\u201332 scalar fields.", 5);
@@ -10271,8 +11228,8 @@ function bind(blueprint, instance, metadata) {
         "This write adapter supports text/numeric keys and scalar text/number/date/timestamp fields.",
         5
       );
-    const ref2 = instance.bindings.saveRecord;
-    command = ref2?.startsWith("command:") ? blueprint.commands[ref2.slice(8)] : void 0;
+    const ref3 = instance.bindings.saveRecord;
+    command = ref3?.startsWith("command:") ? blueprint.commands[ref3.slice(8)] : void 0;
     if (!command)
       throw new Fault("COMMAND_BINDING_MISSING", "Write mode requires an explicit API command.", 5);
     const signature = blueprint.contracts[command.signatureRef], writeAuth = blueprint.contracts[command.authorizationContract], errors = blueprint.contracts[command.errorContract];
@@ -10398,11 +11355,32 @@ function bind(blueprint, instance, metadata) {
         );
     }
   }
-  return { entity, keys, predicate, command, writable, entityRef: ref, writeExpression };
+  return { entity, keys, predicate, command, writable, entityRef: ref2, writeExpression };
 }
 
+// packages/core/src/apexlang-writer.ts
+var indent = (value, depth = 4) => value.split("\n").map((line) => line ? " ".repeat(depth) + line : line).join("\n");
+var group = (name3, value) => `${name3} {
+${indent(value)}
+}`;
+var node = (kind, id, value) => `${kind} ${id} (
+${indent(Array.isArray(value) ? value.filter(Boolean).join("\n") : value)}
+)
+`;
+var fence = (language, value) => `
+${indent("```" + language + "\n" + value + "\n```")}`;
+var appearance = (template) => group("appearance", `template: @/${template}
+templateOptions: #DEFAULT#`);
+var refreshAction = (key, region, sequence) => node("action", key, [
+  "action: refresh",
+  group("affectedElements", `selectionType: region
+region: @${region}`),
+  group("execution", `sequence: ${sequence}
+fireOnInit: false`)
+]);
+
 // packages/core/src/composer/emitter.ts
-var scalar = (value) => {
+var scalar2 = (value) => {
   if (/[\r\n\x00-\x1f\x7f{}()`]/.test(value))
     throw new Fault("PARAMETER_UNSUPPORTED", "Labels must be single-line literal values.", 2);
   if (/[<>]|&[A-Za-z0-9_$#]+(?:![A-Za-z0-9_]+)?\.|#[A-Za-z0-9_$]+(?:![A-Za-z0-9_]+)?#|^\s*@/.test(value))
@@ -10424,9 +11402,9 @@ var page = (allocation, title, body, dialog = false) => node(
   "page",
   String(dialog ? allocation.dialog : allocation.page),
   [
-    `name: ${scalar(title)}`,
+    `name: ${scalar2(title)}`,
     `alias: ${allocation.prefix.toUpperCase()}${dialog ? "_EDIT" : ""}`,
-    `title: ${scalar(title)}`,
+    `title: ${scalar2(title)}`,
     group(
       "appearance",
       dialog ? "pageMode: modalDialog\ndialogTemplate: @/modal-dialog\ntemplateOptions: #DEFAULT#" : "pageTemplate: @/standard\ntemplateOptions: #DEFAULT#"
@@ -10448,7 +11426,7 @@ var button = (key, label, region, behavior) => node(
   key,
   [
     `buttonName: ${key.replaceAll("-", "_").toUpperCase()}`,
-    `label: ${scalar(label)}`,
+    `label: ${scalar2(label)}`,
     group("layout", `sequence: 10
 region: @${region}
 slot: NEXT`),
@@ -10494,7 +11472,7 @@ function item(name3, field, sequence, hidden, required, sharedLov) {
     name3,
     [
       `type: ${hidden ? "hidden" : sharedLov ? "selectList" : "textField"}`,
-      hidden ? "" : group("label", `label: ${scalar(field)}
+      hidden ? "" : group("label", `label: ${scalar2(field)}
 alignment: left`),
       group("layout", `sequence: ${sequence}
 region: @form
@@ -10521,7 +11499,7 @@ function summaryRegion(blueprint, instance, allocation, { entity, predicate } = 
     "region",
     allocation.prefix + "-summary",
     [
-      `name: ${scalar(instance.parameters.title)}`,
+      `name: ${scalar2(instance.parameters.title)}`,
       "type: cards",
       source(
         `select ${field.column} ID, ${field.column} TITLE, to_char(count(*)) STATUS from ${entity.read.object} where (${predicate}) group by ${field.column}`
@@ -10559,7 +11537,7 @@ function render(blueprint, id, instance, block, allocation, summaries = [], bind
     let body2 = node(
       "region",
       "form",
-      `name: ${scalar(instance.parameters.title)}
+      `name: ${scalar2(instance.parameters.title)}
 type: staticContent
 ${layout(10)}
 ${appearance("standard")}`
@@ -10621,7 +11599,7 @@ ${group("layout", `sequence: ${(i + 1) * 10}`)}`
     const timeline = node(
       "region",
       allocation.prefix + "-history",
-      `name: ${scalar(instance.parameters.title)}
+      `name: ${scalar2(instance.parameters.title)}
 type: classicReport
 ${source(sql)}
 ${layout(10)}
@@ -10652,7 +11630,7 @@ ${group("layout", `sequence: ${(i + 1) * 10}`)}
 ${group("source", `dataType: ${dataType(field.type)}`)}`
       )
     ).join("");
-    const list = (region2, predicateSQL, sequence, link = false) => node(
+    const list2 = (region2, predicateSQL, sequence, link = false) => node(
       "region",
       region2,
       `name: ${link ? "Master records" : "Related records"}
@@ -10684,7 +11662,7 @@ ${group("security", "sessionStateProtection: checksumRequiredSessionLevel")}`
       [file(allocation.page)]: page(
         allocation,
         instance.parameters.title,
-        list(master, `${parent.column} is null`, 10, true) + hidden + list(detail, `${parent.column}=:${selected}`, 20)
+        list2(master, `${parent.column} is null`, 10, true) + hidden + list2(detail, `${parent.column}=:${selected}`, 20)
       )
     };
   }
@@ -10695,7 +11673,7 @@ ${group("security", "sessionStateProtection: checksumRequiredSessionLevel")}`
       "column",
       field.column,
       `type: ${keys.includes(name3) && writable ? "hidden" : "plainText"}
-${group("heading", `heading: ${scalar(name3)}`)}
+${group("heading", `heading: ${scalar2(name3)}`)}
 ${group("layout", `sequence: ${(i + 1) * 10}`)}
 ${group("source", `dataType: ${dataType(field.type)}`)}`
     )
@@ -10704,7 +11682,7 @@ ${group("source", `dataType: ${dataType(field.type)}`)}`
     "region",
     region,
     [
-      `name: ${scalar(instance.parameters.title)}`,
+      `name: ${scalar2(instance.parameters.title)}`,
       "type: interactiveReport",
       source(
         `select ${fields.map(([, f]) => f.column).join(", ")} from ${entity.read.object} where ${where}`,
@@ -10812,7 +11790,7 @@ region: @${region}`,
   let form = node(
     "region",
     "form",
-    `name: ${scalar(instance.parameters.title)}
+    `name: ${scalar2(instance.parameters.title)}
 type: staticContent
 ${layout(10, "contentBody")}
 ${appearance("standard")}`
@@ -10988,7 +11966,7 @@ async function snapshot(ctx, blueprintPath, options = {}) {
   const root = await safePath(ctx.root, ctx.config.application.sourceDir), sourceInventory2 = await inventory(root);
   const sources = {};
   for (const file of Object.keys(sourceInventory2).filter((file2) => file2.endsWith(".apx"))) {
-    const bytes2 = await readFile6(await safePath(root, file)), text2 = bytes2.toString("utf8");
+    const bytes2 = await readFile7(await safePath(root, file)), text2 = bytes2.toString("utf8");
     if (!Buffer.from(text2).equals(bytes2))
       throw new Fault("TRANSFORM_UNSUPPORTED", "Source must be valid UTF-8.", 5);
     sources[file] = text2;
@@ -10998,10 +11976,10 @@ async function snapshot(ctx, blueprintPath, options = {}) {
   const bases = {};
   const baseRoot = await safePath(ctx.root, ".apexrest-composer/bases");
   if (await exists(baseRoot))
-    for (const entry2 of await readdir3(baseRoot)) {
+    for (const entry2 of await readdir4(baseRoot)) {
       if (!/^[a-f0-9]{64}\.apx$/.test(entry2))
         throw new Fault("GENERATION_BASE_CORRUPT", "Unexpected generated base entry.", 5);
-      const bytes2 = await readFile6(await safePath(baseRoot, entry2)), digest4 = entry2.slice(0, -4);
+      const bytes2 = await readFile7(await safePath(baseRoot, entry2)), digest4 = entry2.slice(0, -4);
       if (hash(bytes2) !== digest4)
         throw new Fault("GENERATION_BASE_CORRUPT", "Generated base integrity failed.", 5);
       bases[digest4] = bytes2.toString("utf8");
@@ -11031,7 +12009,7 @@ async function snapshot(ctx, blueprintPath, options = {}) {
     sourceInventory: sourceInventory2,
     bases,
     configurationDigest: semanticDigest(ctx.config),
-    toolchainDigest: hash(await readFile6(await safePath(ctx.root, ctx.config.toolchain.lockFile))),
+    toolchainDigest: hash(await readFile7(await safePath(ctx.root, ctx.config.toolchain.lockFile))),
     sourceDir: ctx.config.application.sourceDir,
     projectId: ctx.config.projectId,
     mode,
@@ -11116,14 +12094,7 @@ function planComposition(input) {
     );
     const allocated = {};
     const bindings = /* @__PURE__ */ new Map();
-    const nextPage = () => {
-      for (let page2 = 100; page2 < 9999; page2++)
-        if (!used.has(page2)) {
-          used.add(page2);
-          return page2;
-        }
-      throw new Fault("ALLOCATION_EXHAUSTED", "No available page identity.", 5);
-    };
+    const nextPage = () => allocatePage(used);
     for (const [id, instance] of Object.entries(blueprint.blocks).sort(([a], [b]) => a < b ? -1 : 1)) {
       const binding = bind(blueprint, instance, input.metadata ?? void 0);
       bindings.set(id, binding);
@@ -11588,8 +12559,8 @@ async function verifyDeploymentPredicates(ctx, binding, env, connection, oracle,
   const predicates = /* @__PURE__ */ new Map();
   for (const instance of Object.values(blueprint.blocks)) {
     if (instance.ownership === "detached") continue;
-    const ref = instance.bindings.records;
-    const entity = ref.startsWith("entity:") ? blueprint.entities[ref.slice(7)] : void 0;
+    const ref2 = instance.bindings.records;
+    const entity = ref2.startsWith("entity:") ? blueprint.entities[ref2.slice(7)] : void 0;
     const contract = entity && blueprint.contracts[entity.authorization.readContract];
     if (!entity || !contract || contract.kind !== "authorization" || !contract.rowPredicate)
       throw new Fault("AUTH_CONTRACT_MISSING", "A reviewed server row-read contract is required.", 5);
@@ -11684,7 +12655,7 @@ async function composePlan(ctx, request, oracle = new OracleAdapter(), signal) {
     planDigest: plan.digest,
     artifactId,
     diagnostics: plan.diagnostics,
-    operations: plan.operations.map(({ path: path9, reason, before, after }) => ({ path: path9, reason, before, after })),
+    operations: plan.operations.map(({ path: path11, reason, before, after }) => ({ path: path11, reason, before, after })),
     allocationCount: Object.keys(plan.allocations).length,
     compiler,
     databaseEffects: [],
@@ -11697,27 +12668,27 @@ async function composeMaterialize(ctx, request, signal) {
     throw new Fault("INVALID_INPUT", "Supply exactly one plan path or registered artifact ID.", 2);
   let file = request.plan;
   if (request.artifactId) {
-    const ref = JSON.parse(
-      await readFile7(
+    const ref2 = JSON.parse(
+      await readFile8(
         await safePath(ctx.root, `.apexrest/composer/plan-artifacts/${request.artifactId}.json`),
         "utf8"
       )
     );
-    if (ref.digest !== request.expectedDigest || ref.file !== `.apexrest/composer/plans/${request.expectedDigest}.json`)
+    if (ref2.digest !== request.expectedDigest || ref2.file !== `.apexrest/composer/plans/${request.expectedDigest}.json`)
       throw new Fault("PLAN_TAMPERED", "Artifact and expected plan digest differ.", 5);
     await new ArtifactService(ctx).verifyJson(
       request.artifactId,
       "composition-plan",
-      await readPlan(ctx, ref.file, request.expectedDigest)
+      await readPlan(ctx, ref2.file, request.expectedDigest)
     );
-    file = ref.file;
+    file = ref2.file;
   }
   return materialize(ctx, await readPlan(ctx, file, request.expectedDigest), signal ? { signal } : {});
 }
 
 // packages/core/src/sync-normalization.ts
-import path7 from "node:path";
-import { readFile as readFile8 } from "node:fs/promises";
+import path9 from "node:path";
+import { readFile as readFile9 } from "node:fs/promises";
 function sourceDifferences(local, expected) {
   return [.../* @__PURE__ */ new Set([...Object.keys(local), ...Object.keys(expected)])].filter((file) => local[file] !== expected[file]).sort().map((file) => ({
     file,
@@ -11734,12 +12705,12 @@ function lastImportRewrites(local, server) {
 var DEPLOYMENT_FILE = "deployments/default.json";
 var SUPPORTING_OBJECTS = "supporting-objects/supporting-objects.apx";
 var DEINSTALL_BLOCK = /^([ \t]*)deinstall \{\r?\n[ \t]*scriptFile: ([^\s]+)\r?\n\1\}\r?\n/mu;
-function isObject(value) {
+function isObject2(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function withoutAppId(value) {
   const copy = structuredClone(value);
-  if (isObject(copy.app)) {
+  if (isObject2(copy.app)) {
     delete copy.app.id;
     if (!Object.keys(copy.app).length) delete copy.app;
   }
@@ -11747,7 +12718,7 @@ function withoutAppId(value) {
 }
 async function generatedSourceNormalizations(localRoot, serverRoot, local, server, applicationId) {
   const differing = [.../* @__PURE__ */ new Set([...Object.keys(local), ...Object.keys(server)])].filter((file) => local[file] !== server[file]).sort();
-  const read = async (root, file) => readFile8(await contained(root, file), "utf8");
+  const read = async (root, file) => readFile9(await contained(root, file), "utf8");
   const result = [];
   const explained = /* @__PURE__ */ new Set();
   if (differing.includes(DEPLOYMENT_FILE) && local[DEPLOYMENT_FILE] && server[DEPLOYMENT_FILE]) {
@@ -11758,9 +12729,9 @@ async function generatedSourceNormalizations(localRoot, serverRoot, local, serve
     } catch {
       return void 0;
     }
-    if (!isObject(localJson) || !isObject(serverJson)) return void 0;
-    const serverId = isObject(serverJson.app) ? serverJson.app.id : void 0;
-    const localId = isObject(localJson.app) ? localJson.app.id : void 0;
+    if (!isObject2(localJson) || !isObject2(serverJson)) return void 0;
+    const serverId = isObject2(serverJson.app) ? serverJson.app.id : void 0;
+    const localId = isObject2(localJson.app) ? localJson.app.id : void 0;
     if (serverId !== applicationId || localId !== void 0 && localId !== applicationId) return void 0;
     if (canonical(withoutAppId(localJson)) !== canonical(withoutAppId(serverJson))) return void 0;
     result.push({ file: DEPLOYMENT_FILE, rule: "deployment-app-id-target", action: "replaced" });
@@ -11770,7 +12741,7 @@ async function generatedSourceNormalizations(localRoot, serverRoot, local, serve
     const localText = await read(localRoot, SUPPORTING_OBJECTS);
     const match2 = DEINSTALL_BLOCK.exec(localText);
     if (!match2) return void 0;
-    const script = path7.posix.normalize(path7.posix.join(path7.posix.dirname(SUPPORTING_OBJECTS), match2[2]));
+    const script = path9.posix.normalize(path9.posix.join(path9.posix.dirname(SUPPORTING_OBJECTS), match2[2]));
     if (script.startsWith("..") || !local[script] || server[script]) return void 0;
     if ((await read(localRoot, script)).trim() !== "") return void 0;
     const stripped = localText.slice(0, match2.index) + localText.slice(match2.index + match2[0].length);
@@ -11971,7 +12942,7 @@ var clientCommands = [
 ];
 var plsqlBlockStart = /^(?:begin|declare)\b|^create\s+(?:or\s+replace\s+)?(?:(?:editionable|noneditionable)\s+)?(?:and\s+(?:resolve|compile)\s+)?(?:noforce\s+)?(?:java|function|procedure|package|trigger|type|library)\b/i;
 function scriptCompletionMarker() {
-  return `APEXREST_SCRIPT_COMPLETE_${randomUUID2().replaceAll("-", "")}`;
+  return `APEXREST_SCRIPT_COMPLETE_${randomUUID4().replaceAll("-", "")}`;
 }
 function scriptCompleted(output, marker) {
   return (output ?? "").split(/\r?\n/).some((line) => line.trim() === marker);
@@ -12034,7 +13005,7 @@ async function readLegacyRestore(directory, checksum) {
   const file = entries[0];
   if (entries.length !== 1 || !file || !/^f\d+\.sql$/i.test(file))
     throw new Fault("RESTORE_LAYOUT_UNSUPPORTED", "Legacy restore requires one non-split export file.", 3);
-  const bytes2 = await readFile9(await contained(directory, file));
+  const bytes2 = await readFile10(await contained(directory, file));
   if (hash(bytes2) !== files[file]) throw new Fault("BACKUP_INVALID", "Legacy restore file changed.", 5);
   const sql = bytes2.toString("utf8");
   if (!Buffer.from(sql).equals(bytes2) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(sql))
@@ -12047,7 +13018,7 @@ async function readLegacyRestore(directory, checksum) {
   let start;
   let blocks = 0;
   let footer = false;
-  const unsupported = (line) => new Fault(
+  const unsupported2 = (line) => new Fault(
     "UNSUPPORTED_SQL_CLIENT_COMMAND",
     `Legacy restore contains an unsupported command or export layout at line ${line + 1}.`,
     4,
@@ -12065,22 +13036,22 @@ async function readLegacyRestore(directory, checksum) {
         footer = true;
         continue;
       }
-      if (footer || !/^(?:begin|declare)(?:\s|$)/u.test(text2)) throw unsupported(index);
+      if (footer || !/^(?:begin|declare)(?:\s|$)/u.test(text2)) throw unsupported2(index);
       start = index;
     }
-    if (/^\s*[!$@#]|^\s*\.\s*$/u.test(line)) throw unsupported(index);
-    if (/^\s*\/(?!\*)/u.test(line) && text2 !== "/") throw unsupported(index);
+    if (/^\s*[!$@#]|^\s*\.\s*$/u.test(line)) throw unsupported2(index);
+    if (/^\s*\/(?!\*)/u.test(line) && text2 !== "/") throw unsupported2(index);
     if (text2 !== "/") continue;
     const block = lines.slice(start, index).join("\n");
     const commands = sqlclControlLines(block);
-    if (commands.length) throw unsupported(start + commands[0] - 1);
+    if (commands.length) throw unsupported2(start + commands[0] - 1);
     const executable = executableSql(block).trim();
     if (!/\bend\s*;$/iu.test(executable) || /^\s*(?:set|whenever|prompt)\b/imu.test(executable))
-      throw unsupported(index);
+      throw unsupported2(index);
     blocks++;
     start = void 0;
   }
-  if (!blocks || start !== void 0) throw unsupported(start ?? 0);
+  if (!blocks || start !== void 0) throw unsupported2(start ?? 0);
   return { file, bytes: bytes2 };
 }
 var securityHeader = /^(?:(?:authentication|authorization)(?:[-_ ]?scheme)?\s*[:=]|(?:authentication|authorization)\s*(?:\{|[\w.-]+\s*\())/i;
@@ -12101,7 +13072,7 @@ function securityAttributes(text2) {
   return out;
 }
 async function securityChanged(local, server) {
-  const read = async (root, files, file) => files[file] === void 0 ? [] : securityAttributes(await readFile9(await contained(root, file), "utf8"));
+  const read = async (root, files, file) => files[file] === void 0 ? [] : securityAttributes(await readFile10(await contained(root, file), "utf8"));
   for (const file of /* @__PURE__ */ new Set([...Object.keys(server.files), ...Object.keys(local.files)])) {
     if (local.files[file] === server.files[file]) continue;
     if (/authenticat|authoriz/i.test(file)) return true;
@@ -12145,7 +13116,7 @@ async function authorizePlan(ctx, plan, env, local = false) {
     );
 }
 var migrationName = /^(\d{4,})__[A-Za-z0-9_-]+\.sql$/;
-var migrationVersion = (file) => BigInt(migrationName.exec(path8.basename(file))?.[1] ?? "-1");
+var migrationVersion = (file) => BigInt(migrationName.exec(path10.basename(file))?.[1] ?? "-1");
 function operationOrder(a, b) {
   const kind = (a.kind === "migration" ? 0 : 1) - (b.kind === "migration" ? 0 : 1);
   if (kind) return kind;
@@ -12229,8 +13200,8 @@ async function sourceInventory(ctx) {
       for (const [file, sha] of Object.entries(await inventory(dir))) files[relative + "/" + file] = sha;
   }
   for (const relative of ["package.json", "package-lock.json"])
-    if (await exists(path8.join(ctx.root, relative)))
-      files[relative] = hash(await readFile9(await contained(ctx.root, relative)));
+    if (await exists(path10.join(ctx.root, relative)))
+      files[relative] = hash(await readFile10(await contained(ctx.root, relative)));
   return Object.fromEntries(Object.entries(files).sort());
 }
 var postImportSchema = external_exports.strictObject({
@@ -12249,18 +13220,18 @@ var postImportSchema = external_exports.strictObject({
 });
 var POST_IMPORT_FILE = "post-import.json";
 async function lastImportProof(ctx, name3, env, local, current) {
-  const runs = path8.join(ctx.root, ".apexrest/deployments");
+  const runs = path10.join(ctx.root, ".apexrest/deployments");
   let refused = "no-recorded-import";
   let proof = null;
-  const entries = await exists(runs) ? await readdir4(runs, { withFileTypes: true }) : [];
+  const entries = await exists(runs) ? await readdir5(runs, { withFileTypes: true }) : [];
   for (const entry2 of entries) {
     if (!entry2.isDirectory()) continue;
-    const runDir = path8.join(runs, entry2.name);
+    const runDir = path10.join(runs, entry2.name);
     try {
-      if (!await exists(path8.join(runDir, POST_IMPORT_FILE))) continue;
-      const record = postImportSchema.parse(await readJson(path8.join(runDir, POST_IMPORT_FILE)));
-      const plan = deployPlanSchema.parse(await readJson(path8.join(runDir, "plan.json")));
-      const state = await readJson(path8.join(runDir, "state.json"));
+      if (!await exists(path10.join(runDir, POST_IMPORT_FILE))) continue;
+      const record = postImportSchema.parse(await readJson(path10.join(runDir, POST_IMPORT_FILE)));
+      const plan = deployPlanSchema.parse(await readJson(path10.join(runDir, "plan.json")));
+      const state = await readJson(path10.join(runDir, "state.json"));
       const files = applicationFiles(ctx, plan.sources);
       if (record.runId !== entry2.name || state.runId !== record.runId || state.state !== "succeeded" || plan.digest !== planDigest2(plan) || record.planDigest !== plan.digest || plan.restore || plan.scope !== "full-application-import" || (plan.schemaVersion === 4 || plan.schemaVersion === 5) && plan.importSelection.resolvedMode === "files" || plan.projectId !== ctx.config.projectId || record.projectId !== ctx.config.projectId || plan.projectRoot !== ctx.root || record.projectRoot !== ctx.root || plan.environment !== name3 || record.environment !== name3 || plan.targetDigest !== targetDigest(env) || record.targetDigest !== targetDigest(env) || record.sourceDir !== ctx.config.application.sourceDir || record.applicationDigest !== hash(canonical(files)))
         continue;
@@ -12299,7 +13270,7 @@ function sourceConflict(differences, reason) {
       addedFiles: added.slice(0, 50),
       removedFiles: removed.slice(0, 50),
       changedFiles: changed.slice(0, 50),
-      fileListsTruncated: [added, removed, changed].some((list) => list.length > 50),
+      fileListsTruncated: [added, removed, changed].some((list2) => list2.length > 50),
       ...reason ? { importProof: reason } : {}
     }
   );
@@ -12322,7 +13293,7 @@ var DeploymentService = class {
     const databaseOperations = [];
     for (const operation of plan.operations) {
       if (!operation.file || !["migration", "package"].includes(operation.kind)) continue;
-      const sql = await readFile9(await contained(ctx.root, operation.file), "utf8");
+      const sql = await readFile10(await contained(ctx.root, operation.file), "utf8");
       for (const described of inspectSql(sql)) {
         let dependencies = [], dependenciesStatus = "not-applicable";
         if (described.object && ["drop-table", "rename-column", "alter-table", "rename-object"].includes(described.action)) {
@@ -12356,10 +13327,10 @@ var DeploymentService = class {
   async keepPlanObservation(ctx, planId, exported) {
     const directory = planObservationDirectory(planId);
     try {
-      await rm2(await syncPath(ctx, directory), { recursive: true, force: true });
+      await rm3(await syncPath(ctx, directory), { recursive: true, force: true });
       await persistSnapshot(ctx, exported, directory);
     } catch {
-      await rm2(await syncPath(ctx, directory), { recursive: true, force: true }).catch(() => {
+      await rm3(await syncPath(ctx, directory), { recursive: true, force: true }).catch(() => {
       });
     }
   }
@@ -12548,7 +13519,7 @@ var DeploymentService = class {
             5
           );
       }
-      const readConnection = await resolveConnection(env.readConnectionRef), deployConnection = await resolveConnection(env.deployConnectionRef), runId = randomUUID2();
+      const readConnection = await resolveConnection(env.readConnectionRef), deployConnection = await resolveConnection(env.deployConnectionRef), runId = randomUUID4();
       await new LocalDeploymentControl(env).acquire(runId, false);
       try {
         if (signal?.aborted) throw new Fault("CANCELLED", "Sync cancelled before export.", 6, "cancelled");
@@ -12557,16 +13528,16 @@ var DeploymentService = class {
           throw new Fault("SYNC_SCOPE_UNSUPPORTED", "Sync requires an existing application.", 5);
         const metadata = await this.oracle.applicationMetadata(env, readConnection);
         const exported = await this.oracle.exportApplication(env, readConnection, "APEXLANG");
-        const syncId = randomUUID2(), backupId = randomUUID2();
+        const syncId = randomUUID4(), backupId = randomUUID4();
         const baselineDir = ".apexrest/sync/" + targetDigest(env) + "/baselines/" + syncId + "/application";
         const baselineRoot = await syncPath(ctx, baselineDir), backupRoot = await syncPath(ctx, ".apexrest/backups/" + backupId);
-        await mkdir5(path8.dirname(baselineRoot), { recursive: true, mode: 448 });
+        await mkdir6(path10.dirname(baselineRoot), { recursive: true, mode: 448 });
         await privateCopy(exported.directory, baselineRoot);
         const baseline = { directory: baselineDir, files: exported.files, digest: exported.digest };
         await checkSnapshot(ctx, baseline);
-        await mkdir5(backupRoot, { recursive: true, mode: 448 });
-        await privateCopy(exported.directory, path8.join(backupRoot, "application"));
-        await writeJson(path8.join(backupRoot, "backup.json"), {
+        await mkdir6(backupRoot, { recursive: true, mode: 448 });
+        await privateCopy(exported.directory, path10.join(backupRoot, "application"));
+        await writeJson(path10.join(backupRoot, "backup.json"), {
           schemaVersion: 1,
           backupId,
           targetDigest: targetDigest(env),
@@ -12599,7 +13570,7 @@ var DeploymentService = class {
           targetDigest: targetDigest(env),
           target,
           sourceDir: ctx.config.application.sourceDir,
-          toolchainDigest: hash(await readFile9(await contained(ctx.root, ctx.config.toolchain.lockFile))),
+          toolchainDigest: hash(await readFile10(await contained(ctx.root, ctx.config.toolchain.lockFile))),
           runtimeVersion: VERSION,
           compilerVersion: exported.compiler.version,
           exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -12638,9 +13609,9 @@ var DeploymentService = class {
               throw sourceConflict(differences, proof && "refused" in proof ? proof.refused : void 0);
             for (const change of adopt) {
               const target2 = await contained(source2, change.file);
-              if (change.action === "removed") await rm2(target2);
+              if (change.action === "removed") await rm3(target2);
               else {
-                await mkdir5(path8.dirname(target2), { recursive: true });
+                await mkdir6(path10.dirname(target2), { recursive: true });
                 await cp3(await contained(baselineRoot, change.file), target2, { force: true });
               }
             }
@@ -12669,7 +13640,7 @@ var DeploymentService = class {
             }
           }
         } else {
-          await mkdir5(path8.dirname(source2), { recursive: true });
+          await mkdir6(path10.dirname(source2), { recursive: true });
           const replacement = await syncPath(
             ctx,
             ".apexrest/sync/" + targetDigest(env) + "/baselines/" + syncId + "/new-working-copy"
@@ -12742,7 +13713,7 @@ var DeploymentService = class {
           let pending = false;
           for (const [file, sha] of Object.entries(sources)) {
             if (file.startsWith(ctx.config.database.migrationsDir + "/")) {
-              const previous = applied.get(path8.basename(file));
+              const previous = applied.get(path10.basename(file));
               if (previous && previous !== sha)
                 throw new Fault("MIGRATION_HISTORY_CONFLICT", "Applied migration changed.", 5);
               if (!previous) pending = true;
@@ -12889,7 +13860,7 @@ var DeploymentService = class {
           continue;
         }
         if (file.startsWith(ctx.config.database.migrationsDir + "/")) {
-          const old = history.get(path8.basename(file));
+          const old = history.get(path10.basename(file));
           if (!old) {
             pending.push({ kind: "migration", file, sha256: sha });
             continue;
@@ -12915,7 +13886,7 @@ var DeploymentService = class {
         const first = mixed.manifest.steps.find((s) => pending.some((p) => p.file === s.file));
         if (first) await verifyMixedStep(this.oracle, connection, env.parsingSchema, first, "before");
       }
-      const id = randomUUID2(), root = ".apexrest/plans/" + id;
+      const id = randomUUID4(), root = ".apexrest/plans/" + id;
       await overlaySelection(
         await syncPath(ctx, checkpoint(working).directory),
         current.exported.directory,
@@ -12962,7 +13933,7 @@ var DeploymentService = class {
         sourceDigest: hash(canonical(sources)),
         sources,
         configurationDigest: hash(canonical(ctx.config)),
-        toolchainDigest: hash(await readFile9(await contained(ctx.root, ctx.config.toolchain.lockFile))),
+        toolchainDigest: hash(await readFile10(await contained(ctx.root, ctx.config.toolchain.lockFile))),
         compiler: validation.compiler.version,
         targetDigest: targetDigest(env),
         target: current.target,
@@ -13004,7 +13975,7 @@ var DeploymentService = class {
         };
         for (const op of pending)
           bound.risks.push(
-            ...migrationRisk(await readFile9(await syncPath(ctx, op.file), "utf8")).map(
+            ...migrationRisk(await readFile10(await syncPath(ctx, op.file), "utf8")).map(
               (r) => r + ":" + op.file
             )
           );
@@ -13121,11 +14092,11 @@ var DeploymentService = class {
       if (!migration && !pkg) continue;
       if (!file.endsWith(".sql"))
         throw new Fault("UNSUPPORTED_DB_SOURCE", "Database execution directories accept .sql files only.", 3);
-      const sql = await readFile9(await contained(ctx.root, file), "utf8");
-      const runs = migration ? !history.has(path8.basename(file)) : packageHistory[file] !== sha256;
+      const sql = await readFile10(await contained(ctx.root, file), "utf8");
+      const runs = migration ? !history.has(path10.basename(file)) : packageHistory[file] !== sha256;
       if (runs) risks.push(...migrationRisk(sql).map((r) => `${r}:${file}`));
       if (migration) {
-        const version2 = path8.basename(file);
+        const version2 = path10.basename(file);
         if (!/^\d{4,}__[A-Za-z0-9_-]+\.sql$/.test(version2))
           throw new Fault(
             "INVALID_MIGRATION_NAME",
@@ -13142,7 +14113,7 @@ var DeploymentService = class {
         if (!previous) operations.push({ kind: "migration", file, sha256 });
       } else if (runs) operations.push({ kind: "package", file, sha256 });
     }
-    const id = randomUUID2();
+    const id = randomUUID4();
     if (current.exported) {
       try {
         if (await securityChanged(
@@ -13150,11 +14121,11 @@ var DeploymentService = class {
             root: await contained(ctx.root, ctx.config.application.sourceDir),
             files: applicationFiles(ctx, sources)
           },
-          { root: path8.resolve(ctx.root, current.exported.directory), files: current.exported.files }
+          { root: path10.resolve(ctx.root, current.exported.directory), files: current.exported.files }
         ))
           risks.push("authentication-or-authorization-change");
         if (!working || fresh)
-          await this.keepPlanObservation(ctx, id, path8.resolve(ctx.root, current.exported.directory));
+          await this.keepPlanObservation(ctx, id, path10.resolve(ctx.root, current.exported.directory));
       } finally {
         if (!working || fresh)
           await this.oracle.discardStage?.(current.exported.stage);
@@ -13177,7 +14148,7 @@ var DeploymentService = class {
       sourceDigest: hash(canonical(sources)),
       sources,
       configurationDigest: hash(canonical(ctx.config)),
-      toolchainDigest: hash(await readFile9(lock)),
+      toolchainDigest: hash(await readFile10(lock)),
       compiler: validation.compiler.version,
       targetDigest: targetDigest(env),
       target: current.target,
@@ -13255,7 +14226,7 @@ var DeploymentService = class {
     const lifetime = Date.parse(plan.expiresAt) - Date.parse(plan.createdAt);
     if (!(lifetime > 0 && lifetime <= PLAN_LIFETIME_MS) || Date.parse(plan.createdAt) > Date.now() + 6e4)
       throw new Fault("PLAN_TAMPERED", "Plan lifetime exceeds the reviewed plan limit.", 5);
-    if (plan.sourceDigest !== hash(canonical(await sourceInventory(ctx))) || plan.configurationDigest !== hash(canonical(ctx.config)) || plan.toolchainDigest !== hash(await readFile9(await contained(ctx.root, ctx.config.toolchain.lockFile))))
+    if (plan.sourceDigest !== hash(canonical(await sourceInventory(ctx))) || plan.configurationDigest !== hash(canonical(ctx.config)) || plan.toolchainDigest !== hash(await readFile10(await contained(ctx.root, ctx.config.toolchain.lockFile))))
       throw new Fault("SOURCE_DRIFT", "Sources, configuration or toolchain lock changed after review.", 5);
     const databaseOnly = plan.scope === "database-only";
     if (plan.backupRequired !== (!databaseOnly && Boolean(plan.target.application)))
@@ -13277,13 +14248,13 @@ var DeploymentService = class {
         if (!kind) continue;
         if (!file.endsWith(".sql"))
           throw new Fault("UNSUPPORTED_DB_SOURCE", "Database sources must be SQL files.", 5);
-        const previous = history.get(path8.basename(file));
+        const previous = history.get(path10.basename(file));
         if (kind === "migration" && previous && (previous.checksum !== sha256 || previous.status !== "succeeded"))
           throw new Fault("MIGRATION_HISTORY_CONFLICT", "Migration requires reconciliation.", 5);
         const runs = kind === "migration" ? !previous : plan.packageHistory?.[file] !== sha256;
         if (!runs) continue;
         expected.push({ kind, file, sha256 });
-        const risks = migrationRisk(await readFile9(await contained(ctx.root, file), "utf8")).map(
+        const risks = migrationRisk(await readFile10(await contained(ctx.root, file), "utf8")).map(
           (r) => `${r}:${file}`
         );
         if (risks.some((r) => !plan.risks.includes(r)))
@@ -13384,7 +14355,7 @@ var DeploymentService = class {
       },
       { stage: "apply" }
     );
-    const runId = randomUUID2();
+    const runId = randomUUID4();
     const waiting = openSpan("ownershipWait");
     return withLock(await contained(ctx.root, ".apexrest/composer/ownership.lock"), async () => {
       waiting.end();
@@ -13414,9 +14385,9 @@ var DeploymentService = class {
     let working = await this.checkWorkingPlan(ctx, plan);
     const syncStore = new SyncStore(ctx, env, plan.environment);
     const prepare = !plan.restore && plan.scope !== "database-only" && !!this.oracle.prepareImport;
-    const runDir = path8.join(ctx.root, ".apexrest/deployments", runId);
-    const importDirectory = prepare && selection ? path8.join(runDir, "snapshot", ctx.config.application.sourceDir) : void 0;
-    if (importDirectory) await mkdir5(importDirectory, { recursive: true, mode: 448 });
+    const runDir = path10.join(ctx.root, ".apexrest/deployments", runId);
+    const importDirectory = prepare && selection ? path10.join(runDir, "snapshot", ctx.config.application.sourceDir) : void 0;
+    if (importDirectory) await mkdir6(importDirectory, { recursive: true, mode: 448 });
     const preparing = prepare ? openSpan("compilerPreparation", void 0, { background: true }) : void 0;
     const warmImport = prepare ? await this.oracle.prepareImport(
       await contained(ctx.root, ctx.config.application.sourceDir),
@@ -13448,7 +14419,7 @@ var DeploymentService = class {
     } finally {
       await warmImport?.close().catch(() => {
       });
-      for (let directory = importDirectory; directory && directory.startsWith(runDir); directory = path8.dirname(directory)) {
+      for (let directory = importDirectory; directory && directory.startsWith(runDir); directory = path10.dirname(directory)) {
         try {
           await rmdir(directory);
         } catch {
@@ -13492,7 +14463,7 @@ var DeploymentService = class {
             digest: live.exported.digest
           };
         else {
-          await rm2(await syncPath(ctx, planObservationDirectory(plan.id)), { recursive: true, force: true });
+          await rm3(await syncPath(ctx, planObservationDirectory(plan.id)), { recursive: true, force: true });
           backupSource = await persistSnapshot(
             ctx,
             live.exported.directory,
@@ -13533,8 +14504,8 @@ var DeploymentService = class {
     }
     if (signal?.aborted)
       throw new Fault("CANCELLED", "Deployment cancelled before lease acquisition.", 6, "cancelled");
-    const runs = path8.join(ctx.root, ".apexrest/deployments"), runDir = path8.join(runs, runId);
-    await mkdir5(runDir, { recursive: true, mode: 448 });
+    const runs = path10.join(ctx.root, ".apexrest/deployments"), runDir = path10.join(runs, runId);
+    await mkdir6(runDir, { recursive: true, mode: 448 });
     let state = "planned", writeStarted = false, importConfirmed = false, importRejected = false, scriptRejected = false, syncMarked = false, syncSucceeded = false;
     const mixed = plan.schemaVersion === 5 ? plan.mixed : void 0;
     const committedScripts = [];
@@ -13599,7 +14570,7 @@ var DeploymentService = class {
       await recordRunRevision(nextState, details);
     };
     const writes = writeJournal(runDir, runId, plan);
-    await writeJson(path8.join(runDir, "plan.json"), plan);
+    await writeJson(path10.join(runDir, "plan.json"), plan);
     await record("approved");
     await this.lease(env, runId, false);
     try {
@@ -13620,14 +14591,14 @@ var DeploymentService = class {
         );
         const copying = openSpan("backupCopyHash", void 0, { parent: backingUp.id });
         try {
-          const backupId = randomUUID2(), directory = path8.join(ctx.root, ".apexrest/backups", backupId);
-          await mkdir5(directory, { recursive: true, mode: 448 });
+          const backupId = randomUUID4(), directory = path10.join(ctx.root, ".apexrest/backups", backupId);
+          await mkdir6(directory, { recursive: true, mode: 448 });
           const backupPath = backup.directory.startsWith(".apexrest/") ? await syncPath(ctx, backup.directory) : backup.directory;
-          await privateCopy(backupPath, path8.join(directory, "application"));
-          const files = await inventory(path8.join(directory, "application"));
+          await privateCopy(backupPath, path10.join(directory, "application"));
+          const files = await inventory(path10.join(directory, "application"));
           if (!scoped && !Object.keys(files).length || hash(canonical(files)) !== backup.digest)
             throw new Fault("BACKUP_INVALID", "Backup copy failed checksum verification.", 1);
-          await writeJson(path8.join(directory, "backup.json"), {
+          await writeJson(path10.join(directory, "backup.json"), {
             schemaVersion: 1,
             backupId,
             runId,
@@ -13643,7 +14614,7 @@ var DeploymentService = class {
             restoreProcedure: "Reviewed APEXlang import in the recorded scope; newly created components have no previous source to restore. Schema/data recovery is separate."
           });
           freshBackupId = backupId;
-          await writeJson(path8.join(runDir, "backup.json"), {
+          await writeJson(path10.join(runDir, "backup.json"), {
             backupId,
             checksum: backup.digest,
             targetDigest: plan.targetDigest
@@ -13667,7 +14638,7 @@ var DeploymentService = class {
           await this.oracle.discardStage?.(after.exported?.stage);
         }
       }
-      const snapshot2 = path8.join(runDir, "snapshot");
+      const snapshot2 = path10.join(runDir, "snapshot");
       await freezeSources(ctx, snapshot2, plan.sources, selection?.effective ?? void 0, controller.signal);
       if (plan.sourceDigest !== hash(canonical(await sourceInventory(ctx))))
         throw new Fault("SOURCE_DRIFT", "Reviewed sources changed during freeze.", 5);
@@ -13782,19 +14753,19 @@ var DeploymentService = class {
               writeStarted ? "outcome_unknown" : "cancelled"
             );
           await this.lease(env, runId, false);
-          const file = await syncPath(ctx, path8.join(snapshot2, operation.file));
+          const file = await syncPath(ctx, path10.join(snapshot2, operation.file));
           if (mixed) {
             if (committedScripts.length) await checkBeforeImport();
             const step2 = mixed.manifest.steps.find((s) => s.file === operation.file);
             for (const predecessor of step2.requires) await mixedChecks(predecessor, "after");
             await mixedChecks(operation.file, "before");
           }
-          if (hash(await readFile9(file)) !== operation.sha256)
+          if (hash(await readFile10(file)) !== operation.sha256)
             throw new Fault("SOURCE_DRIFT", "Frozen database script changed before execution.", 5);
           if (operation.kind === "migration")
             await new LocalDeploymentControl(env).migration(
               runId,
-              path8.basename(file),
+              path10.basename(file),
               operation.sha256,
               "started"
             );
@@ -13829,7 +14800,7 @@ prompt ${marker}`,
               if (operation.kind === "package")
                 throw new Fault(
                   "PACKAGE_SCRIPT_FAILED",
-                  `${path8.basename(file)} ran to completion and Oracle reported errors; it is not recorded as applied. Fix the script and ship again.
+                  `${path10.basename(file)} ran to completion and Oracle reported errors; it is not recorded as applied. Fix the script and ship again.
 ${report}`.slice(
                     0,
                     6e3
@@ -13840,13 +14811,13 @@ ${report}`.slice(
                 );
               await new LocalDeploymentControl(env).migration(
                 runId,
-                path8.basename(file),
+                path10.basename(file),
                 operation.sha256,
                 "succeeded"
               );
               throw new Fault(
                 "MIGRATION_COMPILED_WITH_ERRORS",
-                `${path8.basename(file)} ran every statement and is recorded as applied, but Oracle reported errors such as objects compiled with errors. It will not run again: add a new migration that fixes the reported objects (for example CREATE OR REPLACE), then ship again.
+                `${path10.basename(file)} ran every statement and is recorded as applied, but Oracle reported errors such as objects compiled with errors. It will not run again: add a new migration that fixes the reported objects (for example CREATE OR REPLACE), then ship again.
 ${report}`.slice(
                   0,
                   6e3
@@ -13861,7 +14832,7 @@ ${report}`.slice(
           if (!scriptCompleted(executed?.output, marker))
             throw new Fault(
               "SCRIPT_INCOMPLETE",
-              `SQLcl did not confirm that ${path8.basename(file)} ran to completion.`,
+              `SQLcl did not confirm that ${path10.basename(file)} ran to completion.`,
               6,
               "outcome_unknown"
             );
@@ -13877,12 +14848,12 @@ ${report}`.slice(
           if (operation.kind === "migration") {
             await new LocalDeploymentControl(env).migration(
               runId,
-              path8.basename(file),
+              path10.basename(file),
               operation.sha256,
               "succeeded"
             );
             completedMigrations.push({
-              version: path8.basename(file),
+              version: path10.basename(file),
               checksum: operation.sha256,
               status: "succeeded",
               run_id: runId
@@ -13918,7 +14889,7 @@ ${report}`.slice(
           ".apexrest/backups/" + plan.restore.backupId + "/application"
         );
         const { file, bytes: bytes2 } = await readLegacyRestore(backupRoot, plan.restore.checksum);
-        await atomicWrite(path8.join(runDir, "restore", file), bytes2);
+        await atomicWrite(path10.join(runDir, "restore", file), bytes2);
         const restoredSync = await syncStore.read();
         if (restoredSync && restoredSync.status !== "invalidated")
           await syncStore.lock(
@@ -13944,13 +14915,13 @@ ${report}`.slice(
           )
         ) !== plan.restore.checksum)
           throw new Fault("BACKUP_INVALID", "Restore source changed after approval.", 5);
-        if (selection && canonical(await inventory(path8.join(snapshot2, ctx.config.application.sourceDir))) !== canonical(selection.effective.files))
+        if (selection && canonical(await inventory(path10.join(snapshot2, ctx.config.application.sourceDir))) !== canonical(selection.effective.files))
           throw new Fault("SOURCE_DRIFT", "Frozen selected source changed before import.", 5);
         if (controller.signal.aborted)
           throw new Fault("CANCELLED", "Deployment cancelled before import.", 6, "cancelled");
-        let importSource = path8.join(snapshot2, ctx.config.application.sourceDir);
+        let importSource = path10.join(snapshot2, ctx.config.application.sourceDir);
         if (plan.restore && !selection) {
-          const frozen = path8.join(runDir, "restore");
+          const frozen = path10.join(runDir, "restore");
           await privateCopy(
             await syncPath(ctx, ".apexrest/backups/" + plan.restore.backupId + "/application"),
             frozen
@@ -14096,7 +15067,7 @@ ${error.message}`,
               policy: "exact-bytes",
               normalizations: []
             };
-            await writeJson(path8.join(runDir, "readback-verification.json"), {
+            await writeJson(path10.join(runDir, "readback-verification.json"), {
               ...comparison,
               scope: scoped ? "selected" : "full",
               sourceObservationScope: selection.exportScope ?? "full",
@@ -14153,7 +15124,7 @@ ${error.message}`,
         try {
           const files = applicationFiles(ctx, plan.sources);
           await writeJson(
-            path8.join(runDir, POST_IMPORT_FILE),
+            path10.join(runDir, POST_IMPORT_FILE),
             postImportSchema.parse({
               schemaVersion: 1,
               runId,
@@ -14282,13 +15253,13 @@ ${error.message}`,
   async recoverySetup(ctx, runId, requestedEnvironment) {
     parse(external_exports.uuid(), runId);
     const directory = await contained(ctx.root, ".apexrest/deployments/" + runId);
-    if (!await exists(path8.join(directory, "plan.json")))
+    if (!await exists(path10.join(directory, "plan.json")))
       throw new Fault(
         "DEPLOYMENT_RUN_NOT_FOUND",
         `No deployment run ${runId} exists in this project. Pass the deploymentRunId from the failed apexrest_ship result (data.deploymentRunId), not the result's runId or a jobId.`,
         2
       );
-    const plan = parse(deployPlanSchema, await readJson(path8.join(directory, "plan.json")));
+    const plan = parse(deployPlanSchema, await readJson(path10.join(directory, "plan.json")));
     if (requestedEnvironment !== void 0 && requestedEnvironment !== plan.environment)
       throw new Fault(
         "PLAN_ENVIRONMENT_MISMATCH",
@@ -14356,7 +15327,7 @@ ${error.message}`,
           "The actual server/application identity changed before reconciliation.",
           5
         );
-      const state = await readJson(path8.join(directory, "state.json"));
+      const state = await readJson(path10.join(directory, "state.json"));
       const expectedDirectory = selection?.effective?.directory ?? ".apexrest/deployments/" + runId + "/snapshot/" + ctx.config.application.sourceDir;
       const expectedInventory = selection?.effective?.files ?? applicationFiles(ctx, plan.sources);
       const expectedFiles = scoped ? pickFiles(expectedInventory, selection.files) : expectedInventory;
@@ -14365,8 +15336,8 @@ ${error.message}`,
       if (workingState) await new SyncStore(ctx, env, plan.environment).validate(workingState, false);
       let before = selection?.before ?? (workingState ? checkpoint(workingState) : null);
       if (before) await checkSnapshot(ctx, before);
-      if (!before && mixed && await exists(path8.join(directory, "backup.json"))) {
-        const backup = external_exports.object({ backupId: external_exports.uuid(), checksum: digestSchema, targetDigest: digestSchema }).parse(await readJson(path8.join(directory, "backup.json")));
+      if (!before && mixed && await exists(path10.join(directory, "backup.json"))) {
+        const backup = external_exports.object({ backupId: external_exports.uuid(), checksum: digestSchema, targetDigest: digestSchema }).parse(await readJson(path10.join(directory, "backup.json")));
         const previous = ".apexrest/backups/" + backup.backupId + "/application";
         const files = await inventory(await syncPath(ctx, previous));
         if (hash(canonical(files)) !== backup.checksum || backup.targetDigest !== plan.targetDigest)
@@ -14463,13 +15434,13 @@ ${error.message}`,
       const setup = await this.recoverySetup(ctx, runId, requestedEnvironment);
       const { plan, env, directory, control, journal: journal2, mixed, attestation } = setup;
       await refuseProductionDeployment(env, plan.environment, plan.targetDigest);
-      const receipt = path8.join(directory, "recovery", "terminal.json");
+      const receipt = path10.join(directory, "recovery", "terminal.json");
       const binding = journalBinding(runId, plan);
       const finish = async (outcome, at) => {
         const success = outcome.status === "succeeded";
         if (!success && (outcome.retryPlan.digest !== planDigest2(outcome.retryPlan) || outcome.retryPlan.targetDigest !== plan.targetDigest || outcome.planPath !== ".apexrest/plans/recovery-" + outcome.retryPlan.id + ".json"))
           throw new Fault("RECOVERY_JOURNAL_INVALID", "Residual plan does not match the recovery record.", 5);
-        const state = await readJson(path8.join(directory, "state.json"));
+        const state = await readJson(path10.join(directory, "state.json"));
         if (!state.details?.reconciled)
           await appendJournal(directory, {
             ...binding,
@@ -14556,7 +15527,7 @@ ${error.message}`,
             "Server content differs from both reviewed desired and baseline sources. Preserve the server snapshot and resolve these files: " + result.conflictFiles.join(", "),
             5
           );
-        if (plan.configurationDigest !== hash(canonical(ctx.config)) || plan.toolchainDigest !== hash(await readFile9(await contained(ctx.root, ctx.config.toolchain.lockFile))) || plan.sourceDigest !== hash(canonical(await sourceInventory(ctx))))
+        if (plan.configurationDigest !== hash(canonical(ctx.config)) || plan.toolchainDigest !== hash(await readFile10(await contained(ctx.root, ctx.config.toolchain.lockFile))) || plan.sourceDigest !== hash(canonical(await sourceInventory(ctx))))
           throw new Fault(
             "SOURCE_DRIFT",
             "Local sources/configuration/toolchain changed; recovery cannot repeat a different task.",
@@ -14593,7 +15564,7 @@ ${error.message}`,
             5
           );
         const at = (/* @__PURE__ */ new Date()).toISOString();
-        const decisionFile = path8.join(directory, "recovery", "decision.json");
+        const decisionFile = path10.join(directory, "recovery", "decision.json");
         const decision = { ...binding, observed: current.fingerprint, applied: result.importedSourcesMatch };
         if (await exists(decisionFile)) {
           if (canonical(await readJson(decisionFile)) !== canonical(decision))
@@ -14626,7 +15597,7 @@ ${error.message}`,
               scoped.files,
               await syncPath(ctx, merged)
             );
-            await rm2(raw, { recursive: true });
+            await rm3(raw, { recursive: true });
             await rename(await syncPath(ctx, merged), raw);
             const mergedFiles = await inventory(raw);
             server = {
@@ -14735,10 +15706,10 @@ ${error.message}`,
         );
       if (canonical(Object.keys(files).sort()) !== canonical([...backup.selectedFiles].sort()))
         throw new Fault("BACKUP_INVALID", "Selected backup files differ from its recorded scope.", 5);
-      const context2 = await syncPath(ctx, ".apexrest/restore-context/" + randomUUID2());
+      const context2 = await syncPath(ctx, ".apexrest/restore-context/" + randomUUID4());
       await overlaySelection(
         await syncPath(ctx, ctx.config.application.sourceDir),
-        path8.join(directory, "application"),
+        path10.join(directory, "application"),
         backup.selectedFiles,
         context2
       );
@@ -14753,10 +15724,10 @@ ${error.message}`,
         if (!planned.plan) throw new Fault("RESTORE_LAYOUT_UNSUPPORTED", planned.reasons.join("; "), 3);
         plan = planned.plan;
       } finally {
-        await rm2(context2, { recursive: true, force: true });
+        await rm3(context2, { recursive: true, force: true });
       }
     } else {
-      if (backup.format === "APEXLANG") await this.oracle.validate(path8.join(directory, "application"));
+      if (backup.format === "APEXLANG") await this.oracle.validate(path10.join(directory, "application"));
       plan = await withConnectedReads(
         () => this.legacyPlan(ctx, backup.environment, true, false, void 0, backupAlias)
       );
@@ -14805,13 +15776,53 @@ export {
   loadCatalog,
   catalogSearch,
   catalogRead,
+  ArtifactService,
+  changeManifest,
+  applicationManifest,
+  previewPages,
+  declarations,
+  editSpans,
+  COMPOSER_262_PROFILE,
   composerProfiles,
+  isRef,
+  isObject,
+  parseApexLang,
+  get,
+  str,
+  num,
+  bool,
+  ref,
+  list,
+  loadApplication,
+  statSignature,
   journal,
   effectiveInventory,
   readPlan,
   metadataInputSchema,
   metadataRead,
+  digestOf,
+  ApexLangDocument,
+  scalarText,
+  setProperty,
+  referenceText,
+  setPropertyText,
+  removeProperty,
+  applyEdits,
+  setFencedText,
+  removeComponent,
+  appendChild,
+  readProperty,
+  allocatePage,
+  declarationIdentity,
+  scaffoldMapping,
+  processMappings,
   oracleType,
+  indent,
+  group,
+  node,
+  fence,
+  appearance,
+  refreshAction,
   composePlanInput,
   composeMaterializeInput,
   readMetadataBatch,

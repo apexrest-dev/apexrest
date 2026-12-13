@@ -1,13 +1,13 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
+  bindLovDependencies,
+  planBindLov,
   renderPageBody,
   renderRegion,
   scaffoldSchema
-} from "./chunk-WTHRJK3Y.mjs";
+} from "./chunk-UW2GWTAJ.mjs";
 import {
-  ApexLangDocument,
   afterColumns,
-  appendChild,
   checkNames,
   columnText,
   columnVisible,
@@ -16,25 +16,27 @@ import {
   pageFile,
   planColumns,
   queryNames,
-  readProperty,
-  referenceText,
-  removeComponent,
-  removeProperty,
   reportRegion,
   runPageTransaction,
   savedReportEdits,
-  scalarText,
-  setFencedText,
-  setProperty,
-  setPropertyText,
   visibilityEdits
-} from "./chunk-5LWTWNYL.mjs";
+} from "./chunk-46D3LTVD.mjs";
 import {
+  ApexLangDocument,
+  appendChild,
   group,
   indent,
   node,
-  refreshAction
-} from "./chunk-FKMKVHEZ.mjs";
+  readProperty,
+  referenceText,
+  refreshAction,
+  removeComponent,
+  removeProperty,
+  scalarText,
+  setFencedText,
+  setProperty,
+  setPropertyText
+} from "./chunk-XTPMKCBS.mjs";
 import {
   managedHome
 } from "./chunk-2H46TDQX.mjs";
@@ -1796,184 +1798,6 @@ region: @${region.key}`;
   };
 }
 
-// packages/core/src/edit/bind-lov.ts
-var LIST_ITEMS = /* @__PURE__ */ new Set([
-  "selectList",
-  "radioGroup",
-  "popupLov",
-  "checkboxGroup",
-  "shuttle",
-  "selectOne",
-  "selectMany",
-  "combobox",
-  "listManager"
-]);
-var SOURCE = /* @__PURE__ */ new Set([
-  "type",
-  "lov",
-  "staticValues",
-  "sqlQuery",
-  "plsqlFunctionBody",
-  "javaScriptFunctionBody",
-  "language",
-  "location",
-  "tableName",
-  "tableOwner",
-  "whereClause",
-  "orderByClause",
-  "displayColumn",
-  "returnColumn",
-  "remoteServer",
-  "restSource"
-]);
-var SETTINGS = /* @__PURE__ */ new Set(["displayNullValue", "nullDisplayValue", "nullReturnValue", "displayExtraValues"]);
-var bindLovDependencies = (operations) => operations.map((operation) => `lov:${operation.lov}`);
-var refOf3 = (value) => value && typeof value === "object" && "ref" in value ? String(value.ref) : String(value ?? "").replace(/^@/u, "");
-function groupLines(doc, owner, name) {
-  const range = owner.groups.get(name);
-  if (!range) return [];
-  const lines = [];
-  for (const [path3, property] of owner.properties) {
-    if (!path3.startsWith(name + ".")) continue;
-    const key = path3.slice(name.length + 1);
-    if (key.includes("."))
-      throw new Fault(
-        "TRANSFORM_UNSUPPORTED",
-        `${owner.key} ${name}.${key} is nested; edit it in source.`,
-        5
-      );
-    if (property.opaque && !SOURCE.has(key))
-      throw new Fault(
-        "TRANSFORM_UNSUPPORTED",
-        `${owner.key} ${path3} holds a multi-line value; edit it in source.`,
-        5
-      );
-    lines.push({ key, text: doc.lines[property.line].text.trim() });
-  }
-  return lines;
-}
-function replaceGroup2(doc, owner, name, text2) {
-  const existing = owner.groups.get(name);
-  const body = text2 ? indent(text2, owner.indent + 4).split("\n").join(doc.eol) + doc.eol : "";
-  if (existing) {
-    const open = doc.lines[existing.open];
-    const close = doc.lines[existing.close];
-    return { start: open.offset, end: close.offset + close.text.length + close.eol.length, content: body };
-  }
-  if (!body) return void 0;
-  const before = doc.lines[owner.children[0]?.open ?? owner.close];
-  return { start: before.offset, end: before.offset, content: body };
-}
-function planBindLov(snapshot, operations) {
-  const { doc, node: page, parsed, release, related } = snapshot;
-  if (release !== "26.2")
-    throw new Fault(
-      "OPERATION_UNSUPPORTED",
-      "bindLov is qualified for 26.2 sources; edit 26.1 items in source.",
-      2
-    );
-  const edits = [];
-  const checks = [];
-  const items = new Set(parsed.children.filter((c) => c.type === "pageItem").map((c) => c.id.toUpperCase()));
-  const seen = /* @__PURE__ */ new Set();
-  for (const operation of operations) {
-    const item = ApexLangDocument.one(page.children, "pageItem", operation.item, `Page ${page.key}`);
-    if (seen.has(item.key.toUpperCase()))
-      throw new Fault("TRANSFORM_CONFLICT", `${item.key} is bound twice.`, 5);
-    seen.add(item.key.toUpperCase());
-    const type = String(item.properties.get("type")?.value ?? "");
-    if (!LIST_ITEMS.has(type))
-      throw new Fault(
-        "OPERATION_UNSUPPORTED",
-        `${item.key} is a ${type || "item without a type"}, not a list item.`,
-        2
-      );
-    const lov = related.get(`lov:${operation.lov}`);
-    if (!lov) throw new Fault("TARGET_NOT_FOUND", `No shared LOV ${operation.lov}.`, 2);
-    if (operation.expectedLovDigest && operation.expectedLovDigest !== lov.digest)
-      throw new Fault(
-        "TRANSFORM_CONFLICT",
-        `${lov.file} changed since it was read; read it again and retry.`,
-        5,
-        "conflict",
-        {
-          file: lov.file,
-          currentDigest: lov.digest
-        }
-      );
-    const id = lov.parsed.id;
-    const kept = groupLines(doc, item, "lov").filter((line) => !SOURCE.has(line.key));
-    const settings = new Map(kept.map((line) => [line.key, line.text]));
-    if (operation.nullValue === false) {
-      for (const key of ["displayNullValue", "nullDisplayValue", "nullReturnValue"]) settings.delete(key);
-      settings.set("displayNullValue", "displayNullValue: false");
-    } else if (operation.nullValue) {
-      settings.set("displayNullValue", "displayNullValue: true");
-      settings.set("nullDisplayValue", `nullDisplayValue: ${scalarText(operation.nullValue.display)}`);
-      if (operation.nullValue.return !== void 0)
-        settings.set("nullReturnValue", `nullReturnValue: ${scalarText(operation.nullValue.return)}`);
-      else settings.delete("nullReturnValue");
-    }
-    if (operation.displayExtraValues !== void 0)
-      settings.set("displayExtraValues", `displayExtraValues: ${operation.displayExtraValues}`);
-    const ordered = [
-      ...[...SETTINGS].filter((key) => settings.has(key)).map((key) => settings.get(key)),
-      ...[...settings].filter(([key]) => !SETTINGS.has(key)).map(([, text2]) => text2)
-    ];
-    edits.push(
-      replaceGroup2(
-        doc,
-        item,
-        "lov",
-        group("lov", ["type: sharedComponent", `lov: @${id}`, ...ordered].join("\n"))
-      )
-    );
-    if (operation.cascade !== void 0) {
-      if (operation.cascade === null) {
-        const removal = replaceGroup2(doc, item, "cascadingLov", "");
-        if (removal) edits.push(removal);
-      } else {
-        const parents = operation.cascade.parentItems.map((name) => name.toUpperCase());
-        const submitted2 = (operation.cascade.itemsToSubmit ?? []).map((name) => name.toUpperCase());
-        if (!parents.length) throw new Fault("INVALID_INPUT", "cascade needs parentItems.", 2);
-        for (const name of [...parents, ...submitted2]) {
-          if (name === item.key.toUpperCase())
-            throw new Fault("INVALID_INPUT", `${item.key} cannot cascade from itself.`, 2);
-          if (!items.has(name))
-            throw new Fault("TARGET_NOT_FOUND", `Page ${page.key} has no item ${name}.`, 2);
-        }
-        edits.push(
-          replaceGroup2(
-            doc,
-            item,
-            "cascadingLov",
-            group(
-              "cascadingLov",
-              [
-                `parentItems: ${parents.join(",")}`,
-                submitted2.length ? `itemsToSubmit: ${submitted2.join(",")}` : "",
-                operation.cascade.parentRequired !== void 0 ? `parentRequired: ${operation.cascade.parentRequired}` : ""
-              ].filter(Boolean).join("\n")
-            )
-          )
-        );
-      }
-    }
-    checks.push((after) => {
-      const component = after.children.find(
-        (c) => c.type === "pageItem" && c.id.toUpperCase() === item.key.toUpperCase()
-      );
-      if (!component || readProperty(component, "lov.type") !== "sharedComponent" || refOf3(readProperty(component, "lov.lov")) !== id)
-        throw new Fault("TRANSFORM_INVALID", `${item.key} LOV binding did not read back.`, 5);
-    });
-  }
-  return {
-    edits,
-    verify: (after) => checks.forEach((check) => check(after)),
-    targets: operations.map((operation) => `item:${operation.item.toUpperCase()}`)
-  };
-}
-
 // packages/core/src/edit/move.ts
 var ITEM_SLOTS = ["regionBody", "body", "contentBody"];
 var BUTTON_SLOTS = [
@@ -1997,7 +1821,7 @@ var PAGE_SLOTS = {
   modal: ["contentBody", "dialogFooter"]
 };
 var KINDS2 = { item: "pageItem", button: "button", region: "region" };
-var refOf4 = (value) => value && typeof value === "object" && "ref" in value ? String(value.ref) : value === void 0 ? void 0 : String(value).replace(/^@/u, "");
+var refOf3 = (value) => value && typeof value === "object" && "ref" in value ? String(value.ref) : value === void 0 ? void 0 : String(value).replace(/^@/u, "");
 function planMoves(snapshot, operations) {
   const { doc, node: page, parsed } = snapshot;
   const modal = readProperty(parsed, "appearance.pageMode") === "modalDialog";
@@ -2024,7 +1848,7 @@ function planMoves(snapshot, operations) {
         for (let current = target; current; ) {
           if (current === node2)
             throw new Fault("INVALID_INPUT", `${node2.key} cannot move into itself or a sub-region.`, 2);
-          const parent = refOf4(current.properties.get("layout.parentRegion")?.value);
+          const parent = refOf3(current.properties.get("layout.parentRegion")?.value);
           current = parent ? regions.find((region) => region.key.toUpperCase() === parent.toUpperCase()) : void 0;
         }
       }
@@ -2043,7 +1867,7 @@ function planMoves(snapshot, operations) {
       );
     if (sequence !== void 0 && !(Number.isInteger(sequence) && sequence > 0 && sequence < 1e9))
       throw new Fault("INVALID_INPUT", "sequence must be a positive integer.", 2);
-    const currentParent = refOf4(node2.properties.get(parentPath)?.value);
+    const currentParent = refOf3(node2.properties.get(parentPath)?.value);
     if (!node2.groups.has("layout")) {
       const lines = [
         target ? `${parentPath.slice("layout.".length)}: ${referenceText(target.key)}` : "",
@@ -2075,7 +1899,7 @@ function planMoves(snapshot, operations) {
       const moved = after.children.find(
         (c) => c.type === type && c.id.toUpperCase() === node2.key.toUpperCase()
       );
-      const parent = moved && refOf4(readProperty(moved, parentPath));
+      const parent = moved && refOf3(readProperty(moved, parentPath));
       if (!moved || readProperty(moved, "layout.slot") !== slot || (target ? parent?.toUpperCase() !== target.key.toUpperCase() : parent !== void 0) || after.children.filter((c) => c.type === type && c.id.toUpperCase() === node2.key.toUpperCase()).length !== 1)
         throw new Fault(
           "TRANSFORM_INVALID",

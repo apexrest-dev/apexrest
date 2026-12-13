@@ -3,7 +3,22 @@ import type { ProjectContext } from './config.ts';
 import { Fault } from './result.ts';
 import { scaffoldSchema, type ScaffoldSpec } from './scaffold-spec.ts';
 import { scaffoldSpec } from './scaffold.ts';
-import { loadEntity, type EntityContract } from './entities.ts';
+import {
+  checkReadSet,
+  planRecipeAllocations,
+  recipeDescriptor,
+  recipeProfile,
+  resolveScaffoldLovs,
+} from './recipe-catalog.ts';
+import { hash, canonical } from './fs.ts';
+import {
+  checkWritableFields,
+  keyPolicy,
+  orderedFields,
+  resolvedField,
+  loadEntity,
+  type EntityContract,
+} from './entities.ts';
 
 /**
  * Compact page requests (`project action:recipe`): a recipe, an entity contract and bounded
@@ -23,6 +38,11 @@ const label = z.string().trim().min(1).max(240);
 export const recipeRequestSchema = z.discriminatedUnion('recipe', [
   z.strictObject({
     recipe: z.literal('report-form'),
+    version: z.string().optional(),
+    expectedPlanDigest: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/u)
+      .optional(),
     entity: z.string().regex(/^[a-z][a-z0-9-]{0,62}$/u),
     entityDigest: z
       .string()
@@ -37,11 +57,30 @@ export const recipeRequestSchema = z.discriminatedUnion('recipe', [
         columns: z.array(field).min(1).max(100).optional(),
         emptyMessage: label.optional(),
         createLabel: label.optional(),
+        sharedLovs: z
+          .record(
+            field,
+            z.strictObject({
+              digest: z
+                .string()
+                .regex(/^[0-9a-f]{64}$/u)
+                .optional(),
+              nullable: z.boolean().optional(),
+              nullDisplay: label.optional(),
+              displayExtraValues: z.boolean().optional(),
+            }),
+          )
+          .optional(),
       })
       .default({}),
   }),
   z.strictObject({
     recipe: z.literal('filtered-dashboard'),
+    version: z.string().optional(),
+    expectedPlanDigest: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/u)
+      .optional(),
     entity: z.string().regex(/^[a-z][a-z0-9-]{0,62}$/u),
     entityDigest: z
       .string()
@@ -63,9 +102,9 @@ export type RecipeRequest = z.infer<typeof recipeRequestSchema>;
 
 const upper = (name: string) => name.toUpperCase();
 function fieldOf(contract: EntityContract, name: string) {
-  const key = Object.keys(contract.fields).find((candidate) => upper(candidate) === upper(name));
-  if (!key) throw new Fault('RECIPE_FIELD_UNKNOWN', `${contract.id} has no field ${name}.`, 2);
-  return { name: upper(key), definition: contract.fields[key]! };
+  const entry = resolvedField(contract, name);
+  if (!entry) throw new Fault('RECIPE_FIELD_UNKNOWN', contract.id + ' has no field ' + name + '.', 2);
+  return entry;
 }
 /** Rows of the entity: its table, or its reviewed SQL as an inline view. */
 function source(contract: EntityContract, columns: string[]) {
@@ -79,7 +118,7 @@ const itemType = (definition: EntityContract['fields'][string], key: boolean) =>
     ? 'hidden'
     : definition.readOnly
       ? 'displayOnly'
-      : definition.lov && 'values' in definition.lov
+      : definition.lov
         ? 'selectList'
         : definition.type === 'number'
           ? 'numberField'
@@ -95,7 +134,7 @@ export function expandRecipe(
   const warnings: string[] = [];
   const readScheme = 'scheme' in contract.authorization.read ? contract.authorization.read.scheme : undefined;
   const keys = contract.key.map(upper);
-  const all = Object.keys(contract.fields).map(upper);
+  const all = orderedFields(contract);
   let pages: unknown[];
   if (request.recipe === 'report-form') {
     const { report, form } = request.pages;
@@ -111,16 +150,33 @@ export function expandRecipe(
     if (new Set(shown).size !== shown.length) throw new Fault('INVALID_INPUT', 'Report columns repeat.', 2);
     const columns = shown.includes(key) ? shown : [key, ...shown];
     const writable = contract.write;
+    if (contract.schemaVersion === 2 && writable) {
+      checkWritableFields(contract, request.recipe);
+      if (writable.operations.includes('insert') && keys.some((k) => keyPolicy(contract, k) !== 'database'))
+        throw new Fault(
+          'KEY_GENERATION_UNSUPPORTED',
+          'Report-form creation requires database-generated keys.',
+          2,
+        );
+    }
+    const explicit = new Map(
+      Object.entries(request.overrides.sharedLovs ?? {}).map(([field, settings]) => [upper(field), settings]),
+    );
+    for (const field of explicit.keys()) {
+      const def = fieldOf(contract, field).definition;
+      if (!writable || def.readOnly || keys.includes(field) || !def.lov || !('shared' in def.lov))
+        throw new Fault(
+          'SHARED_LOV_UNSUPPORTED',
+          contract.id + '.' + field + ' has no writable shared binding.',
+          2,
+        );
+    }
     const reportId = `${contract.id}-report`;
     const formId = `${contract.id}-form`;
     const items = all.map((name) => {
       const { definition } = fieldOf(contract, name);
       const isKey = keys.includes(name);
       const type = writable ? itemType(definition, isKey) : isKey ? 'hidden' : 'displayOnly';
-      if (definition.lov && 'shared' in definition.lov && !isKey)
-        warnings.push(
-          `P${form}_${name} is a text field; bind it to shared LOV ${definition.lov.shared} with a bindLov edit after generation.`,
-        );
       return {
         name: `P${form}_${name}`,
         region: formId,
@@ -130,8 +186,13 @@ export function expandRecipe(
         ...(definition.formatMask && (type === 'numberField' || type === 'datePicker')
           ? { formatMask: definition.formatMask }
           : {}),
-        ...(type === 'selectList' && definition.lov && 'values' in definition.lov
-          ? { lov: definition.lov.values }
+        ...(type === 'selectList' && definition.lov
+          ? {
+              lov:
+                'values' in definition.lov
+                  ? definition.lov.values
+                  : { shared: definition.lov.shared, nullable: !definition.required, ...explicit.get(name) },
+            }
           : {}),
         sourceColumn: name,
         dataType: definition.type,
@@ -325,24 +386,53 @@ export async function runRecipe(
       `${entity.file} has diagnostics: ${entity.diagnostics.map((d) => d.code).join(', ')}. Fix the contract first.`,
       2,
     );
-  const { spec, warnings } = expandRecipe(request, entity.contract);
+  const profile = await recipeProfile(ctx, !input.dryRun);
+  const descriptor = recipeDescriptor(request.recipe, profile.profile, request.version);
+  const { spec: expanded, warnings } = expandRecipe(request, entity.contract);
+  const { spec, dependencies } = await resolveScaffoldLovs(ctx, expanded);
+  const allocations = await planRecipeAllocations(ctx, spec);
+  const readSet = Object.fromEntries([
+    [entity.file, entity.fileDigest],
+    [ctx.config.toolchain.lockFile, profile.lockDigest],
+    ...entity.dependencies.map((d) => [d.file, d.fileDigest]),
+    ...dependencies.map((d) => [d.file, d.digest]),
+  ]);
+  const plan = { descriptor, profile, readSet, dependencies, allocations, specDigest: hash(canonical(spec)) };
   const raw = JSON.stringify(spec, null, 2) + '\n';
   const base = {
     recipe: request.recipe,
     entity: entity.id,
     entityDigest: entity.digest,
+    descriptor,
+    profile,
+    dependencies,
+    readSet,
+    allocations,
+    planDigest: hash(canonical(plan)),
     spec,
     ...(warnings.length ? { warnings } : {}),
   };
+  if (request.expectedPlanDigest && request.expectedPlanDigest !== base.planDigest)
+    throw new Fault(
+      'SOURCE_DRIFT',
+      'Recipe allocation, source or dependency changed since review.',
+      5,
+      'conflict',
+    );
   if (input.dryRun)
     return { ...base, written: false, next: 'Review the expanded specification, then run without dryRun.' };
   const result = await scaffoldSpec(ctx, spec, raw, input.env, async () => {
-    if ((await loadEntity(ctx, request.entity)).digest !== entity.digest)
+    await checkReadSet(ctx, readSet);
+    if (
+      canonical(await planRecipeAllocations(ctx, spec)) !== canonical(allocations) ||
+      canonical(await recipeProfile(ctx)) !== canonical(profile) ||
+      (await loadEntity(ctx, request.entity)).digest !== entity.digest
+    )
       throw new Fault(
         'SOURCE_DRIFT',
         `${entity.file} changed before writing; the staged exact input is retained.`,
         5,
       );
   });
-  return { ...base, written: true, scaffold: result };
+  return { ...base, written: true, scaffold: { ...result, manifest: { ...result.manifest, readSet } } };
 }

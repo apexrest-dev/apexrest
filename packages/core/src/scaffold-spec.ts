@@ -224,6 +224,16 @@ export const scaffoldSchema = z.strictObject({
                     .min(1)
                     .max(100),
                   z.strictObject({ sql }),
+                  z.strictObject({
+                    shared: text,
+                    digest: z
+                      .string()
+                      .regex(/^[0-9a-f]{64}$/u)
+                      .optional(),
+                    nullable: z.boolean().optional(),
+                    nullDisplay: text.optional(),
+                    displayExtraValues: z.boolean().optional(),
+                  }),
                 ])
                 .optional(),
               ...guards,

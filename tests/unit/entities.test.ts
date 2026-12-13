@@ -126,3 +126,70 @@ test('the project lists contracts, their digests and diagnostics, and broken fil
   const listed = await dispatch('project', { project: ctx.root, action: 'entities' });
   assert.equal(listed.ok, true, JSON.stringify(listed.diagnostics));
 });
+
+test('relationships validate one hop, permit cycles and identify stale and mismatched field paths', async (t) => {
+  const relation = {
+    id: 'customer-link',
+    target: 'customer',
+    direction: 'many-to-one',
+    pairs: [{ local: 'CUSTOMER_ID', remote: 'ID' }],
+    nullable: false,
+  };
+  const order = {
+    ...CUSTOMER,
+    id: 'orders',
+    schemaVersion: 2,
+    fields: { ...CUSTOMER.fields, CUSTOMER_ID: { type: 'number', label: 'Customer', required: true } },
+    relationships: [relation],
+    keyGeneration: { ID: 'database' },
+  };
+  const customer = {
+    ...CUSTOMER,
+    schemaVersion: 2,
+    relationships: [
+      {
+        ...relation,
+        target: 'orders',
+        direction: 'one-to-many',
+        pairs: [{ local: 'ID', remote: 'CUSTOMER_ID' }],
+      },
+    ],
+  };
+  const ctx = await project(t, { 'orders.json': order, 'customer.json': customer });
+  const initial = await loadEntity(ctx, 'orders');
+  assert.deepEqual(initial.diagnostics, []);
+  assert.deepEqual(initial, await loadEntity(ctx, 'orders'));
+  assert.equal(initial.dependencies[0]?.digest, (await loadEntity(ctx, 'customer')).digest);
+  assert.deepEqual((await loadEntity(ctx, 'customer')).diagnostics, []);
+  for (const [changes, at] of [
+    [{ targetDigest: 'a'.repeat(64) }, 'targetDigest'],
+    [{ pairs: [{ local: 'NAME', remote: 'ID' }] }, 'pairs.0.local'],
+    [{ pairs: [{ local: 'CUSTOMER_ID', remote: 'UNKNOWN' }] }, 'pairs.0.remote'],
+    [{ nullable: true }, 'nullable'],
+  ] as const) {
+    await writeFile(
+      path.join(ctx.root, 'entities/orders.json'),
+      JSON.stringify({ ...order, relationships: [{ ...relation, ...changes }] }),
+    );
+    assert.ok(
+      (await loadEntity(ctx, 'orders')).diagnostics.some(
+        (d) => d.path === 'relationships.customer-link.' + at && d.message.includes('orders.customer-link'),
+      ),
+    );
+  }
+  assert.ok(
+    checkEntity(entityContractSchema.parse({ ...order, relationships: [relation, relation] })).some(
+      (d) => d.path === 'relationships.customer-link',
+    ),
+  );
+  assert.ok(
+    checkEntity(entityContractSchema.parse({ ...order, presentation: { order: ['name', 'NAME'] } })).some(
+      (d) => d.code === 'ENTITY_FIELD_INVALID',
+    ),
+  );
+  assert.ok(
+    checkEntity(
+      entityContractSchema.parse({ ...order, authorization: customer.authorization, write: undefined }),
+    ).some((d) => d.code === 'ENTITY_WRITE_INCOMPLETE'),
+  );
+});

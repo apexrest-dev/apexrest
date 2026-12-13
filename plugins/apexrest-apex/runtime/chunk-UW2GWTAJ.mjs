@@ -1,12 +1,16 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
+  ApexLangDocument,
   appearance,
   fence,
   group,
   indent,
   node,
-  refreshAction
-} from "./chunk-FKMKVHEZ.mjs";
+  readProperty,
+  refreshAction,
+  scaffoldMapping,
+  scalarText
+} from "./chunk-XTPMKCBS.mjs";
 import {
   Fault,
   external_exports
@@ -200,7 +204,14 @@ var scaffoldSchema = external_exports.strictObject({
           primaryKey: external_exports.boolean().optional(),
           lov: external_exports.union([
             external_exports.array(external_exports.strictObject({ label: text, value: literal })).min(1).max(100),
-            external_exports.strictObject({ sql })
+            external_exports.strictObject({ sql }),
+            external_exports.strictObject({
+              shared: text,
+              digest: external_exports.string().regex(/^[0-9a-f]{64}$/u).optional(),
+              nullable: external_exports.boolean().optional(),
+              nullDisplay: text.optional(),
+              displayExtraValues: external_exports.boolean().optional()
+            })
           ]).optional(),
           ...guards
         })
@@ -237,6 +248,182 @@ var scaffoldSchema = external_exports.strictObject({
     })
   ).min(1).max(30)
 });
+
+// packages/core/src/edit/bind-lov.ts
+function sharedLovLines(id2, settings) {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/u.test(id2))
+    throw new Fault("LOV_REFERENCE_UNSUPPORTED", "Shared LOV needs an unambiguous component ID.", 2);
+  return ["type: sharedComponent", "lov: @" + id2, ...settings].join("\n");
+}
+var LIST_ITEMS = /* @__PURE__ */ new Set([
+  "selectList",
+  "radioGroup",
+  "popupLov",
+  "checkboxGroup",
+  "shuttle",
+  "selectOne",
+  "selectMany",
+  "combobox",
+  "listManager"
+]);
+var SOURCE = /* @__PURE__ */ new Set([
+  "type",
+  "lov",
+  "staticValues",
+  "sqlQuery",
+  "plsqlFunctionBody",
+  "javaScriptFunctionBody",
+  "language",
+  "location",
+  "tableName",
+  "tableOwner",
+  "whereClause",
+  "orderByClause",
+  "displayColumn",
+  "returnColumn",
+  "remoteServer",
+  "restSource"
+]);
+var SETTINGS = /* @__PURE__ */ new Set(["displayNullValue", "nullDisplayValue", "nullReturnValue", "displayExtraValues"]);
+var bindLovDependencies = (operations) => operations.map((operation) => `lov:${operation.lov}`);
+var refOf = (value) => value && typeof value === "object" && "ref" in value ? String(value.ref) : String(value ?? "").replace(/^@/u, "");
+function groupLines(doc, owner, name) {
+  const range = owner.groups.get(name);
+  if (!range) return [];
+  const lines = [];
+  for (const [path, property] of owner.properties) {
+    if (!path.startsWith(name + ".")) continue;
+    const key = path.slice(name.length + 1);
+    if (key.includes("."))
+      throw new Fault(
+        "TRANSFORM_UNSUPPORTED",
+        `${owner.key} ${name}.${key} is nested; edit it in source.`,
+        5
+      );
+    if (property.opaque && !SOURCE.has(key))
+      throw new Fault(
+        "TRANSFORM_UNSUPPORTED",
+        `${owner.key} ${path} holds a multi-line value; edit it in source.`,
+        5
+      );
+    lines.push({ key, text: doc.lines[property.line].text.trim() });
+  }
+  return lines;
+}
+function replaceGroup(doc, owner, name, text2) {
+  const existing = owner.groups.get(name);
+  const body = text2 ? indent(text2, owner.indent + 4).split("\n").join(doc.eol) + doc.eol : "";
+  if (existing) {
+    const open = doc.lines[existing.open];
+    const close = doc.lines[existing.close];
+    return { start: open.offset, end: close.offset + close.text.length + close.eol.length, content: body };
+  }
+  if (!body) return void 0;
+  const before = doc.lines[owner.children[0]?.open ?? owner.close];
+  return { start: before.offset, end: before.offset, content: body };
+}
+function planBindLov(snapshot, operations) {
+  const { doc, node: page, parsed, release, related } = snapshot;
+  if (release !== "26.2")
+    throw new Fault(
+      "OPERATION_UNSUPPORTED",
+      "bindLov is qualified for 26.2 sources; edit 26.1 items in source.",
+      2
+    );
+  const edits = [];
+  const checks = [];
+  const items = new Set(parsed.children.filter((c) => c.type === "pageItem").map((c) => c.id.toUpperCase()));
+  const seen = /* @__PURE__ */ new Set();
+  for (const operation of operations) {
+    const item2 = ApexLangDocument.one(page.children, "pageItem", operation.item, `Page ${page.key}`);
+    if (seen.has(item2.key.toUpperCase()))
+      throw new Fault("TRANSFORM_CONFLICT", `${item2.key} is bound twice.`, 5);
+    seen.add(item2.key.toUpperCase());
+    const type = String(item2.properties.get("type")?.value ?? "");
+    if (!LIST_ITEMS.has(type))
+      throw new Fault(
+        "OPERATION_UNSUPPORTED",
+        `${item2.key} is a ${type || "item without a type"}, not a list item.`,
+        2
+      );
+    const lov = related.get(`lov:${operation.lov}`);
+    if (!lov) throw new Fault("TARGET_NOT_FOUND", `No shared LOV ${operation.lov}.`, 2);
+    if (operation.expectedLovDigest && operation.expectedLovDigest !== lov.digest)
+      throw new Fault(
+        "TRANSFORM_CONFLICT",
+        `${lov.file} changed since it was read; read it again and retry.`,
+        5,
+        "conflict",
+        {
+          file: lov.file,
+          currentDigest: lov.digest
+        }
+      );
+    const id2 = lov.parsed.id;
+    const kept = groupLines(doc, item2, "lov").filter((line) => !SOURCE.has(line.key));
+    const settings = new Map(kept.map((line) => [line.key, line.text]));
+    if (operation.nullValue === false) {
+      for (const key of ["displayNullValue", "nullDisplayValue", "nullReturnValue"]) settings.delete(key);
+      settings.set("displayNullValue", "displayNullValue: false");
+    } else if (operation.nullValue) {
+      settings.set("displayNullValue", "displayNullValue: true");
+      settings.set("nullDisplayValue", `nullDisplayValue: ${scalarText(operation.nullValue.display)}`);
+      if (operation.nullValue.return !== void 0)
+        settings.set("nullReturnValue", `nullReturnValue: ${scalarText(operation.nullValue.return)}`);
+      else settings.delete("nullReturnValue");
+    }
+    if (operation.displayExtraValues !== void 0)
+      settings.set("displayExtraValues", `displayExtraValues: ${operation.displayExtraValues}`);
+    const ordered = [
+      ...[...SETTINGS].filter((key) => settings.has(key)).map((key) => settings.get(key)),
+      ...[...settings].filter(([key]) => !SETTINGS.has(key)).map(([, text2]) => text2)
+    ];
+    edits.push(replaceGroup(doc, item2, "lov", group("lov", sharedLovLines(id2, ordered))));
+    if (operation.cascade !== void 0) {
+      if (operation.cascade === null) {
+        const removal = replaceGroup(doc, item2, "cascadingLov", "");
+        if (removal) edits.push(removal);
+      } else {
+        const parents = operation.cascade.parentItems.map((name) => name.toUpperCase());
+        const submitted = (operation.cascade.itemsToSubmit ?? []).map((name) => name.toUpperCase());
+        if (!parents.length) throw new Fault("INVALID_INPUT", "cascade needs parentItems.", 2);
+        for (const name of [...parents, ...submitted]) {
+          if (name === item2.key.toUpperCase())
+            throw new Fault("INVALID_INPUT", `${item2.key} cannot cascade from itself.`, 2);
+          if (!items.has(name))
+            throw new Fault("TARGET_NOT_FOUND", `Page ${page.key} has no item ${name}.`, 2);
+        }
+        edits.push(
+          replaceGroup(
+            doc,
+            item2,
+            "cascadingLov",
+            group(
+              "cascadingLov",
+              [
+                `parentItems: ${parents.join(",")}`,
+                submitted.length ? `itemsToSubmit: ${submitted.join(",")}` : "",
+                operation.cascade.parentRequired !== void 0 ? `parentRequired: ${operation.cascade.parentRequired}` : ""
+              ].filter(Boolean).join("\n")
+            )
+          )
+        );
+      }
+    }
+    checks.push((after) => {
+      const component = after.children.find(
+        (c) => c.type === "pageItem" && c.id.toUpperCase() === item2.key.toUpperCase()
+      );
+      if (!component || readProperty(component, "lov.type") !== "sharedComponent" || refOf(readProperty(component, "lov.lov")) !== id2)
+        throw new Fault("TRANSFORM_INVALID", `${item2.key} LOV binding did not read back.`, 5);
+    });
+  }
+  return {
+    edits,
+    verify: (after) => checks.forEach((check) => check(after)),
+    targets: operations.map((operation) => `item:${operation.item.toUpperCase()}`)
+  };
+}
 
 // packages/core/src/scaffold-renderer.ts
 var q = (v) => JSON.stringify(v);
@@ -571,7 +758,11 @@ staticValue: ${q(item2.defaultValue)}`));
           Array.isArray(item2.lov) ? `type: staticValues
 staticValues: ${q("STATIC:" + item2.lov.map((option) => `${option.label};${option.value}`).join(","))}
 displayNullValue: true
-nullDisplayValue: - Select -` : `type: sqlQuery
+nullDisplayValue: - Select -` : "shared" in item2.lov ? sharedLovLines(item2.lov.shared, [
+            "displayNullValue: " + (item2.lov.nullable ?? !item2.required),
+            ...item2.lov.nullDisplay ? ["nullDisplayValue: " + scalarText(item2.lov.nullDisplay)] : [],
+            ...item2.lov.displayExtraValues !== void 0 ? ["displayExtraValues: " + item2.lov.displayExtraValues] : []
+          ]) : `type: sqlQuery
 sqlQuery:${fence("sql", item2.lov.sql)}
 displayNullValue: true
 nullDisplayValue: - Select -`
@@ -580,7 +771,7 @@ nullDisplayValue: - Select -`
     if (item2.sourceColumn) {
       const form = page.regions.find((region2) => regionId(page, region2) === item2.region);
       const edit2 = form?.type === "form" ? form.edit : void 0;
-      const queryOnly = !edit2 || item2.primaryKey || item2.sourceColumn === edit2.rowVersionColumn;
+      const queryOnly = !edit2 || item2.primaryKey || item2.type === "displayOnly" || item2.sourceColumn === edit2.rowVersionColumn;
       fields.push(
         g(
           "source",
@@ -703,9 +894,13 @@ button: ${ref(`cancel-${control.form}`)}`),
         )
       );
   });
-  const mapping = (i) => 76e13 + page.id * 1e3 + i + 1;
+  const mapping = (id2, i) => options.mappings?.get(id2) ?? scaffoldMapping(page.id, i);
   page.processes?.forEach(
-    (process, i) => parts.push(indent(renderProcess({ ...process, sequence: process.sequence ?? (i + 1) * 10 }, mapping(i))))
+    (process, i) => parts.push(
+      indent(
+        renderProcess({ ...process, sequence: process.sequence ?? (i + 1) * 10 }, mapping(process.id, i))
+      )
+    )
   );
   page.regions.filter((region2) => region2.type === "form").forEach(
     (region2, i) => parts.push(
@@ -714,7 +909,10 @@ button: ${ref(`cancel-${control.form}`)}`),
           "name: Initialize form",
           "type: formInitialization",
           `formRegion: ${ref(region2.id ?? "r" + (page.regions.indexOf(region2) + 1))}`,
-          g("advanced", `executionMappingIdentifier: ${mapping(100 + i)}`),
+          g(
+            "advanced",
+            `executionMappingIdentifier: ${mapping("initialize-" + regionId(page, region2), 100 + i)}`
+          ),
           g("execution", `sequence: 10
 point: beforeHeader`)
         ])
@@ -729,7 +927,7 @@ point: beforeHeader`)
           `name: ${q("Process form " + control.region.name)}`,
           "type: formAutoRowProcessing",
           `formRegion: ${ref(control.form)}`,
-          g("advanced", `executionMappingIdentifier: ${mapping(200 + i)}`),
+          g("advanced", `executionMappingIdentifier: ${mapping("process-" + control.form, 200 + i)}`),
           g("execution", "sequence: 10\npoint: processing"),
           g("serverSideCondition", `type: requestIsContainedInValue
 value: ${requests}`)
@@ -742,7 +940,7 @@ value: ${requests}`)
           n("process", `close-${control.form}`, [
             "name: Close dialog",
             "type: closeDialog",
-            g("advanced", `executionMappingIdentifier: ${mapping(300 + i)}`),
+            g("advanced", `executionMappingIdentifier: ${mapping("close-" + control.form, 300 + i)}`),
             g("execution", "sequence: 50\npoint: processing"),
             g("serverSideCondition", `type: requestIsContainedInValue
 value: ${requests}`)
@@ -757,7 +955,10 @@ value: ${requests}`)
           `name: ${q("Save " + region2.name)}`,
           "type: interactiveGridAutoRowProcessing",
           `editableRegion: ${ref(regionId(page, region2))}`,
-          g("advanced", `executionMappingIdentifier: ${mapping(400 + i)}`),
+          g(
+            "advanced",
+            `executionMappingIdentifier: ${mapping("save-" + regionId(page, region2), 400 + i)}`
+          ),
           g("execution", `sequence: ${(i + 1) * 10}
 point: processing`)
         ])
@@ -1030,6 +1231,9 @@ function pageGuards(page) {
 }
 
 export {
+  sharedLovLines,
+  bindLovDependencies,
+  planBindLov,
   scaffoldSchema,
   renderRegion,
   renderProcess,

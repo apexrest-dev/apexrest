@@ -1,3 +1,6 @@
+import { scaffoldMapping } from './authoring-identities.ts';
+import { sharedLovLines } from './edit/bind-lov.ts';
+import { scalarText } from './edit/apexlang-edit.ts';
 import { Fault } from './result.ts';
 import { appearance, fence, group, indent, node, refreshAction } from './apexlang-writer.ts';
 import {
@@ -306,7 +309,7 @@ export function renderRegion(
   return indent(n('region', region.id ?? `r${index + 1}`, parts));
 }
 
-export function renderProcess(value: ScaffoldProcess, mapping: number, shared = false) {
+export function renderProcess(value: ScaffoldProcess, mapping: number | string, shared = false) {
   return n(shared ? 'appProcess' : 'process', value.id, [
     `name: ${q(value.id)}`,
     'type: executeCode',
@@ -337,7 +340,11 @@ const modal = (page: ScaffoldPage) => page.mode === 'modalDialog';
  * `regions: false` the page's regions are not rendered (project insert renders them itself), but
  * the components they imply (form buttons and processes, grid saves, dialog refreshes) still are.
  */
-export function renderPageBody(page: ScaffoldPage, release: Release, options: { regions?: boolean } = {}) {
+export function renderPageBody(
+  page: ScaffoldPage,
+  release: Release,
+  options: { regions?: boolean; mappings?: Map<string, string> } = {},
+) {
   const slot = modal(page) ? 'contentBody' : 'body';
   const parts =
     options.regions === false
@@ -384,14 +391,26 @@ export function renderPageBody(page: ScaffoldPage, release: Release, options: { 
           'lov',
           Array.isArray(item.lov)
             ? `type: staticValues\nstaticValues: ${q('STATIC:' + item.lov.map((option) => `${option.label};${option.value}`).join(','))}\ndisplayNullValue: true\nnullDisplayValue: - Select -`
-            : `type: sqlQuery\nsqlQuery:${fence('sql', item.lov.sql)}\ndisplayNullValue: true\nnullDisplayValue: - Select -`,
+            : 'shared' in item.lov
+              ? sharedLovLines(item.lov.shared, [
+                  'displayNullValue: ' + (item.lov.nullable ?? !item.required),
+                  ...(item.lov.nullDisplay ? ['nullDisplayValue: ' + scalarText(item.lov.nullDisplay)] : []),
+                  ...(item.lov.displayExtraValues !== undefined
+                    ? ['displayExtraValues: ' + item.lov.displayExtraValues]
+                    : []),
+                ])
+              : `type: sqlQuery\nsqlQuery:${fence('sql', item.lov.sql)}\ndisplayNullValue: true\nnullDisplayValue: - Select -`,
         ),
       );
     if (item.sourceColumn) {
       // Editable forms write every column except the key and the row version.
       const form = page.regions.find((region) => regionId(page, region) === item.region);
       const edit = form?.type === 'form' ? form.edit : undefined;
-      const queryOnly = !edit || item.primaryKey || item.sourceColumn === edit.rowVersionColumn;
+      const queryOnly =
+        !edit ||
+        item.primaryKey ||
+        item.type === 'displayOnly' ||
+        item.sourceColumn === edit.rowVersionColumn;
       fields.push(
         g(
           'source',
@@ -511,9 +530,13 @@ export function renderPageBody(page: ScaffoldPage, release: Release, options: { 
         ),
       );
   });
-  const mapping = (i: number) => 760000000000000 + page.id * 1000 + i + 1;
+  const mapping = (id: string, i: number) => options.mappings?.get(id) ?? scaffoldMapping(page.id, i);
   page.processes?.forEach((process, i) =>
-    parts.push(indent(renderProcess({ ...process, sequence: process.sequence ?? (i + 1) * 10 }, mapping(i)))),
+    parts.push(
+      indent(
+        renderProcess({ ...process, sequence: process.sequence ?? (i + 1) * 10 }, mapping(process.id, i)),
+      ),
+    ),
   );
   page.regions
     .filter((region) => region.type === 'form')
@@ -524,7 +547,10 @@ export function renderPageBody(page: ScaffoldPage, release: Release, options: { 
             'name: Initialize form',
             'type: formInitialization',
             `formRegion: ${ref(region.id ?? 'r' + (page.regions.indexOf(region) + 1))}`,
-            g('advanced', `executionMappingIdentifier: ${mapping(100 + i)}`),
+            g(
+              'advanced',
+              `executionMappingIdentifier: ${mapping('initialize-' + regionId(page, region), 100 + i)}`,
+            ),
             g('execution', `sequence: 10\npoint: beforeHeader`),
           ]),
         ),
@@ -540,7 +566,7 @@ export function renderPageBody(page: ScaffoldPage, release: Release, options: { 
           `name: ${q('Process form ' + control.region.name)}`,
           'type: formAutoRowProcessing',
           `formRegion: ${ref(control.form)}`,
-          g('advanced', `executionMappingIdentifier: ${mapping(200 + i)}`),
+          g('advanced', `executionMappingIdentifier: ${mapping('process-' + control.form, 200 + i)}`),
           g('execution', 'sequence: 10\npoint: processing'),
           g('serverSideCondition', `type: requestIsContainedInValue\nvalue: ${requests}`),
         ]),
@@ -552,7 +578,7 @@ export function renderPageBody(page: ScaffoldPage, release: Release, options: { 
           n('process', `close-${control.form}`, [
             'name: Close dialog',
             'type: closeDialog',
-            g('advanced', `executionMappingIdentifier: ${mapping(300 + i)}`),
+            g('advanced', `executionMappingIdentifier: ${mapping('close-' + control.form, 300 + i)}`),
             g('execution', 'sequence: 50\npoint: processing'),
             g('serverSideCondition', `type: requestIsContainedInValue\nvalue: ${requests}`),
           ]),
@@ -568,7 +594,10 @@ export function renderPageBody(page: ScaffoldPage, release: Release, options: { 
             `name: ${q('Save ' + region.name)}`,
             'type: interactiveGridAutoRowProcessing',
             `editableRegion: ${ref(regionId(page, region))}`,
-            g('advanced', `executionMappingIdentifier: ${mapping(400 + i)}`),
+            g(
+              'advanced',
+              `executionMappingIdentifier: ${mapping('save-' + regionId(page, region), 400 + i)}`,
+            ),
             g('execution', `sequence: ${(i + 1) * 10}\npoint: processing`),
           ]),
         ),

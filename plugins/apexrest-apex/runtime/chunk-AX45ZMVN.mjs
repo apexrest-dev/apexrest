@@ -3,6 +3,7 @@ import {
   browserModeSchema
 } from "./chunk-JBWZEQL2.mjs";
 import {
+  applicationManifest,
   blueprintSchema,
   composeMaterialize,
   composeMaterializeInput,
@@ -13,23 +14,20 @@ import {
   journal,
   loadCatalog,
   metadataInputSchema,
+  previewPages,
   readDocument,
   readPlan,
   safePath,
   semanticDigest,
   sourceInventory
-} from "./chunk-PZE5ZSFP.mjs";
-import {
-  applicationManifest,
-  previewPages
-} from "./chunk-FKMKVHEZ.mjs";
+} from "./chunk-XTPMKCBS.mjs";
 import {
   recordRevision,
   revisionOf
 } from "./chunk-I7QYUIQ7.mjs";
 import {
   JOB_WAIT_MAX_SECONDS
-} from "./chunk-C6UBCO46.mjs";
+} from "./chunk-LOUJWPKB.mjs";
 import {
   correlationId,
   spanned
@@ -38,7 +36,7 @@ import {
   ordsUrl,
   ordsUsername,
   savedConnectionName
-} from "./chunk-NCNFBIUD.mjs";
+} from "./chunk-DQR7XC3H.mjs";
 import {
   databaseTransport,
   sqlclMode,
@@ -125,7 +123,7 @@ async function checkFinal(ctx, plan, operation) {
   return revision;
 }
 async function startLocal(ctx, pages, signal) {
-  const { previewCheck, previewStart } = await import("./chunk-LVJ3JW4E.mjs");
+  const { previewCheck, previewStart } = await import("./chunk-VEIKR7S2.mjs");
   const check = await previewCheck(ctx.root, pages ? { pages } : {}, signal);
   if (check.counts.error || check.pages.length === 0 || check.pages.some((page) => page.error || !page.bytes))
     throw new Fault("PREVIEW_RENDER_FAILED", "The local preview did not render the requested pages.", 1);
@@ -818,6 +816,7 @@ var schemas = {
       "connection_list",
       "connection_test"
     ]),
+    dryRun: external_exports.boolean().optional(),
     specFile: relativePath.optional().describe("scaffold: JSON spec; see work skill scaffold guide"),
     page: external_exports.string().optional(),
     operations: external_exports.array(external_exports.unknown()).optional(),

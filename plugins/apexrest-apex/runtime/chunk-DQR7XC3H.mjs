@@ -10544,6 +10544,7 @@ export {
   extractSelected,
   APEX_262_PROFILE,
   databaseMeetsApex262Minimum,
+  sourceMmdVersion,
   locateCommand,
   batchCommand,
   runCommand,

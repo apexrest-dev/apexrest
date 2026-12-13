@@ -1,6 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { hash, inventory, exists } from '../fs.ts';
 import type { ProjectContext } from '../config.ts';
+import { allocatePage } from '../authoring-identities.ts';
 import { Fault } from '../result.ts';
 import {
   blueprintSchema,
@@ -284,14 +285,7 @@ export function planComposition(input: Snapshot): CompositionPlan {
       );
     const allocated: Record<string, Allocation> = {};
     const bindings = new Map<string, ReturnType<typeof bind>>();
-    const nextPage = () => {
-      for (let page = 100; page < 9999; page++)
-        if (!used.has(page)) {
-          used.add(page);
-          return page;
-        }
-      throw new Fault('ALLOCATION_EXHAUSTED', 'No available page identity.', 5);
-    };
+    const nextPage = () => allocatePage(used);
     for (const [id, instance] of Object.entries(blueprint.blocks).sort(([a], [b]) => (a < b ? -1 : 1))) {
       const binding = bind(blueprint, instance, input.metadata ?? undefined);
       bindings.set(id, binding);

@@ -1,21 +1,21 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
+  guardedEdit
+} from "./chunk-46D3LTVD.mjs";
+import {
   ApexLangDocument,
   applyEdits,
   digestOf,
-  guardedEdit,
+  parseApexLang,
   readProperty,
   removeComponent,
   scalarText,
   setFencedText,
   setProperty
-} from "./chunk-5LWTWNYL.mjs";
-import {
-  parseApexLang
-} from "./chunk-FKMKVHEZ.mjs";
+} from "./chunk-XTPMKCBS.mjs";
 import {
   sourceRelease
-} from "./chunk-NCNFBIUD.mjs";
+} from "./chunk-DQR7XC3H.mjs";
 import {
   contained,
   exists

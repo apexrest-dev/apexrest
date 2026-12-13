@@ -1,26 +1,31 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
+  checkReadSet,
+  planRecipeAllocations,
+  recipeDescriptor,
+  recipeProfile,
+  resolveScaffoldLovs,
   scaffoldSpec
-} from "./chunk-YU7I5OB7.mjs";
+} from "./chunk-VBZPL2O7.mjs";
 import {
   lovContext,
   lovEdit,
   lovFile
-} from "./chunk-ANNIGYKS.mjs";
+} from "./chunk-FB7RAEJY.mjs";
 import {
   editPage,
   insertComponents,
   pageContext,
   patchPage
-} from "./chunk-QKCGMVUP.mjs";
+} from "./chunk-LAQMT7DR.mjs";
 import {
   scaffoldSchema
-} from "./chunk-WTHRJK3Y.mjs";
+} from "./chunk-UW2GWTAJ.mjs";
 import {
   editHistory,
   redoEdit,
   undoEdit
-} from "./chunk-5LWTWNYL.mjs";
+} from "./chunk-46D3LTVD.mjs";
 import {
   fallbackCompilerDiagnostics,
   planPreview,
@@ -28,20 +33,21 @@ import {
   shipPlan,
   validateApplication,
   validationSource
-} from "./chunk-TOP7T4GJ.mjs";
+} from "./chunk-7GRCKSJJ.mjs";
 import {
   brokerStatus,
   startBroker,
   stopBroker
-} from "./chunk-OVRDKSM7.mjs";
+} from "./chunk-O6TSWJG6.mjs";
 import {
   composeWorkflow,
   schemas
-} from "./chunk-5L7RWQKW.mjs";
+} from "./chunk-AX45ZMVN.mjs";
 import {
   browserPreferences
 } from "./chunk-JBWZEQL2.mjs";
 import {
+  ArtifactService,
   DeploymentService,
   appendJournal,
   catalogRead,
@@ -64,10 +70,7 @@ import {
   saveAttestation,
   scriptEvidence,
   sourceInventory
-} from "./chunk-PZE5ZSFP.mjs";
-import {
-  ArtifactService
-} from "./chunk-FKMKVHEZ.mjs";
+} from "./chunk-XTPMKCBS.mjs";
 import {
   recordRevision,
   revisionOf,
@@ -77,7 +80,7 @@ import {
 import {
   JobService,
   jobToolResult
-} from "./chunk-C6UBCO46.mjs";
+} from "./chunk-LOUJWPKB.mjs";
 import {
   traceReport,
   withTrace
@@ -135,7 +138,7 @@ import {
   scoreReference,
   stemmedReference,
   syncPath
-} from "./chunk-NCNFBIUD.mjs";
+} from "./chunk-DQR7XC3H.mjs";
 import {
   configureSqlcl,
   sqlclConfig
@@ -2133,7 +2136,7 @@ var entityFieldSchema = external_exports.strictObject({
     })
   ]).optional()
 });
-var entityContractSchema = external_exports.strictObject({
+var entityContractV1Schema = external_exports.strictObject({
   schemaVersion: external_exports.literal(ENTITY_SCHEMA_VERSION),
   id,
   label: text,
@@ -2159,6 +2162,85 @@ var entityContractSchema = external_exports.strictObject({
   /** Where the contract came from (a review, a ticket); recorded, not interpreted. */
   provenance: external_exports.string().min(1).max(512).optional()
 });
+var checksum = external_exports.string().regex(/^[0-9a-f]{64}$/u);
+var relationshipSchema = external_exports.strictObject({
+  id,
+  target: id,
+  targetDigest: checksum.optional(),
+  direction: external_exports.enum(["many-to-one", "one-to-many", "one-to-one", "many-to-many"]),
+  pairs: external_exports.array(external_exports.strictObject({ local: identifier, remote: identifier })).min(1).max(8),
+  nullable: external_exports.boolean()
+});
+var entityContractV2Schema = entityContractV1Schema.extend({
+  schemaVersion: external_exports.literal(2),
+  relationships: external_exports.array(relationshipSchema).max(32).default([]),
+  keyGeneration: external_exports.record(identifier, external_exports.enum(["database", "user", "unknown"])).default({}),
+  presentation: external_exports.strictObject({
+    order: external_exports.array(identifier).max(256).optional(),
+    labels: external_exports.record(identifier, text).optional()
+  }).optional(),
+  observed: external_exports.strictObject({
+    owner: identifier,
+    table: identifier,
+    targetDigest: checksum,
+    metadataDigest: checksum,
+    columns: external_exports.record(
+      identifier,
+      external_exports.strictObject({
+        oracleType: text,
+        nullable: external_exports.boolean().nullable(),
+        length: external_exports.number().int().positive().nullable().optional(),
+        precision: external_exports.number().int().nullable().optional(),
+        scale: external_exports.number().int().nullable().optional()
+      })
+    )
+  }).optional()
+});
+var entityContractSchema = external_exports.discriminatedUnion("schemaVersion", [
+  entityContractV1Schema,
+  entityContractV2Schema
+]);
+function resolvedField(contract, name) {
+  const key = Object.keys(contract.fields).find((k) => k.toUpperCase() === name.toUpperCase());
+  if (!key) return;
+  const entry = contract.fields[key];
+  const labels = contract.schemaVersion === 2 ? contract.presentation?.labels : void 0;
+  const override = labels && Object.entries(labels).find(([k]) => k.toUpperCase() === key.toUpperCase())?.[1];
+  return { name: key.toUpperCase(), definition: override ? { ...entry, label: override } : entry };
+}
+function orderedFields(contract) {
+  const explicit = contract.schemaVersion === 2 ? contract.presentation?.order ?? [] : [];
+  return [...new Set([...explicit, ...Object.keys(contract.fields)].map((k) => k.toUpperCase()))];
+}
+function keyPolicy(contract, name) {
+  return contract.schemaVersion === 2 ? Object.entries(contract.keyGeneration).find(([k]) => k.toUpperCase() === name.toUpperCase())?.[1] ?? "unknown" : "unknown";
+}
+function observedType(contract, name) {
+  return contract.schemaVersion === 2 ? Object.entries(contract.observed?.columns ?? {}).find(
+    ([k]) => k.toUpperCase() === name.toUpperCase()
+  )?.[1].oracleType : void 0;
+}
+function checkWritableFields(contract, feature, fields = orderedFields(contract)) {
+  if (!contract.write) return;
+  if (contract.write.operations.includes("insert"))
+    for (const key of contract.key) {
+      if (keyPolicy(contract, key) === "unknown")
+        throw new Fault(
+          "KEY_GENERATION_UNRESOLVED",
+          feature + " needs an explicit insert policy for " + contract.id + "." + key + ".",
+          2
+        );
+    }
+  for (const field2 of fields) {
+    const type = observedType(contract, field2);
+    if (type && /(?:TIME ZONE|CLOB|BLOB|LONG|XMLTYPE|INTERVAL)/iu.test(type) && !resolvedField(contract, field2)?.definition.readOnly)
+      throw new Fault(
+        "RECIPE_DATATYPE_UNSUPPORTED",
+        feature + " cannot edit " + contract.id + "." + field2 + " (" + type + ").",
+        2
+      );
+  }
+}
 function checkEntity(contract) {
   const diagnostics = [];
   const add = (code, message, at) => diagnostics.push({ code, message, ...at ? { path: at } : {} });
@@ -2238,6 +2320,50 @@ function checkEntity(contract) {
       message: `Rows are read from ${contract.read.table} but written to ${contract.write.table}; review that both describe the same rows.`,
       path: "write.table"
     });
+  if (contract.schemaVersion === 2) {
+    for (const [key, columns] of Object.entries({
+      keyGeneration: Object.keys(contract.keyGeneration),
+      "presentation.order": contract.presentation?.order ?? [],
+      "presentation.labels": Object.keys(contract.presentation?.labels ?? {}),
+      "observed.columns": Object.keys(contract.observed?.columns ?? {})
+    })) {
+      const seen = /* @__PURE__ */ new Set();
+      for (const name of columns) {
+        const normalized = name.toUpperCase();
+        if (!field2(name) || seen.has(normalized) || key === "keyGeneration" && !keys.includes(normalized))
+          add(
+            "ENTITY_FIELD_INVALID",
+            contract.id + "." + key + " contains an unknown, repeated or incompatible field " + name + ".",
+            key + "." + name
+          );
+        seen.add(normalized);
+      }
+    }
+    const ids = /* @__PURE__ */ new Set();
+    for (const rel of contract.relationships) {
+      const prefix = "relationships." + rel.id;
+      if (ids.has(rel.id))
+        add(
+          "ENTITY_RELATIONSHIP_INVALID",
+          "Duplicate relationship " + contract.id + "." + rel.id + ".",
+          prefix
+        );
+      ids.add(rel.id);
+      for (const side of ["local", "remote"]) {
+        const used = /* @__PURE__ */ new Set();
+        rel.pairs.forEach((pair, i) => {
+          const name = pair[side].toUpperCase();
+          if (used.has(name) || side === "local" && !field2(name))
+            add(
+              "ENTITY_RELATIONSHIP_INVALID",
+              contract.id + "." + rel.id + " has an unknown or duplicate " + side + " field " + name + ".",
+              prefix + ".pairs." + i + "." + side
+            );
+          used.add(name);
+        });
+      }
+    }
+  }
   return diagnostics;
 }
 function canonical2(value) {
@@ -2248,10 +2374,10 @@ function canonical2(value) {
 }
 var entityDigest = (contract) => createHash2("sha256").update(canonical2(contract), "utf8").digest("hex");
 var directory = (ctx) => path6.join(ctx.root, "entities");
-async function loadEntity(ctx, entity) {
+async function readContract(ctx, entity) {
   if (!/^[a-z][a-z0-9-]{0,62}$/u.test(entity))
     throw new Fault("INVALID_INPUT", `${entity} is not an entity id.`, 2);
-  const file2 = path6.join(directory(ctx), `${entity}.json`);
+  const file2 = await syncPath(ctx, path6.join(directory(ctx), entity + ".json"));
   if (!await exists(file2))
     throw new Fault("TARGET_NOT_FOUND", `No entity contract entities/${entity}.json.`, 2);
   const raw = await readFile5(file2, "utf8");
@@ -2284,8 +2410,63 @@ async function loadEntity(ctx, entity) {
     schemaVersion: parsed.data.schemaVersion,
     digest: entityDigest(parsed.data),
     contract: parsed.data,
+    fileDigest: hash(raw),
+    dependencies: [],
     diagnostics: checkEntity(parsed.data)
   };
+}
+async function loadEntity(ctx, entity) {
+  const loaded2 = await readContract(ctx, entity), contract = loaded2.contract;
+  if (contract.schemaVersion === 1) return loaded2;
+  const targets = /* @__PURE__ */ new Map([[entity, loaded2]]);
+  for (const link of contract.relationships) {
+    const report = (message, field2 = "target") => loaded2.diagnostics.push({
+      code: "ENTITY_RELATIONSHIP_INVALID",
+      path: "relationships." + link.id + "." + field2,
+      message: entity + "." + link.id + " \u2192 " + link.target + ": " + message
+    });
+    let other = targets.get(link.target);
+    if (!other) {
+      try {
+        other = await readContract(ctx, link.target);
+        targets.set(link.target, other);
+      } catch (error) {
+        if (!(error instanceof Fault)) throw error;
+        report(error.message);
+        continue;
+      }
+    }
+    loaded2.dependencies.push({
+      relationship: link.id,
+      entity: other.id,
+      file: other.file,
+      digest: other.digest,
+      fileDigest: other.fileDigest
+    });
+    if (link.targetDigest && link.targetDigest !== other.digest)
+      report("Target contract changed since review.", "targetDigest");
+    const parent = link.direction === "many-to-one" ? other.contract : contract;
+    if (["many-to-one", "one-to-many"].includes(link.direction) && canonical2(parent.key.map((k) => k.toUpperCase())) !== canonical2(
+      link.pairs.map(
+        (pair) => (link.direction === "many-to-one" ? pair.remote : pair.local).toUpperCase()
+      )
+    ))
+      report("Parent fields must match the ordered key.", "pairs");
+    link.pairs.forEach((pair, index) => {
+      const local = resolvedField(contract, pair.local), remote = resolvedField(other.contract, pair.remote);
+      const prefix = "pairs." + index + ".";
+      if (!remote || Object.keys(other.contract.fields).filter((k) => k.toUpperCase() === pair.remote.toUpperCase()).length !== 1)
+        report("Unknown or ambiguous field " + pair.remote + ".", prefix + "remote");
+      if (!local || !remote) return;
+      const a = observedType(contract, pair.local), b = observedType(other.contract, pair.remote);
+      if (local.definition.type !== remote.definition.type || a && b && a.toUpperCase() !== b.toUpperCase())
+        report("Incompatible fields " + local.name + " and " + remote.name + ".", prefix + "local");
+      const dependent = link.direction === "many-to-one" ? local : remote;
+      if (["many-to-one", "one-to-many"].includes(link.direction) && dependent.definition.required === link.nullable)
+        report("Nullability differs from " + dependent.name + ".", "nullable");
+    });
+  }
+  return loaded2;
 }
 async function listEntities(ctx) {
   const dir = directory(ctx);
@@ -2302,6 +2483,7 @@ async function listEntities(ctx) {
         digest: loaded2.digest,
         label: loaded2.contract.label,
         writable: loaded2.contract.write?.operations ?? [],
+        ...loaded2.schemaVersion === 2 ? { dependencies: loaded2.dependencies } : {},
         diagnostics: loaded2.diagnostics
       });
     } catch (error) {
@@ -2365,7 +2547,12 @@ async function checkEntityBinding(ctx, input, deps) {
         message: `${name} uses shared LOV ${field2.lov.shared}, which the application sources do not declare.`,
         path: `fields.${name}.lov`
       });
-  const base = { entity: loaded2.id, file: loaded2.file, digest: loaded2.digest };
+  const base = {
+    entity: loaded2.id,
+    file: loaded2.file,
+    digest: loaded2.digest,
+    dependencies: loaded2.dependencies
+  };
   if (!input.env)
     return {
       ...base,
@@ -2407,6 +2594,13 @@ async function checkEntityBinding(ctx, input, deps) {
         continue;
       }
       const type = oracleType(observed.DATA_TYPE);
+      const recorded = observedType(contract, name);
+      if (recorded && recorded.toUpperCase() !== String(observed.DATA_TYPE).toUpperCase())
+        diagnostics.push({
+          code: "ENTITY_ORACLE_TYPE_CHANGED",
+          message: table + "." + name + " uses " + String(observed.DATA_TYPE) + " instead of reviewed " + recorded + ".",
+          path: "observed.columns." + name + ".oracleType"
+        });
       if (!TYPES[field2.type].includes(type))
         diagnostics.push({
           code: "ENTITY_TYPE_CHANGED",
@@ -2466,6 +2660,8 @@ var label = external_exports.string().trim().min(1).max(240);
 var recipeRequestSchema = external_exports.discriminatedUnion("recipe", [
   external_exports.strictObject({
     recipe: external_exports.literal("report-form"),
+    version: external_exports.string().optional(),
+    expectedPlanDigest: external_exports.string().regex(/^[0-9a-f]{64}$/u).optional(),
     entity: external_exports.string().regex(/^[a-z][a-z0-9-]{0,62}$/u),
     entityDigest: external_exports.string().regex(/^[a-f0-9]{64}$/u).optional(),
     pages: external_exports.strictObject({ report: page, form: page }),
@@ -2475,11 +2671,22 @@ var recipeRequestSchema = external_exports.discriminatedUnion("recipe", [
       /** Report columns in display order (default: every field). */
       columns: external_exports.array(field).min(1).max(100).optional(),
       emptyMessage: label.optional(),
-      createLabel: label.optional()
+      createLabel: label.optional(),
+      sharedLovs: external_exports.record(
+        field,
+        external_exports.strictObject({
+          digest: external_exports.string().regex(/^[0-9a-f]{64}$/u).optional(),
+          nullable: external_exports.boolean().optional(),
+          nullDisplay: label.optional(),
+          displayExtraValues: external_exports.boolean().optional()
+        })
+      ).optional()
     }).default({})
   }),
   external_exports.strictObject({
     recipe: external_exports.literal("filtered-dashboard"),
+    version: external_exports.string().optional(),
+    expectedPlanDigest: external_exports.string().regex(/^[0-9a-f]{64}$/u).optional(),
     entity: external_exports.string().regex(/^[a-z][a-z0-9-]{0,62}$/u),
     entityDigest: external_exports.string().regex(/^[a-f0-9]{64}$/u).optional(),
     pages: external_exports.strictObject({ dashboard: page }),
@@ -2494,9 +2701,9 @@ var recipeRequestSchema = external_exports.discriminatedUnion("recipe", [
 ]);
 var upper = (name) => name.toUpperCase();
 function fieldOf(contract, name) {
-  const key = Object.keys(contract.fields).find((candidate) => upper(candidate) === upper(name));
-  if (!key) throw new Fault("RECIPE_FIELD_UNKNOWN", `${contract.id} has no field ${name}.`, 2);
-  return { name: upper(key), definition: contract.fields[key] };
+  const entry = resolvedField(contract, name);
+  if (!entry) throw new Fault("RECIPE_FIELD_UNKNOWN", contract.id + " has no field " + name + ".", 2);
+  return entry;
 }
 function source(contract, columns) {
   const list = columns.join(", ");
@@ -2506,12 +2713,12 @@ function source(contract, columns) {
 ${contract.read.sql}
 )`;
 }
-var itemType = (definition, key) => key ? "hidden" : definition.readOnly ? "displayOnly" : definition.lov && "values" in definition.lov ? "selectList" : definition.type === "number" ? "numberField" : definition.type === "date" || definition.type === "timestamp" ? "datePicker" : "textField";
+var itemType = (definition, key) => key ? "hidden" : definition.readOnly ? "displayOnly" : definition.lov ? "selectList" : definition.type === "number" ? "numberField" : definition.type === "date" || definition.type === "timestamp" ? "datePicker" : "textField";
 function expandRecipe(request, contract) {
   const warnings = [];
   const readScheme = "scheme" in contract.authorization.read ? contract.authorization.read.scheme : void 0;
   const keys = contract.key.map(upper);
-  const all = Object.keys(contract.fields).map(upper);
+  const all = orderedFields(contract);
   let pages;
   if (request.recipe === "report-form") {
     const { report, form } = request.pages;
@@ -2527,16 +2734,33 @@ function expandRecipe(request, contract) {
     if (new Set(shown).size !== shown.length) throw new Fault("INVALID_INPUT", "Report columns repeat.", 2);
     const columns = shown.includes(key) ? shown : [key, ...shown];
     const writable = contract.write;
+    if (contract.schemaVersion === 2 && writable) {
+      checkWritableFields(contract, request.recipe);
+      if (writable.operations.includes("insert") && keys.some((k) => keyPolicy(contract, k) !== "database"))
+        throw new Fault(
+          "KEY_GENERATION_UNSUPPORTED",
+          "Report-form creation requires database-generated keys.",
+          2
+        );
+    }
+    const explicit = new Map(
+      Object.entries(request.overrides.sharedLovs ?? {}).map(([field2, settings]) => [upper(field2), settings])
+    );
+    for (const field2 of explicit.keys()) {
+      const def = fieldOf(contract, field2).definition;
+      if (!writable || def.readOnly || keys.includes(field2) || !def.lov || !("shared" in def.lov))
+        throw new Fault(
+          "SHARED_LOV_UNSUPPORTED",
+          contract.id + "." + field2 + " has no writable shared binding.",
+          2
+        );
+    }
     const reportId = `${contract.id}-report`;
     const formId = `${contract.id}-form`;
     const items = all.map((name) => {
       const { definition } = fieldOf(contract, name);
       const isKey = keys.includes(name);
       const type = writable ? itemType(definition, isKey) : isKey ? "hidden" : "displayOnly";
-      if (definition.lov && "shared" in definition.lov && !isKey)
-        warnings.push(
-          `P${form}_${name} is a text field; bind it to shared LOV ${definition.lov.shared} with a bindLov edit after generation.`
-        );
       return {
         name: `P${form}_${name}`,
         region: formId,
@@ -2544,7 +2768,9 @@ function expandRecipe(request, contract) {
         ...isKey ? {} : { label: definition.label },
         ...definition.required && !isKey && type !== "displayOnly" ? { required: true } : {},
         ...definition.formatMask && (type === "numberField" || type === "datePicker") ? { formatMask: definition.formatMask } : {},
-        ...type === "selectList" && definition.lov && "values" in definition.lov ? { lov: definition.lov.values } : {},
+        ...type === "selectList" && definition.lov ? {
+          lov: "values" in definition.lov ? definition.lov.values : { shared: definition.lov.shared, nullable: !definition.required, ...explicit.get(name) }
+        } : {},
         sourceColumn: name,
         dataType: definition.type,
         ...isKey ? { primaryKey: true } : {}
@@ -2718,26 +2944,51 @@ async function runRecipe(ctx, input) {
       `${entity.file} has diagnostics: ${entity.diagnostics.map((d) => d.code).join(", ")}. Fix the contract first.`,
       2
     );
-  const { spec, warnings } = expandRecipe(request, entity.contract);
+  const profile = await recipeProfile(ctx, !input.dryRun);
+  const descriptor = recipeDescriptor(request.recipe, profile.profile, request.version);
+  const { spec: expanded, warnings } = expandRecipe(request, entity.contract);
+  const { spec, dependencies } = await resolveScaffoldLovs(ctx, expanded);
+  const allocations = await planRecipeAllocations(ctx, spec);
+  const readSet = Object.fromEntries([
+    [entity.file, entity.fileDigest],
+    [ctx.config.toolchain.lockFile, profile.lockDigest],
+    ...entity.dependencies.map((d) => [d.file, d.fileDigest]),
+    ...dependencies.map((d) => [d.file, d.digest])
+  ]);
+  const plan = { descriptor, profile, readSet, dependencies, allocations, specDigest: hash(canonical(spec)) };
   const raw = JSON.stringify(spec, null, 2) + "\n";
   const base = {
     recipe: request.recipe,
     entity: entity.id,
     entityDigest: entity.digest,
+    descriptor,
+    profile,
+    dependencies,
+    readSet,
+    allocations,
+    planDigest: hash(canonical(plan)),
     spec,
     ...warnings.length ? { warnings } : {}
   };
+  if (request.expectedPlanDigest && request.expectedPlanDigest !== base.planDigest)
+    throw new Fault(
+      "SOURCE_DRIFT",
+      "Recipe allocation, source or dependency changed since review.",
+      5,
+      "conflict"
+    );
   if (input.dryRun)
     return { ...base, written: false, next: "Review the expanded specification, then run without dryRun." };
   const result = await scaffoldSpec(ctx, spec, raw, input.env, async () => {
-    if ((await loadEntity(ctx, request.entity)).digest !== entity.digest)
+    await checkReadSet(ctx, readSet);
+    if (canonical(await planRecipeAllocations(ctx, spec)) !== canonical(allocations) || canonical(await recipeProfile(ctx)) !== canonical(profile) || (await loadEntity(ctx, request.entity)).digest !== entity.digest)
       throw new Fault(
         "SOURCE_DRIFT",
         `${entity.file} changed before writing; the staged exact input is retained.`,
         5
       );
   });
-  return { ...base, written: true, scaffold: result };
+  return { ...base, written: true, scaffold: { ...result, manifest: { ...result.manifest, readSet } } };
 }
 
 // packages/core/src/deploy-reconcile.ts
@@ -2786,14 +3037,14 @@ async function reconcileRun(ctx, input) {
         { unresolved }
       );
     const statements = scripts.map((op) => {
-      const file2 = op.file, checksum = op.sha256, entry = stated.get(file2), confirmed = known.find((k) => k.file === file2);
-      if (entry && (!["applied", "not_applied"].includes(entry.outcome) || entry.checksum !== void 0 && entry.checksum !== checksum))
+      const file2 = op.file, checksum2 = op.sha256, entry = stated.get(file2), confirmed = known.find((k) => k.file === file2);
+      if (entry && (!["applied", "not_applied"].includes(entry.outcome) || entry.checksum !== void 0 && entry.checksum !== checksum2))
         throw new Fault(
           "RECONCILIATION_CHECKSUM_MISMATCH",
           "Decision must name the exact file and reviewed checksum.",
           5,
           "blocked",
-          { file: file2, checksum }
+          { file: file2, checksum: checksum2 }
         );
       if (!confirmed && journal.phases.size && !entry?.checksum)
         throw new Fault(
@@ -2809,7 +3060,7 @@ async function reconcileRun(ctx, input) {
         kind: op.kind,
         file: file2,
         version: path7.basename(file2),
-        checksum,
+        checksum: checksum2,
         applied: entry.outcome === "applied"
       };
     });
@@ -4103,7 +4354,7 @@ function routeProject(parsed) {
     case "redo":
       return { operation: "project.redo", input: pick("project") };
     case "recipe":
-      return { operation: "project.recipe", input: pick("project", "request", "env") };
+      return { operation: "project.recipe", input: pick("project", "request", "env", "dryRun") };
     case "entity_check":
       return { operation: "entity.check", input: pick("project", "entity", "env", "expectedDigest") };
     case "lov_context":
@@ -4304,7 +4555,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       return { ...result, operation };
     }
     if (operation === "preview" || operation.startsWith("preview.")) {
-      const { previewDispatch } = await import("./chunk-LVJ3JW4E.mjs");
+      const { previewDispatch } = await import("./chunk-VEIKR7S2.mjs");
       return success(operation, await previewDispatch(operation, parsed, root, signal));
     }
     const oracle = await sharedOracle();
@@ -4334,29 +4585,29 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         );
         break;
       case "dependencies.install": {
-        const { ToolchainService } = await import("./chunk-PYDO263N.mjs");
+        const { ToolchainService } = await import("./chunk-63ZEYGAA.mjs");
         data = await new ToolchainService().apply(parsed);
         break;
       }
       case "dependencies.uninstall": {
-        const { uninstallTools } = await import("./chunk-3LMIVGBI.mjs");
+        const { uninstallTools } = await import("./chunk-YMVSEUIR.mjs");
         data = await uninstallTools(parsed);
         break;
       }
       case "setup":
       case "plugin.install":
       case "plugin.update": {
-        const { setup } = await import("./chunk-OT7KKFVL.mjs");
+        const { setup } = await import("./chunk-DLO24IXS.mjs");
         data = await setup(parsed);
         break;
       }
       case "plugin.validate": {
-        const { validateNative } = await import("./chunk-OT7KKFVL.mjs");
+        const { validateNative } = await import("./chunk-DLO24IXS.mjs");
         data = await validateNative(text2("from"));
         break;
       }
       case "plugin.uninstall": {
-        const { uninstallNative } = await import("./chunk-OT7KKFVL.mjs");
+        const { uninstallNative } = await import("./chunk-DLO24IXS.mjs");
         data = await uninstallNative(text2("home") ?? managedHome(), Boolean(parsed.keepRuntime), {
           ...text2("codex") ? { codex: text2("codex") } : {}
         });
@@ -4373,7 +4624,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         );
         break;
       case "project.scaffold": {
-        const { scaffold } = await import("./chunk-ZF3AHTFD.mjs");
+        const { scaffold } = await import("./chunk-6WAU3EJV.mjs");
         data = await scaffold(await loadProject(root), text2("specFile"), text2("env"));
         break;
       }
@@ -4695,7 +4946,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           }
           case "ship.intent": {
-            const { runShipIntent } = await import("./chunk-F3MTFYOC.mjs");
+            const { runShipIntent } = await import("./chunk-GJR6Q36O.mjs");
             data = await runShipIntent(ctx, text2("intent"), deployment, parseDiagnostics, signal, progress);
             break;
           }

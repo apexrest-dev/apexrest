@@ -4,7 +4,7 @@ import type { OracleAdapter } from './oracle.ts';
 import { Fault } from './result.ts';
 import { readMetadataBatch } from './composer/service.ts';
 import { oracleType } from './composer/binding.ts';
-import { loadEntity, type EntityContract, type EntityDiagnostic } from './entities.ts';
+import { observedType, loadEntity, type EntityContract, type EntityDiagnostic } from './entities.ts';
 
 /**
  * Entity contract validation (`project action:entity_check`). Offline it repeats the structural
@@ -84,7 +84,12 @@ export async function checkEntityBinding(
         message: `${name} uses shared LOV ${field.lov.shared}, which the application sources do not declare.`,
         path: `fields.${name}.lov`,
       });
-  const base = { entity: loaded.id, file: loaded.file, digest: loaded.digest };
+  const base = {
+    entity: loaded.id,
+    file: loaded.file,
+    digest: loaded.digest,
+    dependencies: loaded.dependencies,
+  };
   if (!input.env)
     return {
       ...base,
@@ -129,6 +134,21 @@ export async function checkEntityBinding(
         continue;
       }
       const type = oracleType(observed.DATA_TYPE);
+      const recorded = observedType(contract, name);
+      if (recorded && recorded.toUpperCase() !== String(observed.DATA_TYPE).toUpperCase())
+        diagnostics.push({
+          code: 'ENTITY_ORACLE_TYPE_CHANGED',
+          message:
+            table +
+            '.' +
+            name +
+            ' uses ' +
+            String(observed.DATA_TYPE) +
+            ' instead of reviewed ' +
+            recorded +
+            '.',
+          path: 'observed.columns.' + name + '.oracleType',
+        });
       if (!TYPES[field.type]!.includes(type))
         diagnostics.push({
           code: 'ENTITY_TYPE_CHANGED',

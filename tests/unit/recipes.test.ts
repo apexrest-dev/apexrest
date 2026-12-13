@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { atomicWrite, writeJson, hash, readJson } from '../../packages/core/src/fs.ts';
+import { enumLovSource } from '../../packages/core/src/composer/shared-lovs.ts';
+import { declarationIdentity, executionMapping } from '../../packages/core/src/authoring-identities.ts';
+import { mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../fixtures/project.ts';
 import {
@@ -95,7 +98,12 @@ test('a read-only entity gets a read-only form, shared LOVs a follow-up warning,
     ...CONTRACT,
     fields: { ...CONTRACT.fields, STATUS: { type: 'varchar2', label: 'Status', lov: { shared: 'STATUS' } } },
   });
-  assert.match(expandRecipe(reportForm, shared).warnings[0]!, /bindLov/u);
+  const bound = expandRecipe(reportForm, shared);
+  assert.deepEqual(bound.warnings, []);
+  assert.deepEqual(bound.spec.pages[1]?.items?.find((i) => i.name === 'P31_STATUS')?.lov, {
+    shared: 'STATUS',
+    nullable: true,
+  });
   const dashboard = expandRecipe(
     recipeRequestSchema.parse({ recipe: 'filtered-dashboard', entity: 'customer', pages: { dashboard: 40 } }),
     contract,
@@ -153,4 +161,93 @@ test('unknown overrides, contract diagnostics and a changed contract are refused
       code: 'TRANSFORM_CONFLICT',
     },
   );
+});
+
+test('reviewed key policy, exact types and presentation govern v2 only', () => {
+  const v2 = {
+    ...CONTRACT,
+    schemaVersion: 2,
+    presentation: { order: ['STATUS'], labels: { STATUS: 'State' } },
+  };
+  assert.throws(() => expandRecipe(reportForm, entityContractSchema.parse(v2)), {
+    code: 'KEY_GENERATION_UNRESOLVED',
+  });
+  const approved = { ...v2, keyGeneration: { ID: 'database' } };
+  const bound = expandRecipe(reportForm, entityContractSchema.parse(approved));
+  assert.equal(bound.spec.pages[1]?.items?.[0]?.label, 'State');
+  for (const oracleType of ['NCLOB', 'TIMESTAMP(6) WITH LOCAL TIME ZONE']) {
+    const observed = {
+      owner: 'APP',
+      table: 'APEXREST_CUSTOMERS',
+      targetDigest: '1'.repeat(64),
+      metadataDigest: '2'.repeat(64),
+      columns: { EMAIL: { oracleType, nullable: true } },
+    };
+    assert.throws(() => expandRecipe(reportForm, entityContractSchema.parse({ ...approved, observed })), {
+      code: 'RECIPE_DATATYPE_UNSUPPORTED',
+    });
+  }
+  assert.equal(executionMapping('9198899001211455784'), '9198899001211455784');
+  assert.throws(() => executionMapping('1e10'));
+  assert.notEqual(
+    declarationIdentity('a', 'x', 1, ['region:first'], 'column', 'ID').identity,
+    declarationIdentity('a', 'x', 1, ['region:second'], 'column', 'ID').identity,
+  );
+});
+test('shared reference is planned, guarded and written in one call without adopting the LOV', async (t) => {
+  const { ctx } = await fixture();
+  t.after(() => rm(ctx.root, { recursive: true, force: true }));
+  const app = path.join(ctx.root, ctx.config.application.sourceDir);
+  const lov = path.join(app, 'shared-components/lovs/status.apx');
+  const source = enumLovSource({ identity: 'order-status', name: 'STATUS', values: ['Active', 'Inactive'] });
+  const contract = {
+    ...CONTRACT,
+    fields: { ...CONTRACT.fields, STATUS: { type: 'varchar2', label: 'Status', lov: { shared: 'STATUS' } } },
+  };
+  await writeJson(path.join(ctx.root, 'entities/customer.json'), contract);
+  await writeJson(path.join(app, '.apex/apexlang.json'), { mmdVersion: '26.2.0+3479' });
+  await atomicWrite(
+    path.join(app, 'shared-components/lists/navigation-menu.apx'),
+    'list navigation-menu (\n    name: Navigation Menu\n)\n',
+  );
+  const input = { request: reportForm, dryRun: true };
+  await assert.rejects(runRecipe(ctx, input), { code: 'TARGET_NOT_FOUND' });
+  await atomicWrite(lov, source);
+  const plan = await runRecipe(ctx, input);
+  assert.equal(plan.descriptor.version, '1.0.0');
+  assert.equal(plan.dependencies[0]?.id, 'order-status');
+  assert.equal(plan.dependencies[0]?.profile, plan.descriptor.profile);
+  assert.deepEqual(plan, await runRecipe(ctx, input));
+  const request = { ...reportForm, expectedPlanDigest: plan.planDigest };
+  await atomicWrite(lov, source + '\n');
+  await assert.rejects(runRecipe(ctx, { request }), { code: 'SOURCE_DRIFT' });
+  await atomicWrite(lov, source);
+  const other = path.join(app, 'shared-components/lovs/other.apx');
+  await atomicWrite(other, source.replace('order-status', 'other'));
+  await assert.rejects(runRecipe(ctx, input), { code: 'TARGET_AMBIGUOUS' });
+  await rm(other);
+  const result = await runRecipe(ctx, { request });
+  assert.ok(result.written);
+  const pageFile = path.join(app, 'pages/p00031-customer.apx');
+  const page = await readFile(pageFile, 'utf8');
+  assert.match(page, /type: sharedComponent\s+lov: @order-status/u);
+  assert.equal((await runRecipe(ctx, { request: reportForm })).written, true);
+  assert.equal(await readFile(lov, 'utf8'), source);
+  assert.equal(await readFile(pageFile, 'utf8'), page);
+  const high = page.replace('760000000031101', '9198899001211455784');
+  const stateFile = path.join(ctx.root, '.apexrest/scaffold.json');
+  const state = (await readJson(stateFile)) as { files: Record<string, string> };
+  state.files['pages/p00031-customer.apx'] = hash(high);
+  await writeJson(stateFile, state);
+  await atomicWrite(pageFile, high);
+  const updated = await runRecipe(ctx, { request: reportForm });
+  assert.equal(
+    updated.allocations.entries.find((e) => e.id === 'initialize-customer-form')?.executionMappingIdentifier,
+    '9198899001211455784',
+  );
+  assert.equal(await readFile(pageFile, 'utf8'), high);
+  await atomicWrite(pageFile, page + '\n');
+  await assert.rejects(runRecipe(ctx, input), { code: 'ALLOCATION_CONFLICT' });
+  await writeJson(path.join(app, '.apex/apexlang.json'), { mmdVersion: '26.1.0+3102' });
+  await assert.rejects(runRecipe(ctx, input), { code: 'SHARED_LOV_UNSUPPORTED' });
 });

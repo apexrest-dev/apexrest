@@ -41,6 +41,11 @@ export interface BindLovOperation {
     | undefined;
 }
 
+export function sharedLovLines(id: string, settings: string[]) {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/u.test(id))
+    throw new Fault('LOV_REFERENCE_UNSUPPORTED', 'Shared LOV needs an unambiguous component ID.', 2);
+  return ['type: sharedComponent', 'lov: @' + id, ...settings].join('\n');
+}
 const LIST_ITEMS = new Set([
   'selectList',
   'radioGroup',
@@ -185,14 +190,7 @@ export function planBindLov(snapshot: PageSnapshot, operations: BindLovOperation
       ...[...SETTINGS].filter((key) => settings.has(key)).map((key) => settings.get(key)!),
       ...[...settings].filter(([key]) => !SETTINGS.has(key)).map(([, text]) => text),
     ];
-    edits.push(
-      replaceGroup(
-        doc,
-        item,
-        'lov',
-        group('lov', ['type: sharedComponent', `lov: @${id}`, ...ordered].join('\n')),
-      )!,
-    );
+    edits.push(replaceGroup(doc, item, 'lov', group('lov', sharedLovLines(id, ordered)))!);
     if (operation.cascade !== undefined) {
       if (operation.cascade === null) {
         const removal = replaceGroup(doc, item, 'cascadingLov', '');

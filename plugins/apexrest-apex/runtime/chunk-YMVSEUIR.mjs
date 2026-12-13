@@ -2,7 +2,7 @@ import { createRequire as __createRequire } from 'node:module'; const require = 
 import {
   canonicalHome,
   runtimeState
-} from "./chunk-NCNFBIUD.mjs";
+} from "./chunk-DQR7XC3H.mjs";
 import "./chunk-LFPHED5U.mjs";
 import {
   managedHome

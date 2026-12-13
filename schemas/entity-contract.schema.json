@@ -1,176 +1,206 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "type": "object",
-  "properties": {
-    "schemaVersion": {
-      "type": "number",
-      "const": 1
-    },
-    "id": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9-]{0,62}$"
-    },
-    "label": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 255
-    },
-    "pluralLabel": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 255
-    },
-    "read": {
-      "anyOf": [
-        {
-          "type": "object",
-          "properties": {
-            "sql": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64000
-            }
-          },
-          "required": [
-            "sql"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "table": {
-              "type": "string",
-              "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
-            },
-            "owner": {
-              "type": "string",
-              "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
-            }
-          },
-          "required": [
-            "table"
-          ],
-          "additionalProperties": false
-        }
-      ]
-    },
-    "key": {
-      "minItems": 1,
-      "maxItems": 8,
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
-      }
-    },
-    "fields": {
-      "type": "object",
-      "propertyNames": {
-        "type": "string",
-        "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
-      },
-      "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "varchar2",
-              "number",
-              "date",
-              "timestamp"
-            ]
-          },
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 255
-          },
-          "required": {
-            "default": false,
-            "type": "boolean"
-          },
-          "readOnly": {
-            "default": false,
-            "type": "boolean"
-          },
-          "maxLength": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 32767
-          },
-          "formatMask": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 255
-          },
-          "lov": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "shared": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255
-                  }
-                },
-                "required": [
-                  "shared"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "values": {
-                    "minItems": 1,
-                    "maxItems": 100,
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "label": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 255
-                        },
-                        "value": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 255
-                        }
-                      },
-                      "required": [
-                        "label",
-                        "value"
-                      ],
-                      "additionalProperties": false
-                    }
-                  }
-                },
-                "required": [
-                  "values"
-                ],
-                "additionalProperties": false
-              }
-            ]
-          }
-        },
-        "required": [
-          "type",
-          "label"
-        ],
-        "additionalProperties": false
-      }
-    },
-    "authorization": {
+  "oneOf": [
+    {
       "type": "object",
       "properties": {
+        "schemaVersion": {
+          "type": "number",
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "pluralLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
         "read": {
           "anyOf": [
             {
+              "type": "object",
+              "properties": {
+                "sql": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64000
+                }
+              },
+              "required": [
+                "sql"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "table": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+                },
+                "owner": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+                }
+              },
+              "required": [
+                "table"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "key": {
+          "minItems": 1,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+          }
+        },
+        "fields": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "varchar2",
+                  "number",
+                  "date",
+                  "timestamp"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "required": {
+                "default": false,
+                "type": "boolean"
+              },
+              "readOnly": {
+                "default": false,
+                "type": "boolean"
+              },
+              "maxLength": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 32767
+              },
+              "formatMask": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "lov": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "shared": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      }
+                    },
+                    "required": [
+                      "shared"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "values": {
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 255
+                            },
+                            "value": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 255
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "value"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "values"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "authorization": {
+          "type": "object",
+          "properties": {
+            "read": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "scheme": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$"
+                    }
+                  },
+                  "required": [
+                    "scheme"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "public": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "public"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "write": {
               "type": "object",
               "properties": {
                 "scheme": {
@@ -182,105 +212,564 @@
                 "scheme"
               ],
               "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "public": {
-                  "type": "boolean",
-                  "const": true
-                }
-              },
-              "required": [
-                "public"
-              ],
-              "additionalProperties": false
             }
-          ]
+          },
+          "required": [
+            "read"
+          ],
+          "additionalProperties": false
         },
         "write": {
           "type": "object",
           "properties": {
-            "scheme": {
+            "table": {
               "type": "string",
-              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$"
+              "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+            },
+            "operations": {
+              "minItems": 1,
+              "maxItems": 3,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "insert",
+                  "update",
+                  "delete"
+                ]
+              }
+            },
+            "lostUpdate": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "rowVersion": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+                    }
+                  },
+                  "required": [
+                    "rowVersion"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "string",
+                  "const": "rowValues"
+                }
+              ]
             }
           },
           "required": [
-            "scheme"
+            "table",
+            "operations",
+            "lostUpdate"
           ],
           "additionalProperties": false
+        },
+        "provenance": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
         }
       },
       "required": [
-        "read"
+        "schemaVersion",
+        "id",
+        "label",
+        "pluralLabel",
+        "read",
+        "key",
+        "fields",
+        "authorization"
       ],
       "additionalProperties": false
     },
-    "write": {
+    {
       "type": "object",
       "properties": {
-        "table": {
+        "schemaVersion": {
+          "type": "number",
+          "const": 2
+        },
+        "id": {
           "type": "string",
-          "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+          "pattern": "^[a-z][a-z0-9-]{0,62}$"
         },
-        "operations": {
-          "minItems": 1,
-          "maxItems": 3,
-          "type": "array",
-          "items": {
-            "type": "string",
-            "enum": [
-              "insert",
-              "update",
-              "delete"
-            ]
-          }
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
         },
-        "lostUpdate": {
+        "pluralLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "read": {
           "anyOf": [
             {
               "type": "object",
               "properties": {
-                "rowVersion": {
+                "sql": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64000
+                }
+              },
+              "required": [
+                "sql"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "table": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+                },
+                "owner": {
                   "type": "string",
                   "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
                 }
               },
               "required": [
-                "rowVersion"
+                "table"
               ],
               "additionalProperties": false
-            },
-            {
-              "type": "string",
-              "const": "rowValues"
             }
           ]
+        },
+        "key": {
+          "minItems": 1,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+          }
+        },
+        "fields": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "varchar2",
+                  "number",
+                  "date",
+                  "timestamp"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "required": {
+                "default": false,
+                "type": "boolean"
+              },
+              "readOnly": {
+                "default": false,
+                "type": "boolean"
+              },
+              "maxLength": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 32767
+              },
+              "formatMask": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "lov": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "shared": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      }
+                    },
+                    "required": [
+                      "shared"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "values": {
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 255
+                            },
+                            "value": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 255
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "value"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "values"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "authorization": {
+          "type": "object",
+          "properties": {
+            "read": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "scheme": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$"
+                    }
+                  },
+                  "required": [
+                    "scheme"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "public": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "public"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "write": {
+              "type": "object",
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$"
+                }
+              },
+              "required": [
+                "scheme"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "read"
+          ],
+          "additionalProperties": false
+        },
+        "write": {
+          "type": "object",
+          "properties": {
+            "table": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+            },
+            "operations": {
+              "minItems": 1,
+              "maxItems": 3,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "insert",
+                  "update",
+                  "delete"
+                ]
+              }
+            },
+            "lostUpdate": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "rowVersion": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+                    }
+                  },
+                  "required": [
+                    "rowVersion"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "string",
+                  "const": "rowValues"
+                }
+              ]
+            }
+          },
+          "required": [
+            "table",
+            "operations",
+            "lostUpdate"
+          ],
+          "additionalProperties": false
+        },
+        "provenance": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "relationships": {
+          "default": [],
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,62}$"
+              },
+              "target": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,62}$"
+              },
+              "targetDigest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "many-to-one",
+                  "one-to-many",
+                  "one-to-one",
+                  "many-to-many"
+                ]
+              },
+              "pairs": {
+                "minItems": 1,
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "local": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+                    },
+                    "remote": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+                    }
+                  },
+                  "required": [
+                    "local",
+                    "remote"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "nullable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "target",
+              "direction",
+              "pairs",
+              "nullable"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "keyGeneration": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "database",
+              "user",
+              "unknown"
+            ]
+          }
+        },
+        "presentation": {
+          "type": "object",
+          "properties": {
+            "order": {
+              "maxItems": 256,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+              }
+            },
+            "labels": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "observed": {
+          "type": "object",
+          "properties": {
+            "owner": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+            },
+            "table": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+            },
+            "targetDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "metadataDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "columns": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_$#]{0,127}$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "oracleType": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "nullable": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "length": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "precision": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "scale": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "oracleType",
+                  "nullable"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "owner",
+            "table",
+            "targetDigest",
+            "metadataDigest",
+            "columns"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
-        "table",
-        "operations",
-        "lostUpdate"
+        "schemaVersion",
+        "id",
+        "label",
+        "pluralLabel",
+        "read",
+        "key",
+        "fields",
+        "authorization"
       ],
       "additionalProperties": false
-    },
-    "provenance": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 512
     }
-  },
-  "required": [
-    "schemaVersion",
-    "id",
-    "label",
-    "pluralLabel",
-    "read",
-    "key",
-    "fields",
-    "authorization"
-  ],
-  "additionalProperties": false
+  ]
 }

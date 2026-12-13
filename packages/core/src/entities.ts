@@ -3,7 +3,8 @@ import { readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { ProjectContext } from './config.ts';
-import { exists } from './fs.ts';
+import { exists, hash } from './fs.ts';
+import { syncPath } from './sync.ts';
 import { Fault } from './result.ts';
 
 /**
@@ -54,7 +55,7 @@ export const entityFieldSchema = z.strictObject({
     .optional(),
 });
 
-export const entityContractSchema = z.strictObject({
+export const entityContractV1Schema = z.strictObject({
   schemaVersion: z.literal(ENTITY_SCHEMA_VERSION),
   id,
   label: text,
@@ -85,7 +86,107 @@ export const entityContractSchema = z.strictObject({
   /** Where the contract came from (a review, a ticket); recorded, not interpreted. */
   provenance: z.string().min(1).max(512).optional(),
 });
+const checksum = z.string().regex(/^[0-9a-f]{64}$/u);
+export const relationshipSchema = z.strictObject({
+  id,
+  target: id,
+  targetDigest: checksum.optional(),
+  direction: z.enum(['many-to-one', 'one-to-many', 'one-to-one', 'many-to-many']),
+  pairs: z
+    .array(z.strictObject({ local: identifier, remote: identifier }))
+    .min(1)
+    .max(8),
+  nullable: z.boolean(),
+});
+export const entityContractV2Schema = entityContractV1Schema.extend({
+  schemaVersion: z.literal(2),
+  relationships: z.array(relationshipSchema).max(32).default([]),
+  keyGeneration: z.record(identifier, z.enum(['database', 'user', 'unknown'])).default({}),
+  presentation: z
+    .strictObject({
+      order: z.array(identifier).max(256).optional(),
+      labels: z.record(identifier, text).optional(),
+    })
+    .optional(),
+  observed: z
+    .strictObject({
+      owner: identifier,
+      table: identifier,
+      targetDigest: checksum,
+      metadataDigest: checksum,
+      columns: z.record(
+        identifier,
+        z.strictObject({
+          oracleType: text,
+          nullable: z.boolean().nullable(),
+          length: z.number().int().positive().nullable().optional(),
+          precision: z.number().int().nullable().optional(),
+          scale: z.number().int().nullable().optional(),
+        }),
+      ),
+    })
+    .optional(),
+});
+export const entityContractSchema = z.discriminatedUnion('schemaVersion', [
+  entityContractV1Schema,
+  entityContractV2Schema,
+]);
+export type Relationship = z.infer<typeof relationshipSchema>;
 export type EntityContract = z.infer<typeof entityContractSchema>;
+export function resolvedField(contract: EntityContract, name: string) {
+  const key = Object.keys(contract.fields).find((k) => k.toUpperCase() === name.toUpperCase());
+  if (!key) return;
+  const entry = contract.fields[key]!;
+  const labels = contract.schemaVersion === 2 ? contract.presentation?.labels : undefined;
+  const override = labels && Object.entries(labels).find(([k]) => k.toUpperCase() === key.toUpperCase())?.[1];
+  return { name: key.toUpperCase(), definition: override ? { ...entry, label: override } : entry };
+}
+export function orderedFields(contract: EntityContract) {
+  const explicit = contract.schemaVersion === 2 ? (contract.presentation?.order ?? []) : [];
+  return [...new Set([...explicit, ...Object.keys(contract.fields)].map((k) => k.toUpperCase()))];
+}
+export function keyPolicy(contract: EntityContract, name: string) {
+  return contract.schemaVersion === 2
+    ? (Object.entries(contract.keyGeneration).find(([k]) => k.toUpperCase() === name.toUpperCase())?.[1] ??
+        'unknown')
+    : 'unknown';
+}
+export function observedType(contract: EntityContract, name: string) {
+  return contract.schemaVersion === 2
+    ? Object.entries(contract.observed?.columns ?? {}).find(
+        ([k]) => k.toUpperCase() === name.toUpperCase(),
+      )?.[1].oracleType
+    : undefined;
+}
+export function checkWritableFields(
+  contract: EntityContract,
+  feature: string,
+  fields = orderedFields(contract),
+) {
+  if (!contract.write) return;
+  if (contract.write.operations.includes('insert'))
+    for (const key of contract.key) {
+      if (keyPolicy(contract, key) === 'unknown')
+        throw new Fault(
+          'KEY_GENERATION_UNRESOLVED',
+          feature + ' needs an explicit insert policy for ' + contract.id + '.' + key + '.',
+          2,
+        );
+    }
+  for (const field of fields) {
+    const type = observedType(contract, field);
+    if (
+      type &&
+      /(?:TIME ZONE|CLOB|BLOB|LONG|XMLTYPE|INTERVAL)/iu.test(type) &&
+      !resolvedField(contract, field)?.definition.readOnly
+    )
+      throw new Fault(
+        'RECIPE_DATATYPE_UNSUPPORTED',
+        feature + ' cannot edit ' + contract.id + '.' + field + ' (' + type + ').',
+        2,
+      );
+  }
+}
 
 export interface EntityDiagnostic {
   code: string;
@@ -182,6 +283,50 @@ export function checkEntity(contract: EntityContract): EntityDiagnostic[] {
       message: `Rows are read from ${contract.read.table} but written to ${contract.write.table}; review that both describe the same rows.`,
       path: 'write.table',
     });
+  if (contract.schemaVersion === 2) {
+    for (const [key, columns] of Object.entries({
+      keyGeneration: Object.keys(contract.keyGeneration),
+      'presentation.order': contract.presentation?.order ?? [],
+      'presentation.labels': Object.keys(contract.presentation?.labels ?? {}),
+      'observed.columns': Object.keys(contract.observed?.columns ?? {}),
+    })) {
+      const seen = new Set<string>();
+      for (const name of columns) {
+        const normalized = name.toUpperCase();
+        if (!field(name) || seen.has(normalized) || (key === 'keyGeneration' && !keys.includes(normalized)))
+          add(
+            'ENTITY_FIELD_INVALID',
+            contract.id + '.' + key + ' contains an unknown, repeated or incompatible field ' + name + '.',
+            key + '.' + name,
+          );
+        seen.add(normalized);
+      }
+    }
+    const ids = new Set<string>();
+    for (const rel of contract.relationships) {
+      const prefix = 'relationships.' + rel.id;
+      if (ids.has(rel.id))
+        add(
+          'ENTITY_RELATIONSHIP_INVALID',
+          'Duplicate relationship ' + contract.id + '.' + rel.id + '.',
+          prefix,
+        );
+      ids.add(rel.id);
+      for (const side of ['local', 'remote'] as const) {
+        const used = new Set<string>();
+        rel.pairs.forEach((pair, i) => {
+          const name = pair[side].toUpperCase();
+          if (used.has(name) || (side === 'local' && !field(name)))
+            add(
+              'ENTITY_RELATIONSHIP_INVALID',
+              contract.id + '.' + rel.id + ' has an unknown or duplicate ' + side + ' field ' + name + '.',
+              prefix + '.pairs.' + i + '.' + side,
+            );
+          used.add(name);
+        });
+      }
+    }
+  }
   return diagnostics;
 }
 
@@ -207,13 +352,15 @@ export interface LoadedEntity {
   digest: string;
   contract: EntityContract;
   diagnostics: EntityDiagnostic[];
+  fileDigest: string;
+  dependencies: { relationship: string; entity: string; file: string; digest: string; fileDigest: string }[];
 }
 
 /** Reads and checks one contract; invalid JSON or schema errors are faults, consistency issues diagnostics. */
-export async function loadEntity(ctx: ProjectContext, entity: string): Promise<LoadedEntity> {
+async function readContract(ctx: ProjectContext, entity: string): Promise<LoadedEntity> {
   if (!/^[a-z][a-z0-9-]{0,62}$/u.test(entity))
     throw new Fault('INVALID_INPUT', `${entity} is not an entity id.`, 2);
-  const file = path.join(directory(ctx), `${entity}.json`);
+  const file = await syncPath(ctx, path.join(directory(ctx), entity + '.json'));
   if (!(await exists(file)))
     throw new Fault('TARGET_NOT_FOUND', `No entity contract entities/${entity}.json.`, 2);
   const raw = await readFile(file, 'utf8');
@@ -246,10 +393,81 @@ export async function loadEntity(ctx: ProjectContext, entity: string): Promise<L
     schemaVersion: parsed.data.schemaVersion,
     digest: entityDigest(parsed.data),
     contract: parsed.data,
+    fileDigest: hash(raw),
+    dependencies: [],
     diagnostics: checkEntity(parsed.data),
   };
 }
 
+/** Validate one hop without recursively expanding the graph. Domain cycles are legal. */
+export async function loadEntity(ctx: ProjectContext, entity: string): Promise<LoadedEntity> {
+  const loaded = await readContract(ctx, entity),
+    contract = loaded.contract;
+  if (contract.schemaVersion === 1) return loaded;
+  const targets = new Map([[entity, loaded]]);
+  for (const link of contract.relationships) {
+    const report = (message: string, field = 'target') =>
+      loaded.diagnostics.push({
+        code: 'ENTITY_RELATIONSHIP_INVALID',
+        path: 'relationships.' + link.id + '.' + field,
+        message: entity + '.' + link.id + ' → ' + link.target + ': ' + message,
+      });
+    let other = targets.get(link.target);
+    if (!other) {
+      try {
+        other = await readContract(ctx, link.target);
+        targets.set(link.target, other);
+      } catch (error) {
+        if (!(error instanceof Fault)) throw error;
+        report(error.message);
+        continue;
+      }
+    }
+    loaded.dependencies.push({
+      relationship: link.id,
+      entity: other.id,
+      file: other.file,
+      digest: other.digest,
+      fileDigest: other.fileDigest,
+    });
+    if (link.targetDigest && link.targetDigest !== other.digest)
+      report('Target contract changed since review.', 'targetDigest');
+    const parent = link.direction === 'many-to-one' ? other.contract : contract;
+    if (
+      ['many-to-one', 'one-to-many'].includes(link.direction) &&
+      canonical(parent.key.map((k) => k.toUpperCase())) !==
+        canonical(
+          link.pairs.map((pair) =>
+            (link.direction === 'many-to-one' ? pair.remote : pair.local).toUpperCase(),
+          ),
+        )
+    )
+      report('Parent fields must match the ordered key.', 'pairs');
+    link.pairs.forEach((pair, index) => {
+      const local = resolvedField(contract, pair.local),
+        remote = resolvedField(other.contract, pair.remote);
+      const prefix = 'pairs.' + index + '.';
+      if (
+        !remote ||
+        Object.keys(other.contract.fields).filter((k) => k.toUpperCase() === pair.remote.toUpperCase())
+          .length !== 1
+      )
+        report('Unknown or ambiguous field ' + pair.remote + '.', prefix + 'remote');
+      if (!local || !remote) return;
+      const a = observedType(contract, pair.local),
+        b = observedType(other.contract, pair.remote);
+      if (local.definition.type !== remote.definition.type || (a && b && a.toUpperCase() !== b.toUpperCase()))
+        report('Incompatible fields ' + local.name + ' and ' + remote.name + '.', prefix + 'local');
+      const dependent = link.direction === 'many-to-one' ? local : remote;
+      if (
+        ['many-to-one', 'one-to-many'].includes(link.direction) &&
+        dependent.definition.required === link.nullable
+      )
+        report('Nullability differs from ' + dependent.name + '.', 'nullable');
+    });
+  }
+  return loaded;
+}
 /** Lists every contract with its digest and diagnostics; a broken file is listed with its fault. */
 export async function listEntities(ctx: ProjectContext) {
   const dir = directory(ctx);
@@ -268,6 +486,7 @@ export async function listEntities(ctx: ProjectContext) {
         digest: loaded.digest,
         label: loaded.contract.label,
         writable: loaded.contract.write?.operations ?? [],
+        ...(loaded.schemaVersion === 2 ? { dependencies: loaded.dependencies } : {}),
         diagnostics: loaded.diagnostics,
       });
     } catch (error) {

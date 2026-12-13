@@ -2998,6 +2998,9 @@
           "connection_test"
         ]
       },
+      "dryRun": {
+        "type": "boolean"
+      },
       "specFile": {
         "description": "scaffold: JSON spec; see work skill scaffold guide",
         "type": "string",
