@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { validateEffective } from './validation-receipts.ts';
 import { contained, exists, writeJson } from './fs.ts';
 import {
   environment,
@@ -145,6 +146,7 @@ export async function validateApplication(
   target: string | ValidationSource,
   parseDiagnostics: DiagnosticParser,
   signal?: AbortSignal,
+  ctx?: ProjectContext,
 ) {
   const { source, metadata } = typeof target === 'string' ? { source: target, metadata: undefined } : target;
   const started = Date.now();
@@ -153,7 +155,9 @@ export async function validateApplication(
     validated =
       metadata?.origin === 'project'
         ? await oracle.validate(source, signal, { metadataFile: metadata.file })
-        : await oracle.validate(source, signal);
+        : ctx
+          ? await validateEffective(ctx, oracle, source, 'project', signal)
+          : await oracle.validate(source, signal);
   } catch (error) {
     throw compilerFault(error, parseDiagnostics);
   }
@@ -215,14 +219,16 @@ export function planPreview(ctx: ProjectContext, plan: DeployPlan, options?: Dep
     plan.schemaVersion === 4 || plan.schemaVersion === 5
       ? plan.importSelection
       : {
-          requestedMode: options?.importMode ?? 'full',
-          resolvedMode: 'full' as const,
+          requestedMode: plan.scope === 'database-only' ? 'none' : (options?.importMode ?? 'full'),
+          resolvedMode: plan.scope === 'database-only' ? ('none' as const) : ('full' as const),
           files: [] as string[],
           dependencies: [] as string[],
           reasons: [
-            (ctx.config.toolchain.profile ?? '26.1') === '26.1'
-              ? 'apex-26.1-full-import'
-              : 'legacy-full-application-plan',
+            plan.scope === 'database-only'
+              ? 'database-only'
+              : (ctx.config.toolchain.profile ?? '26.1') === '26.1'
+                ? 'apex-26.1-full-import'
+                : 'legacy-full-application-plan',
           ],
         };
   return {
@@ -250,6 +256,7 @@ export function planPreview(ctx: ProjectContext, plan: DeployPlan, options?: Dep
     },
     backupRequired: plan.backupRequired,
     compiler: plan.compiler,
+    ...(plan.validationReceipt ? { validationReceipt: plan.validationReceipt } : {}),
     createdAt: plan.createdAt,
     expiresAt: plan.expiresAt,
     risks: plan.risks,

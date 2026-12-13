@@ -257,6 +257,9 @@ export function expandRecipe(
                   id: `create-${contract.id}`,
                   label: request.overrides.createLabel ?? `Create ${contract.label}`,
                   region: reportId,
+                  ...(contract.schemaVersion === 2
+                    ? { authorizationScheme: contract.authorization.write!.scheme }
+                    : {}),
                   target: { page: form, clearCache: [form] },
                 },
               ],
@@ -280,8 +283,9 @@ export function expandRecipe(
                 table: writable.table,
                 edit: {
                   operations,
-                  ...(composite
-                    ? { keyColumns: keys, authorizationScheme: contract.authorization.write!.scheme }
+                  ...(composite ? { keyColumns: keys } : {}),
+                  ...(contract.schemaVersion === 2
+                    ? { authorizationScheme: contract.authorization.write!.scheme }
                     : {}),
                   ...(typeof writable.lostUpdate === 'object'
                     ? { rowVersionColumn: upper(writable.lostUpdate.rowVersion) }
@@ -308,12 +312,15 @@ export function expandRecipe(
       : Object.keys(contract.fields)
           .map((name) => fieldOf(contract, name))
           .find(({ definition }) => definition.lov && 'values' in definition.lov);
-    if (!filter || !filter.definition.lov || !('values' in filter.definition.lov))
+    if (!filter?.definition.lov)
       throw new Fault(
         'RECIPE_UNSUPPORTED',
-        'filtered-dashboard needs a filter field with static LOV values in the contract.',
+        'Use a static LOV or select an existing shared LOV field explicitly with overrides.filter.',
         2,
       );
+    const filterLov = filter.definition.lov;
+    if ('shared' in filterLov && !['number', 'varchar2'].includes(filter.definition.type))
+      throw new Fault('RECIPE_UNSUPPORTED', filter.name + ': use a text or number LOV filter.', 2);
     const others = all.filter((name) => !keys.includes(name) && name !== filter.name);
     const title = request.overrides.cardTitle
       ? fieldOf(contract, request.overrides.cardTitle).name
@@ -339,7 +346,7 @@ export function expandRecipe(
             id: cards,
             type: 'cards',
             name: contract.pluralLabel,
-            sql: `select ${columns.join(', ')} from (\n${source(contract, columns)}\n) where ${predicate}`,
+            sql: `select ${columns.join(', ')} from (\n${source(contract, [...new Set([...columns, filter.name])])}\n) where ${predicate}`,
             itemsToSubmit: [item],
             titleColumn: title,
             bodyColumn: body,
@@ -367,7 +374,14 @@ export function expandRecipe(
             region: `${contract.id}-filters`,
             type: 'selectList',
             label: filter.definition.label,
-            lov: filter.definition.lov.values,
+            lov:
+              'values' in filterLov
+                ? filterLov.values
+                : {
+                    shared: filterLov.shared,
+                    nullable: true,
+                    ...(filter.definition.type === 'number' ? { returnType: 'number' } : {}),
+                  },
           },
         ],
         refreshes: [{ items: [item], regions: [cards, chart] }],

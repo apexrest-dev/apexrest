@@ -419,6 +419,10 @@ export function renderPageBody(
   options: { regions?: boolean; mappings?: Map<string, string> } = {},
 ) {
   const slot = modal(page) ? 'contentBody' : 'body';
+  const actionGuard = (component?: { authorizationScheme?: string | undefined }) => {
+    const scheme = component?.authorizationScheme ?? page.authorizationScheme;
+    return release === '26.2' && scheme ? [g('security', 'authorizationScheme: ' + ref(scheme))] : [];
+  };
   const parts =
     options.regions === false
       ? []
@@ -613,6 +617,7 @@ export function renderPageBody(
         indent(
           n('dynamicAction', `cancel-${control.form}`, [
             'name: Cancel dialog',
+            ...actionGuard(),
             g('execution', 'sequence: 10'),
             g('when', `event: click\nselectionType: button\nbutton: ${ref(`cancel-${control.form}`)}`),
             // Without fireOnInit: false the cancel runs when the dialog loads and closes it at once.
@@ -711,6 +716,7 @@ export function renderPageBody(
         indent(
           n('dynamicAction', `dialog-closed-${id}`, [
             `name: ${q('Refresh ' + region.name + ' after dialog')}`,
+            ...actionGuard(region),
             g('execution', `sequence: ${(page.refreshes?.length ?? 0) * 10 + (i + 1) * 10}`),
             g('when', `event: apexafterclosedialog\nselectionType: region\nregion: ${ref(id)}`),
             refreshAction('refresh', id, 10),
@@ -743,6 +749,7 @@ export function renderPageBody(
       indent(
         n('dynamicAction', 'select-' + id, [
           'name: "Select map record"',
+          ...actionGuard(map),
           g('execution', 'sequence: ' + (800 + i * 10)),
           g('when', 'event: region/map/spatialmapobjectclick\nselectionType: region\nregion: ' + ref(id)),
           n('action', 'select-record', [
@@ -759,6 +766,7 @@ export function renderPageBody(
       indent(
         n('dynamicAction', `refresh-${i + 1}`, [
           `name: Refresh dependent regions ${i + 1}`,
+          ...actionGuard(),
           g('execution', `sequence: ${(i + 1) * 10}`),
           g('when', `event: change\nselectionType: items\nitems: ${refresh.items.join(',')}`),
           ...refresh.regions.map((region, ordinal) =>

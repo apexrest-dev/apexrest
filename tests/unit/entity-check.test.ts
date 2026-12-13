@@ -172,3 +172,27 @@ test('a contract changed since review is refused; long column lists are paginate
   assert.deepEqual(result.diagnostics, []);
   assert.equal(calls.filter((call) => /all_tab_columns/u.test(call.sql)).length, 2);
 });
+
+test('a same-named spatial type with another owner or nullability is incompatible', async (t) => {
+  const ctx = await project(t, {
+    ...CONTRACT,
+    schemaVersion: 2,
+    write: undefined,
+    authorization: { read: { scheme: 'crm-reader' } },
+    spatial: { SHAPE: { oracleType: 'MDSYS.SDO_GEOMETRY', shape: 'polygon', srid: 4326, nullable: true } },
+  });
+  for (const [owner, nullable, verified] of [
+    ['MDSYS', 'Y', true],
+    ['OTHER', 'Y', false],
+    ['MDSYS', 'N', false],
+  ] as const) {
+    const row = { column_name: 'SHAPE', data_type_owner: owner, data_type: 'SDO_GEOMETRY', nullable };
+    const res = await checkEntityBinding(
+      ctx,
+      { entity: 'customer', env: 'dev' },
+      deps(oracle([...COLUMNS, row]).adapter),
+    );
+    assert.equal(res.verified, verified, JSON.stringify(res.diagnostics));
+    assert.ok(res.assumptions.some((line) => line.includes('SRID 4326')));
+  }
+});

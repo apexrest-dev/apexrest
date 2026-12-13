@@ -1,3 +1,4 @@
+import { withConnectedReads } from './sqlcl-read-scope.ts';
 import { withSourceWriter } from './source-lease.ts';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
@@ -37,6 +38,7 @@ const table = z.strictObject({
     .nullable()
     .optional(),
   keyGeneration: entityContractV2Schema.shape.keyGeneration,
+  spatial: entityContractV2Schema.shape.spatial,
   // A candidate becomes an entity relationship only after an explicit selection.
   links: z
     .record(identifier, z.strictObject({ id, target: id, nullable: z.boolean() }).nullable())
@@ -169,6 +171,16 @@ function propose(observation: Observed, all: Observed[], env: Environment) {
       unresolved.push('unaddressable or ambiguous column ' + name);
       continue;
     }
+    if (row.DATA_TYPE_OWNER === 'MDSYS' && oracleType === 'SDO_GEOMETRY') {
+      const reviewed = s.spatial?.[name];
+      facts[name] = { oracleType: 'MDSYS.SDO_GEOMETRY', nullable };
+      if (!reviewed || nullable !== reviewed.nullable)
+        unresolved.push('spatial.' + name + ': review shape, SRID 4326 and nullability');
+      if (s.write) unresolved.push('spatial.' + name + ': spatial DML unsupported');
+      continue;
+    }
+    if (s.spatial?.[name] || row.DATA_TYPE_OWNER)
+      unresolved.push(name + ': unexpected Oracle type owner or spatial declaration');
     facts[name] = {
       oracleType,
       nullable,
@@ -193,6 +205,8 @@ function propose(observation: Observed, all: Observed[], env: Environment) {
       ...(type === 'varchar2' && length ? { maxLength: length } : {}),
     };
   }
+  for (const field of Object.keys(s.spatial ?? {}))
+    if (!Object.hasOwn(facts, field)) unresolved.push('spatial.' + field + ': not observed');
   for (const field of Object.keys(s.labels ?? {}))
     if (!Object.hasOwn(fields, field)) unresolved.push('labels.' + field);
   const keyGeneration = { ...s.keyGeneration };
@@ -258,6 +272,7 @@ function propose(observation: Observed, all: Observed[], env: Environment) {
     fields,
     keyGeneration,
     relationships,
+    ...(s.spatial ? { spatial: s.spatial } : {}),
     authorization: {
       ...(s.read ? { read: s.read } : {}),
       ...(s.write ? { write: { scheme: s.write.scheme } } : {}),
@@ -300,7 +315,7 @@ export async function entityDraft(
     target = targetDigest(env);
   if (request.kind === 'finalize' && target !== request.expectedTargetDigest)
     throw new Fault('TARGET_CHANGED', 'Draft belongs to another database, workspace or application.', 5);
-  const observed = await observe(env, tables, request.mode, deps);
+  const observed = await withConnectedReads(() => observe(env, tables, request.mode, deps));
   const entities = observed.map((item) => propose(item, observed, env));
   const draft = {
     version: 1,

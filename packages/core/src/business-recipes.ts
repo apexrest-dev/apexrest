@@ -383,13 +383,16 @@ function calendar(r: Extract<BusinessRequest, { recipe: 'event-calendar' }>, c: 
         {
           id: 'date-order',
           plsql:
-            'return :' +
+            'return case when :' +
             b +
-            ' is null or to_date(:' +
+            ' is null then true\n' +
+            'when to_date(:' +
             b +
-            ", 'YYYY-MM-DD HH24:MI:SS') > to_date(:" +
+            " default null on conversion error, 'FXYYYY-MM-DD HH24:MI:SS') > " +
+            'to_date(:' +
             a +
-            ", 'YYYY-MM-DD HH24:MI:SS');",
+            " default null on conversion error, 'FXYYYY-MM-DD HH24:MI:SS') then true\n" +
+            'else false end;',
           item: b,
           errorMessage: 'End must follow start.',
           authorizationScheme: c.authorization.write!.scheme,

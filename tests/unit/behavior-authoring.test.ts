@@ -350,3 +350,19 @@ test('formal packs separate sample and evidence, preserve mandatory references, 
   await assert.rejects(authorPack(ctx, next), { code: 'PACK_STALE' });
   await assert.rejects(authorPack(ctx, pack({ profile: '26.1' })), { code: 'PACK_PROFILE_MISMATCH' });
 });
+
+test('Oracle 26.2 omits submitPage on exported native DML buttons but redirects and dynamic actions cannot submit', async (t) => {
+  const { file, request } = await setup(t);
+  for (const replacement of ['databaseAction: update', 'databaseAction: insert', 'databaseAction: delete']) {
+    await atomicWrite(file, page.replace('action: submitPage', replacement));
+    assert.equal((await request()).noOp, false);
+  }
+  for (const replacement of [
+    'action: definedByDynamicAction',
+    'action: redirectThisApp',
+    'target: {\n                page: 65\n            }',
+  ]) {
+    await atomicWrite(file, page.replace('action: submitPage', replacement));
+    await assert.rejects(request(), { code: 'BEHAVIOR_CONFLICT' });
+  }
+});

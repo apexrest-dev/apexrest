@@ -11,7 +11,16 @@ import { atomicWrite, writeJson, exists, inventory } from '../fs.ts';
 import { Fault } from '../result.ts';
 import { blueprintSchema, digest, instanceSchema } from './schemas.ts';
 import { snapshot, planComposition } from './planner.ts';
-import { withStagedPlan, freeze, readPlan, materialize, recoveryPlan, journal } from './materializer.ts';
+import { validateEffective } from '../validation-receipts.ts';
+import {
+  withStagedPlan,
+  effectiveInventory,
+  freeze,
+  readPlan,
+  materialize,
+  recoveryPlan,
+  journal,
+} from './materializer.ts';
 import { readDocument, safePath, semanticDigest, validate, canonical } from './formats.ts';
 import { bundledBlueprintProfiles, loadCatalog } from './catalog.ts';
 import { expression, predicateColumnNames, type MetadataSnapshot } from './binding.ts';
@@ -244,7 +253,21 @@ export async function composePlan(
   };
   let compilerValidated = false;
   if (plan.status === 'materializable' && request.action === 'compose' && request.validation === 'compiler') {
-    compiler = await withStagedPlan(ctx, plan, (directory) => oracle.validate(directory, signal), signal);
+    compiler = await withStagedPlan(
+      ctx,
+      plan,
+      (directory, guard) =>
+        validateEffective(
+          ctx,
+          oracle,
+          directory,
+          'composer',
+          signal,
+          semanticDigest(effectiveInventory(ctx, plan)),
+          guard,
+        ),
+      signal,
+    );
     const actual = compiler as { mmd: { mmdVersion: string }; compiler: { version: string } };
     const profile = input!.blueprint.application.compatibilityProfile;
     try {

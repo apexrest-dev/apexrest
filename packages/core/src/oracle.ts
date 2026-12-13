@@ -1,3 +1,4 @@
+import { openSpan, spanned } from './spans.ts';
 import { propertyFix } from './contract-hints.ts';
 import { performance } from 'node:perf_hooks';
 import { recordSqlclTiming, recordStatementTimings, type SqlclLabel } from './sqlcl-timings.ts';
@@ -599,6 +600,13 @@ export class OracleAdapter {
       if (!stage) await this.discardStage(work);
     }
   }
+  async validationInstallation() {
+    if (this.runner !== runProcess || this.mcpRunner !== runSqlclMcp) return;
+    const settings = await this.settings();
+    if (settings.mode !== 'cli') return;
+    const { installationIdentity } = await import('./compiler-installation.ts');
+    return installationIdentity(settings.executable, settings.javaHome, await this.capabilityKey(settings));
+  }
   async compilerInstallation() {
     return this.capabilityKey(await this.settings());
   }
@@ -952,6 +960,7 @@ export class OracleAdapter {
     const stage = await this.stage(),
       copy = path.join(stage, 'application');
     let result;
+    const staging = openSpan('validationStaging');
     try {
       await cp(source, copy, { recursive: true, filter: withoutPreviewState(source) });
       if (!before['.apex/apexlang.json']) {
@@ -962,16 +971,22 @@ export class OracleAdapter {
       // edit while copying can otherwise compile different bytes even if later reverted.
       if (canonical(await inventory(copy)) !== canonical(expected))
         throw new Fault('SOURCE_DRIFT', 'Source changed while staging validation.', 5);
-      result = await this.session(
-        `apex validate -input ${sqlclToken(copy)}`,
-        undefined,
-        false,
-        signal,
-        stage,
-        'text',
-        undefined,
-        false,
-        'validate',
+      staging.end({ files: Object.keys(expected).length });
+      result = await spanned(
+        'offlineValidation',
+        () =>
+          this.session(
+            `apex validate -input ${sqlclToken(copy)}`,
+            undefined,
+            false,
+            signal,
+            stage,
+            'text',
+            undefined,
+            false,
+            'validate',
+          ),
+        { compilerCalls: 1 },
       );
       if (!compilerSucceeded(result.output)) throw await compilerFault(result.output, source);
       if (
@@ -980,6 +995,7 @@ export class OracleAdapter {
       )
         throw new Fault('SOURCE_DRIFT', 'Compiler inputs changed during validation.', 5);
     } catch (error) {
+      staging.fail(error);
       // Only a proven, unchanged full tree can produce an executable diagnostic.
       if (
         error instanceof Fault &&
@@ -1455,7 +1471,12 @@ export class OracleAdapter {
       );
     return { apexVersion: row.apex_version, databaseVersion: row.database_version };
   }
-  async verifyTarget(env: Environment, connection: Connection, observed?: Record<string, unknown>[]) {
+  async verifyTarget(
+    env: Environment,
+    connection: Connection,
+    observed?: Record<string, unknown>[],
+    signal?: AbortSignal,
+  ) {
     // One read-only statement observes all target identifiers in the same live
     // SQLcl session. Never reuse this result between plan/apply/write checks.
     const rows =
@@ -1467,7 +1488,7 @@ export class OracleAdapter {
           p_workspace: env.workspace,
           p_app_id: env.applicationId,
         },
-        undefined,
+        signal,
         'verifyTarget',
       ));
     const identities = rows.filter((row) => row.target_record === 'identity');

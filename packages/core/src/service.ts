@@ -120,7 +120,7 @@ export function waitsForCompilerPrewarm(operation: string, input: Record<string,
   );
 }
 /** The project source revision a validation binds to; undefined outside a configured project. */
-async function validationRevision(root: string): Promise<{ root: string; revision: string } | undefined> {
+async function validationRevision(root: string) {
   let ctx;
   try {
     ctx = await loadProject(root);
@@ -128,7 +128,7 @@ async function validationRevision(root: string): Promise<{ root: string; revisio
     return undefined;
   }
   assertReadable(ctx.root);
-  return { root: ctx.root, revision: revisionOf(await sourceInventory(ctx)) };
+  return { ctx, root: ctx.root, revision: revisionOf(await sourceInventory(ctx)) };
 }
 /** Wait for a running preload so a validation reuses its server instead of starting a second one. */
 export async function compilerPrewarmed(project: string) {
@@ -350,13 +350,14 @@ async function dispatchObserved(
       const { compiler, operations, diagnostics, ...summary } = result.data as Awaited<
         ReturnType<typeof composePlan>
       >;
-      const validation = compiler as { status: string; sourceDigest?: string };
+      const validation = compiler as { status: string; sourceDigest?: string; validationReceipt?: unknown };
       return {
         ...result,
         operation,
         data: {
           ...summary,
           compiler: validation.status,
+          ...(validation.validationReceipt ? { validationReceipt: validation.validationReceipt } : {}),
           sourceDigest: validation.sourceDigest,
           operationCount: operations.length,
           operations: operations.slice(0, 8).map(({ path, reason }) => ({ path, reason })),
@@ -569,6 +570,7 @@ async function dispatchObserved(
             }),
             parseDiagnostics,
             signal,
+            bound?.ctx,
           );
         } catch (error) {
           if (bound && error instanceof Fault && error.code === 'VALIDATION_FAILED') {
@@ -583,6 +585,9 @@ async function dispatchObserved(
           throw error;
         }
         if (bound) {
+          assertReadable(bound.root);
+          if (revisionOf(await sourceInventory(bound.ctx)) !== bound.revision)
+            throw new Fault('SOURCE_DRIFT', 'Source changed during project validation.', 5);
           const warnings = Number((data as { warningCount?: unknown }).warningCount ?? 0);
           await recordRevision(bound.root, 'validated', {
             revision: bound.revision,

@@ -82,7 +82,7 @@ test('report-form expands deterministically into a report and an editable modal 
   );
 });
 
-test('a read-only entity gets a read-only form, shared LOVs a follow-up warning, and the dashboard a working filter', () => {
+test('read-only forms retain keys and dashboards accept static filters or an explicitly selected shared LOV', () => {
   const readOnly = entityContractSchema.parse({
     ...CONTRACT,
     write: undefined,
@@ -108,6 +108,20 @@ test('a read-only entity gets a read-only form, shared LOVs a follow-up warning,
     recipeRequestSchema.parse({ recipe: 'filtered-dashboard', entity: 'customer', pages: { dashboard: 40 } }),
     contract,
   ).spec.pages[0] as unknown as Record<string, any>;
+  const explicit = expandRecipe(
+    recipeRequestSchema.parse({
+      recipe: 'filtered-dashboard',
+      entity: 'customer',
+      pages: { dashboard: 40 },
+      overrides: { filter: 'STATUS', cardBody: 'EMAIL' },
+    }),
+    shared,
+  );
+  assert.deepEqual(explicit.spec.pages[0]?.items?.[0]?.lov, { shared: 'STATUS', nullable: true });
+  assert.match(
+    JSON.stringify(explicit.spec.pages[0]?.regions[1]),
+    /select ID, NAME, EMAIL, STATUS from APEXREST_CUSTOMERS/u,
+  );
   const [, cards, chart] = dashboard.regions;
   assert.deepEqual(cards.itemsToSubmit, ['P40_STATUS']);
   assert.match(cards.sql, /\(:P40_STATUS is null or STATUS = :P40_STATUS\)/u);
@@ -234,6 +248,23 @@ test('shared reference is planned, guarded and written in one call without adopt
   assert.equal((await runRecipe(ctx, { request: reportForm })).written, true);
   assert.equal(await readFile(lov, 'utf8'), source);
   assert.equal(await readFile(pageFile, 'utf8'), page);
+  const dashboard = await runRecipe(ctx, {
+    request: {
+      recipe: 'filtered-dashboard',
+      entity: 'customer',
+      pages: { dashboard: 40 },
+      overrides: { filter: 'STATUS', cardBody: 'EMAIL' },
+    },
+  });
+  assert.equal(dashboard.dependencies[0]?.id, 'order-status');
+  const generated = await readFile(path.join(app, 'pages/p00040-customers-40.apx'), 'utf8');
+  assert.match(generated, /lov: @order-status/u);
+  assert.match(
+    generated,
+    /dynamicAction refresh-1 \(\s+name: Refresh dependent regions 1\s+security \{\s+authorizationScheme: @crm-reader/u,
+  );
+  const menu = await readFile(path.join(app, 'shared-components/lists/navigation-menu.apx'), 'utf8');
+  assert.match(menu, /entry scaffold-p40 \([^)]*authorizationScheme: @crm-reader/u);
   const high = page.replace('760000000031101', '9198899001211455784');
   const stateFile = path.join(ctx.root, '.apexrest/scaffold.json');
   const state = (await readJson(stateFile)) as { files: Record<string, string> };

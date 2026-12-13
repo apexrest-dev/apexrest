@@ -2,6 +2,18 @@
 
 The current source and bundled plugin version is **2.9.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
 
+## Connected qualification of the authoring path
+
+On a dedicated Oracle Cloud TEST application, project initialization resolved APEX 26.2.1 to SQLcl 26.3.0.260.1620 and MMD 26.2.0+3479. The database-only plan created nine isolated fixture tables. Administrator dictionary readback confirmed their status. Six cold CLI draft operations with identical selections returned identical digests for all nine contracts. Their three-run medians were 16.205 s with separate connections and 7.640 s with an operation-scoped read session. Each batch repeated target validation. Fresh finalization and connected checks passed for all nine, including the two-column foreign key and the type owner and nullability of a spatial column. The shape and SRID remain explicit author decisions.
+
+A full plan reused the exact offline validation and still performed target observation, prewrite observation, native import and readback. Apply took 15.295 s, including 11.438 s for submission. Independent server metadata confirmed all 19 pages, four select lists sharing one LOV, seven grids (six editable with authorization and row-value locking, one read-only), master links, faceted search, calendar, point and polygon layers and authorization on all 11 dynamic actions. The shipped starter keeps Oracle APEX Accounts. Its sample authorization function does not distinguish roles. CodeScan still reported four starter-level recommendations for application security, session limits, duplicate submissions and error handling. These observations establish metadata and import behavior only. Interactive permissions, row effects, runtime performance and browser behavior need separate evidence.
+
+Read-only export calibration on two test applications measured single-page versus full-export medians of 4.088 vs 5.560 s and 3.994 vs 5.846 s. The archived 26.1 input was correctly refused before measurement. A fresh export supplied the actual 26.2 metadata. The two profiles are target-specific. The existing `APEXREST_CONNECTED_READS=0` fallback also applies to entity drafting and working-copy initialization.
+
+## Exact offline validation (FAST-029–030, 047)
+
+A 20-page local workload repeated the same compiler input six times across two roots. The original process took 5,341 ms cold and a median of 602 ms warm. A separate cold process took 7,528 ms. This justified a bounded, opt-in trial. In a subsequent 24-call [comparison](testing.md#offline-validation-reuse), six complete validations took 7,712 and 7,818 ms in the two control series. Project scope took 7,568 ms (four hits) and same-user machine scope 7,257 ms (five hits). In a separate restart check the same installation verified six hits, including a 4,508 ms cold command with advisory analysis. Three standalone import-server warmups took 3,917–3,975 ms. They ran no import. The small total difference and cold-start variability do not justify enabling reuse by default.
+
 ## Behavior context and incremental parsing (FAST-021–022, 026, 043)
 
 The targeted context uses structural addresses for behaviors and returns dependency reasons, unresolved references and digest-bound continuations. Packs combine pinned contracts with one separately qualified Oracle sample. A two-page change set added a PL/SQL process, a validation and a dynamic action with JavaScript and refresh steps. Full local SQLcl 26.2 validation passed. Repeating produced zero writes. Code execution, permissions and native interactions require target verification.

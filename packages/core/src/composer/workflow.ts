@@ -4,6 +4,11 @@ import { z } from 'zod';
 import { loadProject, relativePath, type ProjectContext } from '../config.ts';
 import { sourceInventory } from '../deploy.ts';
 import { exists, hash, inventory, readJson, withLock, writeJson } from '../fs.ts';
+import {
+  assertValidationInstallation,
+  receiptMetrics,
+  type validateEffective,
+} from '../validation-receipts.ts';
 import { type OracleAdapter } from '../oracle.ts';
 import { applicationManifest, previewPages } from '../change-manifest.ts';
 import { revisionOf, recordRevision } from '../revision.ts';
@@ -43,6 +48,7 @@ const operationSchema = z.strictObject({
       validatedAt: z.string(),
       inputDigest: digest,
       compiler: z.string(),
+      validationReceipt: receiptMetrics.optional(),
     })
     .optional(),
   written: z
@@ -162,7 +168,7 @@ export async function composeWorkflow(
           artifactId: planned.artifactId,
           diagnostics: planned.diagnostics,
         });
-      const proof = planned.compiler as Awaited<ReturnType<OracleAdapter['validate']>>;
+      const proof = planned.compiler as Awaited<ReturnType<typeof validateEffective>>;
       const plan = await readPlan(ctx, out, planned.planDigest);
       if (proof.status !== 'passed' || proof.sourceDigest !== revisionOf(effectiveInventory(ctx, plan)))
         throw new Fault('COMPOSITION_DRIFT', 'The compiler result is for different input.', 5, 'conflict');
@@ -173,6 +179,7 @@ export async function composeWorkflow(
         validatedAt: timestamp(),
         inputDigest: proof.sourceDigest,
         compiler: proof.compiler.version,
+        ...(proof.validationReceipt ? { validationReceipt: proof.validationReceipt } : {}),
       };
       await save();
     }
@@ -186,6 +193,11 @@ export async function composeWorkflow(
       revisionOf(effectiveInventory(ctx, plan)) !== state.plan.inputDigest
     )
       throw new Fault('PLAN_TAMPERED', 'Local workflow plan or proof changed.', 5);
+    await assertValidationInstallation(
+      oracle,
+      state.plan.validationReceipt?.reference,
+      state.plan.inputDigest,
+    );
     const previous = await journal(ctx);
     if (previous && previous.phase !== 'completed')
       throw new Fault(
@@ -234,6 +246,7 @@ export async function composeWorkflow(
         version: state.plan.compiler,
         inputDigest: state.plan.inputDigest,
         at: state.plan.validatedAt,
+        ...(state.plan.validationReceipt ? { validationReceipt: state.plan.validationReceipt } : {}),
       },
       materialization: state.written.status,
       revision: state.written.revision,

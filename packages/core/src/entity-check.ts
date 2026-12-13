@@ -136,8 +136,33 @@ export async function checkEntityBinding(
     }
     const column = (name: string) =>
       columns.find((row) => String(row.COLUMN_NAME).toUpperCase() === name.toUpperCase());
-    // Fields are checked against a table when it is the read table, or the write table for writable fields.
     const isRead = 'table' in contract.read && contract.read.table.toUpperCase() === table;
+    if (isRead && contract.schemaVersion === 2)
+      for (const [name, reviewed] of Object.entries(contract.spatial ?? {})) {
+        const observed = column(name);
+        if (
+          !observed ||
+          observed.DATA_TYPE_OWNER !== 'MDSYS' ||
+          observed.DATA_TYPE !== 'SDO_GEOMETRY' ||
+          observed.NULLABLE !== (reviewed.nullable ? 'Y' : 'N')
+        )
+          diagnostics.push({
+            code: 'ENTITY_SPATIAL_CHANGED',
+            message: table + '.' + name + ' needs the reviewed MDSYS.SDO_GEOMETRY type and nullability.',
+            path: 'spatial.' + name,
+          });
+        remaining.push(
+          table +
+            '.' +
+            name +
+            ' shape ' +
+            reviewed.shape +
+            ' and SRID ' +
+            reviewed.srid +
+            ' were supplied by the author. Row geometry was not read.',
+        );
+      }
+    // Fields are checked against a table when it is the read table, or the write table for writable fields.
     for (const [name, field] of Object.entries(contract.fields)) {
       if (!isRead && field.readOnly) continue;
       const observed = column(name);

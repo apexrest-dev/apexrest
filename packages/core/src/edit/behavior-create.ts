@@ -7,7 +7,8 @@ import { guards, renderProcess, renderValidation } from '../scaffold-renderer.ts
 import { fence, group, indent, node, refreshAction } from '../apexlang-writer.ts';
 import { processMappings } from '../authoring-identities.ts';
 import { authoringKey, sourceUnit } from '../preview/authoring-view.ts';
-import { type ApxComponent, str } from '../preview/apexlang.ts';
+import { COMPOSER_262_PROFILE } from '../composer/profiles.ts';
+import { type ApxComponent, str, get } from '../preview/apexlang.ts';
 import { appendChild, applyEdits, ApexLangDocument, parseApexLang } from './apexlang-edit.ts';
 import { fragment } from './address.ts';
 
@@ -79,7 +80,7 @@ function render(input: Spec) {
       ),
   ]);
 }
-function localReferences(page: ApxComponent, input: Spec) {
+function localReferences(page: ApxComponent, input: Spec, profile: string) {
   const used: string[] = [];
   const requireOne = (kind: string, id: string) => {
     const matches = page.children.filter((c) => c.type === kind && match(c.id, id));
@@ -132,7 +133,13 @@ function localReferences(page: ApxComponent, input: Spec) {
       if (input.kind === 'process' && !['processing', 'afterSubmit'].includes(input.point))
         fail('Submit buttons require a submit processing point.');
       const button = requireOne('button', input.button);
-      if (str(button.props, 'behavior.action') !== 'submitPage')
+      // SQLcl 26.3 omits the default action on native 26.2 form submit buttons.
+      const nativeDefault =
+        profile === COMPOSER_262_PROFILE &&
+        get(button.props, 'behavior.action') === undefined &&
+        get(button.props, 'behavior.target') === undefined &&
+        ['insert', 'update', 'delete'].includes(str(button.props, 'behavior.databaseAction'));
+      if (!nativeDefault && str(button.props, 'behavior.action') !== 'submitPage')
         fail('The requested button must submit the page.');
     }
     if (input.kind === 'validation') requireOne('pageItem', input.item);
@@ -176,7 +183,7 @@ export async function planBehavior(
   }
   if (authorizations.length !== 1)
     fail('Expected exactly one declared authorization scheme ' + input.authorizationScheme + '.');
-  const references = ['scheme:' + input.authorizationScheme, ...localReferences(page, input)];
+  const references = ['scheme:' + input.authorizationScheme, ...localReferences(page, input, profile)];
   const existing = parent.children.filter((n) => n.kind === input.kind && match(n.key, input.id));
   if (existing.length > 1) fail('Duplicate component ' + input.id);
   for (const other of page.children.filter((c) => c.type === input.kind && !match(c.id, input.id))) {

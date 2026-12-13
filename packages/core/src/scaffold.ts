@@ -263,6 +263,10 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec, m
     const entry = menu.children.find(
       (e) => e.type === 'entry' && String(get(e.props, 'link.target.page')) === String(page.id),
     );
+    const menuAuthorization = release === '26.2' ? page.authorizationScheme : undefined;
+    const menuGuard = menuAuthorization
+      ? group('security', property('authorizationScheme', '@' + menuAuthorization))
+      : '';
     // Dialog pages open from other pages, so they stay out of the menu unless asked.
     if ((page.navigation ?? page.mode !== 'modalDialog') === false) {
       if (!entry) continue;
@@ -311,7 +315,18 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec, m
         ref(entry.props, 'layout.parentEntry') !== page.navigationParent
       )
         throw conflict('Changing a navigation parent requires explicit review.');
-      const content = old.replace(/^        label: .+$/m, () => '        label: ' + q(page.name));
+      let content = old.replace(/^        label: .+$/m, () => '        label: ' + q(page.name));
+      if (release === '26.2' && entry.id === 'scaffold-p' + page.id) {
+        const previous = ref(entry.props, 'security.authorizationScheme');
+        if (previous && previous !== menuAuthorization)
+          throw conflict('Changing an existing navigation authorization requires explicit review.');
+        if (menuGuard && !previous) {
+          if (!ownedNavigation[entry.id] || /^[ \t]*security\s*\{/mu.test(old))
+            throw conflict('Review the existing navigation security before changing it.');
+          content = content.replace(/^        link \{/mu, () => menuGuard + '\n        link {');
+          if (!content.includes(menuGuard)) throw conflict('Unknown navigation link layout.');
+        }
+      }
       navText = editSpans(navText, [
         {
           ...node,
@@ -333,6 +348,7 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec, m
             property('sequence', String(page.id + 10), 3) +
               (page.navigationParent ? '\n' + property('parentEntry', '@' + page.navigationParent, 3) : ''),
           ),
+          ...(menuGuard ? [menuGuard] : []),
           group('link', group('target:', property('page', String(page.id), 4), 3)),
         ].join('\n'),
       );

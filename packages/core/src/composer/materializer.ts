@@ -239,7 +239,7 @@ export function effectiveInventory(ctx: ProjectContext, plan: CompositionPlan) {
 export async function withStagedPlan<T>(
   ctx: ProjectContext,
   plan: CompositionPlan,
-  compile: (directory: string) => Promise<T>,
+  compile: (directory: string, verify: () => Promise<void>) => Promise<T>,
   signal?: AbortSignal,
 ) {
   const checkCancelled = () => {
@@ -276,7 +276,7 @@ export async function withStagedPlan<T>(
       else await atomicWrite(file, op.content);
     }
     await checkInput();
-    const result = await compile(directory);
+    const result = await compile(directory, checkInput);
     await checkInput();
     return result;
   } finally {

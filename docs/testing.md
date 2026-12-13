@@ -9,6 +9,14 @@ APEXREST develops and deploys Oracle APEX applications. Keep these boundaries in
 - Oracle compiler validation and read-only metadata checks remain development/deployment checks.
 - Browser observations are separate from compiler and import outcomes.
 
+## Offline validation reuse
+
+The default is off. Set `APEXREST_VALIDATION_REUSE=project` for explicitly repeated local checks. `machine` permits reuse across byte-identical copies with the same project ID, configuration, lock, user, machine and managed home. Use `off` to force normal validation. A private signing key and regular POSIX files are required for reuse. Each store retains up to 24 positive records for at most 24 hours. An unsupported installation, missing permissions or an invalid signature falls back to the compiler.
+
+The receipt authenticates a warning-free completion marker, hashes of the complete effective inventory, metadata, compiler installation, configuration, options and provenance. Recompute the full inventory before using a hit. Review `validationReceipt.verdict`, `reason`, `compilerCalls`, `lookupMs` and `totalMs`. The latter includes verification and publication. Inspect `validationLookup`, `validationStaging`, `offlineValidation` and `importSubmission` separately in ship traces. A selected plan binds the effective staged inventory, including unselected dependencies. A materialized Composer revision must still match its staged input. A plan with a reference rejects an installation change before application. CodeScan, native import, target checks, backups and readback remain independent. Warm import preparation publishes no receipt.
+
+Run `node scripts/bench/run.mjs scripts/bench/validation.ts /absolute/disposable-project` with explicit `APEXREST_SQLCL` and `APEXREST_JAVA_HOME`. The script copies two identical application trees, uses a disposable home and records four series of six calls in ignored evidence. Compare both controls, every miss, warm hits and total elapsed time. The test makes no database call.
+
 ## Local generation qualification
 
 Before starting an attempt choose `preview`, `compiler-valid`, `imported` (confirmed import and readback), or `browser-observed` (only on request). Join host acceptance, usage counters and operation events by their correlation ID and exact final revision. Measure directly from acceptance until both the complete source and the requested outcome are observed. Record the first preview, first and last required compilation, readback, retries and repairs separately. Keep waiting time and every started failure, cancellation and timeout. Missing counters or timestamps are `not-observed`.

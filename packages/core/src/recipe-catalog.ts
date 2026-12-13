@@ -113,6 +113,8 @@ export async function resolveScaffoldLovs(ctx: ProjectContext, source: ScaffoldS
         throw fail('Null display settings contradict the field contract.');
       const { profile, release } = await recipeProfile(ctx);
       if (release !== '26.2') throw fail('Shared list bindings require the pinned 26.2 profile.');
+      if (ref.returnType && item.dataType && ref.returnType !== item.dataType)
+        throw fail('Shared return type differs from the form source.');
       let resource = resources.get(ref.shared);
       if (!resource) {
         try {
@@ -141,7 +143,7 @@ export async function resolveScaffoldLovs(ctx: ProjectContext, source: ScaffoldS
             (e) =>
               !e.display ||
               !e.return ||
-              (item.dataType === 'number' && !/^[+-]?\d+(?:\.\d+)?$/u.test(e.return)),
+              ((item.dataType ?? ref.returnType) === 'number' && !/^[+-]?\d+(?:\.\d+)?$/u.test(e.return)),
           ) ||
           new Set(entries.map((e) => e.return)).size !== entries.length
         )

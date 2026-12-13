@@ -59,6 +59,51 @@
         "compiler": {
           "type": "string"
         },
+        "validationReceipt": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "number",
+              "const": 1
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "project",
+                "machine"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "sourceDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "installation": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "validationReused": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "version",
+            "scope",
+            "key",
+            "digest",
+            "sourceDigest",
+            "installation",
+            "validationReused"
+          ],
+          "additionalProperties": false
+        },
         "targetDigest": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
@@ -361,6 +406,51 @@
         },
         "compiler": {
           "type": "string"
+        },
+        "validationReceipt": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "number",
+              "const": 1
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "project",
+                "machine"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "sourceDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "installation": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "validationReused": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "version",
+            "scope",
+            "key",
+            "digest",
+            "sourceDigest",
+            "installation",
+            "validationReused"
+          ],
+          "additionalProperties": false
         },
         "targetDigest": {
           "type": "string",
@@ -729,6 +819,51 @@
         },
         "compiler": {
           "type": "string"
+        },
+        "validationReceipt": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "number",
+              "const": 1
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "project",
+                "machine"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "sourceDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "installation": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "validationReused": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "version",
+            "scope",
+            "key",
+            "digest",
+            "sourceDigest",
+            "installation",
+            "validationReused"
+          ],
+          "additionalProperties": false
         },
         "targetDigest": {
           "type": "string",
@@ -1136,6 +1271,51 @@
         },
         "compiler": {
           "type": "string"
+        },
+        "validationReceipt": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "number",
+              "const": 1
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "project",
+                "machine"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "sourceDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "installation": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "validationReused": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "version",
+            "scope",
+            "key",
+            "digest",
+            "sourceDigest",
+            "installation",
+            "validationReused"
+          ],
+          "additionalProperties": false
         },
         "targetDigest": {
           "type": "string",
@@ -1731,6 +1911,51 @@
         },
         "compiler": {
           "type": "string"
+        },
+        "validationReceipt": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "number",
+              "const": 1
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "project",
+                "machine"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "sourceDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "installation": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "validationReused": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "version",
+            "scope",
+            "key",
+            "digest",
+            "sourceDigest",
+            "installation",
+            "validationReused"
+          ],
+          "additionalProperties": false
         },
         "targetDigest": {
           "type": "string",

@@ -1,3 +1,4 @@
+import { assertValidationInstallation, validateEffective, receiptReference } from './validation-receipts.ts';
 import { withSqlclTimings, sqlclTimings } from './sqlcl-timings.ts';
 import {
   appendJournal,
@@ -105,6 +106,7 @@ const legacyPlanSchema = z.strictObject({
   configurationDigest: digestSchema,
   toolchainDigest: digestSchema,
   compiler: z.string(),
+  validationReceipt: receiptReference.optional(),
   targetDigest: digestSchema,
   target: z.record(z.string(), z.unknown()),
   fingerprint: digestSchema,
@@ -1081,221 +1083,234 @@ export class DeploymentService {
     const env = environment(ctx, name),
       store = new SyncStore(ctx, env, name);
     if (action === 'status') return store.status();
-    return withSourceWriter(ctx, () =>
-      store.lock(async () => {
-        const previous = await store.read(action === 'refresh' || action === 'invalidate');
-        if (previous && ['importing', 'outcome_unknown'].includes(previous.status))
-          throw new Fault(
-            'SYNC_BLOCKED',
-            'An interrupted import needs reconciliation; sync cannot clear its ownership.',
-            5,
-          );
-        if (action === 'invalidate') {
-          if (previous)
-            await store.write({ ...previous, status: 'invalidated', revision: previous.revision + 1 });
-          return store.status();
-        }
-        if (action === 'init' && previous && previous.status !== 'invalidated') {
-          await store.validate(previous);
-          return store.status();
-        }
-        if (await isProductionTarget(env))
-          throw new Fault(
-            'SYNC_SCOPE_UNSUPPORTED',
-            'Working copies support existing development/test applications only.',
-            5,
-          );
-        if (
-          ctx.config.application.sourceDir.startsWith('.apexrest') ||
-          ctx.config.application.sourceDir === '.'
-        )
-          throw new Fault(
-            'SYNC_PATH_UNSAFE',
-            'Working sources must be separate from private control storage.',
-            5,
-          );
-        if (action === 'refresh' && previous) {
-          await checkSnapshot(ctx, checkpoint(previous));
-          const source = await syncPath(ctx, previous.sourceDir);
-          if (
-            !(await exists(source)) ||
-            canonical(await inventory(source)) !== canonical(checkpoint(previous).files)
-          )
+    // Reuse only the read connection. Identity, metadata and exports are fresh observations.
+    return withConnectedReads(() =>
+      withSourceWriter(ctx, () =>
+        store.lock(async () => {
+          const previous = await store.read(action === 'refresh' || action === 'invalidate');
+          if (previous && ['importing', 'outcome_unknown'].includes(previous.status))
             throw new Fault(
-              'SYNC_DIRTY',
-              'Save and reconcile local edits before refresh. No export was performed.',
+              'SYNC_BLOCKED',
+              'An interrupted import needs reconciliation; sync cannot clear its ownership.',
               5,
             );
-        }
-        const readConnection = await resolveConnection(env.readConnectionRef),
-          deployConnection = await resolveConnection(env.deployConnectionRef),
-          runId = randomUUID();
-        await new LocalDeploymentControl(env).acquire(runId, false);
-        try {
-          if (signal?.aborted) throw new Fault('CANCELLED', 'Sync cancelled before export.', 6, 'cancelled');
-          const target = await this.oracle.verifyTarget(env, readConnection);
-          if (!target.application)
-            throw new Fault('SYNC_SCOPE_UNSUPPORTED', 'Sync requires an existing application.', 5);
-          const metadata = await this.oracle.applicationMetadata(env, readConnection);
-          const exported = await this.oracle.exportApplication(env, readConnection, 'APEXLANG');
-          const syncId = randomUUID(),
-            backupId = randomUUID();
-          const baselineDir = '.apexrest/sync/' + targetDigest(env) + '/baselines/' + syncId + '/application';
-          const baselineRoot = await syncPath(ctx, baselineDir),
-            backupRoot = await syncPath(ctx, '.apexrest/backups/' + backupId);
-          await mkdir(path.dirname(baselineRoot), { recursive: true, mode: 0o700 });
-          await privateCopy(exported.directory, baselineRoot);
-          const baseline = { directory: baselineDir, files: exported.files, digest: exported.digest };
-          await checkSnapshot(ctx, baseline);
-          await mkdir(backupRoot, { recursive: true, mode: 0o700 });
-          await privateCopy(exported.directory, path.join(backupRoot, 'application'));
-          await writeJson(path.join(backupRoot, 'backup.json'), {
-            schemaVersion: 1,
-            backupId,
-            targetDigest: targetDigest(env),
-            environment: name,
-            digest: exported.digest,
-            files: exported.files,
-            format: 'APEXLANG',
-            scope: 'full',
-            restoreProcedure:
-              'Reviewed APEXlang import; application metadata only. Schema/data recovery is separate.',
-          });
-          await checkSyncBackup(ctx, { backupId, checksum: exported.digest }, targetDigest(env), name);
-          const observedTarget = await this.oracle.verifyTarget(env, readConnection);
-          const observedMetadata = await this.oracle.applicationMetadata(env, readConnection);
-          if (
-            canonical(target) !== canonical(observedTarget) ||
-            canonical(metadata) !== canonical(observedMetadata)
-          )
+          if (action === 'invalidate') {
+            if (previous)
+              await store.write({ ...previous, status: 'invalidated', revision: previous.revision + 1 });
+            return store.status();
+          }
+          if (action === 'init' && previous && previous.status !== 'invalidated') {
+            await store.validate(previous);
+            return store.status();
+          }
+          if (await isProductionTarget(env))
             throw new Fault(
-              'SYNC_SERVER_CHANGED',
-              'Application changed during sync. Staged artifacts were retained.',
+              'SYNC_SCOPE_UNSUPPORTED',
+              'Working copies support existing development/test applications only.',
               5,
             );
-          await this.lease(env, runId, false);
-          if (signal?.aborted)
-            throw new Fault('CANCELLED', 'Sync cancelled before installing sources.', 6, 'cancelled');
-          const state: SyncState = {
-            schemaVersion: 1,
-            syncId,
-            revision: (previous?.revision ?? -1) + 1,
-            projectRoot: ctx.root,
-            projectId: ctx.config.projectId,
-            environment: name,
-            targetDigest: targetDigest(env),
-            target,
-            sourceDir: ctx.config.application.sourceDir,
-            toolchainDigest: hash(await readFile(await contained(ctx.root, ctx.config.toolchain.lockFile))),
-            runtimeVersion: VERSION,
-            compilerVersion: exported.compiler.version,
-            exportedAt: new Date().toISOString(),
-            baseline,
-            backup: { backupId, checksum: exported.digest },
-            observedMetadata: metadata,
-            lastSuccessfulImport: null,
-            status: 'ready',
-            importingRunId: null,
-          };
-          const source = await syncPath(ctx, ctx.config.application.sourceDir);
-          const refreshKnown =
-            action === 'refresh' && previous?.sourceDir === ctx.config.application.sourceDir;
-          let normalized: SourceNormalization[] = [];
-          let adoptedFromRun: string | undefined;
-          if (await exists(source)) {
-            const expected = refreshKnown ? checkpoint(previous!).files : exported.files;
-            const local = await inventory(source);
-            const differences = sourceDifferences(local, expected);
-            if (differences.length) {
-              // A freshly generated app differs from its own server export only where Oracle
-              // rewrites it on import. Those files alone are adopted from the server.
-              let adopt =
-                action === 'init'
-                  ? await generatedSourceNormalizations(
-                      source,
-                      baselineRoot,
-                      local,
-                      expected,
-                      env.applicationId,
-                    )
-                  : undefined;
-              let proof: Awaited<ReturnType<typeof lastImportProof>> | undefined;
-              if (!adopt && action === 'init') {
-                // Local sources that are exactly this project's last verified full import to this
-                // target, with the server unchanged since, differ from the export only by Oracle's
-                // import rewrites. Those sources stay in the run's frozen snapshot.
-                proof = await lastImportProof(ctx, name, env, local, { target, metadata });
-                if (!('refused' in proof)) {
-                  adopt = lastImportRewrites(local, expected);
-                  adoptedFromRun = proof.runId;
-                }
-              }
-              // Any other difference is a real local edit and stays a conflict.
-              if (!adopt)
-                throw sourceConflict(differences, proof && 'refused' in proof ? proof.refused : undefined);
-              for (const change of adopt) {
-                const target = await contained(source, change.file);
-                await assertSourceLease(ctx);
-                if (change.action === 'removed') await rm(target);
-                else {
-                  await mkdir(path.dirname(target), { recursive: true });
-                  await cp(await contained(baselineRoot, change.file), target, { force: true });
-                }
-              }
-              const installed = await inventory(source);
-              if (canonical(installed) !== canonical(expected))
-                throw sourceConflict(sourceDifferences(installed, expected));
-              normalized = adopt;
-            }
-            if (refreshKnown) {
-              // Preserve the clean previous copy and atomically install the new server baseline.
-              const retained = await syncPath(
-                ctx,
-                '.apexrest/sync/' + targetDigest(env) + '/baselines/' + syncId + '/previous-working-copy',
+          if (
+            ctx.config.application.sourceDir.startsWith('.apexrest') ||
+            ctx.config.application.sourceDir === '.'
+          )
+            throw new Fault(
+              'SYNC_PATH_UNSAFE',
+              'Working sources must be separate from private control storage.',
+              5,
+            );
+          if (action === 'refresh' && previous) {
+            await checkSnapshot(ctx, checkpoint(previous));
+            const source = await syncPath(ctx, previous.sourceDir);
+            if (
+              !(await exists(source)) ||
+              canonical(await inventory(source)) !== canonical(checkpoint(previous).files)
+            )
+              throw new Fault(
+                'SYNC_DIRTY',
+                'Save and reconcile local edits before refresh. No export was performed.',
+                5,
               );
-              const replacement = await syncPath(
-                ctx,
-                '.apexrest/sync/' + targetDigest(env) + '/baselines/' + syncId + '/new-working-copy',
-              );
-              await privateCopy(baselineRoot, replacement);
-              await store.write({ ...state, status: 'importing', importingRunId: runId });
-              await assertSourceLease(ctx);
-              await rename(source, retained);
-              try {
+          }
+          const readConnection = await resolveConnection(env.readConnectionRef),
+            deployConnection = await resolveConnection(env.deployConnectionRef),
+            runId = randomUUID();
+          await new LocalDeploymentControl(env).acquire(runId, false);
+          try {
+            if (signal?.aborted)
+              throw new Fault('CANCELLED', 'Sync cancelled before export.', 6, 'cancelled');
+            const target = await this.oracle.verifyTarget(env, readConnection, undefined, signal);
+            if (!target.application)
+              throw new Fault('SYNC_SCOPE_UNSUPPORTED', 'Sync requires an existing application.', 5);
+            const metadata = await this.oracle.applicationMetadata(env, readConnection, signal);
+            const exported = await this.oracle.exportApplication(env, readConnection, 'APEXLANG', signal);
+            try {
+              const syncId = randomUUID(),
+                backupId = randomUUID();
+              const baselineDir =
+                '.apexrest/sync/' + targetDigest(env) + '/baselines/' + syncId + '/application';
+              const baselineRoot = await syncPath(ctx, baselineDir),
+                backupRoot = await syncPath(ctx, '.apexrest/backups/' + backupId);
+              await mkdir(path.dirname(baselineRoot), { recursive: true, mode: 0o700 });
+              await privateCopy(exported.directory, baselineRoot);
+              const baseline = { directory: baselineDir, files: exported.files, digest: exported.digest };
+              await checkSnapshot(ctx, baseline);
+              await mkdir(backupRoot, { recursive: true, mode: 0o700 });
+              await privateCopy(exported.directory, path.join(backupRoot, 'application'));
+              await writeJson(path.join(backupRoot, 'backup.json'), {
+                schemaVersion: 1,
+                backupId,
+                targetDigest: targetDigest(env),
+                environment: name,
+                digest: exported.digest,
+                files: exported.files,
+                format: 'APEXLANG',
+                scope: 'full',
+                restoreProcedure:
+                  'Reviewed APEXlang import; application metadata only. Schema/data recovery is separate.',
+              });
+              await checkSyncBackup(ctx, { backupId, checksum: exported.digest }, targetDigest(env), name);
+              const observedTarget = await this.oracle.verifyTarget(env, readConnection, undefined, signal);
+              const observedMetadata = await this.oracle.applicationMetadata(env, readConnection, signal);
+              if (
+                canonical(target) !== canonical(observedTarget) ||
+                canonical(metadata) !== canonical(observedMetadata)
+              )
+                throw new Fault(
+                  'SYNC_SERVER_CHANGED',
+                  'Application changed during sync. Staged artifacts were retained.',
+                  5,
+                );
+              await this.lease(env, runId, false);
+              if (signal?.aborted)
+                throw new Fault('CANCELLED', 'Sync cancelled before installing sources.', 6, 'cancelled');
+              const state: SyncState = {
+                schemaVersion: 1,
+                syncId,
+                revision: (previous?.revision ?? -1) + 1,
+                projectRoot: ctx.root,
+                projectId: ctx.config.projectId,
+                environment: name,
+                targetDigest: targetDigest(env),
+                target,
+                sourceDir: ctx.config.application.sourceDir,
+                toolchainDigest: hash(
+                  await readFile(await contained(ctx.root, ctx.config.toolchain.lockFile)),
+                ),
+                runtimeVersion: VERSION,
+                compilerVersion: exported.compiler.version,
+                exportedAt: new Date().toISOString(),
+                baseline,
+                backup: { backupId, checksum: exported.digest },
+                observedMetadata: metadata,
+                lastSuccessfulImport: null,
+                status: 'ready',
+                importingRunId: null,
+              };
+              const source = await syncPath(ctx, ctx.config.application.sourceDir);
+              const refreshKnown =
+                action === 'refresh' && previous?.sourceDir === ctx.config.application.sourceDir;
+              let normalized: SourceNormalization[] = [];
+              let adoptedFromRun: string | undefined;
+              if (await exists(source)) {
+                const expected = refreshKnown ? checkpoint(previous!).files : exported.files;
+                const local = await inventory(source);
+                const differences = sourceDifferences(local, expected);
+                if (differences.length) {
+                  // A freshly generated app differs from its own server export only where Oracle
+                  // rewrites it on import. Those files alone are adopted from the server.
+                  let adopt =
+                    action === 'init'
+                      ? await generatedSourceNormalizations(
+                          source,
+                          baselineRoot,
+                          local,
+                          expected,
+                          env.applicationId,
+                        )
+                      : undefined;
+                  let proof: Awaited<ReturnType<typeof lastImportProof>> | undefined;
+                  if (!adopt && action === 'init') {
+                    // Local sources that are exactly this project's last verified full import to this
+                    // target, with the server unchanged since, differ from the export only by Oracle's
+                    // import rewrites. Those sources stay in the run's frozen snapshot.
+                    proof = await lastImportProof(ctx, name, env, local, { target, metadata });
+                    if (!('refused' in proof)) {
+                      adopt = lastImportRewrites(local, expected);
+                      adoptedFromRun = proof.runId;
+                    }
+                  }
+                  // Any other difference is a real local edit and stays a conflict.
+                  if (!adopt)
+                    throw sourceConflict(
+                      differences,
+                      proof && 'refused' in proof ? proof.refused : undefined,
+                    );
+                  for (const change of adopt) {
+                    const target = await contained(source, change.file);
+                    await assertSourceLease(ctx);
+                    if (change.action === 'removed') await rm(target);
+                    else {
+                      await mkdir(path.dirname(target), { recursive: true });
+                      await cp(await contained(baselineRoot, change.file), target, { force: true });
+                    }
+                  }
+                  const installed = await inventory(source);
+                  if (canonical(installed) !== canonical(expected))
+                    throw sourceConflict(sourceDifferences(installed, expected));
+                  normalized = adopt;
+                }
+                if (refreshKnown) {
+                  // Preserve the clean previous copy and atomically install the new server baseline.
+                  const retained = await syncPath(
+                    ctx,
+                    '.apexrest/sync/' + targetDigest(env) + '/baselines/' + syncId + '/previous-working-copy',
+                  );
+                  const replacement = await syncPath(
+                    ctx,
+                    '.apexrest/sync/' + targetDigest(env) + '/baselines/' + syncId + '/new-working-copy',
+                  );
+                  await privateCopy(baselineRoot, replacement);
+                  await store.write({ ...state, status: 'importing', importingRunId: runId });
+                  await assertSourceLease(ctx);
+                  await rename(source, retained);
+                  try {
+                    await assertSourceLease(ctx);
+                    await rename(replacement, source);
+                  } catch (error) {
+                    await rename(retained, source);
+                    throw error;
+                  }
+                }
+              } else {
+                await mkdir(path.dirname(source), { recursive: true });
+                const replacement = await syncPath(
+                  ctx,
+                  '.apexrest/sync/' + targetDigest(env) + '/baselines/' + syncId + '/new-working-copy',
+                );
+                await privateCopy(baselineRoot, replacement);
+                await store.write({ ...state, status: 'importing', importingRunId: runId });
                 await assertSourceLease(ctx);
                 await rename(replacement, source);
-              } catch (error) {
-                await rename(retained, source);
-                throw error;
               }
+              if (previous && previous.targetDigest !== state.targetDigest)
+                await store.write({ ...previous, status: 'invalidated', revision: previous.revision + 1 });
+              await store.write(state);
+              return normalized.length
+                ? {
+                    ...(await store.status()),
+                    normalized,
+                    ...(adoptedFromRun ? { normalizedFromDeploymentRunId: adoptedFromRun } : {}),
+                  }
+                : store.status();
+            } finally {
+              // Private baseline and backup copies remain available for diagnosis.
+              await this.oracle.discardStage?.(exported.stage);
             }
-          } else {
-            await mkdir(path.dirname(source), { recursive: true });
-            const replacement = await syncPath(
-              ctx,
-              '.apexrest/sync/' + targetDigest(env) + '/baselines/' + syncId + '/new-working-copy',
-            );
-            await privateCopy(baselineRoot, replacement);
-            await store.write({ ...state, status: 'importing', importingRunId: runId });
-            await assertSourceLease(ctx);
-            await rename(replacement, source);
+          } finally {
+            await this.releaseLease(env, runId);
           }
-          if (previous && previous.targetDigest !== state.targetDigest)
-            await store.write({ ...previous, status: 'invalidated', revision: previous.revision + 1 });
-          await store.write(state);
-          // Private baseline and backup copies are installed; release the Oracle staging exports.
-          await this.oracle.discardStage?.(exported.stage);
-          return normalized.length
-            ? {
-                ...(await store.status()),
-                normalized,
-                ...(adoptedFromRun ? { normalizedFromDeploymentRunId: adoptedFromRun } : {}),
-              }
-            : store.status();
-        } finally {
-          await this.releaseLease(env, runId);
-        }
-      }),
+        }),
+      ),
     );
   }
   async releaseLease(env: Environment, runId: string) {
@@ -1588,7 +1603,18 @@ export class DeploymentService {
         selected.effective,
         root + '/effective',
       );
-      const validation = await this.oracle.validate(await syncPath(ctx, effective.directory));
+      const validation = await validateEffective(
+        ctx,
+        this.oracle,
+        await syncPath(ctx, effective.directory),
+        'selected',
+        undefined,
+        effective.digest,
+        async () => {
+          if (canonical(await sourceInventory(ctx)) !== canonical(sources))
+            throw new Fault('SOURCE_DRIFT', 'Sources changed during selected-file planning.', 5);
+        },
+      );
       if (validation.compiler.version !== working.compilerVersion)
         throw new Fault('SYNC_COMPILER_CHANGED', 'Compiler changed while validating the import.', 5);
       if (canonical(await sourceInventory(ctx)) !== canonical(sources))
@@ -1618,6 +1644,9 @@ export class DeploymentService {
         configurationDigest: hash(canonical(ctx.config)),
         toolchainDigest: hash(await readFile(await contained(ctx.root, ctx.config.toolchain.lockFile))),
         compiler: validation.compiler.version,
+        ...(validation.validationReceipt?.reference
+          ? { validationReceipt: validation.validationReceipt.reference }
+          : {}),
         targetDigest: targetDigest(env),
         target: current.target,
         fingerprint: current.fingerprint,
@@ -1728,8 +1757,13 @@ export class DeploymentService {
       (async () => {
         const sources = await sourceInventory(ctx);
         const startedAt = new Date().toISOString();
-        const validation = await this.oracle.validate(
+        const validation = await validateEffective(
+          ctx,
+          this.oracle,
           await contained(ctx.root, ctx.config.application.sourceDir),
+          'full',
+          undefined,
+          hash(canonical(applicationFiles(ctx, sources))),
         );
         // The compiler staged exactly these application bytes (it refuses drift while staging).
         await recordRevision(ctx.root, 'validated', {
@@ -1862,6 +1896,9 @@ export class DeploymentService {
       configurationDigest: hash(canonical(ctx.config)),
       toolchainDigest: hash(await readFile(lock)),
       compiler: validation.compiler.version,
+      ...(validation.validationReceipt?.reference
+        ? { validationReceipt: validation.validationReceipt.reference }
+        : {}),
       targetDigest: targetDigest(env),
       target: current.target,
       fingerprint: current.fingerprint,
@@ -1973,6 +2010,17 @@ export class DeploymentService {
       plan.toolchainDigest !== hash(await readFile(await contained(ctx.root, ctx.config.toolchain.lockFile)))
     )
       throw new Fault('SOURCE_DRIFT', 'Sources, configuration or toolchain lock changed after review.', 5);
+    if (plan.validationReceipt) {
+      const effective =
+        plan.schemaVersion === 4 || plan.schemaVersion === 5
+          ? plan.importSelection?.effective?.files
+          : undefined;
+      await assertValidationInstallation(
+        this.oracle,
+        plan.validationReceipt,
+        hash(canonical(effective ?? applicationFiles(ctx, plan.sources))),
+      );
+    }
     const databaseOnly = plan.scope === 'database-only';
     if (plan.backupRequired !== (!databaseOnly && Boolean(plan.target.application)))
       throw new Fault('PLAN_TAMPERED', 'Backup requirement does not match reviewed target.', 5);

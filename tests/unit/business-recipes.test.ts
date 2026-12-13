@@ -98,6 +98,11 @@ test('explicit faceted results, date roles and composite links have exact projec
   assert.match(source, /apexafterclosedialog/u);
   assert.match(source, /lov: @status-list/u);
   assert.match(source, /End must follow start/u);
+  assert.equal(source.match(/default null on conversion error/gu)?.length, 2);
+  assert.match(
+    source,
+    /dynamicAction cancel-events-form \(\s+name: Cancel dialog\s+security \{\s+authorizationScheme: @write-events/u,
+  );
   assert.match(source, /showTime: true/u);
   assert.match(source, /authorizationScheme: @write-events/u);
   assert.match(source, /authorizationScheme: @read-events/u);

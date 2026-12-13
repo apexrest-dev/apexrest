@@ -2,6 +2,8 @@
 
 ## Local generation qualification
 
+- Compare total time with and without offline validation reuse on fresh installations and larger, changing applications. Keep it opt-in until repeated net savings justify a default. Track prepared-import warmup independently.
+
 - Exercise process, validation and dynamic action execution under authorized and unauthorized users. Review unresolved SQL, JS and shared references. Check the eight Strategic Planner pages outside the bounded structural editor before broadening support.
 
 - Keep the 26.2 repair allowlist narrow. Capture further compiler layouts and ambiguous cases before extending it. Inspect the hidden column and ordering in the separately imported application.
@@ -12,9 +14,9 @@
 
 - Exercise journal durability across a real process termination on each supported filesystem. Check the new multi-page LOV and refresh actions after an authorized import.
 
-- Compare metadata drafts to dictionary views on the test instance. Include an inaccessible owner, two owners with the same table name, a multi-column foreign key and an unsupported editor type.
+- The connected fixture verified a multi-column foreign key and spatial type owner. Extend live coverage to an inaccessible owner, duplicate names across owners and unsupported editor types. Exercise the generated application with genuinely distinct access policies before claiming permission enforcement.
 
-- Verify the 26.2 generated select list, nullable display and form authorization on the separate test instance. Confirm row-level controls and optimistic update rules before enabling writes.
+- Four shared select lists were present on the server. Check nullable display, form behavior, row-level controls and optimistic update rules in a requested runtime session.
 
 - Repeat the CRM 26.2 experiment in a fresh native host before promoting the experimental route. Keep host acceptance, model, effort, cache counters, exact bundle identity, final revision and every started attempt.
 - Verify connected profile selection and deployment recovery on the separately authorized disposable instance. Use the existing release gates for publication.

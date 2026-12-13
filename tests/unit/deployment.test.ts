@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { hostname } from 'node:os';
 import { runTypeScriptChild } from './child-runner.ts';
 import { fixture } from '../fixtures/project.ts';
+import { planPreview } from '../../packages/core/src/ship.ts';
 import {
   DeploymentService,
   authorizePlan,
@@ -298,6 +299,8 @@ test('a database-only plan runs scripts without backup or import and keeps every
   );
   const plan = await service.plan(ctx, 'dev', { importMode: 'none' });
   assert.equal(plan.scope, 'database-only');
+  assert.equal(planPreview(ctx, plan).importSelection.resolvedMode, 'none');
+  assert.equal(planPreview(ctx, plan, { importMode: 'none' }).importSelection.requestedMode, 'none');
   assert.equal(plan.backupRequired, false);
   assert.deepEqual(
     plan.operations.map((o) => o.kind),

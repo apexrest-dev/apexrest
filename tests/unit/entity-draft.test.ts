@@ -21,7 +21,7 @@ async function setup(t: test.TestContext) {
   const { ctx } = await fixture();
   t.after(() => rm(ctx.root, { recursive: true, force: true }));
   const calls: string[] = [];
-  const state = { dataType: 'VARCHAR2', fk: false, verified: 0, paginate: false };
+  const state = { spatialOwner: '', dataType: 'VARCHAR2', fk: false, verified: 0, paginate: false };
   const oracle = {
     verifyTarget: async () => {
       state.verified++;
@@ -46,7 +46,19 @@ async function setup(t: test.TestContext) {
             char_length: 100,
           },
         ];
-        if (sql.includes('all_tab_columns')) return columns;
+        if (sql.includes('all_tab_columns'))
+          return state.spatialOwner
+            ? [
+                ...columns,
+                {
+                  table_name: name,
+                  column_name: 'SHAPE',
+                  data_type: 'SDO_GEOMETRY',
+                  data_type_owner: state.spatialOwner,
+                  nullable: 'Y',
+                },
+              ]
+            : columns;
         const common = { status: 'ENABLED', validated: 'VALIDATED', table_name: name };
         const members: Record<string, unknown>[] = [
           { ...common, constraint_name: 'PK', constraint_type: 'P', column_name: 'ID', position: 1 },
@@ -147,4 +159,21 @@ test('explicit owner scope handles duplicate object names, unavailable owners an
   assert.equal(result.entities[2]?.relationships[0]?.status, 'reviewed');
   assert.equal(result.entities[2]?.relationships[0]?.pairs[0]?.remote, 'ID');
   assert.equal(calls.length, 9);
+});
+
+test('Oracle named geometry needs an exact type owner, explicit semantics and a read-only decision', async (t) => {
+  const { state, run } = await setup(t);
+  state.spatialOwner = 'MDSYS';
+  const selected = { ...table, write: null };
+  const unreviewed = await run({ ...request, tables: [selected] });
+  assert.ok(unreviewed.entities[0]?.unresolved.some((item) => item.includes('spatial.SHAPE')));
+  const spatial = {
+    SHAPE: { oracleType: 'MDSYS.SDO_GEOMETRY', srid: 4326, shape: 'polygon', nullable: true },
+  };
+  const read = () => run({ ...request, tables: [{ ...selected, spatial }] });
+  const first = await read();
+  assert.equal(first.entities[0]?.ready, true);
+  assert.equal((await run({ ...request, tables: [{ ...table, spatial }] })).entities[0]?.ready, false);
+  state.spatialOwner = 'OTHER';
+  assert.equal((await read()).entities[0]?.ready, false);
 });

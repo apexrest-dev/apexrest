@@ -354,7 +354,15 @@ export function checkEntity(contract: EntityContract): EntityDiagnostic[] {
       const seen = new Set<string>();
       for (const name of columns) {
         const normalized = name.toUpperCase();
-        if (!field(name) || seen.has(normalized) || (key === 'keyGeneration' && !keys.includes(normalized)))
+        const spatial = key === 'observed.columns' ? contract.spatial?.[name] : undefined;
+        const observed = contract.observed?.columns[name];
+        const geometryMatches =
+          spatial && observed?.oracleType === spatial.oracleType && observed.nullable === spatial.nullable;
+        if (
+          (!field(name) && !geometryMatches) ||
+          seen.has(normalized) ||
+          (key === 'keyGeneration' && !keys.includes(normalized))
+        )
           add(
             'ENTITY_FIELD_INVALID',
             contract.id + '.' + key + ' contains an unknown, repeated or incompatible field ' + name + '.',
