@@ -209,7 +209,12 @@ export async function inspect(ctx: ProjectContext, plan: AuthorPlan, expect: 'be
     entries = new Map(plan.records.map((e) => [e.path, e]));
   for (const [file, before] of Object.entries(plan.readSet)) {
     const entry = entries.get(file);
-    const actual = await currentHash(ctx, file);
+    // The full inventory above just read every application file through
+    // the symlink-rejecting walker. Resolve each existing path from this
+    // same observation. Missing and external inputs still need a path check.
+    const relative = file.startsWith(pathFor(ctx, '')) ? file.slice(pathFor(ctx, '').length) : '';
+    const actual =
+      relative && Object.hasOwn(current, relative) ? current[relative]! : await currentHash(ctx, file);
     if (
       !entry
         ? actual !== before
@@ -317,7 +322,9 @@ export async function currentAuthorPlan(ctx: ProjectContext, files: Record<strin
   return plan;
 }
 async function writeLog(ctx: ProjectContext, record: Log) {
-  await durable(ctx, active, JSON.stringify(record, null, 2) + '\n');
+  const serialized = JSON.stringify(record, null, 2) + '\n';
+  await durable(ctx, active, serialized);
+  return hash(serialized);
 }
 async function result(ctx: ProjectContext, record: Log, plan: AuthorPlan, reused = false) {
   const restore = record.action === 'restore';
@@ -351,22 +358,26 @@ async function execute(ctx: ProjectContext, plan: AuthorPlan, record: Log, optio
   try {
     await options.boundary?.('prepared', active);
     record.phase = 'writing';
-    await writeLog(ctx, record);
+    let checkpoint = await writeLog(ctx, record);
     const verify = async () => {
       await assertSourceLease(ctx);
-      const persisted = await existing(ctx);
-      if (!persisted || digest(persisted) !== digest(record))
+      // Compare fresh bytes with exactly what this writer durably published.
+      // Fresh/recovery callers still parse and validate the entire journal.
+      const persisted = await bytes(ctx, active);
+      if (!persisted || hash(persisted) !== checkpoint)
         throw new Fault('LEASE_LOST', 'Active journal changed.', 5);
       const { observed } = await inspect(ctx, plan, 'either');
       if (digest(observed) !== digest(record.observed))
         throw new Fault('RECOVERY_CONFLICT', 'Source changed after its previous checkpoint.', 5);
     };
     for (const entry of restore ? [...record.records].reverse() : record.records) {
-      await verify();
+      // writeEntry runs the full check immediately before a replacement.
+      // Keep the earlier check for hooks and recovery (which can skip a file).
+      if (options.boundary || record.action !== 'write') await verify();
       const post = await writeEntry(ctx, entry, record.action, options, verify);
       record.observed[entry.path] = post;
       record.completed.push(entry.path);
-      await writeLog(ctx, record);
+      checkpoint = await writeLog(ctx, record);
       await options.boundary?.('checkpoint', entry.path);
     }
     await options.boundary?.('before-complete', active);

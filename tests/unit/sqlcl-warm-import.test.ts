@@ -89,3 +89,43 @@ test('a successful import returns the server output and closes the server', asyn
   assert.match(String(result?.stdout ?? ''), /APEXREST_DONE/u);
   assert.equal((client as unknown as { alive: boolean }).alive, false);
 });
+
+test('a reserved compiler checks its process options and logs in once before a single authorized import', async () => {
+  const { client, sent } = fake();
+  const server = new WarmImportServer(request, client);
+  assert.ok(server.matches(request));
+  for (const other of [
+    { ...request, executable: 'other' },
+    { ...request, cwd: '/new' },
+    { ...request, warmup: 'changed' },
+    { ...request, restrictLevel: '1' },
+    { ...request, env: { TNS_ADMIN: '/new' } },
+    { ...request, env: { JAVA_HOME: '/new' } },
+  ])
+    assert.equal(server.matches(other), false);
+  server.connectForApply('dev');
+  server.connectForApply('dev');
+  await server.readiness;
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sent.includes('apex import ...'), false);
+  assert.match((await run(server))!.stdout, /APEXREST_DONE/u);
+  assert.equal(server.matches(request), false);
+  assert.equal(await run(server), undefined);
+  assert.deepEqual(sent.slice(-2), ['connect dev', 'apex import ...']);
+  assert.equal(sent.filter((s) => s.startsWith('connect')).length, 1);
+});
+
+test('failed or mismatched early login, cancellation and restriction failure never submit', async () => {
+  for (const kind of ['wrong', 'cancel', 'failure', 'unrestricted', 'closed']) {
+    const { client, sent } = fake({ connectFails: kind === 'failure', refusesHost: kind !== 'unrestricted' });
+    const server = new WarmImportServer(request, client);
+    server.connectForApply(kind === 'wrong' ? 'different' : 'dev');
+    const control = new AbortController();
+    if (kind === 'cancel') control.abort();
+    if (kind === 'closed') await server.close();
+    assert.equal(await run(server, control.signal), undefined);
+    assert.ok(!sent.includes('apex import ...'));
+    if (kind === 'unrestricted') assert.ok(!sent.some((s) => s.startsWith('connect')));
+    await server.close();
+  }
+});

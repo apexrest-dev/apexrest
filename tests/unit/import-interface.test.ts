@@ -201,3 +201,32 @@ test('advisory analysis stays separate from successful compiler verification and
   assert.equal(failedScanner.status, 'passed');
   assert.equal(failedScanner.staticAnalysis.status, 'unavailable');
 });
+
+test('local validation overlaps advice but joins all work and preserves the compiler failure', async (t) => {
+  const { ctx } = await fixture();
+  t.after(() => rm(ctx.root, { recursive: true, force: true }));
+  let scanning = false,
+    drained = false;
+  const adapter = {
+    async validate() {
+      await Promise.resolve();
+      assert.equal(scanning, true);
+      throw new Error('compiler stopped');
+    },
+    async codeScan() {
+      scanning = true;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      drained = true;
+      throw new Error('scanner unavailable');
+    },
+  } as unknown as OracleAdapter;
+  await assert.rejects(
+    validateApplication(
+      adapter,
+      path.join(ctx.root, ctx.config.application.sourceDir),
+      fallbackCompilerDiagnostics,
+    ),
+    /compiler stopped/,
+  );
+  assert.ok(drained);
+});

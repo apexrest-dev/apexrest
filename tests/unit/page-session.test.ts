@@ -1,0 +1,215 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { mkdir, rename, rm, writeFile, readFile } from 'node:fs/promises';
+import { fixture } from '../fixtures/project.ts';
+import { exists } from '../../packages/core/src/fs.ts';
+import {
+  BrokerPages,
+  PageSession,
+  brokerPages,
+  currentPageSession,
+} from '../../packages/core/src/page-session.ts';
+import { currentReadScope, withFreshConnectedReads } from '../../packages/core/src/sqlcl-read-scope.ts';
+import type { WarmImportServer } from '../../packages/core/src/sqlcl-warm.ts';
+
+async function setup(t: test.TestContext) {
+  const { ctx } = await fixture();
+  const servers: { cwd: string; closed: number; user?: string }[] = [];
+  const factory = async (cwd: string) => {
+    const state: { cwd: string; closed: number; user?: string } = { cwd, closed: 0 };
+    servers.push(state);
+    return {
+      close: async () => {
+        state.closed++;
+      },
+      connectForApply: (name: string) => {
+        state.user = name;
+      },
+    } as unknown as WarmImportServer;
+  };
+  const pool = new BrokerPages();
+  t.after(async () => {
+    await pool.close();
+    await rm(ctx.root, { force: true, recursive: true });
+  });
+  return { ctx, servers, factory, pool };
+}
+
+test('reuse a reader only for the same broker target, allocate fresh offline writers and close on failure', async (t) => {
+  const { ctx, factory, pool, servers } = await setup(t);
+  let reader: string | undefined, id: string | undefined;
+  await pool.run(async () => {
+    assert.equal(brokerPages(), pool);
+    await pool.use('a', async () => {
+      const session = currentPageSession()!;
+      assert.equal(session.reader, currentReadScope());
+      reader = session.reader;
+      await withFreshConnectedReads(async () => {
+        assert.notEqual(currentReadScope(), reader);
+        assert.equal(currentPageSession(), undefined);
+      });
+      await session.prepare(ctx, 4, factory);
+      assert.equal(servers.length, 2);
+      id = session.runId!;
+      assert.ok(id);
+      session.qualified = { target: 'a', workspace: '123', alias: 'TEST' };
+      session.connectReader('dev');
+      const first = servers[0]!;
+      assert.equal(first.user, 'dev');
+      assert.equal(await session.take('wrong', first.cwd), undefined);
+      assert.equal(await session.take(id, path.dirname(first.cwd)), undefined);
+      const writer = (await session.take(id, first.cwd))!;
+      assert.ok(writer);
+      assert.equal(await session.take(id, first.cwd), undefined);
+      await writer.close();
+    });
+    assert.equal(servers.length, 4);
+    assert.ok(servers.slice(0, 2).every((s) => s.closed === 1));
+    assert.ok(servers.slice(2).every((s) => !s.user && !s.closed));
+    await assert.rejects(
+      pool.use('a', async () => {
+        const session = currentPageSession()!;
+        assert.equal(session.reader, reader);
+        assert.notEqual(session.runId, id);
+        throw new Error('drift');
+      }),
+      /drift/u,
+    );
+    assert.ok(servers.every((s) => s.closed === 1));
+    await pool.use('a', async () => {
+      const session = currentPageSession()!;
+      assert.notEqual(session.reader, reader);
+      reader = session.reader;
+      await session.prepare(ctx, 1, factory);
+    });
+    await pool.use('b', async () => {
+      assert.notEqual(currentPageSession()!.reader, reader);
+      assert.ok(servers.every((s) => s.closed === 1));
+    });
+  });
+  assert.equal(brokerPages(), undefined);
+  assert.equal(currentPageSession(), undefined);
+});
+test('refuse replaced or populated warm directories and never remove a journal', async (t) => {
+  const { ctx, factory, servers } = await setup(t);
+  const session = new PageSession();
+  await session.prepare(ctx, 2, factory);
+  const [a, b] = servers;
+  await rename(a!.cwd, a!.cwd + '-moved');
+  await mkdir(a!.cwd);
+  const journal = path.join(b!.cwd, 'do-not-delete.json');
+  await writeFile(journal, 'retained');
+  assert.equal(await session.take(session.runId!, a!.cwd), undefined);
+  assert.equal(await session.take(session.runId!, b!.cwd), undefined);
+  await session.close();
+  assert.ok(servers.every((s) => s.closed === 1));
+  assert.equal(await readFile(journal, 'utf8'), 'retained');
+});
+test('preparation failure drops all optional slots without blocking the normal path', async (t) => {
+  const { ctx, factory, servers } = await setup(t);
+  const session = new PageSession();
+  await session.prepare(ctx, 2, async (cwd) => {
+    if (servers.length) throw Error('unavailable');
+    return factory(cwd);
+  });
+  assert.equal(session.runId, undefined);
+  assert.equal(servers[0]!.closed, 1);
+  assert.equal(await exists(servers[0]!.cwd), false);
+  await session.close();
+});
+test('overlapping intents never share a leased reader or retain two idle reservations', async (t) => {
+  const { ctx, servers, pool, factory } = await setup(t);
+  const readers = new Set<string>();
+  await Promise.all(
+    ['a', 'a', 'b'].map((key) =>
+      pool.use(key, async () => {
+        readers.add(currentPageSession()!.reader);
+        currentPageSession()!.qualified = { target: key, workspace: '123', alias: 'TEST' };
+        await currentPageSession()!.prepare(ctx, 2, factory);
+      }),
+    ),
+  );
+  assert.equal(readers.size, 3);
+  assert.equal(servers.filter((s) => !s.closed).length, 2);
+  await pool.close();
+  assert.ok(servers.every((s) => s.closed === 1));
+});
+
+test('only untouched compilers from a qualified synchronization can serve the next ship', async (t) => {
+  const { ctx, factory, pool, servers } = await setup(t);
+  let id: string | undefined;
+  await pool.use('a', async () => {
+    const sync = currentPageSession()!;
+    await sync.prime(ctx, factory);
+    id = sync.runId;
+    assert.ok(id);
+    sync.qualified = { target: 'a', workspace: '123', alias: 'TEST' };
+  });
+  assert.equal(servers.length, 2);
+  assert.ok(servers.every((s) => !s.user && !s.closed));
+  await pool.use('a', async () => {
+    const ship = currentPageSession()!;
+    assert.equal(ship.runId, id);
+    await ship.prepare(ctx, 2, factory);
+    assert.equal(servers.length, 2);
+    ship.connectReader('test');
+    ship.qualified = { target: 'a', workspace: '123', alias: 'TEST' };
+    const one = await ship.take(id!, servers[0]!.cwd);
+    assert.ok(one);
+    await one.close();
+  });
+  assert.equal(servers.length, 4);
+  assert.ok(servers.slice(0, 2).every((s) => s.closed === 1 && s.user === 'test'));
+  await pool.use('a', async () => {
+    const unqualified = currentPageSession()!;
+    // The prior job qualified. This one did not.
+    assert.ok(unqualified.qualified);
+    await unqualified.prepare(ctx, 2, factory);
+  });
+  assert.ok(servers.every((s) => s.closed === 1));
+  await pool.use('a', async () => {
+    const used = currentPageSession()!;
+    used.qualified = { target: 'a', workspace: '123', alias: 'TEST' };
+    await used.prime(ctx, factory);
+    used.connectReader('test');
+  });
+  assert.ok(servers.every((s) => s.closed === 1));
+});
+
+test('a pending replacement is offline, single-use and discarded when an in-flight job fails', async (t) => {
+  const { ctx, factory, pool, servers } = await setup(t);
+  let launch!: () => void;
+  const launched = new Promise<void>((resolve) => {
+    launch = resolve;
+  });
+  let id: string | undefined;
+  const request = pool.use('a', async () => {
+    const session = currentPageSession()!;
+    session.qualified = { target: 'a', workspace: '123', alias: 'TEST' };
+    await session.prepare(ctx, 2, async (cwd) => {
+      const writer = await factory(cwd);
+      if (servers.length === 4) launch();
+      return writer;
+    });
+    id = session.runId!;
+    for (const writer of servers.slice()) {
+      session.startReplacement(id);
+      const active = await session.take(id, writer.cwd);
+      assert.ok(active);
+      await active.close();
+    }
+    session.startReplacement('unrelated');
+    session.startReplacement(id);
+    session.startReplacement(id);
+    await launched;
+    assert.equal(session.runId, id);
+    session.connectReader('test');
+    assert.equal(servers.length, 4);
+    assert.ok(servers.slice(2).every((w) => !w.user && !w.closed && !w.cwd.includes(id!)));
+    throw Error('drift');
+  });
+  await assert.rejects(request, /drift/u);
+  assert.ok(servers.every((w) => w.closed === 1));
+  assert.equal(await exists(servers[2]!.cwd), false);
+});

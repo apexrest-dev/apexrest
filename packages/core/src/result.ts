@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { pageResultFile, pageResultsSchema } from './page-results.ts';
 export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export interface Diagnostic {
@@ -124,6 +124,21 @@ function normalizeDiagnostic(entry: StructuredDiagnostic, code: string): Diagnos
   if (Array.isArray(entry.validValues)) d.validValues = entry.validValues.map(String);
   return d;
 }
+// Repeated reads of a large result must still re-open and verify every file.
+// Keep only a handful of hashes whose exact JSON was unchanged by sanitization.
+// Neither an artifact id nor a caller-supplied digest can attest those bytes.
+const cleanJson = new Set<string>();
+function safeJson(content: string) {
+  const digest =
+    content.length > 4096 ? createHash('sha256').update(content, 'utf16le').digest('hex') : undefined;
+  if (digest && cleanJson.has(digest)) return content;
+  const safe = JSON.stringify(sanitized(JSON.parse(content)));
+  if (digest && safe === content) {
+    if (cleanJson.size >= 8) cleanJson.delete(cleanJson.values().next().value!);
+    cleanJson.add(digest);
+  }
+  return safe;
+}
 const safeArtifactPages = new WeakSet<object>();
 const verifiedVendorPages = new WeakSet<object>();
 
@@ -147,7 +162,7 @@ export function artifactPage<T extends Record<string, unknown> = Record<string, 
   limit: number,
   metadata: T = {} as T,
 ) {
-  const safe = format === 'json' ? JSON.stringify(sanitized(JSON.parse(content))) : redact(content);
+  const safe = format === 'json' ? safeJson(content) : redact(content);
   const safeMetadata = sanitized(metadata) as T;
   let count = Math.min(limit, Math.max(0, safe.length - offset));
   const create = () => {

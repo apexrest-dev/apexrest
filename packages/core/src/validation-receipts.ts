@@ -1,9 +1,10 @@
 import { hostname } from 'node:os';
-import { createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { lstat, mkdir, readFile, readdir, unlink } from 'node:fs/promises';
+import { createHmac, randomUUID } from 'node:crypto';
+import { mkdir, readFile, readdir, unlink } from 'node:fs/promises';
 import { z } from 'zod';
 import { managedHome, loadProject, type ProjectContext } from './config.ts';
-import { hash, canonical, inventory, exists, atomicWrite, publishOnce } from './fs.ts';
+import { hash, canonical, inventory, atomicWrite } from './fs.ts';
+import { privatePath, receiptStorage } from './private-receipts.ts';
 import { safePath } from './composer/formats.ts';
 import { composerProfiles } from './composer/profiles.ts';
 import { Fault } from './result.ts';
@@ -78,28 +79,8 @@ export function reuseScope(): Scope | undefined {
 const cancel = (signal?: AbortSignal) => {
   if (signal?.aborted) throw new Fault('CANCELLED', 'Offline validation cancelled.', 6, 'cancelled');
 };
-async function privatePath(file: string, directory = false) {
-  const stat = await lstat(file);
-  if (
-    !process.getuid ||
-    stat.uid !== process.getuid() ||
-    (stat.mode & 0o077) !== 0 ||
-    (directory ? !stat.isDirectory() : !stat.isFile() || stat.size > 32768)
-  )
-    throw Error('Unsupported private receipt storage.');
-  return stat;
-}
 async function store(ctx: ProjectContext, kind: Scope) {
-  const home = managedHome();
-  await mkdir(home, { recursive: true, mode: 0o700 });
-  const state = await safePath(home, 'validation-receipts-v1');
-  await mkdir(state, { recursive: true, mode: 0o700 });
-  await privatePath(state, true);
-  const signer = await safePath(state, 'integrity.key');
-  if (!(await exists(signer))) await publishOnce(signer, randomBytes(32).toString('hex'));
-  await privatePath(signer);
-  const secret = await readFile(signer, 'utf8');
-  if (!/^[a-f0-9]{64}$/u.test(secret)) throw Error('Missing receipt protection.');
+  const { state, secret } = await receiptStorage('validation-receipts-v1');
   const root =
     kind === 'machine'
       ? await safePath(state, 'machine')

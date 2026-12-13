@@ -4,7 +4,7 @@ import { rm, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../fixtures/project.ts';
 import { ArtifactService } from '../../packages/core/src/artifacts.ts';
-import { success, failure, Fault, sanitized } from '../../packages/core/src/result.ts';
+import { success, failure, Fault, sanitized, artifactPage } from '../../packages/core/src/result.ts';
 import { toolOutput } from '../../packages/mcp/src/output.ts';
 import { exists, hash, writeJson } from '../../packages/core/src/fs.ts';
 import { randomUUID } from 'node:crypto';
@@ -348,4 +348,15 @@ test('a large ship job keeps the original run and the residual plan for settled 
   assert.equal(data.result.data.residualFilesCount, 500);
   assert.deepEqual(data.result.data.pageResults.groups[1].diagnostics, ['ORA-20001']);
   assert.ok(r.content[0]!.text.length <= 8192);
+});
+
+test('same id and similar bytes never attest changed pagination content', () => {
+  const id = randomUUID();
+  const clean = JSON.stringify({ password: '[REDACTED]', long: 'x'.repeat(5000) });
+  assert.equal(artifactPage(clean, 'json', id, 0, 50).content, clean.slice(0, 50));
+  assert.equal(artifactPage(clean, 'json', id, 50, 50).content, clean.slice(50, 100));
+  const changed = clean.replace('[REDACTED]', 'secret-one');
+  for (let n = 0; n < 2; n++)
+    assert.equal(artifactPage(changed, 'json', id, 0, 50).content, clean.slice(0, 50));
+  assert.throws(() => artifactPage(clean.slice(0, -1), 'json', id, 0, 50));
 });

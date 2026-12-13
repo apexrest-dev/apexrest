@@ -26,14 +26,17 @@ const storage = new AsyncLocalStorage<ReadScope>();
 export function connectedReadsDisabled() {
   return /^(?:0|false|off)$/i.test(process.env.APEXREST_CONNECTED_READS ?? '');
 }
-/** Nested calls share the outer scope; the outermost call closes the server. */
-export async function withConnectedReads<T>(action: () => Promise<T>): Promise<T> {
+/** Nested calls share the outer scope. Only an explicit broker lease can
+ * keep its primary reader. All sibling readers close after one operation. */
+export async function withConnectedReads<T>(action: () => Promise<T>, leasedReader?: string): Promise<T> {
   if (storage.getStore() || connectedReadsDisabled()) return action();
-  const scope: ReadScope = { id: randomUUID(), siblings: new Map() };
+  const scope: ReadScope = { id: leasedReader ?? randomUUID(), siblings: new Map() };
   try {
     return await storage.run(scope, action);
   } finally {
-    await Promise.all([scope.id, ...scope.siblings.values()].map((id) => closeSqlclReadScope(id)));
+    await Promise.all(
+      [...(leasedReader ? [] : [scope.id]), ...scope.siblings.values()].map((id) => closeSqlclReadScope(id)),
+    );
   }
 }
 /** Extra readers are private to the outer operation. They never accept an import or a script. */

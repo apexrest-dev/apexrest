@@ -14,6 +14,14 @@ import {
 } from '../../packages/core/src/sqlcl-timings.ts';
 import { runProcess } from '../../packages/core/src/process.ts';
 
+import { sqlclSessionKey } from '../../packages/core/src/sqlcl-session.ts';
+
+test('a CodeScan JVM cannot leak its MMD registry into validation', () => {
+  const request = { executable: 'sql', args: ['-mcp'], cwd: tmpdir(), mutation: false };
+  assert.notEqual(sqlclSessionKey(request), sqlclSessionKey({ ...request, scanner: true }));
+  assert.equal(sqlclSessionKey(request), sqlclSessionKey({ ...request, scanner: false }));
+});
+
 const env = {
   workspace: 'FIXTURE',
   parsingSchema: 'FIXTURE',

@@ -8,12 +8,11 @@ import { Fault } from './result.ts';
 export const connectionLost =
   /ORA-(?:03(?:113|114|135|136)|00028|0101[23]|01089|12170|125\d\d|17\d{3}|254\d\d)|not connected|(?:closed|lost|reset) connection|connection (?:lost|reset|closed)|(?:IO|I\/O) Error|broken pipe|socket|timed? out|timeout/iu;
 
+export function pageRoot(runDir: string, index: number) {
+  return index === 0 ? path.join(runDir, 'snapshot') : path.join(runDir, 'page-imports', String(index + 1));
+}
 export function pageRoots(runDir: string, delivery?: PageDelivery) {
-  return delivery?.strategy === 'parallel'
-    ? delivery.groups.map((_, i) =>
-        i === 0 ? path.join(runDir, 'snapshot') : path.join(runDir, 'page-imports', String(i + 1)),
-      )
-    : [];
+  return delivery?.strategy === 'parallel' ? delivery.groups.map((_, i) => pageRoot(runDir, i)) : [];
 }
 /** Never start a write if another source tree failed to freeze. Drain all readers on failure. */
 export async function together<T>(jobs: Promise<T>[]) {

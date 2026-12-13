@@ -75,34 +75,7 @@ async function readRequestedPlan(root: string, file: string, env: string) {
 export async function sharedOracle() {
   return new OracleAdapter();
 }
-const compilerPrewarms = new Map<string, Promise<void>>();
-/**
- * Load the APEXlang compiler for a project in the background (MCP server only). The first
- * validation of a session otherwise waits for a cold compiler (7.7-14.1 s measured against
- * about 1 s warm). It validates the project's sources offline on the pooled SQLcl server that
- * later validations reuse; the result is discarded and failures are ignored. Once per project
- * per process. `APEXREST_PREWARM=0` disables it.
- */
-export function prewarmCompiler(project: string) {
-  if (/^(?:0|false|off)$/i.test(process.env.APEXREST_PREWARM ?? '') || compilerPrewarms.has(project)) return;
-  compilerPrewarms.set(
-    project,
-    (async () => {
-      try {
-        const ctx = await loadProject(project);
-        const source = await contained(ctx.root, ctx.config.application.sourceDir);
-        if (!(await exists(path.join(source, '.apex/apexlang.json')))) {
-          // Nothing to compile yet (before project init): let a later call try again.
-          compilerPrewarms.delete(project);
-          return;
-        }
-        await (await sharedOracle()).validate(source);
-      } catch {
-        /* Preloading never reports: the real validation gives the diagnostics. */
-      }
-    })(),
-  );
-}
+export { prewarmCompiler, compilerPrewarmed } from './compiler-prewarm.ts';
 /**
  * Whether a call waits for a running compiler preload. Compiling operations reuse the preload's
  * SQLcl server instead of starting a second one, and a connected preview (env) starts its own SQLcl
@@ -130,10 +103,6 @@ async function validationRevision(root: string) {
   }
   assertReadable(ctx.root);
   return { ctx, root: ctx.root, revision: revisionOf(await sourceInventory(ctx)) };
-}
-/** Wait for a running preload so a validation reuses its server instead of starting a second one. */
-export async function compilerPrewarmed(project: string) {
-  await compilerPrewarms.get(project);
 }
 /** Close pooled SQLcl sessions on process exit; safe when the engine has no pool. */
 export async function shutdownOracle() {
@@ -731,12 +700,19 @@ async function dispatchObserved(
               data = await deployment.serverChanges(ctx, text('env'));
               break;
             }
-            data = await deployment.sync(
-              ctx,
-              text('env'),
-              parsed.action as 'init' | 'status' | 'refresh' | 'invalidate',
-              signal,
-            );
+            if (parsed.action === 'init' || parsed.action === 'refresh') {
+              const action = parsed.action;
+              const { syncForPages } = await import('./ship-intent.ts');
+              data = await syncForPages(ctx, text('env'), oracle, () =>
+                deployment.sync(ctx, text('env'), action, signal),
+              );
+            } else
+              data = await deployment.sync(
+                ctx,
+                text('env'),
+                parsed.action as 'status' | 'invalidate',
+                signal,
+              );
             break;
           case 'project.adopt':
           case 'apex.export': {

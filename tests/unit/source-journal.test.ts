@@ -178,3 +178,18 @@ test('an unrelated concurrent source writer cannot enter a prepared transaction'
     s.writeSet.map((e) => e.path),
   );
 });
+
+test('replacing the active checkpoint with equivalent JSON loses the writer lease', async (t) => {
+  const s = await setup(t);
+  const journal = path.join(s.ctx.root, '.apexrest/authoring/journal.json');
+  await assert.rejects(
+    commitWrites(s.ctx, s.planDigest, {
+      boundary: async (phase) => {
+        if (phase === 'before-write') await atomicWrite(journal, JSON.stringify(await s.journal()));
+      },
+    }),
+    { code: 'RECOVERY_REQUIRED' },
+  );
+  assert.equal(await readFile(s.a, 'utf8'), s.old);
+  await assert.rejects(readFile(s.b), { code: 'ENOENT' });
+});

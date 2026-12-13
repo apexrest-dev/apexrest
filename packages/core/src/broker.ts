@@ -1,3 +1,4 @@
+import { BrokerPages } from './page-session.ts';
 import net from 'node:net';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -120,13 +121,15 @@ export async function submitToBroker(root: string, jobId: string): Promise<boole
   }
 }
 
-export async function startBroker(ctx: ProjectContext, runtime: string) {
+export async function startBroker(ctx: ProjectContext, runtime: string, automatic = false) {
   return withLock(path.join(ctx.root, '.apexrest', 'broker', 'start.lock'), async () => {
     const running = await liveBroker(ctx.root);
     if (running) return { status: 'running', reused: true, ...summary(running.record, running.status) };
     const child = spawn(process.execPath, [runtime, '--broker', ctx.root], {
       cwd: ctx.root,
-      env: process.env,
+      env: automatic
+        ? { ...process.env, APEXREST_BROKER_IDLE_MINUTES: process.env.APEXREST_BROKER_IDLE_MINUTES ?? '10' }
+        : process.env,
       detached: true,
       stdio: 'ignore',
       windowsHide: true,
@@ -194,6 +197,7 @@ export async function runBroker(
 ): Promise<void> {
   const token = randomBytes(32).toString('hex');
   const endpoint = brokerEndpoint(ctx.root);
+  const pages = new BrokerPages();
   const running = new Set<string>();
   /** ship.apply jobs waiting per environment, in arrival order. */
   const waiting = new Map<string, string[]>();
@@ -206,6 +210,7 @@ export async function runBroker(
   const finish = async () => {
     clearTimeout(idle);
     server.close();
+    await pages.close();
     const record = await readRecord(ctx.root);
     if (record?.pid === process.pid) await rm(recordFile(ctx.root), { force: true });
     if (process.platform !== 'win32') await rm(endpoint, { force: true });
@@ -225,7 +230,7 @@ export async function runBroker(
   const run = async (id: string) => {
     running.add(id);
     try {
-      await executeJob(ctx, id, execute, 'broker');
+      await pages.run(() => executeJob(ctx, id, execute, 'broker'));
     } catch (error) {
       // Lost the claim to a detached worker: that runner owns the job.
       if (!(error instanceof Fault && error.code === 'JOB_ALREADY_CLAIMED'))

@@ -68,6 +68,35 @@ export class WarmImportServer {
     this.warmMs = performance.now() - this.started;
     return this.client.alive && !this.closed;
   }
+  private connecting: { name: string; ready: Promise<boolean> } | undefined;
+  matches(request: WarmImportRequest) {
+    return (
+      !this.taken &&
+      !this.closed &&
+      this.request.executable === request.executable &&
+      this.request.cwd === request.cwd &&
+      this.request.restrictLevel === request.restrictLevel &&
+      this.request.warmup === request.warmup &&
+      this.request.env?.JAVA_HOME === request.env?.JAVA_HOME &&
+      this.request.env?.TNS_ADMIN === request.env?.TNS_ADMIN
+    );
+  }
+  /** Start a saved-name login inside a requested ship. There is no import text
+   * here. The caller must still check drift, the grant and the lease. */
+  connectForApply(name: string) {
+    if (this.closed || this.taken || this.connecting) return;
+    this.connecting = {
+      name,
+      ready: this.ready
+        .then(async (ok) => {
+          if (!ok || this.closed) return false;
+          const options = mcpCallOptions({ timeoutMs: READY_TIMEOUT_MS }, Date.now() + READY_TIMEOUT_MS);
+          const result = await this.client.connect(name, options, true);
+          return !result.isError && this.client.alive && !this.closed;
+        })
+        .catch(() => false),
+    };
+  }
   /**
    * Run the import batch. Resolves `undefined` when the server cannot be used and
    * nothing was submitted (the caller then runs the ordinary process). After the
@@ -92,14 +121,19 @@ export class WarmImportServer {
       if (!(await this.ready) || request.signal?.aborted) return undefined;
       timing.queueMs = performance.now() - started;
       const connectStarted = performance.now();
-      let connected;
-      try {
-        connected = await this.client.connect(request.connectionName, options, true);
-      } catch {
-        return undefined;
+      if (this.connecting) {
+        if (this.connecting.name !== request.connectionName || !(await this.connecting.ready))
+          return undefined;
+      } else {
+        try {
+          const connected = await this.client.connect(request.connectionName, options, true);
+          if (connected.isError) return undefined;
+        } catch {
+          return undefined;
+        }
       }
       timing.connectMs = performance.now() - connectStarted;
-      if (connected.isError) return undefined;
+      if (request.signal?.aborted || this.closed || Date.now() >= deadline) return undefined;
       submitted = true;
       executeStarted = performance.now();
       const result = await this.client.execute(request.input ?? '', options, () => true);

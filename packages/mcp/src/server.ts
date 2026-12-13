@@ -181,21 +181,19 @@ export async function startMcp() {
       const peerStatus = tool.operation === 'peer' && input.action === 'status';
       const inProcess = localSync || planOnly || peerStatus;
       if (inProcess) delete input.waitSeconds;
-      // Operations that compile wait for a running compiler preload instead of starting beside it;
-      // the local preview does not wait for it (see waitsForCompilerPrewarm).
-      if (project && waitsForCompilerPrewarm(tool.operation, input)) await compilerPrewarmed(project);
+      // Only local work can reuse the MCP process's compiler. A resident
+      // intent uses the broker's own compiler, so enqueue it immediately.
+      const resident =
+        tool.operation === 'ship' &&
+        input.mode === 'apply' &&
+        typeof input.plan !== 'string' &&
+        (await (
+          await import('../../core/src/ship-intent.ts')
+        ).shipBroker(await loadProject(String(input.project)), input, runtime));
+      if (project && !resident && waitsForCompilerPrewarm(tool.operation, input))
+        await compilerPrewarmed(project);
       if (tool.long && !inProcess) {
         const jobs = new JobService(await loadProject(String(input.project)));
-        // Routing of a ship apply without a saved plan is explicit: with a running development
-        // broker, a captured intent is prepared and applied there (its resident compiler); without
-        // one, this warm MCP process plans with its own compiler and a worker applies the plan, so
-        // no second compiler starts only to move planning elsewhere.
-        const { liveBroker } = await import('../../core/src/broker.ts');
-        const resident =
-          tool.operation === 'ship' &&
-          input.mode === 'apply' &&
-          typeof input.plan !== 'string' &&
-          !!(await liveBroker((await loadProject(String(input.project))).root));
         if (resident) {
           // Queue a ship intent before any export or compiler work: the job prepares (validate,
           // plan) and applies it under one claim, so a superseded edit pays for neither and a
@@ -262,12 +260,19 @@ export async function startMcp() {
             };
           }
         } else {
-          const inline = detachedJob(tool.operation, input)
-            ? undefined
-            : (operation: string, domainInput: Record<string, unknown>) =>
-                jobs.startInline(operation, domainInput, (op, args, signal, progress) =>
-                  dispatch(op, args, signal, progress),
-                );
+          const warmSync =
+            tool.operation === 'apex.sync' &&
+            (input.action === 'init' || input.action === 'refresh') &&
+            (await (
+              await import('../../core/src/ship-intent.ts')
+            ).shipBroker(await loadProject(String(input.project)), input, runtime, 'sync'));
+          const inline =
+            warmSync || detachedJob(tool.operation, input)
+              ? undefined
+              : (operation: string, domainInput: Record<string, unknown>) =>
+                  jobs.startInline(operation, domainInput, (op, args, signal, progress) =>
+                    dispatch(op, args, signal, progress),
+                  );
           result = jobToolResult(
             tool.operation,
             // The boundary schema already allows ship its longer wait (recover included); use the same bound here.

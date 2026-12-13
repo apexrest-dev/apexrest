@@ -186,9 +186,13 @@ export class JobService {
         };
       const remaining = deadline - Date.now();
       if (remaining <= 0 || signal?.aborted) return state;
-      await delay(Math.min(250, remaining), undefined, { signal }).catch((error: unknown) => {
-        if (!signal?.aborted) throw error;
-      });
+      // Resolve short verified ships promptly. Leave the normal interval
+      // intact during long-running setup, backup and import phases.
+      await delay(Math.min(state.phase === 'verifying' ? 30 : 250, remaining), undefined, { signal }).catch(
+        (error: unknown) => {
+          if (!signal?.aborted) throw error;
+        },
+      );
     }
   }
   async cancel(id: string) {

@@ -111,3 +111,32 @@ test('full-export extraction yields exactly the artifacts of per-page exports', 
   assert.equal('pages/p00011-other.apx' in picked || 'application.apx' in picked, false, 'nothing unrelated');
   assert.throws(() => extractSelected({ 'pages/p00010-a.apx': 'a', 'pages/p00010-b.apx': 'b' }, [page]));
 });
+
+test('only qualified multi-page author plans use full observation by default, measured profiles still win', () => {
+  const input = {
+    files: pages,
+    targetDigest: 't',
+    applicationId: 100,
+    apexVersion: '26.2.1',
+    compilerVersion: '26.3.0',
+    pageProof: true,
+    profile: { status: 'missing' as const, relative: 'test.json' },
+    now: Date.parse('2026-11-25T10:00:00Z'),
+  };
+  const multi = chooseObservation(input);
+  assert.equal(multi.exportScope, 'full');
+  assert.deepEqual(multi.provenance, { kind: 'page-proof', profile: 'missing' });
+  assert.equal(chooseObservation({ ...input, files: [page] }).exportScope, 'selected');
+  assert.equal(chooseObservation({ ...input, pageProof: false }).exportScope, 'selected');
+  assert.equal(
+    chooseObservation({
+      ...input,
+      profile: {
+        status: 'found',
+        relative: 'test.json',
+        profile: profile({ apexVersion: '26.2.1', pageExportMs: 1 }),
+      },
+    }).exportScope,
+    'selected',
+  );
+});

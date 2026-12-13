@@ -153,19 +153,17 @@ export async function validateApplication(
 ) {
   const { source, metadata } = typeof target === 'string' ? { source: target, metadata: undefined } : target;
   const started = Date.now();
-  let validated: Awaited<ReturnType<OracleAdapter['validate']>>;
-  try {
-    validated =
-      metadata?.origin === 'project'
+  const compile = async () => {
+    try {
+      return metadata?.origin === 'project'
         ? await oracle.validate(source, signal, { metadataFile: metadata.file })
         : ctx
           ? await validateEffective(ctx, oracle, source, 'project', signal)
           : await oracle.validate(source, signal);
-  } catch (error) {
-    throw compilerFault(error, parseDiagnostics);
-  }
-  const { output, mmd: _mmd, ...rest } = validated;
-  const warnings = parseDiagnostics(output).filter((d) => d.severity === 'warning');
+    } catch (error) {
+      throw compilerFault(error, parseDiagnostics);
+    }
+  };
   const advisory = async <T>(action: () => Promise<T>) => {
     try {
       return await action();
@@ -178,7 +176,10 @@ export async function validateApplication(
       };
     }
   };
-  const [staticAnalysis, upgradeAudit] = await Promise.all([
+  // CodeScan and the compiler stage independent copies. The upgrade audit only reads source.
+  // Drain all work before releasing the source. A compiler failure wins.
+  const [result, scan, audit] = await Promise.allSettled([
+    compile(),
     advisory(async () =>
       typeof oracle.codeScan === 'function'
         ? oracle.codeScan(source, signal)
@@ -190,6 +191,13 @@ export async function validateApplication(
     ),
     advisory(() => auditUpgradeSource(source)),
   ]);
+  if (result.status === 'rejected') throw result.reason;
+  if (scan.status === 'rejected') throw scan.reason;
+  if (audit.status === 'rejected') throw audit.reason;
+  const { output, mmd: _mmd, ...rest } = result.value;
+  const warnings = parseDiagnostics(output).filter((d) => d.severity === 'warning');
+  const staticAnalysis = scan.value,
+    upgradeAudit = audit.value;
   return {
     ...rest,
     ...(metadata ? { sourceDir: source, metadata } : {}),
@@ -526,6 +534,7 @@ async function shipApplyTraced(
     backupId?: string;
     recovered?: boolean;
     pageResults?: PageResults;
+    pageReadback?: 'native-apexlang' | 'native-sql-comparison';
   };
   setup.end();
   try {
@@ -654,7 +663,12 @@ async function shipApplyTraced(
     ...(applied.recovered ? { recovery: 'server-readback-confirmed' } : {}),
     ...(applied.pageResults ? { pageResults: applied.pageResults } : {}),
     ...(applied.backupId ? { backupId: applied.backupId } : {}),
-    verification: { identity: 'confirmed', state: applied.state, directory: applied.directory },
+    verification: {
+      identity: 'confirmed',
+      state: applied.state,
+      directory: applied.directory,
+      ...(applied.pageReadback ? { pageReadback: applied.pageReadback } : {}),
+    },
     grant: { recorded: true, removed: grantRemoved, expiresAt: grant.expiresAt, planDigest: plan.digest },
     nextActions: grantRemoved
       ? []

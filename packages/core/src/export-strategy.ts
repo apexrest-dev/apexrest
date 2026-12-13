@@ -13,7 +13,8 @@ import { scopedExportFile } from './partial-import.ts';
  * The choice uses an explicitly written measurement profile of the same target, application,
  * APEX release and compiler (`.apexrest/export-profiles/<target digest>.json`, written by a
  * user-invoked measurement, never in the background). Without a usable profile (missing, stale,
- * incompatible or unreadable) the deterministic fallback is the per-page export, as before. The
+ * incompatible or unreadable), qualified multi-page author plans use full extraction and
+ * other requests retain the per-page fallback. The
  * plan binds the chosen scope: a later profile change cannot alter a reviewed plan.
  */
 export const exportProfileSchema = z.strictObject({
@@ -38,6 +39,7 @@ export interface ObservationStrategy {
   reason: string;
   provenance:
     | { kind: 'required' }
+    | { kind: 'page-proof'; profile: 'missing' | 'stale' | 'incompatible' | 'unreadable' }
     | { kind: 'fallback'; profile: 'missing' | 'stale' | 'incompatible' | 'unreadable' }
     | {
         kind: 'profile';
@@ -70,6 +72,7 @@ export function chooseObservation(input: {
   compilerVersion: string;
   profile: Awaited<ReturnType<typeof readExportProfile>>;
   now?: number;
+  pageProof?: boolean;
 }): ObservationStrategy {
   // Shared components have no single-component export: their observation is always full.
   if (!input.files.every(scopedExportFile))
@@ -79,12 +82,20 @@ export function chooseObservation(input: {
       reason: 'shared-components-require-full-apexlang-observation',
       provenance: { kind: 'required' },
     };
-  const fallback = (profile: 'missing' | 'stale' | 'incompatible' | 'unreadable'): ObservationStrategy => ({
-    exportScope: 'selected',
-    strategy: 'page-exports',
-    reason: `no usable export profile (${profile}); per-page exports`,
-    provenance: { kind: 'fallback', profile },
-  });
+  const fallback = (profile: 'missing' | 'stale' | 'incompatible' | 'unreadable'): ObservationStrategy =>
+    input.pageProof && input.files.length > 1
+      ? {
+          exportScope: 'full',
+          strategy: 'full-export-extraction',
+          reason: 'Authored pages use one full export with a native SQL comparison when qualified',
+          provenance: { kind: 'page-proof', profile },
+        }
+      : {
+          exportScope: 'selected',
+          strategy: 'page-exports',
+          reason: `no usable export profile (${profile}); per-page exports`,
+          provenance: { kind: 'fallback', profile },
+        };
   if (input.profile.status !== 'found') return fallback(input.profile.status);
   const { profile, relative } = input.profile;
   if (

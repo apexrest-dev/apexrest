@@ -72,9 +72,11 @@ export async function syncPath(ctx: ProjectContext, relative: string) {
   let probe = ctx.root;
   for (const part of path.relative(ctx.root, file).split(path.sep).filter(Boolean)) {
     probe = path.join(probe, part);
-    if (await exists(probe)) {
+    try {
       if ((await lstat(probe)).isSymbolicLink())
         throw new Fault('SYNC_PATH_UNSAFE', 'Working-copy storage rejects symlinks.', 5);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
   }
   return file;

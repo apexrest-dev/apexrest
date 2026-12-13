@@ -1852,6 +1852,60 @@
                     "type": "string"
                   },
                   "additionalProperties": {}
+                },
+                "pageProof": {
+                  "type": "object",
+                  "properties": {
+                    "method": {
+                      "type": "string",
+                      "enum": [
+                        "native-apexlang-pair",
+                        "native-sql-comparison"
+                      ]
+                    },
+                    "pairedSource": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "layout": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "native": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "apexlang": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "pages": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "captions": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "gridReferences": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "method",
+                    "pairedSource",
+                    "layout",
+                    "native",
+                    "apexlang",
+                    "pages",
+                    "captions",
+                    "gridReferences"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -2545,6 +2599,60 @@
                     "type": "string"
                   },
                   "additionalProperties": {}
+                },
+                "pageProof": {
+                  "type": "object",
+                  "properties": {
+                    "method": {
+                      "type": "string",
+                      "enum": [
+                        "native-apexlang-pair",
+                        "native-sql-comparison"
+                      ]
+                    },
+                    "pairedSource": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "layout": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "native": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "apexlang": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "pages": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "captions": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "gridReferences": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "method",
+                    "pairedSource",
+                    "layout",
+                    "native",
+                    "apexlang",
+                    "pages",
+                    "captions",
+                    "gridReferences"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [

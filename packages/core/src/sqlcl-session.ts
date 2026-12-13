@@ -20,6 +20,8 @@ export const PROBE_AFTER_MS = 30 * 1000;
 export interface SqlclSessionRequest extends SqlclMcpRequest {
   /** CLI-owned servers use SQLcl CONNECT, preserving JDBC auto-commit off. */
   commandConnect?: boolean;
+  /** A SQLcl 26.3 JVM initialized by CodeScan may reject a supported MMD on validation. */
+  scanner?: boolean;
   /** Sessions per key (default 1 for connected sessions, 2 for /nolog). */
   limit?: number;
   completionMarker?: string;
@@ -67,11 +69,13 @@ export function sqlclSessionKey(request: SqlclSessionRequest) {
     canonical({
       executable: request.executable,
       javaHome: request.env?.JAVA_HOME ?? null,
+      tnsAdmin: request.env?.TNS_ADMIN ?? null,
       args: request.args,
       connectionName: request.connectionName ?? null,
       commandConnect: request.commandConnect ?? false,
       cwd: request.cwd,
       readScope: request.readScope ?? null,
+      scanner: request.scanner === true,
     }),
   );
 }

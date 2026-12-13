@@ -1,13 +1,23 @@
 import path from 'node:path';
 import { hostname } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { LocalDeploymentControl } from './deployment-control.ts';
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
-import { environment, refuseProductionDeployment, targetDigest, type ProjectContext } from './config.ts';
+import {
+  environment,
+  isProductionTarget,
+  refuseProductionDeployment,
+  targetDigest,
+  type ProjectContext,
+} from './config.ts';
 import { atomicWrite, canonical, contained, exists, hash, readJson } from './fs.ts';
 import { Fault } from './result.ts';
 import { sourceInventory, type DeploymentService } from './deploy.ts';
 import { importOptions, sourceRelease, type ImportOptions } from './partial-import.ts';
+import { brokerPages, currentPageSession } from './page-session.ts';
+import { pageProofEnabled } from './page-export-proof.ts';
+import { connectedReadsDisabled } from './sqlcl-read-scope.ts';
 import { committedPages } from './source-journal.ts';
 import { sourceRevision } from './revision.ts';
 import { shipApply, shipPlan, type DiagnosticParser } from './ship.ts';
@@ -36,8 +46,8 @@ export interface ShipIntent {
   authorPlan?: string;
   files?: string[];
   /**
-   * Files this intent changed relative to the previous intent of the same environment (absent for
-   * the first one): the edits that coalescing must carry or report as overridden.
+   * The exact committed pages of an author plan. Otherwise the delta from the
+   * previous intent for the environment, absent on the first capture.
    */
   changedFiles?: string[];
   /** SQLcl selection and runtime version: a resident compiler of another toolchain is not reused. */
@@ -75,7 +85,7 @@ export async function checkShipRequest(ctx: ProjectContext, name: string, option
   if (configured) await refuseProductionDeployment(configured, name);
   const requested = importOptions(options);
   // Bind the journal before queueing. Planning and apply recheck the same commit under the lease.
-  if (requested.authorPlan) await committedPages(ctx, requested.authorPlan);
+  const pages = requested.authorPlan ? (await committedPages(ctx, requested.authorPlan)).files : undefined;
   if (requested.importMode === 'files' || requested.authorPlan) {
     const release = await sourceRelease(await contained(ctx.root, ctx.config.application.sourceDir));
     if (release !== '26.2')
@@ -85,7 +95,7 @@ export async function checkShipRequest(ctx: ProjectContext, name: string, option
         3,
       );
   }
-  return { env: environment(ctx, name), requested };
+  return { env: environment(ctx, name), requested, pages };
 }
 
 export async function captureShipIntent(
@@ -100,7 +110,7 @@ export async function captureShipIntent(
     client?: 'cli' | 'mcp';
   },
 ): Promise<ShipIntent> {
-  const { env, requested } = await checkShipRequest(ctx, input.env, {
+  const { env, requested, pages } = await checkShipRequest(ctx, input.env, {
     importMode: input.importMode ?? 'auto',
     ...(input.authorPlan !== undefined ? { authorPlan: input.authorPlan } : {}),
     ...(input.pageConcurrency !== undefined ? { pageConcurrency: input.pageConcurrency } : {}),
@@ -108,12 +118,16 @@ export async function captureShipIntent(
   });
   const inventory = await sourceInventory(ctx);
   const { revision, configuration } = sourceRevision(inventory, ctx.config);
-  const previous = await latestIntent(ctx, input.env);
-  const changedFiles = previous
-    ? [...new Set([...Object.keys(previous.inventory), ...Object.keys(inventory)])]
-        .filter((file) => previous.inventory[file] !== inventory[file])
-        .sort()
-    : undefined;
+  // Coalescing cannot cross author plans. Their journal already supplies the exact
+  // change set, even if this project has thousands of earlier deployments.
+  const previous = pages ? undefined : await latestIntent(ctx, input.env);
+  const changedFiles = pages
+    ? pages.map((file) => ctx.config.application.sourceDir + '/' + file)
+    : previous
+      ? [...new Set([...Object.keys(previous.inventory), ...Object.keys(inventory)])]
+          .filter((file) => previous.inventory[file] !== inventory[file])
+          .sort()
+      : undefined;
   const body = {
     schemaVersion: 1 as const,
     id: randomUUID(),
@@ -192,6 +206,24 @@ export async function runShipIntent(
   signal?: AbortSignal,
   progress?: (phase: JobPhase) => void,
 ) {
+  const pool = brokerPages();
+  if (
+    pool &&
+    pageProofEnabled() &&
+    !connectedReadsDisabled() &&
+    !/^(?:off|false|0)$/iu.test(process.env.APEXREST_SHIP_SHARED_READS ?? '')
+  ) {
+    const intent = await readShipIntent(ctx, id);
+    if (intent.authorPlan && (intent.changedFiles?.length ?? 0) > 1) {
+      const key = hash(
+        canonical([ctx.root, intent.env, intent.targetDigest, intent.configuration, intent.toolchain]),
+      );
+      return pool.use(key, async () => {
+        const result = await prepareAndApply(ctx, id, deployment, parseDiagnostics, signal, progress);
+        return { ...result, intent: { ...result.intent, readScope: 'shared' } };
+      });
+    }
+  }
   // Experimental (D06, off by default): one connected read server for this intent's contiguous
   // plan and apply. Every observation is still a fresh query on a reset session, writes keep their
   // own processes, and the scope closes when the run ends, fails or is cancelled, so no other
@@ -360,6 +392,90 @@ export async function intentCreated(ctx: ProjectContext, id: string): Promise<nu
 }
 export const intentFile = (id: string) => path.posix.join('.apexrest/intents', `${id}.json`);
 
+/** Only a resident, explicit sync can hand its read-only session to the
+ * next ship of this project and target. No writer connects during sync. */
+export async function syncForPages<T>(
+  ctx: ProjectContext,
+  name: string,
+  oracle: import('./oracle.ts').OracleAdapter,
+  work: () => Promise<T>,
+) {
+  const pool = brokerPages();
+  if (!pool || !autoPageBroker()) return work();
+  const env = environment(ctx, name);
+  const key = hash(
+    canonical([ctx.root, name, targetDigest(env), hash(canonical(ctx.config)), await toolchainIdentity()]),
+  );
+  return pool.use(key, async () => {
+    const session = currentPageSession();
+    if (session && oracle.offlinePageCompiler) {
+      delete session.qualified;
+      const source = await contained(ctx.root, ctx.config.application.sourceDir);
+      await session.prime(ctx, (dir) => oracle.offlinePageCompiler(source, dir));
+    }
+    return work();
+  });
+}
+function autoPageBroker() {
+  return (
+    pageProofEnabled() &&
+    !connectedReadsDisabled() &&
+    ![
+      process.env.APEXREST_PAGE_BROKER,
+      process.env.APEXREST_PREWARM,
+      process.env.APEXREST_SHIP_SHARED_READS,
+      process.env.APEXREST_WARM_IMPORT,
+    ].some((value) => /^(?:off|false|0)$/iu.test(value ?? ''))
+  );
+}
+/** Existing brokers still handle every supported ship intent. Only explicit
+ * synchronization and existing-page apply requests may start one for the user.
+ * Broker startup itself performs no login and authorizes no writes. */
+export async function shipBroker(
+  ctx: ProjectContext,
+  input: Record<string, unknown>,
+  runtime: string,
+  operation: 'ship' | 'sync' = 'ship',
+) {
+  const { liveBroker, startBroker } = await import('./broker.ts');
+  if (operation === 'ship' && (await liveBroker(ctx.root))) return true;
+  if (!autoPageBroker() || typeof input.env !== 'string') return false;
+  if (operation === 'ship') {
+    if (
+      input.mode !== 'apply' ||
+      input.plan !== undefined ||
+      input.confirmation !== undefined ||
+      typeof input.authorPlan !== 'string'
+    )
+      return false;
+  } else if (input.action !== 'init' && input.action !== 'refresh') return false;
+  const env = environment(ctx, input.env);
+  if (operation === 'ship') await refuseProductionDeployment(env, input.env);
+  else if (await isProductionTarget(env)) return false;
+  if ((await sourceRelease(await contained(ctx.root, ctx.config.application.sourceDir))) !== '26.2')
+    return false;
+  const { SyncStore } = await import('./sync.ts');
+  const stored = await new SyncStore(ctx, env, input.env).read(operation === 'sync');
+  if (operation === 'ship') {
+    if (
+      !stored ||
+      stored.status !== 'ready' ||
+      (await committedPages(ctx, String(input.authorPlan))).files.length < 2
+    )
+      return false;
+  } else if (input.action === 'init' && stored && stored.status !== 'invalidated') return false;
+  if (stored && !/^SQLcl: Release 26\.3\./u.test(stored.compilerVersion)) return false;
+  const { sqlclConfig } = await import('./sqlcl-config.ts');
+  const settings = await sqlclConfig();
+  if (settings.mode !== 'cli' || (settings.databaseTransport ?? 'direct') !== 'direct') return false;
+  try {
+    await startBroker(ctx, runtime, true);
+    return true;
+  } catch {
+    return !!(await liveBroker(ctx.root));
+  }
+}
+
 /**
  * One-shot CLI `ship --mode apply` without a saved plan, when a development broker is running:
  * the intent is captured here and prepared and applied in the resident process, which keeps its
@@ -378,8 +494,8 @@ export async function shipThroughBroker(
     return undefined;
   const { loadProject } = await import('./config.ts');
   const ctx = await loadProject(typeof input.project === 'string' ? input.project : process.cwd());
-  const { liveBroker } = await import('./broker.ts');
-  if (!(await liveBroker(ctx.root))) return undefined;
+  const runtime = path.join(path.dirname(fileURLToPath(import.meta.url)), 'apexrest.mjs');
+  if (!(await shipBroker(ctx, input, runtime))) return undefined;
   const intent = await captureShipIntent(ctx, {
     env: String(input.env),
     userRequest: String(input.userRequest),

@@ -14,6 +14,9 @@ import { bindMixed, mixedBindingSchema, verifyMixedStep } from './mixed-deployme
 import { freezeSources } from './source-freeze.ts';
 import { correlationId, openSpan, spanned, traceReport } from './spans.ts';
 import { withConnectedReads, withFreshConnectedReads } from './sqlcl-read-scope.ts';
+import { currentPageSession } from './page-session.ts';
+import { compilerPrewarmed } from './compiler-prewarm.ts';
+import { pageProofEnabled, type PageExportCandidate } from './page-export-proof.ts';
 import { observeExport } from './export-observations.ts';
 import { chooseObservation, readExportProfile } from './export-strategy.ts';
 import { withSourceWriter, assertReadable, assertSourceLease } from './source-lease.ts';
@@ -79,6 +82,7 @@ import {
 import {
   importOptions,
   importSelectionSchema,
+  pageProofSchema,
   sourceRelease,
   selectImport,
   persistSnapshot,
@@ -270,6 +274,21 @@ function checkSelection(
     ctx.addIssue({
       code: 'custom',
       message: 'An author plan can bind only a page selection without database operations.',
+    });
+  if (
+    plan.importSelection.observation?.pageProof &&
+    (!plan.importSelection.authorPlan ||
+      !partial ||
+      plan.importSelection.files.length < 2 ||
+      plan.importSelection.exportScope !== 'full' ||
+      !plan.importSelection.capabilities.supported ||
+      !plan.backupRequired ||
+      plan.restore ||
+      plan.importSelection.files.some((file) => !/^pages\/p\d{5}[-\w]*\.apx$/u.test(file)))
+  )
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Native page evidence requires an authored multi-page import with a full observation.',
     });
   if (
     delivery &&
@@ -1012,6 +1031,7 @@ export class DeploymentService {
       knownFiles: Record<string, string>;
       exportScope?: 'selected' | 'full';
       pageConcurrency?: number;
+      candidate?: PageExportCandidate;
       monitor?: { ctx: ProjectContext; apexVersion: string; compilerVersion: string; target: unknown };
     },
     observed?: {
@@ -1023,7 +1043,7 @@ export class DeploymentService {
     const inspection =
       observed ??
       ((selection || expectedRelease) && this.oracle.versionedTarget
-        ? await this.oracle.versionedTarget(env, connection)
+        ? await this.oracle.versionedTarget(env, connection, undefined, !!selection?.candidate)
         : null);
     const target = inspection?.target ?? (await this.oracle.verifyTarget(env, connection));
     // A mismatched export cannot be used for review or backup. Check the
@@ -1043,9 +1063,11 @@ export class DeploymentService {
           scope.exportScope,
           undefined,
           scope.pageConcurrency,
+          scope.candidate,
+          target,
         );
       const watch = scope.monitor;
-      if (!watch || canonical(watch.target) !== canonical(target)) return run();
+      if (scope.candidate || !watch || canonical(watch.target) !== canonical(target)) return run();
       return observeExport(
         watch.ctx,
         {
@@ -1239,7 +1261,11 @@ export class DeploymentService {
             if (!target.application)
               throw new Fault('SYNC_SCOPE_UNSUPPORTED', 'Sync requires an existing application.', 5);
             const metadata = await this.oracle.applicationMetadata(env, readConnection, signal);
-            const exported = await this.oracle.exportApplication(env, readConnection, 'APEXLANG', signal);
+            const exported = await this.oracle.exportApplication(env, readConnection, 'APEXLANG', signal, {
+              project: ctx.root,
+              workspace: target.workspace.workspace_id,
+              alias: typeof target.application.alias === 'string' ? target.application.alias : '',
+            });
             try {
               const syncId = randomUUID(),
                 backupId = randomUUID();
@@ -1506,15 +1532,40 @@ export class DeploymentService {
     }
     const env = environment(ctx, name),
       connection = await resolveConnection(env.readConnectionRef);
-    const observed = this.oracle.versionedTarget
-      ? await this.oracle.versionedTarget(env, connection)
-      : undefined;
+    const session = currentPageSession();
+    const multi =
+      (authored?.files.length ?? 0) > 1 && !!stored && stored.status === 'ready' && pageProofEnabled();
+    if (
+      multi &&
+      session &&
+      this.oracle.offlinePageCompiler &&
+      !/^(?:off|false|0)$/iu.test(process.env.APEXREST_PREWARM ?? '') &&
+      !/^(?:off|false|0)$/iu.test(process.env.APEXREST_WARM_IMPORT ?? '')
+    )
+      await session.prepare(ctx, requested.pageConcurrency, (dir) =>
+        this.oracle.offlinePageCompiler(source, dir),
+      );
+    // A previous read on this exact saved login qualified the session.
+    // The following live observation and the writer's own guard still run.
+    if (
+      multi &&
+      session?.qualified?.target === hash(canonical([env, connection])) &&
+      env.readConnectionRef === env.deployConnectionRef &&
+      connection.name
+    )
+      session.connectReader(connection.name);
+    const [inspection, preparation] = await Promise.allSettled([
+      this.oracle.versionedTarget?.(env, connection, undefined, multi),
+      multi && session?.qualified ? this.compileAuthored(ctx, stored, source, requested) : undefined,
+    ]);
+    if (inspection.status === 'rejected') throw inspection.reason;
+    const observed = inspection.value;
     const versions = observed?.versions ?? (await this.oracle.targetVersions(connection));
     assertImportRelease(release, versions);
     const partial =
       requested.importMode === 'full'
         ? { reasons: ['full-import-requested'] }
-        : await this.planFiles(ctx, name, requested, versions, undefined, observed);
+        : await this.planFiles(ctx, name, requested, versions, undefined, observed, !!authored, preparation);
     if ('plan' in partial && partial.plan) {
       const plan = partial.plan;
       if (authored && input.authorPlan) {
@@ -1556,6 +1607,61 @@ export class DeploymentService {
     plan.digest = planDigest(plan);
     return plan;
   }
+  private async compileSelected(
+    ctx: ProjectContext,
+    root: string,
+    before: ReturnType<typeof checkpoint>,
+    source: string,
+    selected: ReturnType<typeof selectImport>,
+    sources: Record<string, string>,
+  ) {
+    const effective = await stageSelection(
+      ctx,
+      before,
+      source,
+      selected.files,
+      selected.effective,
+      root + '/effective',
+    );
+    if (currentPageSession()) await compilerPrewarmed(ctx.root);
+    const validation = await validateEffective(
+      ctx,
+      this.oracle,
+      await syncPath(ctx, effective.directory),
+      'selected',
+      undefined,
+      effective.digest,
+      async () => {
+        if (canonical(await sourceInventory(ctx)) !== canonical(sources))
+          throw new Fault('SOURCE_DRIFT', 'Sources changed during selected-file planning.', 5);
+      },
+    );
+    return { effective, validation };
+  }
+  // With a trusted checkpoint we can compile an isolated copy while Oracle
+  // exports. Reuse it only after normal three-way selection, remote and
+  // source checks prove it is exactly the same application and scope.
+  private async compileAuthored(
+    ctx: ProjectContext,
+    stored: SyncState,
+    source: string,
+    options: ReturnType<typeof importOptions>,
+  ) {
+    const id = randomUUID();
+    const before = checkpoint(stored);
+    const sources = await sourceInventory(ctx);
+    const selected = selectImport(before.files, applicationFiles(ctx, sources), before.files, options);
+    if (selected.reasons.length) return;
+    const staged = await this.compileSelected(
+      ctx,
+      '.apexrest/plans/' + id,
+      before,
+      source,
+      selected,
+      sources,
+    );
+    return { id, sources, files: selected.files, base: before.digest, ...staged };
+  }
   private async planFiles(
     ctx: ProjectContext,
     name: string,
@@ -1566,6 +1672,8 @@ export class DeploymentService {
       target: Awaited<ReturnType<OracleAdapter['verifyTarget']>>;
       versions: Awaited<ReturnType<OracleAdapter['targetVersions']>>;
     },
+    authored = false,
+    preparation?: PromiseSettledResult<Awaited<ReturnType<DeploymentService['compileAuthored']>>>,
   ): Promise<{ plan?: DeployPlan; reasons: string[] }> {
     const env = environment(ctx, name);
     if (await isProductionTarget(env)) return { reasons: ['production-requires-full-import'] };
@@ -1583,7 +1691,18 @@ export class DeploymentService {
     const connection = await resolveConnection(env.readConnectionRef);
     const capabilities = await this.oracle.partialImportCapabilities(source, versions);
     // Per-page exports or one full export with extraction (export-strategy.ts); the plan binds it.
+    const eligible =
+      authored &&
+      pageProofEnabled() &&
+      capabilities.supported &&
+      versions.apexVersion === '26.2.1' &&
+      /^23\.26\./u.test(versions.databaseVersion) &&
+      /^SQLcl: Release 26\.3\./u.test(capabilities.compilerVersion) &&
+      candidates.length > 1 &&
+      !options.mixedFile &&
+      !desiredSource;
     const observation = chooseObservation({
+      pageProof: eligible,
       files: candidates,
       targetDigest: targetDigest(env),
       applicationId: env.applicationId,
@@ -1592,12 +1711,33 @@ export class DeploymentService {
       profile: await readExportProfile(ctx, targetDigest(env)),
     });
     const exportScope = observation.exportScope;
+    const candidate: PageExportCandidate | undefined =
+      eligible && exportScope === 'full'
+        ? {
+            project: ctx.root,
+            directory: await syncPath(ctx, checkpoint(working).directory),
+            release: versions.apexVersion,
+            phase: 'plan',
+          }
+        : undefined;
     if (capabilities.compilerVersion !== working.compilerVersion)
       throw new Fault(
         'SYNC_COMPILER_CHANGED',
         'Refresh the working copy explicitly after a compiler upgrade.',
         5,
       );
+    const session = currentPageSession();
+    if (candidate && session && capabilities.supported) {
+      // A broker only enters this scope for an explicit apply intent. If
+      // both roles use the same verified login, start that login while
+      // reading the plan. Nothing can be submitted until the apply barriers.
+      if (
+        observed?.target.application &&
+        env.readConnectionRef === env.deployConnectionRef &&
+        connection.name
+      )
+        session.connectReader(connection.name);
+    }
     const current = await this.fingerprint(
       env,
       connection,
@@ -1607,6 +1747,7 @@ export class DeploymentService {
         knownFiles: checkpoint(working).files,
         exportScope,
         pageConcurrency: desiredSource ? 1 : options.pageConcurrency,
+        ...(candidate ? { candidate } : {}),
         monitor: {
           ctx,
           target: working.target,
@@ -1691,7 +1832,15 @@ export class DeploymentService {
         const first = mixed.manifest.steps.find((s) => pending.some((p) => p.file === s.file));
         if (first) await verifyMixedStep(this.oracle, connection, env.parsingSchema, first, 'before');
       }
-      const id = randomUUID(),
+      if (preparation?.status === 'rejected') throw preparation.reason;
+      const early = preparation?.value;
+      const identical =
+        early &&
+        early.base === checkpoint(working).digest &&
+        canonical(early.sources) === canonical(sources) &&
+        canonical(early.files) === canonical(selected.files) &&
+        canonical(early.effective.files) === canonical(selected.effective);
+      const id = identical ? early.id : randomUUID(),
         root = '.apexrest/plans/' + id;
       // Canonical-only server forms keep the checkpoint bytes, so the reviewed
       // three-way comparison sees the same unchanged remote side.
@@ -1707,26 +1856,10 @@ export class DeploymentService {
         files: beforeFiles,
         digest: hash(canonical(beforeFiles)),
       };
-      const effective = await stageSelection(
-        ctx,
-        before,
-        desiredSource ?? source,
-        selected.files,
-        selected.effective,
-        root + '/effective',
-      );
-      const validation = await validateEffective(
-        ctx,
-        this.oracle,
-        await syncPath(ctx, effective.directory),
-        'selected',
-        undefined,
-        effective.digest,
-        async () => {
-          if (canonical(await sourceInventory(ctx)) !== canonical(sources))
-            throw new Fault('SOURCE_DRIFT', 'Sources changed during selected-file planning.', 5);
-        },
-      );
+      const { effective, validation } = identical
+        ? early
+        : await this.compileSelected(ctx, root, before, desiredSource ?? source, selected, sources);
+      if (identical) await checkSnapshot(ctx, effective);
       if (validation.compiler.version !== working.compilerVersion)
         throw new Fault('SYNC_COMPILER_CHANGED', 'Compiler changed while validating the import.', 5);
       if (canonical(await sourceInventory(ctx)) !== canonical(sources))
@@ -1802,6 +1935,9 @@ export class DeploymentService {
             strategy: observation.strategy,
             reason: observation.reason,
             provenance: observation.provenance,
+            ...('pageProof' in current.exported && current.exported.pageProof
+              ? { pageProof: pageProofSchema.parse(current.exported.pageProof) }
+              : {}),
           },
         },
       };
@@ -2402,7 +2538,14 @@ export class DeploymentService {
       },
       { stage: 'apply' },
     );
-    const runId = randomUUID();
+    const reserved =
+      plan.schemaVersion === 4 &&
+      plan.importSelection.authorPlan &&
+      plan.importSelection.observation?.pageProof &&
+      !plan.risks.length
+        ? currentPageSession()?.runId
+        : undefined;
+    const runId = reserved ?? randomUUID();
     const waiting = openSpan('ownershipWait');
     return withSourceWriter(ctx, async () => {
       waiting.end();
@@ -2441,6 +2584,20 @@ export class DeploymentService {
             knownFiles: selection.before!.files,
             exportScope: selection.exportScope,
             pageConcurrency: selection.pageDelivery?.groups.length ?? 1,
+            ...(selection.observation?.pageProof &&
+            selection.authorPlan &&
+            selection.capabilities.apexVersion === '26.2.1' &&
+            !plan.restore &&
+            !plan.risks.length
+              ? {
+                  candidate: {
+                    project: ctx.root,
+                    directory: await syncPath(ctx, selection.before!.directory),
+                    release: '26.2.1',
+                    phase: 'prewrite' as const,
+                  },
+                }
+              : {}),
           }
         : undefined;
     const fresh = plan.schemaVersion !== 1 && plan.backupStrategy === 'fresh-export';
@@ -2449,7 +2606,7 @@ export class DeploymentService {
     let working = await this.checkWorkingPlan(ctx, plan);
     const syncStore = new SyncStore(ctx, env, plan.environment);
     // An APEXlang import follows: load the compiler while the target is observed.
-    // The server holds no connection until the import and is closed with this run.
+    // A reserved server can log in during backup. It is closed with this run.
     // A selected-file import names files relative to SQLcl's working directory, so its
     // server starts in the directory the frozen selected source is later copied into.
     const prepare =
@@ -2466,9 +2623,12 @@ export class DeploymentService {
     // Each selected import gets a dedicated JVM and CWD. Loading overlaps live observation.
     const prepareOne = async (source: string, directory?: string) => {
       const preparing = openSpan('compilerPreparation', undefined, { background: true });
-      const warm = await this.oracle.prepareImport!(source, deployConnection, directory).catch(
-        () => undefined,
-      );
+      const warm = await this.oracle.prepareImport!(
+        source,
+        deployConnection,
+        directory,
+        scoped?.candidate ? runId : undefined,
+      ).catch(() => undefined);
       if (warm) warmImports.push(warm);
       if (!warm) preparing.end({ prepared: false });
       else if (warm.ready)
@@ -2487,6 +2647,7 @@ export class DeploymentService {
           directories.length ? directories.map((dir) => prepareOne(source, dir)) : [prepareOne(source)],
         );
       }
+      if (scoped?.candidate) currentPageSession()?.startReplacement(runId);
       return await this.applyPrepared(
         ctx,
         plan,
@@ -2530,6 +2691,7 @@ export class DeploymentService {
           knownFiles: Record<string, string>;
           exportScope: 'selected' | 'full';
           pageConcurrency: number;
+          candidate?: PageExportCandidate;
         }
       | undefined,
     fresh: boolean,
@@ -2694,6 +2856,7 @@ export class DeploymentService {
     const roots = pageRoots(runDir, selection?.pageDelivery);
     const directories = roots.map((root) => path.join(root, ctx.config.application.sourceDir));
     let pageResults: PageResults | undefined;
+    let pageReadback: 'native-apexlang' | 'native-sql-comparison' | undefined;
     const controller = new AbortController();
     const abort = () => controller.abort();
     signal?.addEventListener('abort', abort, { once: true });
@@ -2959,6 +3122,17 @@ export class DeploymentService {
               )
             : await this.fingerprint(env, readConnection, scoped, undefined, release);
         try {
+          if (
+            'exported' in observation &&
+            observation.exported &&
+            'pageProof' in observation.exported &&
+            observation.exported.pageProof
+          ) {
+            const proof = pageProofSchema.parse(observation.exported.pageProof);
+            await writeJson(path.join(runDir, 'prewrite-page-proof.json'), proof);
+            if (proof.native !== selection?.observation?.pageProof?.native)
+              throw new Fault('TARGET_DRIFT', 'The native Oracle export changed before import.', 5);
+          }
           if (release) {
             const currentVersions =
               observation.versions ?? (await this.oracle.targetVersions(readConnection));
@@ -3364,7 +3538,12 @@ export class DeploymentService {
       try {
         await record('verifying');
         if (working) {
-          const observed = await this.oracle.targetWithMetadata(env, readConnection);
+          const observed = await this.oracle.targetWithMetadata(
+            env,
+            readConnection,
+            false,
+            !!scoped?.candidate,
+          );
           target = observed.target;
           postImportMetadata = observed.metadata;
         } else if (recordsImport && typeof this.oracle.targetWithMetadata === 'function') {
@@ -3405,6 +3584,10 @@ export class DeploymentService {
                 scoped.exportScope,
                 undefined,
                 scoped.pageConcurrency,
+                scoped.candidate
+                  ? { ...scoped.candidate, directory: scoped.source, phase: 'readback' }
+                  : undefined,
+                target,
               )
             : await this.oracle.exportApplication(env, readConnection, 'APEXLANG');
           try {
@@ -3429,8 +3612,15 @@ export class DeploymentService {
                     policy: 'exact-bytes',
                     normalizations: [],
                   };
+            if (selection.observation?.pageProof)
+              pageReadback =
+                'pageProof' in observed &&
+                pageProofSchema.optional().parse(observed.pageProof)?.method === 'native-sql-comparison'
+                  ? 'native-sql-comparison'
+                  : 'native-apexlang';
             await writeJson(path.join(runDir, 'readback-verification.json'), {
               ...comparison,
+              ...('pageProof' in observed && observed.pageProof ? { pageProof: observed.pageProof } : {}),
               scope: scoped ? 'selected' : 'full',
               sourceObservationScope: selection.exportScope ?? 'full',
               verifiedFiles: selection.files,
@@ -3517,6 +3707,7 @@ export class DeploymentService {
         directory: runDir,
         ...(freshBackupId ? { backupId: freshBackupId } : {}),
         ...(pageResults ? { pageResults } : {}),
+        ...(pageReadback ? { pageReadback } : {}),
       };
     } catch (error) {
       if (mixed && committedScripts.length && !apexSubmitted && !sqlPending) importRejected = true;

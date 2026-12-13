@@ -23,6 +23,16 @@ export const pageDeliverySchema = z.strictObject({
   groups: z.array(z.array(relativePath).min(1).max(1000)).min(1).max(4),
 });
 export type PageDelivery = z.infer<typeof pageDeliverySchema>;
+export const pageProofSchema = z.strictObject({
+  method: z.enum(['native-apexlang-pair', 'native-sql-comparison']),
+  pairedSource: z.string().regex(/^[a-f0-9]{64}$/u),
+  layout: z.string().regex(/^[a-f0-9]{64}$/u),
+  native: z.string().regex(/^[a-f0-9]{64}$/u),
+  apexlang: z.string().regex(/^[a-f0-9]{64}$/u),
+  pages: z.number().int().positive(),
+  captions: z.number().int().nonnegative(),
+  gridReferences: z.number().int().nonnegative(),
+});
 export const importSelectionSchema = z.strictObject({
   requestedMode: z.enum(['auto', 'full', 'files']),
   resolvedMode: z.enum(['full', 'files']),
@@ -45,6 +55,7 @@ export const importSelectionSchema = z.strictObject({
       strategy: z.enum(['page-exports', 'full-export-extraction']),
       reason: z.string(),
       provenance: z.record(z.string(), z.unknown()),
+      pageProof: pageProofSchema.optional(),
     })
     .optional(),
 });

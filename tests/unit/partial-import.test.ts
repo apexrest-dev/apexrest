@@ -1674,6 +1674,14 @@ test('commit to ship uses only this authoring revision and retains unrelated loc
   await f.edit(pageFile(44), pageText(44, 'Unrelated'));
   const written = await committedTitles(f, [41, 42, 43]);
   assert.deepEqual(written.ship, { authorPlan: written.planDigest });
+  const { captureShipIntent } = await import('../../packages/core/src/ship-intent.ts');
+  for (const request of ['Deliver my pages', 'Repeat the same selection']) {
+    const intent = await captureShipIntent(f.ctx, { env: 'dev', userRequest: request, ...written.ship });
+    assert.deepEqual(
+      intent.changedFiles,
+      [41, 42, 43].map((n) => f.ctx.config.application.sourceDir + '/' + pageFile(n)),
+    );
+  }
   const plan = await f.service.plan(f.ctx, 'dev', written.ship);
   assert.equal(selected(plan).authorPlan, written.planDigest);
   assert.deepEqual(

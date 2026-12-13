@@ -32,7 +32,18 @@ import { sqlclConfig, type SqlclConfig } from './sqlcl-config.ts';
 import { runSqlclMcp, type SqlclMcpRequest } from './sqlcl-mcp.ts';
 import { runPooledSqlcl } from './sqlcl-session.ts';
 import { currentReadScope, pageExportReader } from './sqlcl-read-scope.ts';
+import {
+  confirmPagePair,
+  splitDigests,
+  nativePageContents,
+  nativePageSql,
+  nativePageTarget,
+  observePageExport,
+  pageProofEnabled,
+  type PageExportCandidate,
+} from './page-export-proof.ts';
 import { extractSelected } from './export-strategy.ts';
+import { currentPageSession } from './page-session.ts';
 import { ScriptSession, scriptSessionDisabled, WarmImportServer, warmImportDisabled } from './sqlcl-warm.ts';
 import { runOrdsBridge, type OrdsBridgeJob } from './ords.ts';
 import {
@@ -138,6 +149,8 @@ export interface SqlclCapabilities {
 // One capability probe per SQLcl installation per process. The key covers the
 // launcher, the compiler libraries and the Java runtime; every adapter in the
 // process shares it, so an import after a validate never re-probes.
+// Cache a positive HELP probe only for the lifetime of the exact capabilities object.
+const codeScanSupported = new WeakSet<SqlclCapabilities>();
 const capabilityCache = new Map<string, Promise<SqlclCapabilities>>();
 const CAPABILITY_CACHE_MS = 24 * 60 * 60 * 1000;
 const importHelpCache = new Map<string, Promise<string>>();
@@ -295,6 +308,62 @@ export class OracleAdapter {
     private executable = process.env.APEXREST_SQLCL ?? 'sql',
     private mcpRunner: (request: SqlclMcpRequest) => Promise<ProcessResult> = runSqlclMcp,
   ) {}
+  // Only an identity object returned by this exact live metadata batch can
+  // consume the corresponding export. Never persist or reuse the transport rows.
+  private pageBatches = new WeakMap<object, { key: string; rows: Record<string, unknown>[] }>();
+  private pageBindings(env: Environment, workspace: string, alias: string) {
+    return {
+      p_workspace: env.workspace,
+      p_owner: env.parsingSchema,
+      p_service: env.databaseIdentity.serviceName,
+      p_db: env.databaseIdentity.dbUniqueName,
+      p_workspace_id: workspace,
+      p_alias: alias,
+    };
+  }
+  private pageBatch(env: Environment, connection: Connection, enabled: boolean) {
+    const qualified = currentPageSession()?.qualified;
+    if (
+      !enabled ||
+      !qualified ||
+      !pageProofEnabled() ||
+      qualified.target !== hash(canonical([env, connection]))
+    )
+      return [];
+    return [
+      {
+        sql: nativePageSql(String(env.applicationId)),
+        large: true,
+        bindings: this.pageBindings(env, qualified.workspace, qualified.alias),
+      },
+    ];
+  }
+  private async pageBinding(
+    project: string,
+    env: Environment,
+    connection: Connection,
+    workspace: string,
+    compiler: string,
+  ) {
+    const settings = await this.settings();
+    const installation = await this.capabilityKey(settings);
+    return {
+      binding: hash(
+        canonical({
+          version: 1,
+          project,
+          env,
+          workspace,
+          name: connection.name,
+          compiler,
+          executable: settings.executable,
+          installation: installation ?? null,
+          home: managedHome(),
+        }),
+      ),
+      persist: !!installation,
+    };
+  }
   private localCompiler?: string;
   /** A request-scoped selection. A user override always takes precedence. */
   selectLocalCompiler(executable: string) {
@@ -494,7 +563,8 @@ export class OracleAdapter {
               (settings.mode === 'cli' ? preamble.replace(/exit failure rollback/g, 'continue') : preamble) +
               // Persistent servers keep SET state between batches; start neutral.
               (selected?.name
-                ? "rollback;\nbegin dbms_session.reset_package; execute immediate 'alter session set current_schema = ' || dbms_assert.enquote_name(sys_context('USERENV', 'SESSION_USER'), false); end;\n/\n"
+                ? (currentPageSession() && !mutation ? 'begin rollback; ' : 'rollback;\nbegin ') +
+                  "dbms_session.reset_package; execute immediate 'alter session set current_schema = ' || dbms_assert.enquote_name(sys_context('USERENV', 'SESSION_USER'), false); end;\n/\n"
                 : '') +
               'set serveroutput off\nset sqlformat default\n' +
               input +
@@ -507,6 +577,7 @@ export class OracleAdapter {
             ...(selected?.name ? { connectionName: selected.name } : {}),
             ...(pooled && settings.mode === 'cli' ? { commandConnect: true } : {}),
             ...(readScope && pooled ? { readScope } : {}),
+            ...(pooled && !selected && label === 'codescan' ? { scanner: true, limit: 1 } : {}),
           })
         : await this.runner(request);
     } finally {
@@ -541,6 +612,22 @@ export class OracleAdapter {
     try {
       output = oracleDiagnostics(result, mutation, format, label === 'validate' || label === 'import');
     } catch (error) {
+      if (
+        format === 'json' &&
+        input.includes('apex_export.get_application') &&
+        error instanceof Fault &&
+        error.code === 'ORACLE_COMMAND_FAILED'
+      ) {
+        // Partial JSON can contain reversibly encoded application source.
+        // Never attach result rows or fragments to a diagnostic.
+        const codes = [...new Set(error.message.match(/(?:ORA|SP2|PLS|SQLCL)-\d{4,5}/gu) ?? [])];
+        throw new Fault(
+          error.code,
+          'The guarded Oracle page export did not complete.' + (codes.length ? ' ' + codes.join(', ') : ''),
+          error.exitCode,
+          error.status,
+        );
+      }
       if (secret && error instanceof Error) error.message = error.message.replaceAll(secret, '[REDACTED]');
       throw error;
     }
@@ -855,19 +942,44 @@ export class OracleAdapter {
     const stage = await this.stage(),
       copy = path.join(stage, 'application');
     try {
+      // A scanner can now run beside validation. Verify its own input tree
+      // before passing a private copy to SQLcl.
+      const sourceFiles = await inventory(source);
       await cp(source, copy, { recursive: true, filter: withoutPreviewState(source) });
-      const help = (await this.session('help codescan', undefined, false, signal)).output;
-      if (!/\.apx\b/i.test(help) || !/-extensions\b/i.test(help))
-        return {
-          status: 'unavailable',
-          findings: [],
-          reason: 'Selected SQLcl does not advertise APEXlang CodeScan.',
-        };
+      if (canonical(await inventory(copy)) !== canonical(sourceFiles))
+        throw new Fault('SOURCE_DRIFT', 'Source changed while staging CodeScan.', 5);
+      if (!codeScanSupported.has(compiler)) {
+        const help = (
+          await this.session(
+            'help codescan',
+            undefined,
+            false,
+            signal,
+            stage,
+            'text',
+            undefined,
+            false,
+            'codescan',
+          )
+        ).output;
+        if (!/\.apx\b/i.test(help) || !/-extensions\b/i.test(help))
+          return {
+            status: 'unavailable',
+            findings: [],
+            reason: 'Selected SQLcl does not advertise APEXlang CodeScan.',
+          };
+        codeScanSupported.add(compiler);
+      }
       const result = await this.session(
         `codescan -path ${sqlclToken(copy)} -extensions apx -format json`,
         undefined,
         false,
         signal,
+        stage,
+        'text',
+        undefined,
+        false,
+        'codescan',
       );
       // Read the inspected copy so the proof matches the scanned bytes.
       const findings = classifyCodeScanFindings(parseCodeScan(result.output, copy), {
@@ -1043,13 +1155,124 @@ export class OracleAdapter {
       output: result.output,
     };
   }
+  private async livePages(
+    env: Environment,
+    connection: Connection,
+    workspace: string,
+    alias: string,
+    signal?: AbortSignal,
+  ) {
+    const app = String(env.applicationId);
+    const [rows] = await this.jsonQueryBatch(
+      [
+        {
+          sql: nativePageSql(app),
+          large: true,
+          bindings: this.pageBindings(env, workspace, alias),
+        },
+      ],
+      connection,
+      signal,
+      'export',
+    );
+    try {
+      return nativePageContents(app, rows!);
+    } catch {
+      return;
+    }
+  }
+  private async pairedExport(stage: string, app: string, connection: Connection, signal?: AbortSignal) {
+    const dir = path.join(stage, 'pair');
+    await mkdir(dir, { mode: 0o700 });
+    const { output } = await this.session(
+      `apex export -applicationid ${app} -exptype APEXLANG,SQL -split -skipExportDate -expOriginalIds -dir ${sqlclToken(dir)}`,
+      connection,
+      false,
+      signal,
+      dir,
+      'text',
+      undefined,
+      false,
+      'export',
+    );
+    const directory = await this.findApplication(dir);
+    const sqlRoot = path.join(stage, 'paired-sql');
+    const nested = await contained(directory, 'f' + app);
+    if (!(await exists(nested))) return;
+    await rename(nested, sqlRoot);
+    return { directory, sqlRoot, output };
+  }
+  /** An explicit working-copy init/refresh already needs a full APEXlang export.
+   * Qualify the paired representation here when possible. The backup and source
+   * tree always come from Oracle's APEXlang files, never the projected bytes. */
+  private async syncPair(
+    env: Environment,
+    connection: Connection,
+    compiler: Pick<SqlclCapabilities, 'version' | 'helpHash'>,
+    sync: { project: string; workspace: string; alias: string },
+    signal?: AbortSignal,
+  ) {
+    const settings = await this.settings();
+    if (settings.mode !== 'cli' || (settings.databaseTransport ?? 'direct') !== 'direct' || !connection.name)
+      return;
+    const versions = await this.targetVersions(connection, signal);
+    if (versions.apexVersion !== '26.2.1' || !/^23\.26\./u.test(versions.databaseVersion)) return;
+    const app = String(env.applicationId);
+    const live = await this.livePages(env, connection, sync.workspace, sync.alias, signal);
+    if (!live) return;
+    const stage = await this.stage();
+    let keep = false;
+    try {
+      const pair = await this.pairedExport(stage, app, connection, signal);
+      if (!pair) return;
+      const proof = await confirmPagePair({
+        pair,
+        app,
+        release: versions.apexVersion,
+        native: hash(canonical(splitDigests(live))),
+        ...(await this.pageBinding(sync.project, env, connection, sync.workspace, compiler.version)),
+      });
+      if (!proof) return;
+      const session = currentPageSession();
+      if (session && proof.proof.pages > 1)
+        session.qualified = {
+          target: hash(canonical([env, connection])),
+          workspace: sync.workspace,
+          alias: sync.alias,
+        };
+      keep = true;
+      return {
+        directory: pair.directory,
+        files: proof.files,
+        digest: proof.proof.apexlang,
+        format: 'APEXLANG' as const,
+        compiler,
+        output: pair.output,
+        stage,
+      };
+    } finally {
+      if (!keep) await this.discardStage(stage);
+    }
+  }
   async exportApplication(
     env: Environment,
     connection: Connection,
     format: 'APEXLANG' | 'SQL' = 'APEXLANG',
     signal?: AbortSignal,
+    sync?: { project: string; workspace: string; alias: string },
   ) {
     const compiler = await this.requireCapability('export', signal);
+    if (
+      sync &&
+      /^[a-zA-Z0-9_$#.-]+$/u.test(sync.alias) &&
+      format === 'APEXLANG' &&
+      pageProofEnabled() &&
+      this.runner === runProcess &&
+      /^SQLcl: Release 26\.3\./u.test(compiler.version)
+    ) {
+      const observed = await this.syncPair(env, connection, compiler, sync, signal);
+      if (observed) return observed;
+    }
     const stage = await this.stage();
     try {
       const ords = (await this.settings()).databaseTransport === 'ords';
@@ -1116,6 +1339,8 @@ export class OracleAdapter {
     exportScope: 'selected' | 'full' = 'selected',
     signal?: AbortSignal,
     pageConcurrency = 1,
+    candidate?: PageExportCandidate,
+    identity?: Awaited<ReturnType<OracleAdapter['verifyTarget']>>,
   ) {
     if (!Number.isInteger(pageConcurrency) || pageConcurrency < 1 || pageConcurrency > 4)
       throw new Fault('INVALID_INPUT', 'Expected one to four page readers.', 2);
@@ -1142,7 +1367,51 @@ export class OracleAdapter {
     await mkdir(directory, { mode: 0o700 });
     try {
       if (exportScope === 'full') {
-        const exported = await this.exportApplication(env, connection, 'APEXLANG', signal);
+        const alias = identity?.application?.alias;
+        const compatible =
+          typeof alias === 'string' &&
+          /^[a-zA-Z0-9_$#.-]+$/u.test(alias) &&
+          candidate &&
+          pageProofEnabled() &&
+          candidate.release === '26.2.1' &&
+          identity?.application &&
+          this.runner === runProcess &&
+          /^SQLcl: Release 26\.3\./u.test(compiler.version) &&
+          selected.length > 1 &&
+          selected.every((file) => scopedExportFile(file) && knownFiles[file]);
+        const app = String(env.applicationId);
+        const batch = identity && this.pageBatches.get(identity);
+        if (identity) this.pageBatches.delete(identity);
+        const key = hash(canonical([env, connection]));
+        const proven = compatible
+          ? await observePageExport({
+              candidate,
+              app,
+              files: knownFiles,
+              ...(await this.pageBinding(
+                candidate.project,
+                env,
+                connection,
+                identity.workspace.workspace_id,
+                compiler.version,
+              )),
+              live: async () => {
+                if (batch && batch.key === key) {
+                  try {
+                    return nativePageContents(app, batch.rows);
+                  } catch {
+                    return undefined;
+                  }
+                }
+                return this.livePages(env, connection, identity.workspace.workspace_id, alias, signal);
+              },
+              paired: () => this.pairedExport(stage, app, connection, signal),
+            })
+          : undefined;
+        const session = currentPageSession();
+        if (proven && identity?.application && session && typeof alias === 'string')
+          session.qualified = { target: key, workspace: identity.workspace.workspace_id, alias };
+        const exported = proven ?? (await this.exportApplication(env, connection, 'APEXLANG', signal));
         try {
           // Full observations may include unrelated files; only the reviewed scope is retained.
           let picked: Record<string, string>;
@@ -1157,9 +1426,16 @@ export class OracleAdapter {
             await cp(await contained(exported.directory, source), target);
           }
           const files = await inventory(directory);
+          if (proven && Object.entries(picked).some(([file, source]) => files[file] !== proven.files[source]))
+            throw new Fault(
+              'SOURCE_DRIFT',
+              'A verified page changed while copying the server observation.',
+              5,
+            );
           return {
             directory,
             files,
+            ...(proven ? { pageProof: proven.proof } : {}),
             digest: hash(canonical(files)),
             format: 'APEXLANG' as const,
             compiler,
@@ -1167,7 +1443,7 @@ export class OracleAdapter {
             stage,
           };
         } finally {
-          await this.discardStage(exported.stage);
+          if ('stage' in exported) await this.discardStage(exported.stage);
         }
       }
       const mappings: Array<{ file: string; type: string; id: string }> = [];
@@ -1357,7 +1633,7 @@ export class OracleAdapter {
         const literal = typeof value === 'number' ? value : sqlLiteral(value);
         // Initialize OREST bind values in SQLcl itself. A separate EXEC for an
         // OUT bind fails with ORA-17283 in the REST driver before the SELECT.
-        if (ords) {
+        if (ords || (currentPageSession() && /^(?:[a-zA-Z0-9_$#.-]+)$/u.test(String(value)))) {
           if (typeof value === 'string' && /[\x00-\x1f\x7f-\x9f]/.test(value))
             throw new Fault(
               'INVALID_BIND',
@@ -1382,8 +1658,8 @@ export class OracleAdapter {
     } catch {
       throw new Fault('INVALID_ORACLE_JSON', 'Cannot decode Oracle metadata result.', 1);
     }
-    const resultSets = (json as { results?: { items?: Record<string, unknown>[] }[] }).results;
-    if (!Array.isArray(resultSets) || !Array.isArray(resultSets[0]?.items))
+    const resultSets = (json as { results?: { items?: Record<string, unknown>[] }[] } | null)?.results;
+    if (!Array.isArray(resultSets) || resultSets.length !== 1 || !Array.isArray(resultSets[0]?.items))
       throw new Fault('INVALID_ORACLE_JSON', 'SQLcl result has no items collection.', 1);
     return resultSets[0]!.items!;
   }
@@ -1414,7 +1690,7 @@ export class OracleAdapter {
    * never yields a partial result.
    */
   async jsonQueryBatch(
-    queries: { sql: string; bindings?: Record<string, string | number> }[],
+    queries: { sql: string; bindings?: Record<string, string | number>; large?: boolean }[],
     connection: Connection,
     signal?: AbortSignal,
     label: SqlclLabel = 'metadata-batch',
@@ -1423,12 +1699,16 @@ export class OracleAdapter {
     if (!queries.length) return [];
     const ords = (await this.settings()).databaseTransport === 'ords';
     const token = `APEXREST_ROWS_${randomUUID().replaceAll('-', '')}`;
-    const input = queries
+    const large = queries.some((query) => query.large);
+    const statements = queries
       .map(
         (query, index) =>
-          `${this.bindPreamble(query.bindings ?? {}, ords)}\nset sqlformat json\n${debugTimings ? 'set timing on\n' : ''}${query.sql};\n${debugTimings ? 'set timing off\n' : ''}prompt ${token}_${index}`,
+          `${this.bindPreamble(query.bindings ?? {}, ords)}\n${large ? '' : 'set sqlformat json\n'}${debugTimings ? 'set timing on\n' : ''}${query.sql};\n${debugTimings ? 'set timing off\n' : ''}prompt ${token}_${index}`,
       )
       .join('\n');
+    const input = large
+      ? 'set arraysize 1000\nset sqlformat json\n' + statements + '\nset arraysize 15'
+      : statements;
     const result = await this.session(
       input,
       connection,
@@ -1586,17 +1866,20 @@ export class OracleAdapter {
     return rows.map((row) => Number(row.application_id)).filter((id) => Number.isFinite(id));
   }
   /** Fresh identity and versions share one read-only SQLcl session. */
-  async versionedTarget(env: Environment, connection: Connection, signal?: AbortSignal) {
-    const [identity, versions] = await this.jsonQueryBatch(
+  async versionedTarget(env: Environment, connection: Connection, signal?: AbortSignal, withPages = false) {
+    const [identity, versions, pages] = await this.jsonQueryBatch(
       [
         { sql: targetIdentitySql, bindings: { p_workspace: env.workspace, p_app_id: env.applicationId } },
         { sql: targetVersionSql },
+        ...this.pageBatch(env, connection, withPages),
       ],
       connection,
       signal,
     );
+    const target = await this.verifyTarget(env, connection, identity!);
+    if (pages) this.pageBatches.set(target, { key: hash(canonical([env, connection])), rows: pages });
     return {
-      target: await this.verifyTarget(env, connection, identity!),
+      target,
       versions: this.parseTargetVersions(versions!),
     };
   }
@@ -1610,7 +1893,13 @@ export class OracleAdapter {
     );
     return parseApplicationMetadata(rows);
   }
-  async targetWithMetadata(env: Environment, connection: Connection, includeVersions = false) {
+  async targetWithMetadata(
+    env: Environment,
+    connection: Connection,
+    includeVersions = false,
+    withPages = false,
+  ) {
+    const page = this.pageBatch(env, connection, withPages);
     const rows = await this.jsonQueryBatch(
       [
         { sql: targetIdentitySql, bindings: { p_workspace: env.workspace, p_app_id: env.applicationId } },
@@ -1619,14 +1908,17 @@ export class OracleAdapter {
           bindings: { p_app_id: env.applicationId, p_workspace: env.workspace, p_owner: env.parsingSchema },
         },
         ...(includeVersions ? [{ sql: targetVersionSql }] : []),
+        ...page,
       ],
       connection,
       undefined,
       'targetWithMetadata',
     );
-    if (rows.length !== (includeVersions ? 3 : 2))
+    if (rows.length !== (includeVersions ? 3 : 2) + page.length)
       throw new Fault('EMPTY_QUERY_RESULT', 'SQLcl did not answer the complete target observation.', 1);
     const target = await this.verifyTarget(env, connection, rows[0]!);
+    if (page.length)
+      this.pageBatches.set(target, { key: hash(canonical([env, connection])), rows: rows.at(-1)! });
     return {
       target,
       metadata: parseApplicationMetadata(rows[1]!),
@@ -1722,6 +2014,40 @@ export class OracleAdapter {
   }
   // A prepared process belongs to exactly one import directory, never a shared SQLcl session.
   private warmImports = new Map<string, WarmImportServer>();
+  private async importServerOptions(source: string, importDirectory?: string) {
+    const settings = await this.settings();
+    if (
+      warmImportDisabled() ||
+      this.runner !== runProcess ||
+      settings.mode !== 'cli' ||
+      (settings.databaseTransport ?? 'direct') !== 'direct'
+    )
+      return;
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      SQLPATH: '',
+      ORACLE_PATH: '',
+      TNS_ADMIN: process.env.TNS_ADMIN,
+      JAVA_HOME: settings.javaHome,
+    };
+    delete env.NODE_OPTIONS;
+    delete env._JAVA_OPTIONS;
+    delete env.JDK_JAVA_OPTIONS;
+    env.JAVA_TOOL_OPTIONS = currentPageSession()
+      ? '-XX:ActiveProcessorCount=2 -XX:+UseSerialGC'
+      : '-XX:ActiveProcessorCount=2';
+    return {
+      executable: settings.executable,
+      cwd: importDirectory ?? (await this.sessionHome()),
+      env,
+      restrictLevel: SCRIPT_RESTRICT_LEVEL,
+      warmup: `apex validate -input ${sqlclToken(source)}`,
+    };
+  }
+  async offlinePageCompiler(source: string, directory: string) {
+    const options = await this.importServerOptions(source, directory);
+    return options ? new WarmImportServer(options) : undefined;
+  }
   /**
    * Start loading the APEXlang compiler for an import of `source` that this
    * deployment is about to run (sqlcl-warm.ts). Returns nothing when the transport
@@ -1737,35 +2063,20 @@ export class OracleAdapter {
     source: string,
     connection: Connection,
     importDirectory?: string,
+    reservedRun?: string,
   ): Promise<{ ready?: Promise<boolean>; close: () => Promise<void> } | undefined> {
     const key = importDirectory ? path.resolve(importDirectory) : '';
-    if (warmImportDisabled() || this.runner !== runProcess || this.warmImports.has(key)) return undefined;
-    const settings = await this.settings();
-    if (settings.mode !== 'cli' || (settings.databaseTransport ?? 'direct') !== 'direct') return undefined;
+    const options = await this.importServerOptions(source, importDirectory);
+    if (!options) return undefined;
     const selected = await this.selectedConnection(connection);
-    if (!selected?.name || selected.ords) return undefined;
-    const env: NodeJS.ProcessEnv = {
-      ...process.env,
-      SQLPATH: '',
-      ORACLE_PATH: '',
-      TNS_ADMIN: process.env.TNS_ADMIN,
-      JAVA_HOME: settings.javaHome,
-    };
-    delete env.NODE_OPTIONS;
-    delete env.JAVA_TOOL_OPTIONS;
-    delete env._JAVA_OPTIONS;
-    delete env.JDK_JAVA_OPTIONS;
-    // The compiler loads while the target is exported; keep that background work
-    // from taking the cores the export needs. The import itself is short.
-    env.JAVA_TOOL_OPTIONS = '-XX:ActiveProcessorCount=2';
-    if (this.warmImports.has(key)) return undefined;
-    const server = new WarmImportServer({
-      executable: settings.executable,
-      cwd: importDirectory ?? (await this.sessionHome()),
-      env,
-      restrictLevel: SCRIPT_RESTRICT_LEVEL,
-      warmup: `apex validate -input ${sqlclToken(source)}`,
-    });
+    if (!selected?.name || selected.ords || this.warmImports.has(key)) return undefined;
+    const session = currentPageSession();
+    const spare =
+      reservedRun && importDirectory ? await session?.take(reservedRun, importDirectory) : undefined;
+    const reusable = spare?.matches(options);
+    if (spare && !reusable) await spare.close();
+    const server = spare && reusable ? spare : new WarmImportServer(options);
+    if (reservedRun && session) server.connectForApply(selected.name);
     this.warmImports.set(key, server);
     return {
       ready: server.readiness,
@@ -1839,10 +2150,20 @@ export class OracleAdapter {
       );
       return String(result.message ?? 'Import successful');
     }
+    // Even when a writer logged in during the read phase verify its own
+    // session inside the fail-stop import batch, before the first write.
+    const qualified = selectedFiles && currentPageSession()?.qualified;
+    const guard = qualified
+      ? this.bindPreamble(this.pageBindings(env, qualified.workspace, qualified.alias), false) +
+        '\ndeclare matched number; begin\n' +
+        nativePageTarget(String(env.applicationId)).replace('select 1 from', 'select 1 into matched from') +
+        ';\nend;\n/\n'
+      : '';
     let result;
     try {
       result = await this.session(
-        `apex import -input ${sqlclToken(source)} -deployment ${sqlclToken(config)} -workspace ${sqlclToken(env.workspace)} -schema ${sqlclToken(env.parsingSchema)} -id ${env.applicationId}${selectedFiles ? ' -files ' + selectedFiles.map((file) => sqlclToken(file)).join(' ') : ''}`,
+        guard +
+          `apex import -input ${sqlclToken(source)} -deployment ${sqlclToken(config)} -workspace ${sqlclToken(env.workspace)} -schema ${sqlclToken(env.parsingSchema)} -id ${env.applicationId}${selectedFiles ? ' -files ' + selectedFiles.map((file) => sqlclToken(file)).join(' ') : ''}`,
         connection,
         true,
         signal,

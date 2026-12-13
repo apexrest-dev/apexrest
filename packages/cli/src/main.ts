@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { dispatch } from '../../core/src/service.ts';
+import { dispatch, prewarmCompiler } from '../../core/src/service.ts';
 import { internalOperations, schemas, toolCatalog } from '../../core/src/operations.ts';
 import { setPreviewOwner } from '../../core/src/preview/registry.ts';
 import type { Operation } from '../../core/src/operations.ts';
@@ -354,7 +354,10 @@ try {
   } else if (argv[0] === '--broker') {
     if (argv.length !== 2) throw new Fault('INVALID_INPUT', 'Invalid internal broker request.', 2);
     const { runBroker } = await import('../../core/src/broker.ts');
-    await runBroker(await loadProject(argv[1]!), dispatch);
+    const project = await loadProject(argv[1]!);
+    await runBroker(project, dispatch);
+    // The broker owns the compiler for queued intents. This is offline only.
+    prewarmCompiler(project.root);
     // The broker serves until it is stopped or idle; its server keeps the process alive.
     await new Promise(() => undefined);
   } else if (argv[0] === 'mcp') {
