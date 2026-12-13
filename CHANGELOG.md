@@ -4,6 +4,7 @@
 
 - **Parallel page delivery.** Prepare independent APEX 26.2 pages in one change set, review one diff and ship the exact selection. Local renderers and SQLcl imports have independent concurrency limits. A linked group stays together. Recovery checks the live source before planning any remaining work.
 - **Authoring workflows.** The project tool accepts versioned draft, module, change-set, repair and worker requests. The experimental [Composer](docs/composer.md) tool brings the bundle to thirteen MCP tools and six skills.
+- **Preview existing exports.** Resolve one configured parsing schema in local queries, keep composite sample keys intact and filter SDO JSON for generated map layers. Oracle Spatial validity remains a connected check.
 - Align the npm workspace, CLI, MCP server and both native plugin manifests at 3.1.0.
 
 - **Sync init after a full ship.** `apex sync --action init` no longer fails with `SYNC_SOURCE_CONFLICT` when the only differences are Oracle's export rewrites of sources a successful full `ship` just imported to the same target. Init adopts the server export, lists the files in `normalized` (rule `last-import-rewrite`) and names the run in `normalizedFromDeploymentRunId`. `SYNC_SOURCE_CONFLICT` now names the differing files. See [26.2 baseline](docs/apex-26.2.md#1-configure-sqlcl-and-initialize-the-baseline).

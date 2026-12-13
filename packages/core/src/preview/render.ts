@@ -990,6 +990,9 @@ export class ApexRenderer {
         });
     }
     if (!unique.size) unique.set('ID', { name: 'ID', type: 'number', pk: true });
+    const primaryKey = [...unique.values()].filter((column) => column.pk);
+    const composite = primaryKey.length > 1;
+    const quoted = (column: Column) => '"' + column.name.toUpperCase().replaceAll('"', '""') + '"';
     const definitions = [...unique.values()].map((column) => {
       const type =
         /number|integer/iu.test(column.type) || /(^ID|_ID)$/iu.test(column.name)
@@ -997,8 +1000,10 @@ export class ApexRenderer {
           : /date|timestamp/iu.test(column.type)
             ? 'DATE'
             : 'VARCHAR2(4000)';
-      return `"${column.name.toUpperCase()}" ${column.pk && type === 'NUMBER' ? 'INTEGER PRIMARY KEY' : type}`;
+      if (composite && column.pk) return quoted(column) + ' ' + type + ' NOT NULL';
+      return quoted(column) + ' ' + (column.pk && type === 'NUMBER' ? 'INTEGER PRIMARY KEY' : type);
     });
+    if (composite) definitions.push('PRIMARY KEY (' + primaryKey.map(quoted).join(', ') + ')');
     this.db.execute(`create table "${name.toUpperCase()}" (${definitions.join(', ')})`);
     const rows = this.options.sampleRows;
     for (let index = 1; index <= rows; index += 1) {
@@ -1168,7 +1173,8 @@ export class ApexRenderer {
    */
   repairSchema(ctx: RenderContext, region: ApxComponent, sql: string, message: string): boolean {
     if (this.data.dialect === 'oracle') return false;
-    const missingTable = /no such table: (?:main\.)?"?([\w$#]+)"?/iu.exec(message)?.[1];
+    // An unresolved foreign owner is not itself a missing application table.
+    const missingTable = /no such table: (?:main\.)?"?([\w$#]+)"?\s*$/iu.exec(message)?.[1];
     // Oracle-owned names are never application tables: a sample table would hide the real problem.
     if (
       missingTable &&

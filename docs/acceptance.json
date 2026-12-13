@@ -1496,6 +1496,19 @@
       "blocker": "Verified with deterministic local executors, including isolated project copies. Cross-machine transport and independent host qualification remain outside this evidence."
     },
     {
+      "id": "PREVIEW-EXPORTED-PAGES",
+      "criterion": "Local preview resolves one unambiguous project parsing schema in SELECT table sources, preserves a composite key on sample rows and distinguishes generated SDO JSON filtering from Oracle Spatial validity.",
+      "implementation": "implemented",
+      "verification": "passed",
+      "evidence": [
+        "tests/unit/preview-parsing-schema.test.ts",
+        "tests/unit/preview-charts.test.ts",
+        "tests/unit/map-queue.test.ts",
+        "docs/implementation-status.md"
+      ],
+      "blocker": "Local rendering covers the specified SQL subset. Geometry validity needs connected Oracle. Map interaction requires browser verification."
+    },
+    {
       "id": "PAGE-PARALLEL",
       "criterion": "One reviewed change set can render independent pages of one application concurrently and deploy its existing 26.2 pages in bounded SQLcl groups under one lease. Reconciliation preserves completed pages.",
       "implementation": "implemented",

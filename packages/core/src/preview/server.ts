@@ -64,6 +64,8 @@ export interface PreviewOptions {
   assetsDir?: string;
   /** SQLite file; defaults to <sourceDir>/.apex-local/preview.sqlite (service.ts passes a project path). */
   database?: string;
+  /** The only parsing schema configured for this application, when unambiguous. */
+  parsingSchema?: string;
   /** Delete the database and seed it again from .apex-local/*.sql. */
   reset?: boolean;
   host?: string;
@@ -237,7 +239,7 @@ export class PreviewServer {
       if (options.reset && file !== ':memory:')
         for (const suffix of ['', '-wal', '-shm']) fs.rmSync(file + suffix, { force: true });
       const fresh = file === ':memory:' || !fs.existsSync(file);
-      this.db = db = new LocalDatabase(file);
+      this.db = db = new LocalDatabase(file, options.oracle ? undefined : options.parsingSchema);
       this.seedProblems =
         fresh && !options.oracle ? ApexRenderer.seed(this.db, this.options.sourceDir, options.seedDirs) : [];
       const startedAt = new Date().toISOString();

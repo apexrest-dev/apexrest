@@ -2,6 +2,12 @@
 
 The current source and bundled plugin version is **3.1.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
 
+## Preview of an existing multi-page export
+
+A 16-page check exposed three SQLite preview gaps. A project with a single parsing schema can now resolve its qualified table references in local queries. Sample tables use one constraint for composite primary keys. Generated map layers can read SDO JSON by type and SRID. The preview warns that Oracle Spatial validity requires connected mode.
+
+In a local check of the export all 16 selected pages rendered. Tests cover ambiguous schemas, aliases, sample key uniqueness and filtering malformed or mismatched SDO fixtures. The connected rollback preview used Oracle on the same TEST application. These checks cover source rendering and leave actual browser interactions unverified.
+
 ## Parallel editing and delivery of existing pages
 
 A 26.2 `changeSet` assigns independent pages to at most four local threads by default. A single coordinator commits the reviewed diff. Ship can consume that commit's exact selection with `authorPlan` and uses up to two concurrent SQLcl imports by default. Linked groups stay together. The local and deployment limits are independent. See [parallel page changes](apex-26.2.md#change-several-pages-together) and [recovery](deployment-safety.md#interrupted-page-groups).

@@ -1,5 +1,6 @@
 import { bool, get, isObject, num, str, type ApxComponent, type ApxObject } from '../../apexlang.ts';
 import type { Row } from '../../database.ts';
+import { spatialFilter } from '../../../map-geometry.ts';
 import { registerExtension } from '../../extensions.ts';
 import type { ApexRenderer, RenderContext } from '../../render.ts';
 import { escapeHtml } from '../../theme.ts';
@@ -196,6 +197,21 @@ function rowStyle(props: ApxObject, row: Row, layer: Layer, kind: string): Style
   };
 }
 
+/** Only adapt the exact predicate emitted by map-report. Offline fixtures store SDO fields as JSON.
+ * Keep the original subquery and key predicate. Oracle retains the full spatial validity check.
+ */
+function sampleGeometrySql(sql: string, field: string) {
+  if (!/^[A-Z][A-Z0-9_$#]*$/u.test(field) || !sql.includes(' APX_FEATURE_ID from (')) return sql;
+  for (const type of [2001, 2003] as const) {
+    const filter = spatialFilter(field, type);
+    if (!sql.endsWith(' and ' + filter)) continue;
+    const ref = 'd.' + field;
+    const test = `case when json_valid(${ref}) then json_extract(${ref}, '$.SDO_SRID') = 4326 and json_extract(${ref}, '$.SDO_GTYPE') = ${type} else 0 end`;
+    return sql.slice(0, -filter.length) + test;
+  }
+  return sql;
+}
+
 export function renderMap(renderer: ApexRenderer, ctx: RenderContext, region: ApxComponent): string {
   const layers: Layer[] = [];
   const features: Feature[] = [];
@@ -233,7 +249,25 @@ export function renderMap(renderer: ApexRenderer, ctx: RenderContext, region: Ap
       layer.error = 'no SQL source';
       continue;
     }
-    const result = renderer.query(ctx, region, sql, num(props, 'performance.maxRowsToProcess', 0) || 5_000);
+    const sourceSql =
+      renderer.data.dialect === 'sqlite'
+        ? sampleGeometrySql(sql, str(props, 'columnMapping.geometryColumn').toUpperCase())
+        : sql;
+    if (sourceSql !== sql)
+      renderer.diagnose(
+        'warning',
+        'Map layer ' +
+          definition.id +
+          ' reads local SDO JSON by type and SRID. Use connected preview to check Oracle Spatial geometry validity.',
+        ctx.pageId,
+        region.id,
+      );
+    const result = renderer.query(
+      ctx,
+      region,
+      sourceSql,
+      num(props, 'performance.maxRowsToProcess', 0) || 5_000,
+    );
     if (result.error) {
       layer.error = result.error;
       continue;

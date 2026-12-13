@@ -4,7 +4,7 @@ import {
   executeJob,
   failQueuedJob,
   writeClaimedJobState
-} from "./chunk-HF4DJOHK.mjs";
+} from "./chunk-XKVZ3OLH.mjs";
 import {
   revisionOf
 } from "./chunk-7AKZWTZF.mjs";
@@ -39,7 +39,7 @@ async function pendingShip(ctx, jobId) {
     );
     const input = request2.input ?? {};
     if (request2.operation === "ship.intent") {
-      const { readShipIntent } = await import("./chunk-SGI2HNGD.mjs");
+      const { readShipIntent } = await import("./chunk-DFVOJVCW.mjs");
       const intent = await readShipIntent(ctx, String(input.intent ?? ""));
       return {
         jobId,
@@ -372,7 +372,7 @@ async function supersede(ctx, id, by, covered) {
   const state = await readJson(path2.join(root, "state.json"));
   if (state.operation === "ship.intent") {
     const request2 = await readJson(path2.join(root, "request.json"));
-    const { markIntentSuperseded } = await import("./chunk-SGI2HNGD.mjs");
+    const { markIntentSuperseded } = await import("./chunk-DFVOJVCW.mjs");
     await markIntentSuperseded(ctx, String(request2.input?.intent ?? ""), by).catch(() => void 0);
   }
   await writeClaimedJobState(root, {

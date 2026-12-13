@@ -4,6 +4,8 @@
 
 - Keep paired APEXlang comparisons specific to the pinned skills, model, task and target. Record failed attempts, repairs, phase timings and the final source comparison. Separate compiler and import results from browser and native-host checks.
 
+- Extend the exported-page preview check to more schema combinations and spatial datasets. Use connected Oracle for spatial validity and keep interactive map selection as a separate browser check.
+
 ## Parallel page delivery
 
 - Repeat the single-request workflow in fresh native Codex and Claude Code sessions with the bundled plugin. Keep the original application revision, rendered groups, reviewed file list, job ID, grant cleanup and final server comparison together.

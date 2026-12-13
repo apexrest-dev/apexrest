@@ -74,8 +74,7 @@ async function projectSource(ctx: ProjectContext, physical: string) {
 async function projectData(
   root: string,
   sourceDir: string,
-): Promise<{ database?: string; seedDirs?: string[] }> {
-  if (fs.existsSync(path.join(sourceDir, '.apex-local'))) return {};
+): Promise<{ database?: string; seedDirs?: string[]; parsingSchema?: string }> {
   let ctx;
   try {
     ctx = await loadProject(root);
@@ -83,7 +82,11 @@ async function projectData(
     return {};
   }
   if (!(await projectSource(ctx, sourceDir))) return {};
+  const owners = new Set(Object.values(ctx.config.environments).map((e) => e.parsingSchema));
+  const owner = owners.size === 1 ? { parsingSchema: [...owners][0]! } : {};
+  if (fs.existsSync(path.join(sourceDir, '.apex-local'))) return owner;
   return {
+    ...owner,
     database: path.join(ctx.root, '.apexrest', 'preview', 'preview.sqlite'),
     seedDirs: [path.resolve(ctx.root, ctx.config.database.migrationsDir), path.join(ctx.root, '.apex-local')],
   };
@@ -183,10 +186,12 @@ export async function previewStart(
     );
   const sourceDir = await resolveSource(root, input.sourceDir);
   await assetsReady(input.assetsDir);
+  const data = await projectData(root, sourceDir);
   const previous = running.get(sourceDir);
   if (
     previous &&
     !input.reset &&
+    previous.options.parsingSchema === data.parsingSchema &&
     input.port === undefined &&
     (previous.options.oracle?.environment ?? undefined) === input.env &&
     (previous.options.oracle?.commit === true) === commit
@@ -194,13 +199,13 @@ export async function previewStart(
     return describe(previous, true);
   if (previous) await stopServer(sourceDir, previous);
   const oracle = input.env ? await connectOracle(root, input.env, undefined, { commit }) : undefined;
-  const data = await projectData(root, sourceDir);
   const reviewFile = await reviewFileFor(root);
   const onLoad = await previewRevisionRecorder(root, sourceDir);
   const server = new PreviewServer({
     reviewFile,
     ...(onLoad ? { onLoad } : {}),
     ...(oracle ? { oracle } : {}),
+    ...(data.parsingSchema ? { parsingSchema: data.parsingSchema } : {}),
     ...(data.seedDirs ? { seedDirs: data.seedDirs } : {}),
     ...(data.database && !oracle ? { database: data.database } : {}),
     sourceDir,
@@ -583,12 +588,13 @@ export async function previewCheck(
     };
   }
   await assetsReady(input.assetsDir);
-  const { seedDirs } = await projectData(root, sourceDir);
+  const { seedDirs, parsingSchema } = await projectData(root, sourceDir);
   checkCancellation();
   const oracle = input.env ? await connectOracle(root, input.env) : undefined;
   const result = checkApplication({
     sourceDir,
     ...(oracle ? { oracle } : {}),
+    ...(parsingSchema ? { parsingSchema } : {}),
     ...(seedDirs ? { seedDirs } : {}),
     ...(input.assetsDir ? { assetsDir: input.assetsDir } : {}),
     ...(pages ? { pages } : {}),

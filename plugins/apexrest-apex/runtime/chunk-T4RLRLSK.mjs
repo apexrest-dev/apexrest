@@ -7,6 +7,9 @@ import {
   unregisterPreview
 } from "./chunk-KOUDEQPP.mjs";
 import {
+  spatialFilter
+} from "./chunk-PHTDK5HR.mjs";
+import {
   APEX_DOWNLOAD_URL,
   APEX_FULL_VERSION,
   BUTTON_SLOTS,
@@ -2879,7 +2882,39 @@ function rewriteJsonFunctions(text12) {
 }
 var IDENTITY_MARKER = "/*apex_local_identity*/";
 var PLAIN_DDL = /^\s*(?:create|alter)\s+(?:global\s+temporary\s+)?(?:table|(?:unique\s+)?index)\b/iu;
-function translateOracleSql(sql, local) {
+function localTableSources(text12, schema) {
+  if (!schema || !text12.includes(".") || !text12.toUpperCase().includes(schema)) return text12;
+  const { tokens, tail } = tokenizeSql(text12);
+  const scopes = [void 0];
+  for (let i = 0; i + 3 < tokens.length; i++) {
+    const token = tokens[i], level = scopes.length - 1;
+    if (isOpToken(token, "(")) scopes.push(void 0);
+    else if (isOpToken(token, ")")) scopes.pop();
+    else if (isWordToken(token, "select")) scopes[level] = "select";
+    else if (scopes[level] === "select" && isWordToken(token, "from")) scopes[level] = "from";
+    else if (isWordToken(
+      token,
+      "where",
+      "group",
+      "having",
+      "order",
+      "union",
+      "intersect",
+      "minus",
+      "connect",
+      "start"
+    ))
+      scopes[level] = void 0;
+    if (scopes[level] !== "from" || !(isWordToken(token, "from", "join") || isOpToken(token, ","))) continue;
+    const owner2 = tokens[i + 1];
+    if (owner2.kind !== "word") continue;
+    const name = owner2.text.startsWith('"') ? owner2.text.slice(1, -1) : owner2.text.toUpperCase();
+    if (name !== schema || !isOpToken(tokens[i + 2], ".") || tokens[i + 3]?.kind !== "word") continue;
+    if (!isOpToken(tokens[i + 4], "(", ".", "@")) owner2.text = "main";
+  }
+  return renderTokens(tokens) + tail;
+}
+function translateOracleSql(sql, local, parsingSchema) {
   if (/\bconnect\s+by\b(?!\s+(?:level|rownum)\b)/iu.test(sql)) sql = translateHierarchy(sql).sql;
   const trimmed = sql.trim().replace(/;\s*\/?\s*$/u, "").replace(/\n\/\s*$/u, "");
   const masked = maskLiterals(trimmed);
@@ -2889,7 +2924,7 @@ function translateOracleSql(sql, local) {
   };
   const uncommented = masked.text.replace(/--[^\n]*|\/\*[\s\S]*?\*\//gu, " ");
   const ddl = PLAIN_DDL.test(uncommented) && !/\bas\s*\(?\s*select\b/iu.test(uncommented);
-  let text12 = rewriteOuterJoins(uncommented).replace(/#OWNER#\s*\.\s*/gu, "").replace(/#OWNER#/gu, "'APEX_LOCAL'").replace(/\b(?:sys|public)\s*\.\s*dual\b/giu, "dual").replace(/\b(?:sys|public)\s*\.\s*(?=[A-Za-z_][\w$#]*\b(?!\s*[.(]))/giu, "").replace(/\bfrom\s+dual\b/giu, "").replace(/\bselect\s+unique\b/giu, "select distinct").replace(
+  let text12 = rewriteOuterJoins(localTableSources(uncommented, parsingSchema)).replace(/#OWNER#\s*\.\s*/gu, "").replace(/#OWNER#/gu, "'APEX_LOCAL'").replace(/\b(?:sys|public)\s*\.\s*dual\b/giu, "dual").replace(/\b(?:sys|public)\s*\.\s*(?=[A-Za-z_][\w$#]*\b(?!\s*[.(]))/giu, "").replace(/\bfrom\s+dual\b/giu, "").replace(/\bselect\s+unique\b/giu, "select distinct").replace(
     /\binterval\s+(\u0000\d+\u0000)\s+(day|hour|minute|second)s?\b(?:\s*\(\s*\d+\s*\))?/giu,
     (_whole, value2, unit) => `(cast(${value2} as real) / ${{ day: 1, hour: 24, minute: 1440, second: 86400 }[unit.toLowerCase()]})`
   ).replace(/\bdefault\s+on\s+null\b/giu, "default").replace(
@@ -3041,8 +3076,10 @@ var LocalDatabase = class {
   #dirtySequences = /* @__PURE__ */ new Set();
   #writes;
   #localFunctions = /* @__PURE__ */ new Map();
-  constructor(file) {
+  #parsingSchema;
+  constructor(file, parsingSchema) {
     this.file = file;
+    this.#parsingSchema = parsingSchema?.toUpperCase();
     if (file !== ":memory:") fs2.mkdirSync(path2.dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
     this.#registerOracleFunctions();
@@ -3430,7 +3467,7 @@ var LocalDatabase = class {
   #prepare(sql, binds) {
     this.#binds = Object.fromEntries(Object.entries(binds).map(([key, value2]) => [key.toUpperCase(), value2]));
     this.#syncFunctions();
-    const translated = translateOracleSql(sql, this.#localFunctions);
+    const translated = translateOracleSql(sql, this.#localFunctions, this.#parsingSchema);
     if (/\bapex_local_(?:nextval|currval)\(/u.test(translated)) this.#loadSequences();
     const values2 = {};
     for (const name of bindNames(translated)) {
@@ -8229,6 +8266,17 @@ function rowStyle(props, row, layer, kind) {
     scale: Math.max(0.2, Math.min(5, number2("pointObjects.shapeScale", 1)))
   };
 }
+function sampleGeometrySql(sql, field) {
+  if (!/^[A-Z][A-Z0-9_$#]*$/u.test(field) || !sql.includes(" APX_FEATURE_ID from (")) return sql;
+  for (const type of [2001, 2003]) {
+    const filter = spatialFilter(field, type);
+    if (!sql.endsWith(" and " + filter)) continue;
+    const ref2 = "d." + field;
+    const test = `case when json_valid(${ref2}) then json_extract(${ref2}, '$.SDO_SRID') = 4326 and json_extract(${ref2}, '$.SDO_GTYPE') = ${type} else 0 end`;
+    return sql.slice(0, -filter.length) + test;
+  }
+  return sql;
+}
 function renderMap(renderer, ctx, region) {
   const layers = [];
   const features = [];
@@ -8264,7 +8312,20 @@ function renderMap(renderer, ctx, region) {
       layer.error = "no SQL source";
       continue;
     }
-    const result = renderer.query(ctx, region, sql, num(props, "performance.maxRowsToProcess", 0) || 5e3);
+    const sourceSql = renderer.data.dialect === "sqlite" ? sampleGeometrySql(sql, str(props, "columnMapping.geometryColumn").toUpperCase()) : sql;
+    if (sourceSql !== sql)
+      renderer.diagnose(
+        "warning",
+        "Map layer " + definition.id + " reads local SDO JSON by type and SRID. Use connected preview to check Oracle Spatial geometry validity.",
+        ctx.pageId,
+        region.id
+      );
+    const result = renderer.query(
+      ctx,
+      region,
+      sourceSql,
+      num(props, "performance.maxRowsToProcess", 0) || 5e3
+    );
     if (result.error) {
       layer.error = result.error;
       continue;
@@ -30856,10 +30917,15 @@ var ApexRenderer = class {
         });
     }
     if (!unique.size) unique.set("ID", { name: "ID", type: "number", pk: true });
+    const primaryKey = [...unique.values()].filter((column2) => column2.pk);
+    const composite = primaryKey.length > 1;
+    const quoted = (column2) => '"' + column2.name.toUpperCase().replaceAll('"', '""') + '"';
     const definitions = [...unique.values()].map((column2) => {
       const type = /number|integer/iu.test(column2.type) || /(^ID|_ID)$/iu.test(column2.name) ? "NUMBER" : /date|timestamp/iu.test(column2.type) ? "DATE" : "VARCHAR2(4000)";
-      return `"${column2.name.toUpperCase()}" ${column2.pk && type === "NUMBER" ? "INTEGER PRIMARY KEY" : type}`;
+      if (composite && column2.pk) return quoted(column2) + " " + type + " NOT NULL";
+      return quoted(column2) + " " + (column2.pk && type === "NUMBER" ? "INTEGER PRIMARY KEY" : type);
     });
+    if (composite) definitions.push("PRIMARY KEY (" + primaryKey.map(quoted).join(", ") + ")");
     this.db.execute(`create table "${name.toUpperCase()}" (${definitions.join(", ")})`);
     const rows = this.options.sampleRows;
     for (let index = 1; index <= rows; index += 1) {
@@ -31000,7 +31066,7 @@ var ApexRenderer = class {
    */
   repairSchema(ctx, region, sql, message) {
     if (this.data.dialect === "oracle") return false;
-    const missingTable = /no such table: (?:main\.)?"?([\w$#]+)"?/iu.exec(message)?.[1];
+    const missingTable = /no such table: (?:main\.)?"?([\w$#]+)"?\s*$/iu.exec(message)?.[1];
     if (missingTable && /^(?:dual|sys|system|public|v\$\w*|gv\$\w*|user_\w+|all_\w+|dba_\w+)$/iu.test(missingTable))
       return false;
     if (missingTable) {
@@ -33301,7 +33367,7 @@ var PreviewServer = class {
       if (options3.reset && file !== ":memory:")
         for (const suffix of ["", "-wal", "-shm"]) fs13.rmSync(file + suffix, { force: true });
       const fresh = file === ":memory:" || !fs13.existsSync(file);
-      this.db = db2 = new LocalDatabase(file);
+      this.db = db2 = new LocalDatabase(file, options3.oracle ? void 0 : options3.parsingSchema);
       this.seedProblems = fresh && !options3.oracle ? ApexRenderer.seed(this.db, this.options.sourceDir, options3.seedDirs) : [];
       const startedAt = (/* @__PURE__ */ new Date()).toISOString();
       for (let attempt = 1; ; attempt++)
@@ -34038,7 +34104,6 @@ async function projectSource(ctx, physical) {
   return mapped === physical;
 }
 async function projectData(root, sourceDir) {
-  if (fs14.existsSync(path15.join(sourceDir, ".apex-local"))) return {};
   let ctx;
   try {
     ctx = await loadProject(root);
@@ -34046,7 +34111,11 @@ async function projectData(root, sourceDir) {
     return {};
   }
   if (!await projectSource(ctx, sourceDir)) return {};
+  const owners = new Set(Object.values(ctx.config.environments).map((e) => e.parsingSchema));
+  const owner2 = owners.size === 1 ? { parsingSchema: [...owners][0] } : {};
+  if (fs14.existsSync(path15.join(sourceDir, ".apex-local"))) return owner2;
   return {
+    ...owner2,
     database: path15.join(ctx.root, ".apexrest", "preview", "preview.sqlite"),
     seedDirs: [path15.resolve(ctx.root, ctx.config.database.migrationsDir), path15.join(ctx.root, ".apex-local")]
   };
@@ -34116,18 +34185,19 @@ async function previewStart(root, input) {
     );
   const sourceDir = await resolveSource(root, input.sourceDir);
   await assetsReady(input.assetsDir);
+  const data = await projectData(root, sourceDir);
   const previous = running2.get(sourceDir);
-  if (previous && !input.reset && input.port === void 0 && (previous.options.oracle?.environment ?? void 0) === input.env && previous.options.oracle?.commit === true === commit)
+  if (previous && !input.reset && previous.options.parsingSchema === data.parsingSchema && input.port === void 0 && (previous.options.oracle?.environment ?? void 0) === input.env && previous.options.oracle?.commit === true === commit)
     return describe(previous, true);
   if (previous) await stopServer(sourceDir, previous);
   const oracle = input.env ? await connectOracle(root, input.env, void 0, { commit }) : void 0;
-  const data = await projectData(root, sourceDir);
   const reviewFile = await reviewFileFor(root);
   const onLoad = await previewRevisionRecorder(root, sourceDir);
   const server = new PreviewServer({
     reviewFile,
     ...onLoad ? { onLoad } : {},
     ...oracle ? { oracle } : {},
+    ...data.parsingSchema ? { parsingSchema: data.parsingSchema } : {},
     ...data.seedDirs ? { seedDirs: data.seedDirs } : {},
     ...data.database && !oracle ? { database: data.database } : {},
     sourceDir,
@@ -34421,12 +34491,13 @@ async function previewCheck(root, input, signal) {
     };
   }
   await assetsReady(input.assetsDir);
-  const { seedDirs } = await projectData(root, sourceDir);
+  const { seedDirs, parsingSchema } = await projectData(root, sourceDir);
   checkCancellation();
   const oracle = input.env ? await connectOracle(root, input.env) : void 0;
   const result = checkApplication({
     sourceDir,
     ...oracle ? { oracle } : {},
+    ...parsingSchema ? { parsingSchema } : {},
     ...seedDirs ? { seedDirs } : {},
     ...input.assetsDir ? { assetsDir: input.assetsDir } : {},
     ...pages2 ? { pages: pages2 } : {},

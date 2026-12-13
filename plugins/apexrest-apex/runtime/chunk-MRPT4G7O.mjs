@@ -3,7 +3,7 @@ import {
   brokerStatus,
   startBroker,
   stopBroker
-} from "./chunk-T6E23J2M.mjs";
+} from "./chunk-EQPPMMCL.mjs";
 import {
   prepareScaffold,
   scaffoldSpec,
@@ -21,7 +21,7 @@ import {
   planRepairEdit,
   ruleId,
   storeReport
-} from "./chunk-RUWG7OYA.mjs";
+} from "./chunk-6LPGVURY.mjs";
 import {
   checkReadSet,
   planRecipeAllocations,
@@ -32,11 +32,11 @@ import {
 import {
   composeWorkflow,
   schemas
-} from "./chunk-AQWRQFKT.mjs";
+} from "./chunk-OBECY2EV.mjs";
 import {
   JobService,
   jobToolResult
-} from "./chunk-HF4DJOHK.mjs";
+} from "./chunk-XKVZ3OLH.mjs";
 import {
   browserPreferences
 } from "./chunk-F6PTAGL6.mjs";
@@ -45,6 +45,9 @@ import {
   lovEdit,
   lovFile
 } from "./chunk-ZEKVKYEA.mjs";
+import {
+  spatialFilter
+} from "./chunk-PHTDK5HR.mjs";
 import {
   fallbackCompilerDiagnostics,
   planPreview,
@@ -3710,7 +3713,7 @@ async function expandMap(ctx, input, initial, selectedTarget) {
     if (geo.kind === "coordinates" && names.some((f) => lookup(c, f).definition.type !== "number"))
       throw new Fault("MAP_COORDINATE_TYPE", c.id + " requires numeric latitude and longitude.", 2);
     const geometry = geo.kind === "coordinates" ? { kind: geo.kind, srid: geo.srid, latitude: names[0], longitude: names[1] } : { kind: geo.kind, srid: geo.srid, shape: geo.shape, field: names[0] };
-    const coordinates = geo.kind === "coordinates" ? "d." + names[0] + " between -90 and 90 and d." + names[1] + " between -180 and 180" : "d." + names[0] + " is not null and d." + names[0] + ".sdo_srid = 4326 and d." + names[0] + ".sdo_gtype = " + (geo.shape === "point" ? "2001" : "2003") + " and sdo_geom.validate_geometry_with_context(d." + names[0] + ",0.005) = 'TRUE'";
+    const coordinates = geo.kind === "coordinates" ? "d." + names[0] + " between -90 and 90 and d." + names[1] + " between -180 and 180" : spatialFilter(names[0], geo.shape === "point" ? 2001 : 2003);
     const columns = [.../* @__PURE__ */ new Set([key.name, title2.name, ...popup, ...names])];
     if (columns.includes("APX_FEATURE_ID"))
       throw new Fault(
@@ -8228,7 +8231,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       return { ...result, operation };
     }
     if (operation === "preview" || operation.startsWith("preview.")) {
-      const { previewDispatch } = await import("./chunk-3DCGZ4AQ.mjs");
+      const { previewDispatch } = await import("./chunk-T4RLRLSK.mjs");
       return success(operation, await previewDispatch(operation, parsed, root, signal));
     }
     const oracle = await sharedOracle();
@@ -8270,17 +8273,17 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
       case "setup":
       case "plugin.install":
       case "plugin.update": {
-        const { setup } = await import("./chunk-LYUBGGPB.mjs");
+        const { setup } = await import("./chunk-W3YNPPUG.mjs");
         data = await setup(parsed);
         break;
       }
       case "plugin.validate": {
-        const { validateNative } = await import("./chunk-LYUBGGPB.mjs");
+        const { validateNative } = await import("./chunk-W3YNPPUG.mjs");
         data = await validateNative(text3("from"));
         break;
       }
       case "plugin.uninstall": {
-        const { uninstallNative } = await import("./chunk-LYUBGGPB.mjs");
+        const { uninstallNative } = await import("./chunk-W3YNPPUG.mjs");
         data = await uninstallNative(text3("home") ?? managedHome(), Boolean(parsed.keepRuntime), {
           ...text3("codex") ? { codex: text3("codex") } : {}
         });
@@ -8392,7 +8395,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
         } catch (error) {
           if (bound && error instanceof Fault && error.code === "VALIDATION_FAILED") {
             try {
-              await (await import("./chunk-ESUIB36O.mjs")).annotateCompilerFault(await loadProject(bound.root), error);
+              await (await import("./chunk-NSWMXPKL.mjs")).annotateCompilerFault(await loadProject(bound.root), error);
             } catch {
               error.details = { ...error.details, repairReport: "unavailable" };
             }
@@ -8658,7 +8661,7 @@ async function dispatchObserved(operation, input = {}, signal, progress) {
             break;
           }
           case "ship.intent": {
-            const { runShipIntent } = await import("./chunk-SGI2HNGD.mjs");
+            const { runShipIntent } = await import("./chunk-DFVOJVCW.mjs");
             data = await runShipIntent(ctx, text3("intent"), deployment, parseDiagnostics, signal, progress);
             break;
           }

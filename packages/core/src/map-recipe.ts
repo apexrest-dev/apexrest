@@ -3,6 +3,7 @@ import { Fault } from './result.ts';
 import { loadEntity, type LoadedEntity } from './entities.ts';
 import { readGuard } from './grid-binding.ts';
 import { source } from './recipes.ts';
+import { spatialFilter } from './map-geometry.ts';
 import {
   lookup,
   reportColumns,
@@ -78,17 +79,7 @@ export async function expandMap(
     const coordinates =
       geo.kind === 'coordinates'
         ? 'd.' + names[0] + ' between -90 and 90 and d.' + names[1] + ' between -180 and 180'
-        : 'd.' +
-          names[0] +
-          ' is not null and d.' +
-          names[0] +
-          '.sdo_srid = 4326 and d.' +
-          names[0] +
-          '.sdo_gtype = ' +
-          (geo.shape === 'point' ? '2001' : '2003') +
-          ' and sdo_geom.validate_geometry_with_context(d.' +
-          names[0] +
-          ",0.005) = 'TRUE'";
+        : spatialFilter(names[0]!, geo.shape === 'point' ? 2001 : 2003);
     const columns = [...new Set([key.name, title.name, ...popup, ...names])];
     if (columns.includes('APX_FEATURE_ID'))
       throw new Fault(

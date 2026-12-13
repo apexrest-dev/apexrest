@@ -1422,8 +1422,48 @@ export const IDENTITY_MARKER = '/*apex_local_identity*/';
 /** DDL keeps plain expressions: SQLite rejects application functions in CHECK constraints and indexes. */
 const PLAIN_DDL = /^\s*(?:create|alter)\s+(?:global\s+temporary\s+)?(?:table|(?:unique\s+)?index)\b/iu;
 
+/** Map a project's own exported FROM/JOIN references to SQLite's main database.
+ * Leave aliases, functions, database links and other owners alone. Input is masked SQL.
+ */
+function localTableSources(text: string, schema?: string): string {
+  if (!schema || !text.includes('.') || !text.toUpperCase().includes(schema)) return text;
+  const { tokens, tail } = tokenizeSql(text);
+  // A FROM inside EXTRACT or TRIM is part of an expression. Track SELECT clauses per subquery.
+  const scopes: ('select' | 'from' | undefined)[] = [undefined];
+  for (let i = 0; i + 3 < tokens.length; i++) {
+    const token = tokens[i],
+      level = scopes.length - 1;
+    if (isOpToken(token, '(')) scopes.push(undefined);
+    else if (isOpToken(token, ')')) scopes.pop();
+    else if (isWordToken(token, 'select')) scopes[level] = 'select';
+    else if (scopes[level] === 'select' && isWordToken(token, 'from')) scopes[level] = 'from';
+    else if (
+      isWordToken(
+        token,
+        'where',
+        'group',
+        'having',
+        'order',
+        'union',
+        'intersect',
+        'minus',
+        'connect',
+        'start',
+      )
+    )
+      scopes[level] = undefined;
+    if (scopes[level] !== 'from' || !(isWordToken(token, 'from', 'join') || isOpToken(token, ','))) continue;
+    const owner = tokens[i + 1]!;
+    if (owner.kind !== 'word') continue;
+    const name = owner.text.startsWith('"') ? owner.text.slice(1, -1) : owner.text.toUpperCase();
+    if (name !== schema || !isOpToken(tokens[i + 2], '.') || tokens[i + 3]?.kind !== 'word') continue;
+    if (!isOpToken(tokens[i + 4], '(', '.', '@')) owner.text = 'main';
+  }
+  return renderTokens(tokens) + tail;
+}
+
 /** Rewrites the most common Oracle-only syntax into SQLite. Function differences are covered by UDFs. */
-export function translateOracleSql(sql: string, local?: LocalFunctions): string {
+export function translateOracleSql(sql: string, local?: LocalFunctions, parsingSchema?: string): string {
   // Hierarchical queries (START WITH ... CONNECT BY PRIOR) in any statement: regions, lists,
   // LOVs and PL/SQL cursors alike. `connect by level <= n` generators are handled below.
   if (/\bconnect\s+by\b(?!\s+(?:level|rownum)\b)/iu.test(sql)) sql = translateHierarchy(sql).sql;
@@ -1438,7 +1478,7 @@ export function translateOracleSql(sql: string, local?: LocalFunctions): string 
   };
   const uncommented = masked.text.replace(/--[^\n]*|\/\*[\s\S]*?\*\//gu, ' ');
   const ddl = PLAIN_DDL.test(uncommented) && !/\bas\s*\(?\s*select\b/iu.test(uncommented);
-  let text = rewriteOuterJoins(uncommented)
+  let text = rewriteOuterJoins(localTableSources(uncommented, parsingSchema))
     // #OWNER# is the parsing schema; locally every table is in the one schema.
     .replace(/#OWNER#\s*\.\s*/gu, '')
     .replace(/#OWNER#/gu, "'APEX_LOCAL'")
@@ -1663,8 +1703,10 @@ export class LocalDatabase implements AppData {
   #writes?: Set<string> | undefined;
   #localFunctions = new Map<string, { sqlName: string; params: string[] }>();
 
-  constructor(file: string) {
+  readonly #parsingSchema: string | undefined;
+  constructor(file: string, parsingSchema?: string) {
     this.file = file;
+    this.#parsingSchema = parsingSchema?.toUpperCase();
     if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
     this.#registerOracleFunctions();
@@ -2114,7 +2156,7 @@ export class LocalDatabase implements AppData {
   #prepare(sql: string, binds: Binds) {
     this.#binds = Object.fromEntries(Object.entries(binds).map(([key, value]) => [key.toUpperCase(), value]));
     this.#syncFunctions();
-    const translated = translateOracleSql(sql, this.#localFunctions);
+    const translated = translateOracleSql(sql, this.#localFunctions, this.#parsingSchema);
     if (/\bapex_local_(?:nextval|currval)\(/u.test(translated)) this.#loadSequences();
     const values: Record<string, SQLInputValue> = {};
     for (const name of bindNames(translated)) {

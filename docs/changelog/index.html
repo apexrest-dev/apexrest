@@ -5,6 +5,8 @@
 </li>
 <li><p><strong>Authoring workflows.</strong> The project tool accepts versioned draft, module, change-set, repair and worker requests. The experimental <a href="/apexrest/composer/">Composer</a> tool brings the bundle to thirteen MCP tools and six skills.</p>
 </li>
+<li><p><strong>Preview existing exports.</strong> Resolve one configured parsing schema in local queries, keep composite sample keys intact and filter SDO JSON for generated map layers. Oracle Spatial validity remains a connected check.</p>
+</li>
 <li><p>Align the npm workspace, CLI, MCP server and both native plugin manifests at 3.1.0.</p>
 </li>
 <li><p><strong>Sync init after a full ship.</strong> <code>apex sync --action init</code> no longer fails with <code>SYNC_SOURCE_CONFLICT</code> when the only differences are Oracle&#39;s export rewrites of sources a successful full <code>ship</code> just imported to the same target. Init adopts the server export, lists the files in <code>normalized</code> (rule <code>last-import-rewrite</code>) and names the run in <code>normalizedFromDeploymentRunId</code>. <code>SYNC_SOURCE_CONFLICT</code> now names the differing files. See <a href="/apexrest/apex-26.2/#1-configure-sqlcl-and-initialize-the-baseline">26.2 baseline</a>.</p>
