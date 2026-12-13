@@ -2,7 +2,7 @@
 
 This page explains how APEXREST is built: its packages, how a request runs, how SQLcl is kept alive, and where the Oracle, deployment and trust boundaries lie. It is for contributors and for anyone who needs to know why the plugin behaves as it does.
 
-APEXREST is one policy-aware core behind three surfaces: a stdio MCP server for Codex and Claude Code, the `apexrest` CLI and six skills that tell the host agent how to use them. Twelve MCP tools expose bounded operations; the CLI keeps granular commands. Both surfaces validate inputs against the same strict Zod schemas in `packages/core/src/operations.ts`.
+APEXREST is one policy-aware core behind three surfaces: a stdio MCP server for Codex and Claude Code, the `apexrest` CLI and six skills that tell the host agent how to use them. Thirteen MCP tools expose bounded operations, including the experimental Composer workflow. The CLI keeps granular commands. Both surfaces validate inputs against the same strict Zod schemas in `packages/core/src/operations.ts`.
 
 ![Codex or Claude Code writes APEXlang for local preview and an authorized Oracle APEX import.](assets/overview.svg)
 

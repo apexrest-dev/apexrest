@@ -48,7 +48,7 @@
       "authorization": "read-only-or-local",
       "steps": ["Open a fresh session; ask a trivial plugin question; record the first usage event."],
       "expected": [
-        "Six skills and twelve tools are discoverable. Record actual first-turn host input counters and the plugin context inventory against quality-performance.json. Whole-host counters do not isolate plugin attribution; mark that attribution unavailable unless independently measured."
+        "Six skills and thirteen tools are discoverable. Record actual first-turn host input counters and the plugin context inventory against quality-performance.json. Whole-host counters do not isolate plugin attribution; mark that attribution unavailable unless independently measured."
       ],
       "evidence": [
         "host, model, effort and plugin digest",

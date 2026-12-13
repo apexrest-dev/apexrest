@@ -20,6 +20,10 @@ Two local SQLcl experiments used independent copies of the 19-page TEST export. 
 
 Two separate project copies on the same machine rendered two other page titles through the CLI exchange. Reverse-order submission produced the serial revision, one aggregate validation and one journal commit. Repeating finish reused the completed session. Repository tests cover late owners, capacity, overlapping writes, cancellation, input drift, post-compile mutation, repairs and recovery. No cross-machine transport or native agent run is claimed.
 
+## Selected plan timing
+
+The selected planning comparison used two independent copies with the same two title changes and the same verified compiler input. Three alternating cold CLI pairs completed with the same selected scope and no database operations. Per-page exports took a median 11.114 s to return a reviewed plan. With a profile calibrated on the same TEST application, full-export extraction took 9.118 s. Corresponding export medians were 7.997 s and 6.049 s. The eight calibration exports were a separate setup cost. This comparison covers planning only.
+
 ## Exact offline validation (FAST-029–030, 047)
 
 A 20-page local workload repeated the same compiler input six times across two roots. The original process took 5,341 ms cold and a median of 602 ms warm. A separate cold process took 7,528 ms. This justified a bounded, opt-in trial. In a subsequent 24-call [comparison](testing.md#offline-validation-reuse), six complete validations took 7,712 and 7,818 ms in the two control series. Project scope took 7,568 ms (four hits) and same-user machine scope 7,257 ms (five hits). In a separate restart check the same installation verified six hits, including a 4,508 ms cold command with advisory analysis. Three standalone import-server warmups took 3,917–3,975 ms. They ran no import. The small total difference and cold-start variability do not justify enabling reuse by default.
@@ -36,6 +40,8 @@ A project validation can return an actionable report tied to the exact source, m
 
 ## Native maps and queue actions (FAST-013–014, 044–045)
 
+On a TEST export, the read-only queue and both API adapters passed full local APEXlang compilation. Six CodeScan findings on the queue detail were cleared by naming PL/SQL exceptions, using message and error constants, labeling the process block and delegating numeric item conversion to [APEX session state](https://docs.oracle.com/en/database/oracle/apex/26.2/apxdc/working-data-values-numbers.html). Dictionary metadata confirmed the APEX session-state accessor signatures. This does not establish that the reviewed business package is installed or that its transitions run.
+
 SQLcl accepted a 26.2 points and polygon page with two linked reports plus a queue and details using two API result adapters. The map uses the 26.2 layer definition in `resources/references/26.2/documents/app/page/region/layer/layer.md`, the geometry examples in `sample-maps/p00115-us-states-and-large-airports.md` and the object-click contract in `sample-maps/p00123-map-and-report.md` from the 26.2 public templates. Compiler checks do not execute SQL, validate package behavior, test permissions or observe map events. The separate instance still needs these checks.
 
 ## Native business pages and modules (FAST-009–012, 015, 041)
@@ -43,6 +49,8 @@ SQLcl accepted a 26.2 points and polygon page with two linked reports plus a que
 A reviewed 26.2 module combines recipe instances, navigation and links with a single journaled plan. Grid, faceted search, DATE calendar and ordered composite-key adapters are covered by repository tests. Local SQLcl validated all nine fixture pages 42–50 together and a three-page module with a linked report, modal form and two grids. The unchanged module repeated with zero writes. Distinct authorization schemes are checked in source fixtures. The offline compiler fixture used the blank starter's authorization reference. Native data handling and visible behavior require a separate instance.
 
 ## Local journals and change sets (FAST-024–025)
+
+On macOS, a real child process exited after replacing the first file and before checkpointing it. Reads remained blocked. Independent resume and restore trials matched the exact intended postimage and preimage respectively. Each repeated recovery reused the completed outcome.
 
 The bounded 26.2 planner resolves typed dependencies in memory. An offline CLI run added a static shared list and bound and refreshed items on pages 1 and 30. SQLcl 26.3.0.260.1620 validated that application without compiler diagnostics. The repository tests exercise concurrent writers, unknown bytes, lease loss, cancellation boundaries, interrupted journal detection and explicit resume or restore. Composer retains its original plan and receipt format. Local source generation and import remain separate operations.
 

@@ -2,7 +2,7 @@
 
 This page describes how APEXREST plugs into Codex and Claude Code: who owns what, which manifest files each host reads, and what an installation does and does not prove. Read it when you install the plugin in both hosts, change the manifests, or need to know where a host's responsibility ends.
 
-APEXREST targets Codex (desktop and CLI) and Claude Code with one bundle: six host-neutral skills and twelve bounded MCP tools served by `runtime/mcp.mjs`. The host executes the user's task in the open conversation; APEXREST supplies deterministic Oracle/APEX operations through local stdio MCP and the equivalent CLI. Current host qualification requirements are listed in [next actions](next-actions.md).
+APEXREST targets Codex (desktop and CLI) and Claude Code with one bundle: six host-neutral skills and thirteen bounded MCP tools served by `runtime/mcp.mjs`. The host executes the user's task in the open conversation; APEXREST supplies deterministic Oracle/APEX operations through local stdio MCP and the equivalent CLI. Current host qualification requirements are listed in [next actions](next-actions.md).
 
 ## Ownership
 

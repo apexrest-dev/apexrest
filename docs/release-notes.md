@@ -1,8 +1,12 @@
 # Current release notes
 
+## Unreleased source changes
+
+The source candidate exposes thirteen MCP tools. The experimental [Composer workflow](composer.md#local-crm-walkthrough) adds one tool. Versioned draft, module, change-set, repair and worker requests share the existing project tool. Check [implementation status](implementation-status.md) for precise qualification and scope. No new package version or native-host qualification is implied.
+
 ## Source bundle 2.9.0
 
-The repository bundle supports Codex and Claude Code with six skills and twelve MCP tools. This release makes the edit–preview–deploy loop faster and reviewable: you point at components in the local preview and leave comments or edit properties, and agents apply small changes through digest-bound semantic edits instead of rewriting page files.
+The original 2.9.0 bundle supported Codex and Claude Code with six skills and twelve MCP tools. This release makes the edit–preview–deploy loop faster and reviewable: you point at components in the local preview and leave comments or edit properties, and agents apply small changes through digest-bound semantic edits instead of rewriting page files.
 
 ## Changes
 

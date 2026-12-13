@@ -424,6 +424,28 @@
       ],
       "budgetMs": null,
       "samples": 3
+    },
+    {
+      "id": "A262-019",
+      "title": "Disjoint worker scope, fenced reassignment and aggregate validation",
+      "category": "speed+quality",
+      "acceptance": ["FAST-WORKERS"],
+      "execution": "manual",
+      "surface": "cli",
+      "authorization": "read-only-or-local",
+      "steps": [
+        "Review a module with two independent page tasks. Compare serial and bounded execution. Use two authorized isolated copies for an exchange and revoke the first owner before reassigning a task.",
+        "Submit the former owner's output, then the current one. Finish once with commit enabled and repeat finish."
+      ],
+      "expected": [
+        "The former owner is refused. Exact output and final revision match the serial plan. The coordinator validates one aggregate and completes one journal. No session starts a database operation."
+      ],
+      "evidence": [
+        "source and contract digests, node scopes, lease epochs and handoffs",
+        "elapsed and critical-path times, validation count, revision and journal ID",
+        "actual host arrangement and missing coverage"
+      ],
+      "budgetMs": null
     }
   ]
 }

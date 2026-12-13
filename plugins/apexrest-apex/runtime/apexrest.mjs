@@ -2,7 +2,7 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   dispatch
-} from "./chunk-ITQXJQOL.mjs";
+} from "./chunk-2E4NKOS2.mjs";
 import "./chunk-HBW3KV2F.mjs";
 import "./chunk-JDE7PFVN.mjs";
 import "./chunk-THHFBF2F.mjs";
@@ -344,7 +344,7 @@ try {
     await new Promise(() => void 0);
   } else if (argv[0] === "mcp") {
     if (argv.length !== 1) throw new Fault("INVALID_INPUT", "mcp accepts no arguments.", 2);
-    const { startMcp } = await import("./chunk-A23ZJ3JA.mjs");
+    const { startMcp } = await import("./chunk-U2UKG2VC.mjs");
     await startMcp();
   } else {
     const selectedOp = argv[0] === "--version" ? { op: "version", start: 1 } : selected;

@@ -2,7 +2,7 @@
 
 ![APEXREST pencil and ruler symbol](assets/apexrest-logo.svg)
 
-APEXREST is a plugin for Codex and Claude Code that builds, runs, ships and verifies Oracle APEX applications from APEXlang source: six skills, twelve MCP tools and the `apexrest` CLI over one runtime. Pick the task you have; each row leads to one guide.
+APEXREST is a plugin for Codex and Claude Code that builds, runs, ships and verifies Oracle APEX applications from APEXlang source: six skills, thirteen MCP tools and the `apexrest` CLI over one runtime. Pick the task you have; each row leads to one guide.
 
 ## Start here
 

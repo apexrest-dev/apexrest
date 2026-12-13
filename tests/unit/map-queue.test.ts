@@ -264,12 +264,20 @@ test('queue is read-only by default and API transitions require no DML grant', a
   for (const id of ['approve', 'reject'])
     assert.equal(source.split('authorizationScheme: @can-' + id).length - 1, 3);
   for (const s of [
-    'TASK_API.APPROVE(P_ID => to_number(:P64_ID), P_VERSION => to_number(:P64_VERSION_NO)',
+    "TASK_API.APPROVE(P_ID => apex_session_state.get_number(p_item => 'P64_ID'), P_VERSION => apex_session_state.get_number(p_item => 'P64_VERSION_NO')",
     'TASK_API.REJECT_TASK',
     "P_REASON => 'Doesn''t qualify'",
     'P_RESULT => l_outcome',
     'l_outcome is null',
-    'sqlcode = -20021',
+    'pragma exception_init(e_stale, -20021);',
+    'pragma exception_init(e_denied, -20022);',
+    'when e_stale then',
+    'when e_denied then',
+    'when others then',
+    'raise_application_error(co_unknown_code, co_unknown_message)',
+    'raise e_unknown;',
+    '<<apply_transition>>',
+    'end apply_transition;',
     'Access denied',
     'State unknown',
     'readback-reject',
@@ -278,7 +286,7 @@ test('queue is read-only by default and API transitions require no DML grant', a
     assert.ok(source.includes(s), s);
   assert.doesNotMatch(
     source,
-    /\bcommit\b|\bupdate\s+customers|autonomous_transaction|formAutoRowProcessing/iu,
+    /\bcommit\b|\bupdate\s+customers|autonomous_transaction|formAutoRowProcessing|to_number\(|sqlcode\s*=|raise_application_error\(-/iu,
   );
   assert.equal((await runRecipe(ctx, { request, dryRun: true })).planDigest, r.planDigest);
   const changed = await withActions({

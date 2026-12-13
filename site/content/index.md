@@ -13,7 +13,7 @@ APEXREST brings application source, Oracle compilation, controlled imports and r
 3. Connect a development target.
 4. Describe the change you want.
 
-The source repository provides six skills and twelve MCP tools over a persistent SQLcl engine, plus the `apexrest` CLI. Use the current source bundle for the features described here; see [release notes](../../docs/release-notes.md).
+The source repository provides six skills and thirteen MCP tools over a persistent SQLcl engine, plus the `apexrest` CLI. Use the current source bundle for the features described here; see [release notes](../../docs/release-notes.md).
 
 ![APEXREST connects an agent to native APEX source, Oracle validation, controlled deployment and verification](../../docs/assets/overview.svg)
 

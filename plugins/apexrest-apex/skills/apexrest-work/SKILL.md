@@ -5,7 +5,7 @@ description: 'Create or change Oracle APEX applications: references, APEXlang, c
 
 # APEX work
 
-Stay in Codex or Claude Code. `project` is the absolute folder with apexrest.json. `env` is its configured key.
+Stay in the current host session (Codex or Claude Code). `project` is the absolute folder with apexrest.json. `env` is its configured key.
 
 1. `apexrest_project action:init` with directory, profile 26.1/26.2 and template blank-app or customer-crm. Existing app uses inspect, sync status/changes. Use `apexrest_metadata_read` for columns, runtime-errors or page-timings.
 2. For reviewed [Composer](references/composer.md) blueprints try experimental `apexrest_compose action:workflow intent:local-generation outcome:preview`. Otherwise use [scaffold](references/scaffold.md), `apexrest_project action:scaffold` with one JSON spec. Known ID: use offline `apexrest_reference mode:read` with corpus, id and profile. For unknown IDs with Decisions or custom layouts use one `apexrest_reference mode:select` for UI needs. Reuse contracts. Read gaps only, at most 3 lookups per change, 8192 chars then nextOffset. Supply business SQL/PLSQL. Never read plugin implementation. See [apexlang](../apexrest-apexlang/SKILL.md).

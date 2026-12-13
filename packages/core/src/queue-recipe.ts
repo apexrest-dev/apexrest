@@ -113,8 +113,9 @@ function call(c: EntityContract, version: string, page: number, action: Action) 
           bad('Incompatible scalar type for ' + name + ' from ' + field.name);
         if (binding.from === 'record' && [c.key[0]!.toUpperCase(), version].includes(field.name))
           bad('Use the explicit key and expected-version bindings.');
-        const item = ':P' + page + '_' + field.name;
-        value = param.type === 'NUMBER' ? 'to_number(' + item + ')' : 'cast(' + item + ' as varchar2(4000))';
+        const item = 'P' + page + '_' + field.name;
+        // APEX owns session-state conversion, including the item's numeric display mask.
+        value = 'apex_session_state.get_' + param.type.toLowerCase() + '(p_item => ' + quote(item) + ')';
       }
     }
     return oracleName(name) + ' => ' + value;
@@ -127,37 +128,52 @@ function call(c: EntityContract, version: string, page: number, action: Action) 
     bad('The procedure must consume the record key and expected version and declare its outcome.');
   const invoke =
     oracleName(signature.package) + '.' + oracleName(signature.procedure) + '(' + actuals.join(', ') + ');';
-  const fail = (n: number, s: string) => 'raise_application_error(' + n + ', ' + quote(s) + ');';
-  const exception =
-    result.adapter === 'return-or-raise'
-      ? [
-          'if sqlcode = ' + result.stale + ' then ' + fail(-20011, messages.stale),
-          'elsif sqlcode = ' + result.denied + ' then ' + fail(-20012, messages.denied),
-          'else ' + fail(-20013, messages.unknown) + ' end if;',
-        ]
-      : [fail(-20013, messages.unknown)];
-  const check =
+  const failures = ['stale', 'denied', 'unknown'] as const;
+  const declarations = failures.flatMap((id, n) => [
+    '    co_' + id + '_code constant pls_integer := ' + (-20011 - n) + ';',
+    '    co_' + id + '_message constant varchar2(32767) := ' + quote(messages[id]) + ';',
+  ]);
+  const statuses =
     result.adapter === 'out-status'
       ? [
-          'if l_outcome = ' + quote(result.stale) + ' then ' + fail(-20011, messages.stale),
-          'elsif l_outcome = ' + quote(result.denied) + ' then ' + fail(-20012, messages.denied),
-          'elsif l_outcome is null or l_outcome <> ' +
-            quote(result.success) +
-            ' then ' +
-            fail(-20013, messages.unknown) +
-            ' end if;',
+          '    l_outcome varchar2(32767);',
+          '    co_accepted constant varchar2(32767) := ' + quote(result.success) + ';',
+          '    co_conflict constant varchar2(32767) := ' + quote(result.stale) + ';',
+          '    co_forbidden constant varchar2(32767) := ' + quote(result.denied) + ';',
+          '    e_unknown exception;',
+        ]
+      : [
+          '    pragma exception_init(e_stale, ' + result.stale + ');',
+          '    pragma exception_init(e_denied, ' + result.denied + ');',
+        ];
+  const checked =
+    result.adapter === 'out-status'
+      ? [
+          '    if l_outcome = co_conflict then',
+          '        raise e_stale;',
+          '    elsif l_outcome = co_forbidden then',
+          '        raise e_denied;',
+          '    elsif l_outcome is null or l_outcome <> co_accepted then',
+          '        raise e_unknown;',
+          '    end if;',
         ]
       : [];
   return [
-    ...(result.adapter === 'out-status' ? ['declare', 'l_outcome varchar2(4000);'] : []),
+    '<<apply_transition>>',
+    'declare',
+    ...declarations,
+    '    e_stale exception;',
+    '    e_denied exception;',
+    ...statuses,
     'begin',
-    'begin',
-    invoke,
-    'exception when others then',
-    ...exception,
-    'end;',
-    ...check,
-    'end;',
+    '    ' + invoke,
+    ...checked,
+    'exception',
+    ...failures.flatMap((id) => [
+      '    when ' + (id === 'unknown' ? 'others' : 'e_' + id) + ' then',
+      '        raise_application_error(co_' + id + '_code, co_' + id + '_message);',
+    ]),
+    'end apply_transition;',
   ].join('\n');
 }
 export async function expandQueue(

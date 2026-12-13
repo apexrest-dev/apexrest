@@ -7,13 +7,15 @@
   "cases": [
     {
       "id": "A261-001",
-      "title": "MCP startup and twelve-tool discovery",
+      "title": "MCP startup and thirteen-tool discovery",
       "acceptance": ["A01", "A03", "A27", "A36", "HOST-PARITY-01"],
       "execution": "harness",
       "surface": "stdio-MCP",
       "authorization": "read-only-or-local",
       "steps": ["List tools through real stdio MCP."],
-      "expected": ["Exactly twelve unique supported tools; removed controllers absent."],
+      "expected": [
+        "Exactly thirteen unique tools, including experimental Composer. Removed controllers stay absent."
+      ],
       "evidence": [
         "sanitized result code",
         "monotonic wall time",
@@ -2107,6 +2109,22 @@
       ],
       "evidence": ["qualification report"],
       "budgetMs": 3600000
+    },
+    {
+      "id": "A261-105",
+      "title": "Keep isolated generation outside the 26.1 source profile",
+      "acceptance": ["FAST-WORKERS"],
+      "execution": "manual",
+      "surface": "cli",
+      "authorization": "read-only-or-local",
+      "steps": [
+        "Take an author snapshot on a pinned 26.1 project. Request a change set with that profile, then present a worker plan digest from an unrelated 26.2 fixture."
+      ],
+      "expected": [
+        "Profile and plan ownership checks refuse the requests before generation. The original source, metadata and toolchain stay unchanged."
+      ],
+      "evidence": ["profile and diagnostic codes", "before and after inventories"],
+      "budgetMs": null
     }
   ],
   "metrics": "quality-performance.json"
