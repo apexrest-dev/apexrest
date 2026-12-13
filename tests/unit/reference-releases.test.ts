@@ -46,6 +46,35 @@ test('26.2 inventory search keeps the owning declarations in the first three wit
   assert.deepEqual(await referenceSearch('dashboard', '26.2', { corpus: 'patterns' }), []);
 });
 
+test('26.2 prose ranks the named owner and recognizes authoring verbs in both languages', async () => {
+  const cases = [
+    ['Shared LOV columns for a popup', 'lov/column/column'],
+    [
+      'Initialize form from the primary key',
+      'page/process/plugin-variants/form-initialization/form-initialization',
+    ],
+    [
+      'Dynamic action to run JavaScript on click',
+      'page/dynamic-action/plugin-variants/execute-js-code/execute-js-code',
+    ],
+    ['Динамічна дія JavaScript', 'page/dynamic-action/plugin-variants/execute-js-code/execute-js-code'],
+    ['Процес сторінки', 'page/process/process'],
+    ['Умова авторизації', 'authorization/authorization'],
+    [
+      'Налаштування звіту інтерактивна сітка',
+      'page/region/plugin-variants/interactive-grid/interactive-grid',
+    ],
+  ] as const;
+  for (const [query, expected] of cases) {
+    const hits = await referenceSearch(query, '26.2', { limit: 3 });
+    assert.ok(
+      hits.some((hit) => hit.id === 'oracle:26.2:inventory/app/' + expected),
+      query,
+    );
+    assert.ok(hits.every((hit) => hit.version.startsWith('26.2')));
+  }
+});
+
 test('release lookup defaults to immutable 26.1 and keeps 26.2 links and snapshots isolated', async (t) => {
   const old = process.env.APEXREST_RESOURCES;
   process.env.APEXREST_RESOURCES = resources;

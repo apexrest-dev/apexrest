@@ -143,7 +143,12 @@ function inventoryNames(reference: Reference) {
     reference.text.slice(0, 512),
   )?.[1];
   if (directory) names.push(referenceStems(directory));
-  return { names, owners: new Set(referenceStems(path.join(' '))) };
+  const parent = path.filter((part) => part !== 'plugin-variants').at(-1);
+  return {
+    names,
+    owners: new Set(referenceStems(path.join(' '))),
+    parent: parent ? referenceStems(parent) : [],
+  };
 }
 // Action variants in the Oracle catalog use verbs. Task descriptions often
 // use the corresponding noun and put the object first.
@@ -155,29 +160,71 @@ const actionNames = new Map([
   ['submission', 'submit'],
   ['refreshing', 'refresh'],
 ]);
+// Normalize prose only for the release-specific inventory. Preserve literal
+// grammar symbols, property names and every identifier lookup.
+const inventoryAliases = new Map([
+  ['javascript', 'js'],
+  ['run', 'execute'],
+  ['initialize', 'initialization'],
+  ['initialise', 'initialization'],
+  ['automatic', 'auto'],
+]);
+function inventoryTerms(query: string) {
+  const terms = referenceQueryTerms(
+    query.replace(/\bJavaScript\b/gi, 'javascript').replace(/ії(?=\P{L}|$)/gu, 'ія'),
+  );
+  for (const term of terms) {
+    const alternate = inventoryAliases.get(term.stem);
+    if (alternate) term.alternatives.push([alternate]);
+  }
+  return terms.length > 1 ? terms.filter((term) => term.stem !== 'from') : terms;
+}
+function inventoryContext(terms: ReturnType<typeof referenceQueryTerms>) {
+  // Use the same component vocabulary for owner matches and body lookup.
+  // Leave the original query intact for identifier and property routing.
+  const words = terms.map((term) => {
+    if (/\p{Script=Cyrillic}/u.test(term.stem))
+      return term.alternatives.find((a) => a.length === 1 && /^[a-z]+$/.test(a[0]!))?.[0] ?? term.stem;
+    return term.stem;
+  });
+  const alternatives = new Set(
+    terms.flatMap((term) => term.alternatives.filter((a) => a.length === 1).map((a) => a[0]!)),
+  );
+  for (const word of words) {
+    const verb = actionNames.get(word);
+    if (verb) alternatives.add(verb);
+  }
+  return { words, alternatives, phrase: ' ' + words.join(' ') + ' ' };
+}
 function inventoryMatch(
   declaration: ReturnType<typeof inventoryNames>,
-  phrase: string,
-  terms: ReturnType<typeof referenceQueryTerms>,
+  { words, alternatives, phrase }: ReturnType<typeof inventoryContext>,
 ) {
   if (!declaration) return 0;
   let score = 0;
   for (const name of declaration.names) {
     if (!name.length) continue;
     const at = phrase.indexOf(' ' + name.join(' ') + ' ');
-    const owners = terms.filter(({ stem }) => declaration.owners.has(stem) && !name.includes(stem)).length;
-    // A qualified variant can appear in a different word order. Require its
-    // parent and all parts of the variant name before using context.
+    const owners = words.filter((stem) => declaration.owners.has(stem) && !name.includes(stem)).length;
+    // A qualified variant can appear in a different word order. Match all
+    // parts and require an owner or a recognized synonym of the variant.
     if (at < 0) {
-      if (
-        owners &&
-        name.length > 1 &&
-        name.every((word) => terms.some(({ stem }) => word === stem || actionNames.get(stem) === word))
-      )
+      const synonym = words.some((word) => name.includes(inventoryAliases.get(word) ?? ''));
+      if (name.length > 1 && (owners || synonym) && name.every((word) => alternatives.has(word)))
         score = Math.max(score, name.length * 60 + owners * 90);
+      // A fully qualified parent can disambiguate a shortened variant name.
+      else if (
+        synonym &&
+        declaration.parent.length > 1 &&
+        declaration.parent.every((word) => alternatives.has(word))
+      )
+        score = Math.max(score, owners * 80);
       continue;
     }
-    score = Math.max(score, name.length * 70 + owners * 110 + (at === 0 ? 80 : 0));
+    const qualified =
+      declaration.parent.length > 0 &&
+      phrase.includes(' ' + [...declaration.parent, ...name].join(' ') + ' ');
+    score = Math.max(score, name.length * 70 + owners * 110 + (at === 0 ? 80 : 0) + (qualified ? 140 : 0));
   }
   return score;
 }
@@ -533,7 +580,10 @@ export async function referenceSearch(query: string, version?: string, options: 
     return publicTemplateSearch(query, selectedVersion, options);
   if (options.corpus === 'patterns')
     return patternSearch(query, version ?? (options.project ? undefined : selectedVersion), options);
-  const terms = referenceQueryTerms(query);
+  const terms =
+    selectedVersion.split('@')[0] === '26.2' && !identifierQuery(query) && options.kind !== 'grammar'
+      ? inventoryTerms(query)
+      : referenceQueryTerms(query);
   if (!terms.length) return [];
   const index = await referenceIndex(selectedVersion);
   const key = JSON.stringify([query.trim(), filterVersion, options.kind, options.family]);
@@ -555,6 +605,7 @@ export async function referenceSearch(query: string, version?: string, options: 
       for (const position of positions) counts[position]!++;
     }
     const phrase = queryPhrase(terms);
+    const inventoryQuery = inventoryContext(terms);
     const navigational = navigationalQuery(query);
     const identifier = identifierQuery(query);
     // A bare production name is an identifier lookup; a prose word that happens to equal a
@@ -616,7 +667,7 @@ export async function referenceSearch(query: string, version?: string, options: 
           kind === 'template'
             ? 100
             : kind === 'contract'
-              ? 5 + (identifier ? 100 : inventoryMatch(entry.declaration, phrase, terms))
+              ? 5 + (identifier ? 100 : inventoryMatch(entry.declaration, inventoryQuery))
               : kind === 'grammar'
                 ? (identifier || options.kind === 'grammar' ? 0 : -40) +
                   (entry.title.endsWith('-line') ? -20 : 0)

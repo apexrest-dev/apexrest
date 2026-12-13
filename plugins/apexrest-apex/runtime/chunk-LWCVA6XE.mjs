@@ -1133,7 +1133,12 @@ function inventoryNames(reference) {
     reference.text.slice(0, 512)
   )?.[1];
   if (directory2) names.push(referenceStems(directory2));
-  return { names, owners: new Set(referenceStems(path16.join(" "))) };
+  const parent = path16.filter((part) => part !== "plugin-variants").at(-1);
+  return {
+    names,
+    owners: new Set(referenceStems(path16.join(" "))),
+    parent: parent ? referenceStems(parent) : []
+  };
 }
 var actionNames = /* @__PURE__ */ new Map([
   ["invocation", "invoke"],
@@ -1143,19 +1148,55 @@ var actionNames = /* @__PURE__ */ new Map([
   ["submission", "submit"],
   ["refreshing", "refresh"]
 ]);
-function inventoryMatch(declaration, phrase, terms) {
+var inventoryAliases = /* @__PURE__ */ new Map([
+  ["javascript", "js"],
+  ["run", "execute"],
+  ["initialize", "initialization"],
+  ["initialise", "initialization"],
+  ["automatic", "auto"]
+]);
+function inventoryTerms(query) {
+  const terms = referenceQueryTerms(
+    query.replace(/\bJavaScript\b/gi, "javascript").replace(new RegExp("\u0456\u0457(?=\\P{L}|$)", "gu"), "\u0456\u044F")
+  );
+  for (const term of terms) {
+    const alternate = inventoryAliases.get(term.stem);
+    if (alternate) term.alternatives.push([alternate]);
+  }
+  return terms.length > 1 ? terms.filter((term) => term.stem !== "from") : terms;
+}
+function inventoryContext(terms) {
+  const words = terms.map((term) => {
+    if (new RegExp("\\p{Script=Cyrillic}", "u").test(term.stem))
+      return term.alternatives.find((a) => a.length === 1 && /^[a-z]+$/.test(a[0]))?.[0] ?? term.stem;
+    return term.stem;
+  });
+  const alternatives = new Set(
+    terms.flatMap((term) => term.alternatives.filter((a) => a.length === 1).map((a) => a[0]))
+  );
+  for (const word of words) {
+    const verb = actionNames.get(word);
+    if (verb) alternatives.add(verb);
+  }
+  return { words, alternatives, phrase: " " + words.join(" ") + " " };
+}
+function inventoryMatch(declaration, { words, alternatives, phrase }) {
   if (!declaration) return 0;
   let score = 0;
   for (const name of declaration.names) {
     if (!name.length) continue;
     const at = phrase.indexOf(" " + name.join(" ") + " ");
-    const owners = terms.filter(({ stem }) => declaration.owners.has(stem) && !name.includes(stem)).length;
+    const owners = words.filter((stem) => declaration.owners.has(stem) && !name.includes(stem)).length;
     if (at < 0) {
-      if (owners && name.length > 1 && name.every((word) => terms.some(({ stem }) => word === stem || actionNames.get(stem) === word)))
+      const synonym = words.some((word) => name.includes(inventoryAliases.get(word) ?? ""));
+      if (name.length > 1 && (owners || synonym) && name.every((word) => alternatives.has(word)))
         score = Math.max(score, name.length * 60 + owners * 90);
+      else if (synonym && declaration.parent.length > 1 && declaration.parent.every((word) => alternatives.has(word)))
+        score = Math.max(score, owners * 80);
       continue;
     }
-    score = Math.max(score, name.length * 70 + owners * 110 + (at === 0 ? 80 : 0));
+    const qualified2 = declaration.parent.length > 0 && phrase.includes(" " + [...declaration.parent, ...name].join(" ") + " ");
+    score = Math.max(score, name.length * 70 + owners * 110 + (at === 0 ? 80 : 0) + (qualified2 ? 140 : 0));
   }
   return score;
 }
@@ -1423,7 +1464,7 @@ async function referenceSearch(query, version, options = {}) {
     return publicTemplateSearch(query, selectedVersion, options);
   if (options.corpus === "patterns")
     return patternSearch(query, version ?? (options.project ? void 0 : selectedVersion), options);
-  const terms = referenceQueryTerms(query);
+  const terms = selectedVersion.split("@")[0] === "26.2" && !identifierQuery(query) && options.kind !== "grammar" ? inventoryTerms(query) : referenceQueryTerms(query);
   if (!terms.length) return [];
   const index = await referenceIndex(selectedVersion);
   const key = JSON.stringify([query.trim(), filterVersion, options.kind, options.family]);
@@ -1442,6 +1483,7 @@ async function referenceSearch(query, version, options = {}) {
       for (const position2 of positions) counts[position2]++;
     }
     const phrase = queryPhrase(terms);
+    const inventoryQuery = inventoryContext(terms);
     const navigational = navigationalQuery(query);
     const identifier3 = identifierQuery(query);
     const symbolic = identifier3 || options.kind === "grammar" || query.trim().startsWith("grammar:");
@@ -1486,7 +1528,7 @@ async function referenceSearch(query, version, options = {}) {
         titleWeight: kind === "grammar" && !identifier3 && options.kind !== "grammar" ? 150 : 2e3,
         // Prefer concrete templates, then the owning contract; grammar wrappers and incidental
         // productions rank below unless a production or property name is being looked up.
-        prior: kind === "template" ? 100 : kind === "contract" ? 5 + (identifier3 ? 100 : inventoryMatch(entry.declaration, phrase, terms)) : kind === "grammar" ? (identifier3 || options.kind === "grammar" ? 0 : -40) + (entry.title.endsWith("-line") ? -20 : 0) : 0,
+        prior: kind === "template" ? 100 : kind === "contract" ? 5 + (identifier3 ? 100 : inventoryMatch(entry.declaration, inventoryQuery)) : kind === "grammar" ? (identifier3 || options.kind === "grammar" ? 0 : -40) + (entry.title.endsWith("-line") ? -20 : 0) : 0,
         routing: entry.routing,
         canonical: entry.canonical,
         length: reference.text.length,

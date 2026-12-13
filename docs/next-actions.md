@@ -2,7 +2,7 @@
 
 ## Local generation qualification
 
-- Exercise supported 26.1 full imports on a matching target, and check a 26.2 mismatch in the opposite direction. Keep the two release reports separate. Compare inventory search with independent author queries outside the regression set.
+- Exercise supported 26.1 full imports on a matching target, and check a 26.2 mismatch in the opposite direction. Keep the two release reports separate. Have another author review expected inventory IDs, especially the distinction between an email template and the processes using it. Keep independent evaluation queries separate from tuning examples.
 
 - Run the updated preview revision and journal tests on Windows, including a project under a temporary path with a short directory name. The local alias regression covers the resolver mismatch but does not establish a Windows result.
 
