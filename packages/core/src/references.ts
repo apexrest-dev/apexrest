@@ -25,7 +25,8 @@ import {
 import { resourceRoot } from './project.ts';
 import { loadProject, managedHome } from './config.ts';
 import { readJson, exists, writeJson, canonical, hash } from './fs.ts';
-import { Fault, verifiedVendorReferencePage } from './result.ts';
+import { composerProfiles } from './composer/profiles.ts';
+import { exactReadMetadata, Fault, verifiedVendorReferencePage } from './result.ts';
 import { qualifiedRecipes262, recipe262Read } from './reference-recipes262.ts';
 import { catalogSearch, catalogRead } from './composer/catalog.ts';
 import { componentSearch, componentRead, componentCandidates } from './components.ts';
@@ -730,6 +731,7 @@ export async function referenceRead(
     title: index.link(item.id).title ?? item.id,
     version: item.version,
     source: item.source,
+    sha256: hash(text),
     kind: item.kind ?? 'guide',
     ...(item.verification ? { verification: item.verification } : {}),
     content,
@@ -746,6 +748,71 @@ export async function referenceRead(
     classification: 'vendor-reference-data',
   };
   return item.document ? verifiedVendorReferencePage(page) : page;
+}
+/** The exact route never invokes ranking, Decisions, or a semantic fallback. */
+export async function exactReferenceRead(input: {
+  id: string;
+  offset: number;
+  limit: number;
+  project?: string | undefined;
+  version?: string | undefined;
+  corpus?: string | undefined;
+  profile?: string | undefined;
+}) {
+  const { id, project, version, offset, limit } = input;
+  const corpus = id.startsWith('block:')
+    ? 'blocks'
+    : id.startsWith('blueprint:')
+      ? 'blueprints'
+      : id.startsWith('component:') || id.startsWith('oracle:26.2:public-template/')
+        ? 'components'
+        : id.startsWith('pattern:')
+          ? 'patterns'
+          : 'apexlang';
+  if (input.corpus && input.corpus !== corpus)
+    throw new Fault('REFERENCE_NAMESPACE_MISMATCH', 'The ID belongs to ' + corpus + '.', 2);
+  const requested = input.profile;
+  const pinned = requested ? composerProfiles[requested] : undefined;
+  const release = pinned?.mmd.match(/^\d+\.\d+/u)?.[0] ?? requested;
+  if (requested && !pinned && !['26.1', '26.2'].includes(requested))
+    throw new Fault('REFERENCE_PROFILE_INCOMPATIBLE', 'Unknown compatibility profile.', 2);
+  const composer = corpus === 'blocks' || corpus === 'blueprints';
+  if (!composer && release && version && version.split('@')[0] !== release)
+    throw new Fault('REFERENCE_PROFILE_INCOMPATIBLE', 'Profile and release differ.', 2);
+  const page = await referenceRead(id, offset, limit, project, composer ? undefined : (version ?? release));
+  const info = page as Record<string, unknown>;
+  const profiles = info.profiles as string[] | undefined;
+  const compatibility = info.compatibility as { mmdVersion?: string } | undefined;
+  const profile =
+    profiles?.find(
+      (p) => p === requested || (!pinned && composerProfiles[p]?.mmd.startsWith((release ?? '') + '.')),
+    ) ??
+    profiles?.[0] ??
+    (page.version.startsWith('26.') ? page.version.split('@')[0]! : null);
+  if (info.readiness === 'unresolved')
+    throw new Fault('REFERENCE_UNRESOLVED', 'This reference has unresolved dependencies.', 5);
+  if (
+    (composer && version && version !== page.version) ||
+    (requested &&
+      (composer
+        ? !profile ||
+          !profiles?.some(
+            (p) => p === requested || (!pinned && composerProfiles[p]?.mmd.startsWith(release + '.')),
+          )
+        : page.version.split('@')[0] !== release ||
+          (pinned && compatibility?.mmdVersion && pinned.mmd !== compatibility.mmdVersion)))
+  )
+    throw new Fault(
+      'REFERENCE_PROFILE_INCOMPATIBLE',
+      'The registered version or profile does not match this exact ID.',
+      2,
+    );
+  const level = String(
+    info.readiness ??
+      info.status ??
+      (info.qualification ? 'compiler-qualified-example' : (info.verification ?? 'reference')),
+  );
+  return exactReadMetadata(page, corpus, requested ?? profile, level);
 }
 export async function referenceSync(version: string, dryRun: boolean) {
   const entries = (await referenceIndex(version)).upstream.filter((r) => versionMatches(r.version, version));

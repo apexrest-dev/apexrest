@@ -33,7 +33,7 @@
   - Collect at least 20 successful samples per arm and scenario before reporting p95.
   - Keep `APEXREST_SHIP_SHARED_READS` off by default. Its 4–7 % gain was below the promotion threshold.
   - Supply `--host-events` from a recorded agent session to complete the prompt, model and tool stages of V11 (APE-412). When browser verification is requested, repeat the V12 paint measurements (APE-436) on another host, then measure native APEX separately.
-  - Write a user-invoked command that measures and writes the D07 export profile; the local profile was assembled from `scripts/bench/export-direct.mjs` by hand.
+  - Qualify the bounded D07 calibration command on an authorized direct SQLcl target. Keep passive collection and automatic profile updates off unless normal exports establish drift.
   - Observe natively what was not covered:
     - A06/A07/A08/A14 on 26.1;
     - item and region moves (A08);

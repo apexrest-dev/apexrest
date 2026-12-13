@@ -2,45 +2,45 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   dispatch
-} from "./chunk-53IPBF26.mjs";
-import "./chunk-HV6INOBH.mjs";
-import "./chunk-ZVS7RQOI.mjs";
+} from "./chunk-SUEL25DL.mjs";
+import "./chunk-YU7I5OB7.mjs";
+import "./chunk-ANNIGYKS.mjs";
 import {
   setPreviewOwner
-} from "./chunk-SC3MDPKZ.mjs";
-import "./chunk-J7CDNMYF.mjs";
-import "./chunk-QKUEUSYS.mjs";
-import "./chunk-ZJ5HX2TF.mjs";
-import "./chunk-QPDAGNVD.mjs";
-import "./chunk-L5OCTNGO.mjs";
+} from "./chunk-AB4AEPXZ.mjs";
+import "./chunk-QKCGMVUP.mjs";
+import "./chunk-WTHRJK3Y.mjs";
+import "./chunk-5LWTWNYL.mjs";
+import "./chunk-TOP7T4GJ.mjs";
+import "./chunk-OVRDKSM7.mjs";
 import {
   internalOperations,
   schemas,
   toolCatalog
-} from "./chunk-LCF56JWJ.mjs";
-import "./chunk-CUAFZBOC.mjs";
-import "./chunk-NHDCUX6X.mjs";
-import "./chunk-SFTJ4UFS.mjs";
-import "./chunk-SOXVSIMX.mjs";
+} from "./chunk-5L7RWQKW.mjs";
+import "./chunk-JBWZEQL2.mjs";
+import "./chunk-PZE5ZSFP.mjs";
+import "./chunk-FKMKVHEZ.mjs";
+import "./chunk-I7QYUIQ7.mjs";
 import {
   executeJob,
   failQueuedJob
-} from "./chunk-GA6D4QJV.mjs";
-import "./chunk-7IQFGG2Q.mjs";
-import "./chunk-HTNHLRBQ.mjs";
-import "./chunk-34XQXKPM.mjs";
+} from "./chunk-C6UBCO46.mjs";
+import "./chunk-IKDC7QMV.mjs";
+import "./chunk-NCNFBIUD.mjs";
+import "./chunk-LFPHED5U.mjs";
 import {
   loadProject
-} from "./chunk-DGLQUIDP.mjs";
+} from "./chunk-2H46TDQX.mjs";
 import "./chunk-4GRGGAQV.mjs";
-import "./chunk-QFGYYOGM.mjs";
-import "./chunk-TFWCGZ7D.mjs";
-import "./chunk-RMC43QZ6.mjs";
-import "./chunk-73XLCIQK.mjs";
+import "./chunk-XTJS5SJS.mjs";
+import "./chunk-SNWGCEWR.mjs";
+import "./chunk-ZEQF2J4M.mjs";
+import "./chunk-ZKXWMR63.mjs";
 import {
   Fault,
   failure
-} from "./chunk-HQWBYXA6.mjs";
+} from "./chunk-D2BESFNI.mjs";
 import "./chunk-NNKK245H.mjs";
 
 // packages/cli/src/main.ts
@@ -94,7 +94,9 @@ var numbers = /* @__PURE__ */ new Set([
   "port",
   "sampleRows",
   "decisionTimeoutMs",
-  "elapsedMs"
+  "elapsedMs",
+  "attempts",
+  "timeoutSeconds"
 ]);
 var BANNER = "APEXREST for Codex and Claude Code \u2014 independent Oracle APEX developer tools";
 var EXIT_CODES = "Exit codes: 0 success, 1 failed, 2 input, 3 dependency, 4 approval, 5 conflict, 6 unknown/cancelled.";
@@ -323,12 +325,12 @@ try {
     }
   } else if (argv[0] === "--broker") {
     if (argv.length !== 2) throw new Fault("INVALID_INPUT", "Invalid internal broker request.", 2);
-    const { runBroker } = await import("./chunk-WNI662EB.mjs");
+    const { runBroker } = await import("./chunk-5ULHRDNU.mjs");
     await runBroker(await loadProject(argv[1]), dispatch);
     await new Promise(() => void 0);
   } else if (argv[0] === "mcp") {
     if (argv.length !== 1) throw new Fault("INVALID_INPUT", "mcp accepts no arguments.", 2);
-    const { startMcp } = await import("./chunk-W7UMOUNJ.mjs");
+    const { startMcp } = await import("./chunk-4EZUPOQO.mjs");
     await startMcp();
   } else {
     const selectedOp = argv[0] === "--version" ? { op: "version", start: 1 } : selected;
@@ -376,7 +378,7 @@ try {
     }
     const servesPreview = ["preview.start", "compose.workflow", "compose.resume"].includes(selectedOp.op);
     if (servesPreview) setPreviewOwner("cli");
-    let result = selectedOp.op === "ship" ? await (await import("./chunk-6NOX3OBW.mjs")).shipThroughBroker(input, dispatch) : void 0;
+    let result = selectedOp.op === "ship" ? await (await import("./chunk-F3MTFYOC.mjs")).shipThroughBroker(input, dispatch) : void 0;
     if (!result) {
       result = await dispatch(selectedOp.op, input);
       if (selectedOp.op === "ship" && input.mode === "apply" && result.data && typeof result.data === "object")

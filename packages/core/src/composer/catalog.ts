@@ -3,7 +3,7 @@ import { readFile, readdir, cp, mkdir } from 'node:fs/promises';
 import { resourceRoot } from '../project.ts';
 import { inventory, exists, hash } from '../fs.ts';
 import { Fault } from '../result.ts';
-import { blockSchema, evidenceSchema, rendererSchema, type Block } from './schemas.ts';
+import { blueprintSchema, blockSchema, evidenceSchema, rendererSchema, type Block } from './schemas.ts';
 import { readDocument, semanticDigest, safePath, parseDocumentData, validate } from './formats.ts';
 
 export interface Package {
@@ -242,23 +242,41 @@ export async function bundledBlueprintProfiles(): Promise<Record<string, string[
 }
 export async function catalogRead(id: string, offset = 0, limit = 4096, project?: string) {
   let content: string;
+  let profiles: string[] = [],
+    requires: string[] = [],
+    status = 'example';
   if (id.startsWith('blueprint:')) {
     const root = path.join(resourceRoot(), 'blueprints'),
-      index = JSON.parse(await readFile(path.join(root, 'index.json'), 'utf8')) as {
+      index = JSON.parse(await readFile(await safePath(root, 'index.json'), 'utf8')) as {
         id: string;
+        sha256: string;
         path: string;
       }[];
     const entry = index.find((e) => e.id === id);
     if (!entry) throw new Fault('REFERENCE_NOT_FOUND', 'Unknown blueprint.', 2);
     content = await readFile(await safePath(root, entry.path), 'utf8');
+    if (hash(content) !== entry.sha256 || index.filter((item) => item.id === id).length !== 1)
+      throw new Fault('CATALOG_INVALID', 'Blueprint checksum or registered identity changed.', 5);
+    const blueprint = blueprintSchema.parse(parseDocumentData(content));
+    profiles = [blueprint.application.compatibilityProfile];
+    requires = [...new Set(Object.values(blueprint.blocks).map((instance) => instance.use))];
   } else {
     const [selector, sourcePath] = id.split('/source/');
     const pkg = (await loadCatalog(project, false)).packages.get(selector!);
     if (!pkg) throw new Fault('REFERENCE_NOT_FOUND', 'Unknown exact block version.', 2);
+    if (pkg.manifest.status === 'revoked')
+      throw new Fault('REFERENCE_REVOKED', 'This exact block version is revoked.', 5);
+    if (id.split('/source/').length > 2 || sourcePath === '')
+      throw new Fault('REFERENCE_NOT_FOUND', 'Invalid source ID.', 2);
+    profiles = pkg.manifest.compatibility.profileRefs;
+    requires = [...pkg.manifest.requires.blocks, ...pkg.manifest.recipeRefs];
+    status = pkg.manifest.status;
     if (sourcePath) {
       if (!pkg.manifest.source.files.includes(sourcePath))
         throw new Fault('REFERENCE_NOT_FOUND', 'Source is outside declared package payload.', 2);
       content = await readFile(await safePath(pkg.directory, sourcePath), 'utf8');
+      if (hash(content) !== pkg.files[sourcePath])
+        throw new Fault('PACKAGE_CORRUPT', 'Block source differs from the verified manifest.', 5);
     } else
       content = JSON.stringify(
         { manifest: pkg.manifest, digest: pkg.digest, files: pkg.files, evidence: pkg.evidence },
@@ -269,11 +287,13 @@ export async function catalogRead(id: string, offset = 0, limit = 4096, project?
   return {
     id,
     title: id,
-    version: id.split('@')[1] ?? '1',
+    version: id.split('/source/')[0]!.split('@')[1] ?? '1',
+    profiles,
+    status,
     source: 'bundled-composer-catalog',
     offset,
     length: content.length,
-    requires: [] as string[],
+    requires,
     related: [] as string[],
     relatedCount: 0,
     relatedOmittedCount: 0,

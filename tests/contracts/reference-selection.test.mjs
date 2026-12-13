@@ -66,6 +66,34 @@ test('packaged select has thirteen-tool MCP/CLI parity, bounded output and expli
       encoding: 'utf8',
       timeout: 10000,
     });
+  const exact = await client.callTool({
+    name: 'apexrest_reference',
+    arguments: {
+      project: root,
+      mode: 'read',
+      corpus: 'components',
+      id: 'component:catalog',
+      profile: '26.1',
+      limit: 500,
+    },
+  });
+  const direct = cli(
+    'docs',
+    'read',
+    'component:catalog',
+    '--corpus',
+    'components',
+    '--profile',
+    '26.1',
+    '--limit',
+    '500',
+    '--json',
+  );
+  assert.equal(direct.status, 0, direct.stdout);
+  const local = JSON.parse(direct.stdout).data;
+  assert.equal(local.selectionPath, 'exact-id');
+  assert.equal(local.remoteCalls, 0);
+  assert.deepEqual(JSON.parse(exact.content[0].text).data, local);
   const cliResult = cli('docs', 'select', 'картка показника та interactive grid', '--limit', '8', '--json');
   assert.equal(cliResult.status, 0, cliResult.stdout);
   const cliData = JSON.parse(cliResult.stdout).data;

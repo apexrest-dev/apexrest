@@ -2,6 +2,12 @@
 
 The current source and bundled plugin version is **2.9.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
 
+## Exact references and export estimates (FAST-023, 035–036, 048)
+
+Known IDs use the offline reader. A local in-process component-catalog read took 59.8 ms on first access, with a 0.38 ms median over ten identical repeats, one document digest and zero network calls. There is no additional result cache. This is a reader microbenchmark, with no measured end-to-end benefit from more caching.
+
+The direct read-only calibration command, opt-in observation and deterministic profile replay are implemented. Repository fixtures verify fallback, cancellation, tampering, drift, narrow cohorts, opt-in switching and rollback. Collection and automatic updates remain off pending real workload evidence. See [the existing application workflow](existing-app.md).
+
 ## Local generation and preview (FAST-001–004, 016–017, 037–040)
 
 Starter generation binds the selected build and Oracle MMD before publication. Local SQLcl generated and validated blank starters on 26.1.2.132.1334 and 26.3.0.260.1620. The experimental [Composer route](composer.md#local-crm-walkthrough) uses operation-owned compilation, exact plan inputs and durable workflow checkpoints. Page edits and generation return a versioned advisory manifest. Preview checks report the requested scope, checked pages, global findings and actual revision. The relocated stdio contract covers plan parity, job polling and registered artifact materialization.

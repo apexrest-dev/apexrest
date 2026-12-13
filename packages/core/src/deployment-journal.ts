@@ -2,6 +2,7 @@ import path from 'node:path';
 import { open, readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { canonical, hash, exists, readJson, writeJson } from './fs.ts';
+import { correlationId } from './spans.ts';
 import { Fault } from './result.ts';
 import type { DeployPlan } from './deploy.ts';
 import { LocalDeploymentControl } from './deployment-control.ts';
@@ -26,6 +27,8 @@ export function journalBinding(runId: string, plan: DeployPlan) {
   };
 }
 export async function appendJournal(runDir: string, event: Record<string, unknown>, updateState = true) {
+  const trace = correlationId();
+  if (trace && !event.correlationId) event = { ...event, correlationId: trace };
   const journal = await open(path.join(runDir, 'journal.jsonl'), 'a', 0o600);
   try {
     await journal.writeFile(JSON.stringify(event) + '\n');

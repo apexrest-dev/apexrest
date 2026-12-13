@@ -160,3 +160,24 @@ apexrest apex sync --env dev --action invalidate --json
 - [APEX 26.2 partial imports](apex-26.2.md): import modes, requirements, readback and recovery.
 - [Deployment safety](deployment-safety.md): authorization, exact plans, backups and interrupted imports.
 - [Configuration](configuration.md): environments and connection references.
+
+## Measure the selection export cost
+
+Use an existing project and mapped environment with direct SQLcl. The explicit read-only command writes a local profile and a private report. For example, run
+
+```sh
+apexrest apex calibrate --project /abs/project --env dev --pages 10 20 --attempts 12 --timeout-seconds 180 --json
+apexrest apex export-profile --project /abs/project --env dev --action status --json
+```
+
+Choose one to five existing positive page IDs. The budget includes a full and a page warmup, then at least three alternating pairs covering every requested page. The minimum budget is two plus twice the larger of three and the page count. The maximum is 24 exports and 900 seconds. The command records startup, reuse, artifact checks, timings, application size and failures. It stops early when both relative median absolute deviations are at most 20%. A timeout, changed identity or contents, missing page, incomplete series or incompatible transport leaves the previous profile intact.
+
+The profile is valid for 30 days for the same target, application, APEX version and compiler. Its crossover is an estimate based on medians. A missing, incompatible, invalid or expired profile uses the normal per-page fallback. Shared observations still require a full export. A saved plan retains its chosen strategy and exact selected scope.
+
+### Optional drift review
+
+By default, no passive observations are stored. Use `--action observe --admission-file .apexrest/proof.json` only with evidence from ordinary verified exports. Provide `profileDigest` from status and a `samples` array. Each sample has the status response's `binding` and `host`, an ISO `capturedAt`, `operation` (page, full or shared), `mode` (warm or cold), `transport` (direct-cli), `fileCount`, `durationMs`, `verified` and `status` (ok, failed, cancelled, incomplete or truncated). Use the measured export interval. Never include SQL, source contents or connection details.
+
+Three verified observations with at least 30% median drift allow passive collection and a recommendation. No extra Oracle calls are issued. The private file retains at most 96 observations from 30 days and twelve decisions. Replay uses up to nine fresh samples per strategy from seven days after the previous calibration, grouped by host, transport, reuse and binding. A single-page sample must represent one export. Failed and shared observations stay outside cost estimates.
+
+`--action automatic` requires separate qualifying samples for both strategies, at least five each in the same cohort, stable dispersion and a changed crossover. The older strategy limits the replacement date. `--action disable` stops collection without changing the profile. `--action rollback` restores the verified predecessor and disables collection. Review the decision log with `--action status`.

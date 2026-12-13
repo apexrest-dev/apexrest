@@ -2031,6 +2031,21 @@
         "minLength": 1,
         "maxLength": 4096
       },
+      "corpus": {
+        "type": "string",
+        "enum": [
+          "apexlang",
+          "components",
+          "patterns",
+          "blocks",
+          "blueprints"
+        ]
+      },
+      "profile": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
       "id": {
         "type": "string",
         "maxLength": 200
@@ -2239,6 +2254,82 @@
     "required": [
       "env",
       "action"
+    ],
+    "additionalProperties": false
+  },
+  "apex.calibrate": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+      },
+      "env": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$"
+      },
+      "pages": {
+        "minItems": 1,
+        "maxItems": 5,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[1-9]\\d{0,4}$"
+        }
+      },
+      "attempts": {
+        "default": 12,
+        "type": "integer",
+        "minimum": 8,
+        "maximum": 24
+      },
+      "timeoutSeconds": {
+        "default": 180,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 900
+      }
+    },
+    "required": [
+      "env",
+      "pages"
+    ],
+    "additionalProperties": false
+  },
+  "apex.export-profile": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+      },
+      "env": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$"
+      },
+      "action": {
+        "default": "status",
+        "type": "string",
+        "enum": [
+          "status",
+          "observe",
+          "automatic",
+          "disable",
+          "rollback"
+        ]
+      },
+      "admissionFile": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      }
+    },
+    "required": [
+      "env"
     ],
     "additionalProperties": false
   },
@@ -3163,12 +3254,12 @@
         "maxLength": 256
       },
       "id": {
-        "description": "read: reference ID",
+        "description": "read: exact ID, offline",
         "type": "string",
+        "minLength": 1,
         "maxLength": 200
       },
       "corpus": {
-        "default": "apexlang",
         "type": "string",
         "enum": [
           "apexlang",

@@ -65,6 +65,8 @@ const numbers = new Set([
   'sampleRows',
   'decisionTimeoutMs',
   'elapsedMs',
+  'attempts',
+  'timeoutSeconds',
 ]);
 const BANNER = 'APEXREST for Codex and Claude Code — independent Oracle APEX developer tools';
 const EXIT_CODES =

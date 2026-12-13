@@ -37,6 +37,7 @@ export const jobOperations = [
   'apex.sync',
   'apex.generate',
   'apex.export',
+  'apex.calibrate',
   'apex.validate',
   'deploy.plan',
   'deploy.apply',

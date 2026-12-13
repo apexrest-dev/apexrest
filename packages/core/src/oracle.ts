@@ -994,58 +994,68 @@ export class OracleAdapter {
       output: result.output,
     };
   }
-  async exportApplication(env: Environment, connection: Connection, format: 'APEXLANG' | 'SQL' = 'APEXLANG') {
-    const compiler = await this.requireCapability('export');
+  async exportApplication(
+    env: Environment,
+    connection: Connection,
+    format: 'APEXLANG' | 'SQL' = 'APEXLANG',
+    signal?: AbortSignal,
+  ) {
+    const compiler = await this.requireCapability('export', signal);
     const stage = await this.stage();
-    const ords = (await this.settings()).databaseTransport === 'ords';
-    const exportRoot = ords ? path.join(stage, 'export') : stage;
-    const result = ords
-      ? {
-          output: String(
-            (
-              await this.ordsBridge(
-                {
-                  operation: 'export',
-                  applicationId: env.applicationId,
-                  exportType: format,
-                  split: format === 'APEXLANG',
-                  outputDirectory: exportRoot,
-                },
-                connection,
-                undefined,
-                stage,
-              )
-            ).message ?? 'Export successful',
-          ),
-        }
-      : await this.session(
-          `apex export -applicationid ${env.applicationId} -exptype ${format} -skipExportDate -expOriginalIds -dir ${sqlclToken(stage)}`,
-          connection,
-          false,
-          undefined,
-          stage,
-          'text',
-          undefined,
-          false,
-          'export',
-        );
-    const directory = format === 'APEXLANG' ? await this.findApplication(exportRoot) : exportRoot;
-    const files = await inventory(directory);
-    if (
-      !Object.keys(files).length ||
-      (format === 'SQL' && !Object.keys(files).some((f) => f.endsWith('.sql')))
-    )
-      throw new Fault('EMPTY_BACKUP', 'Oracle export produced no usable files.', 1);
-    // Callers own `stage` and remove it with discardStage() once copied or compared.
-    return {
-      directory,
-      files,
-      digest: hash(canonical(files)),
-      format,
-      compiler,
-      output: result.output,
-      stage,
-    };
+    try {
+      const ords = (await this.settings()).databaseTransport === 'ords';
+      const exportRoot = ords ? path.join(stage, 'export') : stage;
+      const result = ords
+        ? {
+            output: String(
+              (
+                await this.ordsBridge(
+                  {
+                    operation: 'export',
+                    applicationId: env.applicationId,
+                    exportType: format,
+                    split: format === 'APEXLANG',
+                    outputDirectory: exportRoot,
+                  },
+                  connection,
+                  signal,
+                  stage,
+                )
+              ).message ?? 'Export successful',
+            ),
+          }
+        : await this.session(
+            `apex export -applicationid ${env.applicationId} -exptype ${format} -skipExportDate -expOriginalIds -dir ${sqlclToken(stage)}`,
+            connection,
+            false,
+            signal,
+            stage,
+            'text',
+            undefined,
+            false,
+            'export',
+          );
+      const directory = format === 'APEXLANG' ? await this.findApplication(exportRoot) : exportRoot;
+      const files = await inventory(directory);
+      if (
+        !Object.keys(files).length ||
+        (format === 'SQL' && !Object.keys(files).some((f) => f.endsWith('.sql')))
+      )
+        throw new Fault('EMPTY_BACKUP', 'Oracle export produced no usable files.', 1);
+      // Callers own `stage` and remove it with discardStage() once copied or compared.
+      return {
+        directory,
+        files,
+        digest: hash(canonical(files)),
+        format,
+        compiler,
+        output: result.output,
+        stage,
+      };
+    } catch (error) {
+      await this.discardStage(stage);
+      throw error;
+    }
   }
   /** Native page export; shared files use an explicitly bound full APEXlang observation. */
   async exportSelection(
@@ -1055,6 +1065,7 @@ export class OracleAdapter {
     source: string,
     knownFiles: Record<string, string> = {},
     exportScope: 'selected' | 'full' = 'selected',
+    signal?: AbortSignal,
   ) {
     if (
       !selected.length ||
@@ -1073,13 +1084,13 @@ export class OracleAdapter {
         'Component export requires direct SQLcl CLI transport.',
         3,
       );
-    const compiler = await this.requireCapability('export');
+    const compiler = await this.requireCapability('export', signal);
     const stage = await this.stage(),
       directory = path.join(stage, 'selection');
     await mkdir(directory, { mode: 0o700 });
     try {
       if (exportScope === 'full') {
-        const exported = await this.exportApplication(env, connection, 'APEXLANG');
+        const exported = await this.exportApplication(env, connection, 'APEXLANG', signal);
         try {
           // Full observations may include unrelated files; only the reviewed scope is retained.
           let picked: Record<string, string>;
@@ -1114,7 +1125,7 @@ export class OracleAdapter {
           "select 'PAGE' component_type, to_char(page_id) component_id, to_char(page_id) component_name from apex_application_pages where application_id = :p_app",
         );
       const metadata = queries.length
-        ? await this.jsonQuery(queries.join(' union all '), connection, { p_app: env.applicationId })
+        ? await this.jsonQuery(queries.join(' union all '), connection, { p_app: env.applicationId }, signal)
         : [];
       for (const file of selected) {
         const page = /^pages\/p(\d{5})/.exec(file);
@@ -1146,8 +1157,12 @@ export class OracleAdapter {
           `apex export -applicationid ${env.applicationId} -exptype APEXLANG -skipExportDate -expOriginalIds -dir ${sqlclToken(exportDirectory)} -expComponents ${sqlclToken(mapping.type + ':' + mapping.id)}`,
           connection,
           false,
-          undefined,
+          signal,
           exportDirectory,
+          'text',
+          undefined,
+          false,
+          'export',
         );
         outputs.push(result.output);
         const emitted = await inventory(exportDirectory);
@@ -1509,12 +1524,12 @@ export class OracleAdapter {
       versions: this.parseTargetVersions(versions!),
     };
   }
-  async applicationMetadata(env: Environment, connection: Connection) {
+  async applicationMetadata(env: Environment, connection: Connection, signal?: AbortSignal) {
     const rows = await this.jsonQuery(
       applicationMetadataSql,
       connection,
       { p_app_id: env.applicationId, p_workspace: env.workspace, p_owner: env.parsingSchema },
-      undefined,
+      signal,
       'applicationMetadata',
     );
     return parseApplicationMetadata(rows);

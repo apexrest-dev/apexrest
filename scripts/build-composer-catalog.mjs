@@ -46,6 +46,15 @@ console.log(JSON.stringify({schemaVersion:1,packages:entries}));
     if ((await readFile('resources/blocks/generator.json', 'utf8')) !== generator)
       throw new Error('Stale Composer generator identity; run npm run composer:catalog.');
   } else await writeFile('resources/blocks/generator.json', generator);
+  const indexFile = 'resources/blueprints/index.json';
+  const blueprints = JSON.parse(await readFile(indexFile, 'utf8'));
+  for (const entry of blueprints)
+    entry.sha256 = sha256(await readFile(path.join('resources/blueprints', entry.path)));
+  const pinned = JSON.stringify(blueprints, null, 2) + '\n';
+  if (check) {
+    if ((await readFile(indexFile, 'utf8')) !== pinned)
+      throw new Error('Stale blueprint checksums. Run npm run composer:catalog.');
+  } else await writeFile(indexFile, pinned);
   const text = JSON.stringify(JSON.parse(result.stdout), null, 2) + '\n';
   if (check) {
     if ((await readFile('resources/blocks/manifest.json', 'utf8')) !== text)

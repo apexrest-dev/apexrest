@@ -162,6 +162,26 @@ export function artifactPage<T extends Record<string, unknown> = Record<string, 
   safeArtifactPages.add(page);
   return page;
 }
+/** Keep the existing pagination trust boundary when adding fixed exact-read provenance. */
+export function exactReadMetadata<T extends { nextOffset: number | null }>(
+  page: T,
+  corpus: string,
+  profile: string | null,
+  evidence: string,
+) {
+  const result = {
+    ...page,
+    selectionPath: 'exact-id' as const,
+    remoteCalls: 0,
+    corpus: redact(corpus),
+    profile: profile ? redact(profile) : null,
+    evidenceLevel: redact(evidence),
+    truncated: page.nextOffset !== null,
+  };
+  if (safeArtifactPages.has(page)) safeArtifactPages.add(Object.freeze(result));
+  if (verifiedVendorPages.has(page)) verifiedVendorPages.add(Object.freeze(result));
+  return result;
+}
 export function redact(value: string): string {
   return value
     .replace(/\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{16,}\b/g, '[REDACTED]')

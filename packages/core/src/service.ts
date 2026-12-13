@@ -1,3 +1,5 @@
+import { calibrateExports } from './export-calibration.ts';
+import { exportProfilePolicy } from './export-observations.ts';
 import { fileURLToPath } from 'node:url';
 import { withSqlclTimings, sqlclTimings } from './sqlcl-timings.ts';
 import { composeWorkflow } from './composer/workflow.ts';
@@ -5,7 +7,7 @@ import { composePlan, composeMaterialize } from './composer/service.ts';
 import { VERSION } from './version.ts';
 import path from 'node:path';
 import { doctor, lockDiagnostics } from './doctor.ts';
-import { referenceSearch, referenceRead, referenceSync } from './references.ts';
+import { referenceSearch, exactReferenceRead, referenceSync } from './references.ts';
 import { referenceSelect } from './reference-selection.ts';
 import { failure, Fault, success, type Result } from './result.ts';
 import { schemas } from './operations.ts';
@@ -233,6 +235,8 @@ function routeReference(parsed: Record<string, unknown>) {
       input: {
         project: rest.project,
         version: rest.version,
+        corpus: rest.corpus,
+        profile: rest.profile,
         id,
         offset,
         ...(typeof limit === 'number' ? { limit: Math.min(limit, 8192) } : {}),
@@ -537,13 +541,7 @@ async function dispatchObserved(
         break;
       case 'docs.read':
         await requireCatalog();
-        data = await referenceRead(
-          text('id'),
-          Number(parsed.offset),
-          Number(parsed.limit),
-          text('project'),
-          text('version'),
-        );
+        data = await exactReferenceRead(schemas['docs.read'].parse(parsed));
         break;
       case 'docs.sync':
         data = await referenceSync(text('version'), Boolean(parsed.dryRun));
@@ -665,15 +663,26 @@ async function dispatchObserved(
             );
             break;
           }
+          case 'apex.calibrate':
+            data = await calibrateExports(ctx, schemas['apex.calibrate'].parse(parsed), oracle, signal);
+            break;
+          case 'apex.export-profile':
+            data = await exportProfilePolicy(ctx, schemas['apex.export-profile'].parse(parsed));
+            break;
           case 'apex.generate': {
             const generated = await oracle.generate(
               text('name'),
               text('alias') ?? ctx.config.application.alias,
+              signal,
             );
-            data = {
-              ...(await installSources(generated.directory, ctx.root, text('output'))),
-              compiler: generated.compiler,
-            };
+            try {
+              data = {
+                ...(await installSources(generated.directory, ctx.root, text('output'))),
+                compiler: generated.compiler,
+              };
+            } finally {
+              await oracle.discardStage?.(generated.stage);
+            }
             break;
           }
           case 'apex.sync':
@@ -703,12 +712,16 @@ async function dispatchObserved(
             }
             const connection = await resolveConnection(env.readConnectionRef);
             await oracle.verifyTarget(env, connection);
-            const exported = await oracle.exportApplication(env, connection);
-            data = await installSources(
-              exported.directory,
-              ctx.root,
-              operation === 'project.adopt' ? ctx.config.application.sourceDir : text('output'),
-            );
+            const exported = await oracle.exportApplication(env, connection, 'APEXLANG', signal);
+            try {
+              data = await installSources(
+                exported.directory,
+                ctx.root,
+                operation === 'project.adopt' ? ctx.config.application.sourceDir : text('output'),
+              );
+            } finally {
+              await oracle.discardStage?.(exported.stage);
+            }
             break;
           }
           case 'peer.review':

@@ -488,7 +488,7 @@ test('chart ink follows the theme: unchanged in light styles, theme text tokens 
 });
 
 test('chart initialization JavaScript is reported as not applied: warning, visible note and notAppliedLocally', async (t) => {
-  const page = `page 5 (
+  const page = `page 85 (
     name: Trend JS
     alias: TREND-JS
 ${chart(
@@ -535,14 +535,14 @@ ${sql('select quarter, sum(amount) amount from sales group by quarter order by 1
 )}
 )
 `;
-  const { app, assets } = await workspace(t, { ...FILES, 'pages/p00005-trend-js.apx': page });
+  const { app, assets } = await workspace(t, { ...FILES, 'pages/p00085-trend-js.apx': page });
 
   const gaps = localGaps(loadApplication(app));
   assert.deepEqual(
     gaps.map((gap) => [gap.pageId, gap.component, gap.property]),
     [
-      ['5', 'region trendjs', 'componentAdvanced.initJavaScriptFunction'],
-      ['5', 'region trendadv', 'advanced.initJavaScriptFunction'],
+      ['85', 'region trendjs', 'componentAdvanced.initJavaScriptFunction'],
+      ['85', 'region trendadv', 'advanced.initJavaScriptFunction'],
     ],
   );
   assert.match(gaps[0]!.message, /does not run in the local preview; check its effect/);
@@ -563,7 +563,7 @@ ${sql('select quarter, sum(amount) amount from sales group by quarter order by 1
   const plain = await (await fetch(`${server.url}/r/demo/charts`)).text();
   assert.doesNotMatch(plain, /class="apex-local-note"/, 'charts without init code carry no note');
 
-  const checked = await previewCheck(app, { sourceDir: app, assetsDir: assets, pages: ['5'] });
+  const checked = await previewCheck(app, { sourceDir: app, assetsDir: assets, pages: ['85'] });
   assert.ok(
     checked.diagnostics.some(
       (entry) =>

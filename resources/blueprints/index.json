@@ -2,21 +2,25 @@
   {
     "id": "blueprint:crm@1.0.0",
     "title": "CRM Customers / Клієнти",
-    "path": "crm.yaml"
+    "path": "crm.yaml",
+    "sha256": "6b1c7e7cafffbb6f16a14bc41758ac22f30ec8b180b7fe91a84695e6fb20f634"
   },
   {
     "id": "blueprint:service-desk@1.0.0",
     "title": "Service Desk / Сервісна служба",
-    "path": "service-desk.yaml"
+    "path": "service-desk.yaml",
+    "sha256": "da42ed12116cab7bc3d6806885c57b008975cf212b605b6a690ae9f37d3b22d5"
   },
   {
     "id": "blueprint:crm@1.1.0",
     "title": "CRM Customers / Клієнти (APEX 26.2)",
-    "path": "crm-26.2.yaml"
+    "path": "crm-26.2.yaml",
+    "sha256": "658bb707ecf4da3c355afab6a4e5b2c4685592e000ca3776e2e1213016ef2d4d"
   },
   {
     "id": "blueprint:service-desk@1.1.0",
     "title": "Service Desk / Сервісна служба (APEX 26.2)",
-    "path": "service-desk-26.2.yaml"
+    "path": "service-desk-26.2.yaml",
+    "sha256": "0cfa9e85c7b5de0eca49f1d09404e09fff69dced557b6d6db3b1c671c4d152dd"
   }
 ]

@@ -493,3 +493,54 @@ test('results without summary text (they carry an example) still fit an exceeded
   assert.doesNotThrow(() => fitResults(results, 1000, size));
   assert.ok((results[1] as { text: string }).text.length <= 300);
 });
+test('exact ID reads verify namespace, profile, dependencies and bytes without invoking Decisions', async (t) => {
+  const ctx = await setup(t);
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    throw new Error('unexpected selector request');
+  };
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  const input = {
+    project: ctx.root,
+    mode: 'read',
+    corpus: 'components',
+    id: 'component:catalog',
+    profile: '26.1',
+    limit: 25,
+  };
+  const first = await dispatch('reference', input);
+  assert.equal(first.ok, true, JSON.stringify(first.diagnostics));
+  const item = first.data as {
+    selectionPath: string;
+    remoteCalls: number;
+    truncated: boolean;
+    nextOffset: number;
+    sha256: string;
+    requires: string[];
+    profile: string;
+  };
+  assert.equal(item.selectionPath, 'exact-id');
+  assert.equal(item.remoteCalls, 0);
+  assert.equal(item.profile, '26.1');
+  assert.equal(item.truncated, true);
+  assert.equal(item.nextOffset, 25);
+  assert.match(item.sha256, /^[a-f0-9]{64}$/u);
+  assert.ok(Array.isArray(item.requires));
+  for (const mismatch of [
+    { id: 'component:missing' },
+    { corpus: 'patterns' },
+    { version: '26.2' },
+    { profile: 'unsupported' },
+  ])
+    assert.equal((await dispatch('reference', { ...input, ...mismatch })).ok, false);
+  const block = { ...input, corpus: 'blocks', id: 'block:crud/report-dialog@1.1.0' };
+  assert.equal((await dispatch('reference', block)).ok, false);
+  assert.equal((await dispatch('reference', { ...block, profile: '26.2' })).ok, true);
+  const example = { ...input, corpus: 'blueprints', id: 'blueprint:crm@1.0.0' };
+  assert.equal((await dispatch('reference', example)).ok, true);
+  assert.equal(calls, 0);
+});

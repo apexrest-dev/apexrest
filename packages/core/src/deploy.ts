@@ -12,6 +12,7 @@ import { bindMixed, mixedBindingSchema, verifyMixedStep } from './mixed-deployme
 import { freezeSources } from './source-freeze.ts';
 import { correlationId, openSpan, spanned, traceReport } from './spans.ts';
 import { withConnectedReads } from './sqlcl-read-scope.ts';
+import { observeExport } from './export-observations.ts';
 import { chooseObservation, readExportProfile } from './export-strategy.ts';
 import path from 'node:path';
 import { readFile, mkdir, cp, readdir, rename, rm, rmdir } from 'node:fs/promises';
@@ -936,6 +937,7 @@ export class DeploymentService {
       source: string;
       knownFiles: Record<string, string>;
       exportScope?: 'selected' | 'full';
+      monitor?: { ctx: ProjectContext; apexVersion: string; compilerVersion: string; target: unknown };
     },
     observed?: {
       target: Awaited<ReturnType<OracleAdapter['verifyTarget']>>;
@@ -947,16 +949,34 @@ export class DeploymentService {
       (selection && this.oracle.versionedTarget ? await this.oracle.versionedTarget(env, connection) : null);
     const target = inspection?.target ?? (await this.oracle.verifyTarget(env, connection));
     const history = await this.history(env, connection);
+    const selectedExport = async (scope: NonNullable<typeof selection>) => {
+      const run = () =>
+        this.oracle.exportSelection(
+          env,
+          connection,
+          scope.files,
+          scope.source,
+          scope.knownFiles,
+          scope.exportScope,
+        );
+      const watch = scope.monitor;
+      if (!watch || canonical(watch.target) !== canonical(target)) return run();
+      return observeExport(
+        watch.ctx,
+        {
+          targetDigest: targetDigest(env),
+          applicationId: env.applicationId,
+          apexVersion: watch.apexVersion,
+          compilerVersion: watch.compilerVersion,
+        },
+        scope.files,
+        scope.exportScope ?? 'selected',
+        run,
+      );
+    };
     const exported = target.application
       ? selection
-        ? await this.oracle.exportSelection(
-            env,
-            connection,
-            selection.files,
-            selection.source,
-            selection.knownFiles,
-            selection.exportScope,
-          )
+        ? await selectedExport(selection)
         : await this.oracle.exportApplication(env, connection, 'APEXLANG')
       : null;
     return {
@@ -1460,6 +1480,12 @@ export class DeploymentService {
         source: desiredSource ?? source,
         knownFiles: checkpoint(working).files,
         exportScope,
+        monitor: {
+          ctx,
+          target: working.target,
+          apexVersion: versions.apexVersion,
+          compilerVersion: capabilities.compilerVersion,
+        },
       },
       observed,
     );

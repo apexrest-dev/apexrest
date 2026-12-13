@@ -564,6 +564,8 @@ export const schemas = {
   }),
   'docs.read': z.strictObject({
     ...base,
+    corpus: z.enum(['apexlang', 'components', 'patterns', 'blocks', 'blueprints']).optional(),
+    profile: z.string().min(1).max(200).optional(),
     id: z.string().max(200),
     version: z.string().optional(),
     offset: z.number().int().min(0).default(0),
@@ -582,6 +584,22 @@ export const schemas = {
     debugTimings: z.boolean().optional(),
     env,
     action: z.enum(['init', 'status', 'changes', 'refresh', 'invalidate']),
+  }),
+  'apex.calibrate': z.strictObject({
+    ...base,
+    env,
+    pages: z
+      .array(z.string().regex(/^[1-9]\d{0,4}$/u))
+      .min(1)
+      .max(5),
+    attempts: z.number().int().min(8).max(24).default(12),
+    timeoutSeconds: z.number().int().min(1).max(900).default(180),
+  }),
+  'apex.export-profile': z.strictObject({
+    ...base,
+    env,
+    action: z.enum(['status', 'observe', 'automatic', 'disable', 'rollback']).default('status'),
+    admissionFile: relativePath.optional(),
   }),
   'apex.export': z.strictObject({ ...base, env, output: relativePath }),
   'apex.validate': z.strictObject({
@@ -793,8 +811,8 @@ export const schemas = {
     mode: z.enum(['search', 'read', 'select']),
     request: z.string().trim().min(1).max(4000).optional().describe('select: public UI needs'),
     query: z.string().min(1).max(256).optional(),
-    id: z.string().max(200).optional().describe('read: reference ID'),
-    corpus: z.enum(['apexlang', 'components', 'patterns', 'blocks', 'blueprints']).default('apexlang'),
+    id: z.string().min(1).max(200).optional().describe('read: exact ID, offline'),
+    corpus: z.enum(['apexlang', 'components', 'patterns', 'blocks', 'blueprints']).optional(),
     version: z.string().optional(),
     kind: z.enum(['grammar', 'template', 'contract', 'guide']).optional(),
     family: z.string().min(1).max(200).optional(),

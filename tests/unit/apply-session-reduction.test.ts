@@ -46,11 +46,15 @@ test('working-copy full apply uses 4 connected sessions in order', async () => {
       .split('\n')
       .map((line) => JSON.parse(line));
     assert.deepEqual(
-      events.map((event) => event.state),
+      events.filter((event) => event.state === 'operation').map((event) => event.status),
+      ['prepared', 'submitted', 'confirmed'],
+    );
+    assert.deepEqual(
+      events.filter((event) => event.state !== 'operation').map((event) => event.state),
       ['approved', 'backing_up', 'migrating', 'importing', 'verifying', 'succeeded'],
     );
     assert.deepEqual(
-      events.flatMap((event) => event.details.sqlclTimings).map((record) => record.label),
+      events.flatMap((event) => event.details?.sqlclTimings ?? []).map((record) => record.label),
       ['targetWithMetadata', 'targetWithMetadata', 'import', 'targetWithMetadata'],
     );
     const records = sqlclTimings();
@@ -92,7 +96,9 @@ test('apply journal excludes observations preceding apply in a shared recorder',
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line));
-    assert.ok(!events.flatMap((event) => event.details.sqlclTimings).some((r) => r.label === 'codescan'));
+    assert.ok(
+      !events.flatMap((event) => event.details?.sqlclTimings ?? []).some((r) => r.label === 'codescan'),
+    );
     assert.equal(sqlclTimings()[0]!.label, 'codescan', 'Outer operation still retains its own observation.');
   });
 });

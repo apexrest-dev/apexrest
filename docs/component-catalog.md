@@ -6,6 +6,12 @@ The catalog is bundled with APEXREST since 1.1.0 and works offline, without a pr
 
 Browse the component list and examples in [Universal Theme Reference](https://apex.oracle.com/ut).
 
+## Read an exact ID
+
+Use `apexrest docs read component:catalog --corpus components --profile 26.1 --limit 2048 --json` or `apexrest_reference` with `mode: "read"`, `corpus`, `id`, `profile`, `offset` and `limit`. The ID prefix can supply the namespace. Block and blueprint versions are their own package versions. The profile is the APEX release or a pinned Composer profile.
+
+This path checks the registered entry and document without semantic selection or a Decisions request. Follow `nextOffset` until null. The response includes the checksum, resolved version, profile, dependencies, evidence level, `selectionPath` and `remoteCalls`. A public template remains an example. A reference never grants permission to run a generator. If a lookup fails, inspect the diagnostic and use search separately when needed.
+
 ## What the catalog contains
 
 | Content                         | Version | Read more                                                                           |
