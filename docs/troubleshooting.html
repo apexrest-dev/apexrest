@@ -263,7 +263,7 @@
 <h3 id="the-outcome-is-unknown">The outcome is unknown</h3>
 <p><code>OUTCOME_UNKNOWN</code>, <code>JOB_OUTCOME_UNKNOWN</code>, an expired heartbeat or a lost import response mean the database may have changed. Do not blindly replay writes or clear ownership.</p>
 <ol>
-<li>Inspect the deployment state, journal, target history and APEXlang snapshot (or legacy SQL backup) with <code>apexrest deploy status --project PROJECT --run RUN_ID</code>.</li>
+<li>Inspect the deployment state, journal, target history and APEXlang snapshot (or legacy SQL backup) with <code>apexrest deploy status --project PROJECT --run RUN_ID</code>. Add <code>--debug-timings</code> to inspect the read calls. A successful historical import can now differ from the live server after a later edit or restore. Check <code>conflictFiles</code> and keep that completed run closed.</li>
 <li>Use <code>apexrest_ship mode:recover</code> with the original run and user request for server-first readback. The runtime recognizes already-applied sources or safely replans remaining APEX metadata.</li>
 <li>Database-operation uncertainty and conflicts require explicit review before a retry.</li>
 </ol>

@@ -631,7 +631,7 @@ export const schemas = {
     .strictObject({ ...base, env, out: relativePath, ...importOptions })
     .superRefine(checkImportOptions),
   'deploy.apply': z.strictObject({ ...base, plan: relativePath }),
-  'deploy.status': z.strictObject({ ...base, run: z.uuid() }),
+  'deploy.status': z.strictObject({ ...base, run: z.uuid(), debugTimings: z.boolean().optional() }),
   'deploy.reconcile': z.strictObject({
     ...base,
     env,

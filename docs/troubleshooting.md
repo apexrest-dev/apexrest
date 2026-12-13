@@ -157,7 +157,7 @@ Connection credentials belong in SQLcl's store or the private ORDS credential fi
 
 `OUTCOME_UNKNOWN`, `JOB_OUTCOME_UNKNOWN`, an expired heartbeat or a lost import response mean the database may have changed. Do not blindly replay writes or clear ownership.
 
-1. Inspect the deployment state, journal, target history and APEXlang snapshot (or legacy SQL backup) with `apexrest deploy status --project PROJECT --run RUN_ID`.
+1. Inspect the deployment state, journal, target history and APEXlang snapshot (or legacy SQL backup) with `apexrest deploy status --project PROJECT --run RUN_ID`. Add `--debug-timings` to inspect the read calls. A successful historical import can now differ from the live server after a later edit or restore. Check `conflictFiles` and keep that completed run closed.
 2. Use `apexrest_ship mode:recover` with the original run and user request for server-first readback. The runtime recognizes already-applied sources or safely replans remaining APEX metadata.
 3. Database-operation uncertainty and conflicts require explicit review before a retry.
 

@@ -278,7 +278,8 @@
 <h3 id="recover-a-stopped-run">Recover a stopped run</h3>
 <ul>
 <li><code>apexrest_ship mode:recover</code> with the original <code>run</code> UUID and task instruction resumes that workflow after a stopped worker.</li>
-<li>CLI <code>deploy status --run UUID</code> remains read-only and reports the observed classification.</li>
+<li>CLI <code>deploy status --run UUID</code> remains read-only and reports the observed classification. Use <code>--debug-timings</code> to see the SQLcl calls. A later restore can put a page back at an earlier baseline. For a completed import, this difference is a conflict with the current server state and <code>retryAllowed</code> stays false.</li>
+<li>Status and recovery each start a new read session independent of an interrupted request. Within recovery, the adapter resets it for every observation. The runtime compares two exports after regaining ownership. It checks versioned targets for a release change and verifies identity again before publishing the working-copy checkpoint. <code>APEXREST_CONNECTED_READS=0</code> keeps separate connections for these calls.</li>
 <li>Third-party content changes, live/foreign workers and local source/configuration drift block recovery.</li>
 <li>SQL migrations/packages and metadata restore scripts are never blindly replayed: their actual database effects and durable history require separate review.</li>
 <li>Production remains blocked.</li>

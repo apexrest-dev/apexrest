@@ -57,7 +57,7 @@ import {
   syncPath,
   targetIdentitySql,
   withRecoveryRead
-} from "./chunk-KBPFW5BD.mjs";
+} from "./chunk-25MYLAQT.mjs";
 import {
   assertReadable,
   assertSourceLease,
@@ -87,8 +87,9 @@ import {
   VERSION
 } from "./chunk-4GRGGAQV.mjs";
 import {
-  withConnectedReads
-} from "./chunk-OXAYBGUG.mjs";
+  withConnectedReads,
+  withFreshConnectedReads
+} from "./chunk-VKXXQE53.mjs";
 import {
   sqlclTimings,
   withSqlclTimings
@@ -580,6 +581,8 @@ async function readDeploymentJournal(directory, runId, plan) {
       reconciled,
       lastCode,
       originalState: previous,
+      // Reconciled terminal events intentionally leave the original attempt unchanged.
+      succeeded: previous === "succeeded" || state.state === "succeeded" && state.details?.reconciled === true,
       submittedUnknown,
       executionSettled: verified || importPhase === "confirmed" || importPhase === "rejected" || !submittedUnknown && !reachedImport && phases.size > 0
     };
@@ -7796,7 +7799,15 @@ ${error.message}`,
       knownFiles: selection.before.files,
       exportScope: selection.exportScope
     } : void 0;
-    const current = await this.fingerprint(env, await resolveConnection(env.readConnectionRef), scoped);
+    const plannedVersion = plan.schemaVersion === 4 || plan.schemaVersion === 5 ? plan.importSelection.capabilities.apexVersion : void 0;
+    const release = selection ? "26.2" : typeof plannedVersion === "string" ? plannedVersion.split(".").slice(0, 2).join(".") : null;
+    const current = await this.fingerprint(
+      env,
+      await resolveConnection(env.readConnectionRef),
+      scoped,
+      void 0,
+      release
+    );
     try {
       if (canonical(current.target.identity) !== canonical(plan.target.identity) || canonical(current.target.workspace) !== canonical(plan.target.workspace) || plan.target.application && canonical(current.target.application) !== canonical(plan.target.application))
         throw new Fault(
@@ -7868,7 +7879,9 @@ ${error.message}`,
         unchanged = prior.equivalent;
         if (!unchanged) conflictFiles = [.../* @__PURE__ */ new Set([...conflictFiles, ...prior.mismatchedFiles])];
       }
-      if (unchanged) conflictFiles = [];
+      if (setup.journal.succeeded && !comparison?.equivalent) {
+        if (comparison) conflictFiles = [...comparison.mismatchedFiles];
+      } else if (unchanged) conflictFiles = [];
       if (mixed && comparison?.equivalent && setup.scripts.known.some((d) => !d.applied))
         conflictFiles.push("unapplied-database-predecessor");
       const blocked = databasePending || !!plan.restore;
@@ -7885,28 +7898,33 @@ ${error.message}`,
         unresolvedScripts: setup.scripts.unknown.map((op) => ({ file: op.file, checksum: op.sha256 })),
         importedSourcesMatch: comparison?.equivalent ?? false,
         history: current.history,
-        retryAllowed: settled && !blocked && unchanged && !conflictFiles.length && !comparison?.equivalent,
+        retryAllowed: !setup.journal.succeeded && settled && !blocked && unchanged && !conflictFiles.length && !comparison?.equivalent,
         recoveryStatus: blocked ? "database-review-required" : !settled ? "execution-unsettled" : conflictFiles.length ? "conflict" : comparison?.equivalent ? "already-applied" : "safe-to-replan",
         conflictFiles,
         readbackComparison: comparison,
         ...selection ? { importMode: "files", selectedFiles: selection.files } : { importMode: "full" }
       };
-      return { result, plan, env, current, directory, selection, owner };
+      return { result, plan, env, current, directory, selection, owner, release };
     } catch (error) {
       await this.oracle.discardStage?.(current.exported?.stage);
       throw error;
     }
   }
   async reconcile(ctx, runId) {
-    const observed = await this.recoveryRead(ctx, runId, await this.recoverySetup(ctx, runId));
-    try {
-      return observed.result;
-    } finally {
-      await this.oracle.discardStage?.(observed.current.exported?.stage);
-    }
+    return withFreshConnectedReads(async () => {
+      const observed = await this.recoveryRead(ctx, runId, await this.recoverySetup(ctx, runId));
+      try {
+        return observed.result;
+      } finally {
+        await this.oracle.discardStage?.(observed.current.exported?.stage);
+      }
+    });
   }
   /** Recovery makes no SQL write. One resumable decision owns the target through publication. */
   async recover(ctx, runId, requestedEnvironment) {
+    return withFreshConnectedReads(() => this.recoverObserved(ctx, runId, requestedEnvironment));
+  }
+  async recoverObserved(ctx, runId, requestedEnvironment) {
     return withSourceWriter(ctx, async () => {
       const setup = await this.recoverySetup(ctx, runId, requestedEnvironment);
       const { plan, env, directory, control, journal: journal2, mixed, attestation } = setup;
@@ -8029,9 +8047,9 @@ ${error.message}`,
               plan.mixed.requiredPackageBodies?.includes(step2.file)
             );
         }
-        const second = await this.fingerprint(env, connection, scoped);
+        const second = await this.fingerprint(env, connection, scoped, void 0, observed.release);
         try {
-          if (second.fingerprint !== current.fingerprint)
+          if (second.fingerprint !== current.fingerprint || canonical(second.versions) !== canonical(current.versions))
             throw new Fault("TARGET_DRIFT", "Server changed during reconciliation.", 5);
         } finally {
           await this.oracle.discardStage?.(second.exported?.stage);
@@ -8048,6 +8066,17 @@ ${error.message}`,
             "Current observation no longer matches the durable recovery decision.",
             5
           );
+        const finalObservation = working && !checkpointed ? await this.oracle.targetWithMetadata(env, connection, !!observed.release) : null;
+        if (finalObservation) {
+          const versions = observed.release ? finalObservation.versions ?? await this.oracle.targetVersions(connection) : null;
+          if (canonical(finalObservation.target) !== canonical(current.target) || versions && canonical(versions) !== canonical(current.versions))
+            throw new Fault(
+              "TARGET_DRIFT",
+              "Server identity or release changed before recovery checkpoint.",
+              5
+            );
+          await control.assertOwner(runId);
+        }
         const at = (/* @__PURE__ */ new Date()).toISOString();
         const decisionFile = path9.join(directory, "recovery", "decision.json");
         const decision = { ...binding, observed: current.fingerprint, applied: result.importedSourcesMatch };
@@ -8065,7 +8094,7 @@ ${error.message}`,
             await store3.write({ ...latest, status: "ready", importingRunId: null });
           });
         }
-        if (working && !checkpointed) {
+        if (working && finalObservation) {
           if (working.importingRunId && working.importingRunId !== runId)
             throw new Fault("TARGET_LOCKED", "Another import owns the working copy.", 5);
           let server = await persistSnapshot(
@@ -8094,19 +8123,17 @@ ${error.message}`,
           if (result.importedSourcesMatch) {
             if (!working.importingRunId)
               await store3.lock(() => store3.write({ ...working, importingRunId: runId }));
-            const recoveredObservation = await this.oracle.targetWithMetadata(env, connection);
             await this.completeWorkingCopy(
               ctx,
               plan,
               env,
               runId,
               { ...working, importingRunId: runId },
-              recoveredObservation.target,
+              finalObservation.target,
               server,
-              recoveredObservation.metadata
+              finalObservation.metadata
             );
           } else {
-            const metadata = await this.oracle.applicationMetadata(env, connection);
             await store3.lock(async () => {
               const latest = await store3.read();
               if (!latest || latest.revision !== working.revision)
@@ -8117,7 +8144,7 @@ ${error.message}`,
                 importingRunId: null,
                 revision: latest.revision + 1,
                 target: current.target,
-                observedMetadata: metadata,
+                observedMetadata: finalObservation.metadata,
                 recoveryCheckpoint: { at: (/* @__PURE__ */ new Date()).toISOString(), runId, snapshot: server }
               });
             });

@@ -2,10 +2,10 @@ import { createRequire as __createRequire } from 'node:module'; const require = 
 import {
   shipApply,
   shipPlan
-} from "./chunk-4FTBMZ4N.mjs";
+} from "./chunk-MS5UFQ6V.mjs";
 import {
   sourceInventory
-} from "./chunk-4YIFF5U6.mjs";
+} from "./chunk-ZGPXJTUF.mjs";
 import "./chunk-ENSHKJHL.mjs";
 import {
   sourceRevision
@@ -14,7 +14,7 @@ import {
   LocalDeploymentControl,
   importOptions,
   sourceRelease
-} from "./chunk-KBPFW5BD.mjs";
+} from "./chunk-25MYLAQT.mjs";
 import "./chunk-6BXMD5K2.mjs";
 import "./chunk-MR7A4SP3.mjs";
 import "./chunk-52HCGAV7.mjs";
@@ -24,7 +24,7 @@ import {
   targetDigest
 } from "./chunk-7QJOGEEY.mjs";
 import "./chunk-4GRGGAQV.mjs";
-import "./chunk-OXAYBGUG.mjs";
+import "./chunk-VKXXQE53.mjs";
 import "./chunk-COHMSTCP.mjs";
 import "./chunk-AVRWY5P6.mjs";
 import {
@@ -143,7 +143,7 @@ var superseded = (intent, detail) => new Fault(
 );
 async function runShipIntent(ctx, id, deployment, parseDiagnostics, signal, progress) {
   if (sharedShipReads()) {
-    const { withConnectedReads, currentReadScope } = await import("./chunk-JYY5QTYF.mjs");
+    const { withConnectedReads, currentReadScope } = await import("./chunk-WBWPTE3F.mjs");
     return withConnectedReads(async () => {
       const result = await prepareAndApply(ctx, id, deployment, parseDiagnostics, signal, progress);
       return {
@@ -270,14 +270,14 @@ async function intentCreated(ctx, id) {
 }
 var intentFile = (id) => path.posix.join(".apexrest/intents", `${id}.json`);
 async function shipThroughBroker(raw, execute) {
-  const { schemas } = await import("./chunk-HLGSCGIW.mjs");
+  const { schemas } = await import("./chunk-DC6GNOAK.mjs");
   const { parse } = await import("./chunk-XLBC2HZ6.mjs");
   const input = parse(schemas.ship, raw);
   if (input.mode !== "apply" || typeof input.plan === "string" || input.confirmation !== void 0)
     return void 0;
   const { loadProject } = await import("./chunk-XLBC2HZ6.mjs");
   const ctx = await loadProject(typeof input.project === "string" ? input.project : process.cwd());
-  const { liveBroker } = await import("./chunk-ANBB3NNC.mjs");
+  const { liveBroker } = await import("./chunk-GSDBJ5FE.mjs");
   if (!await liveBroker(ctx.root)) return void 0;
   const intent = await captureShipIntent(ctx, {
     env: String(input.env),
@@ -286,7 +286,7 @@ async function shipThroughBroker(raw, execute) {
     ...Array.isArray(input.files) ? { files: input.files } : {},
     client: "cli"
   });
-  const { JobService } = await import("./chunk-RVPSZFXK.mjs");
+  const { JobService } = await import("./chunk-A7QD6NGC.mjs");
   const jobs = new JobService(ctx);
   const { jobId, runner } = await jobs.submit(
     "ship.intent",
@@ -297,7 +297,7 @@ async function shipThroughBroker(raw, execute) {
   while (state.status === "queued" || state.status === "running") state = await jobs.status(jobId, 30);
   const provenance = runner === "broker" ? "resident-cli" : "cold-cli";
   const nested = state.result;
-  const { jobToolResult } = await import("./chunk-RVPSZFXK.mjs");
+  const { jobToolResult } = await import("./chunk-A7QD6NGC.mjs");
   const result = nested && typeof nested === "object" && "ok" in nested ? nested : jobToolResult("ship.intent", state);
   return {
     ...result,

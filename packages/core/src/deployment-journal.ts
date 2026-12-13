@@ -227,6 +227,9 @@ export async function readDeploymentJournal(directory: string, runId: string, pl
       reconciled,
       lastCode,
       originalState: previous,
+      // Reconciled terminal events intentionally leave the original attempt unchanged.
+      succeeded:
+        previous === 'succeeded' || (state.state === 'succeeded' && state.details?.reconciled === true),
       submittedUnknown,
       executionSettled:
         verified ||

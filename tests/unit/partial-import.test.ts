@@ -9,6 +9,7 @@ import { SyncStore, checkpoint } from '../../packages/core/src/sync.ts';
 import { LocalDeploymentControl } from '../../packages/core/src/deployment-control.ts';
 import { node, group, fence } from '../../packages/core/src/apexlang-writer.ts';
 import { shipApply } from '../../packages/core/src/ship.ts';
+import { currentReadScope, withConnectedReads } from '../../packages/core/src/sqlcl-read-scope.ts';
 import { verifyMixedStep } from '../../packages/core/src/mixed-deployment.ts';
 import { OracleAdapter } from '../../packages/core/src/oracle.ts';
 import { evaluatePartialImportCompatibility } from '../../packages/core/src/compatibility.ts';
@@ -408,6 +409,129 @@ test('confirmed import with mismatched readback retains evidence and blocks furt
   assert.equal(observed[page], hash('unexpected selected edit after import'));
   await assert.rejects(f.service.plan(f.ctx, 'dev'), { code: 'SYNC_BLOCKED' });
 });
+
+async function lostPageAcknowledgement(t: import('node:test').TestContext) {
+  const f = await initialized(t);
+  await f.edit(page, 'calendar edit');
+  const plan = await f.service.plan(f.ctx, 'dev');
+  f.hooks.afterImport = async () => {
+    throw new Fault('IMPORT_UNCONFIRMED', 'Lost response.', 6, 'outcome_unknown');
+  };
+  await assert.rejects(f.apply(plan), { code: 'OUTCOME_UNKNOWN' });
+  const run = (await f.store.read())!.importingRunId!;
+  f.calls.length = 0;
+  return { ...f, run };
+}
+
+for (const recovered of [false, true])
+  test(
+    (recovered ? 'recovered' : 'successful') + ' selected run never recommends a retry after a later restore',
+    async (t) => {
+      const f = await initialized(t);
+      await f.edit(page, 'approved page');
+      const plan = await f.service.plan(f.ctx, 'dev');
+      let run: string;
+      if (recovered) {
+        f.hooks.afterImport = async () => {
+          throw new Fault('IMPORT_UNCONFIRMED', 'Lost response.', 6, 'outcome_unknown');
+        };
+        await assert.rejects(f.apply(plan), { code: 'OUTCOME_UNKNOWN' });
+        run = (await f.store.read())!.importingRunId!;
+        assert.equal((await f.service.recover(f.ctx, run)).status, 'succeeded');
+      } else run = (await f.apply(plan)).runId;
+      const before = await f.service.reconcile(f.ctx, run);
+      assert.equal(before.recoveryStatus, 'already-applied');
+      await f.edit(page, 'baseline ' + page, true);
+      const old = await f.service.reconcile(f.ctx, run);
+      assert.equal(old.retryAllowed, false);
+      assert.equal(old.importedSourcesMatch, false);
+      assert.equal(old.recoveryStatus, 'conflict');
+      assert.deepEqual(old.conflictFiles, [page]);
+      assert.equal(f.imports.length, 1);
+    },
+  );
+
+for (const enabled of [false, true])
+  test('status and recovery read scope, reuse ' + enabled, async (t) => {
+    const previous = process.env.APEXREST_CONNECTED_READS;
+    t.after(() => {
+      if (previous === undefined) delete process.env.APEXREST_CONNECTED_READS;
+      else process.env.APEXREST_CONNECTED_READS = previous;
+    });
+    process.env.APEXREST_CONNECTED_READS = enabled ? '1' : '0';
+    const f = await lostPageAcknowledgement(t);
+    const observed: (string | undefined)[] = [];
+    const original = f.oracle.exportSelection.bind(f.oracle);
+    f.oracle.exportSelection = async (...args) => {
+      observed.push(currentReadScope());
+      return original(...args);
+    };
+    const originalMetadata = f.oracle.targetWithMetadata.bind(f.oracle);
+    f.oracle.targetWithMetadata = async (...args) => {
+      observed.push(currentReadScope());
+      return originalMetadata(...args);
+    };
+    await withConnectedReads(async () => {
+      const parent = currentReadScope();
+      const status = await f.service.reconcile(f.ctx, f.run);
+      assert.ok(status.importedSourcesMatch);
+      assert.equal(currentReadScope(), parent);
+      const outcome = await f.service.recover(f.ctx, f.run);
+      assert.equal(outcome.status, 'succeeded');
+      assert.equal(currentReadScope(), parent);
+      assert.equal(observed.length, 4, 'status exports once, recovery exports twice and reads metadata');
+      if (enabled) {
+        assert.ok(observed.every(Boolean));
+        assert.notEqual(observed[0], parent);
+        assert.notEqual(observed[1], parent);
+        assert.notEqual(observed[0], observed[1]);
+        assert.equal(new Set(observed.slice(1)).size, 1);
+      } else assert.ok(observed.every((v) => v === undefined));
+    });
+    const calls = f.calls.length;
+    assert.equal((await f.service.recover(f.ctx, f.run)).status, 'succeeded');
+    assert.equal(f.calls.length, calls, 'an existing receipt needs no new Oracle call');
+    assert.equal(f.imports.length, 1);
+    assert.equal(currentReadScope(), undefined);
+  });
+
+for (const boundary of ['identity', 'release', 'second-export'] as const)
+  test('selected recovery refuses late ' + boundary + ' drift before checkpoint publication', async (t) => {
+    const f = await lostPageAcknowledgement(t);
+    const original = f.oracle.targetWithMetadata.bind(f.oracle);
+    const originalExport = f.oracle.exportSelection.bind(f.oracle);
+    let count = 0;
+    f.oracle.exportSelection = async (...args) => {
+      const value = await originalExport(...args);
+      if (boundary === 'second-export' && ++count === 1)
+        f.oracle.targetVersions = async () => ({ apexVersion: '26.1.1', databaseVersion: '23.26.0' });
+      return value;
+    };
+    f.oracle.targetWithMetadata = async (...args) => {
+      const value = await original(...args);
+      assert.ok(value.target.application);
+      if (boundary === 'identity')
+        return {
+          ...value,
+          target: {
+            ...value.target,
+            application: { ...value.target.application, alias: 'changed-during-recovery' },
+          },
+        };
+      if (boundary === 'release')
+        return { ...value, versions: { apexVersion: '26.2.9', databaseVersion: '23.26.0' } };
+      return value;
+    };
+    await assert.rejects(f.service.recover(f.ctx, f.run), {
+      code: boundary === 'second-export' ? 'APEX_VERSION_MISMATCH' : 'TARGET_DRIFT',
+    });
+    const held = await f.store.read();
+    assert.equal(held?.status, 'outcome_unknown');
+    assert.equal(held?.lastSuccessfulImport, null);
+    assert.equal((await new LocalDeploymentControl(f.env).owner())?.runId, f.run);
+    assert.equal(f.imports.length, 1);
+    assert.equal(currentReadScope(), undefined);
+  });
 
 test('interrupted selected import observes unchanged server but read-only reconciliation retains ownership', async (t) => {
   const f = await initialized(t);

@@ -19,6 +19,9 @@ async function withConnectedReads(action) {
     await closeSqlclReadScope(scope.id);
   }
 }
+function withFreshConnectedReads(action) {
+  return storage.exit(() => withConnectedReads(action));
+}
 function currentReadScope() {
   return storage.getStore()?.id;
 }
@@ -26,5 +29,6 @@ function currentReadScope() {
 export {
   connectedReadsDisabled,
   withConnectedReads,
+  withFreshConnectedReads,
   currentReadScope
 };

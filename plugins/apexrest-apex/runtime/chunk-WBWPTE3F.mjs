@@ -2,8 +2,9 @@ import { createRequire as __createRequire } from 'node:module'; const require = 
 import {
   connectedReadsDisabled,
   currentReadScope,
-  withConnectedReads
-} from "./chunk-OXAYBGUG.mjs";
+  withConnectedReads,
+  withFreshConnectedReads
+} from "./chunk-VKXXQE53.mjs";
 import "./chunk-COHMSTCP.mjs";
 import "./chunk-AVRWY5P6.mjs";
 import "./chunk-75ASIGH2.mjs";
@@ -13,5 +14,6 @@ import "./chunk-NNKK245H.mjs";
 export {
   connectedReadsDisabled,
   currentReadScope,
-  withConnectedReads
+  withConnectedReads,
+  withFreshConnectedReads
 };

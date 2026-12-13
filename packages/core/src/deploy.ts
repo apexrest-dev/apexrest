@@ -12,7 +12,7 @@ import {
 import { bindMixed, mixedBindingSchema, verifyMixedStep } from './mixed-deployment.ts';
 import { freezeSources } from './source-freeze.ts';
 import { correlationId, openSpan, spanned, traceReport } from './spans.ts';
-import { withConnectedReads } from './sqlcl-read-scope.ts';
+import { withConnectedReads, withFreshConnectedReads } from './sqlcl-read-scope.ts';
 import { observeExport } from './export-observations.ts';
 import { chooseObservation, readExportProfile } from './export-strategy.ts';
 import { withSourceWriter, assertReadable, assertSourceLease } from './source-lease.ts';
@@ -3555,7 +3555,22 @@ export class DeploymentService {
             exportScope: selection.exportScope,
           }
         : undefined;
-    const current = await this.fingerprint(env, await resolveConnection(env.readConnectionRef), scoped);
+    const plannedVersion =
+      plan.schemaVersion === 4 || plan.schemaVersion === 5
+        ? plan.importSelection.capabilities.apexVersion
+        : undefined;
+    const release = selection
+      ? '26.2'
+      : typeof plannedVersion === 'string'
+        ? plannedVersion.split('.').slice(0, 2).join('.')
+        : null;
+    const current = await this.fingerprint(
+      env,
+      await resolveConnection(env.readConnectionRef),
+      scoped,
+      undefined,
+      release,
+    );
     try {
       if (
         canonical(current.target.identity) !== canonical(plan.target.identity) ||
@@ -3639,7 +3654,11 @@ export class DeploymentService {
         unchanged = prior.equivalent;
         if (!unchanged) conflictFiles = [...new Set([...conflictFiles, ...prior.mismatchedFiles])];
       }
-      if (unchanged) conflictFiles = [];
+      // After a confirmed import, a later restore can exactly match its baseline.
+      // Report current differences without suggesting replay of a completed run.
+      if (setup.journal.succeeded && !comparison?.equivalent) {
+        if (comparison) conflictFiles = [...comparison.mismatchedFiles];
+      } else if (unchanged) conflictFiles = [];
       if (mixed && comparison?.equivalent && setup.scripts.known.some((d) => !d.applied))
         conflictFiles.push('unapplied-database-predecessor');
       const blocked = databasePending || !!plan.restore;
@@ -3656,7 +3675,13 @@ export class DeploymentService {
         unresolvedScripts: setup.scripts.unknown.map((op) => ({ file: op.file, checksum: op.sha256 })),
         importedSourcesMatch: comparison?.equivalent ?? false,
         history: current.history,
-        retryAllowed: settled && !blocked && unchanged && !conflictFiles.length && !comparison?.equivalent,
+        retryAllowed:
+          !setup.journal.succeeded &&
+          settled &&
+          !blocked &&
+          unchanged &&
+          !conflictFiles.length &&
+          !comparison?.equivalent,
         recoveryStatus: blocked
           ? 'database-review-required'
           : !settled
@@ -3670,22 +3695,27 @@ export class DeploymentService {
         readbackComparison: comparison,
         ...(selection ? { importMode: 'files', selectedFiles: selection.files } : { importMode: 'full' }),
       };
-      return { result, plan, env, current, directory, selection, owner };
+      return { result, plan, env, current, directory, selection, owner, release };
     } catch (error) {
       await this.oracle.discardStage?.((current.exported as { stage?: string } | null)?.stage);
       throw error;
     }
   }
   async reconcile(ctx: ProjectContext, runId: string) {
-    const observed = await this.recoveryRead(ctx, runId, await this.recoverySetup(ctx, runId));
-    try {
-      return observed.result;
-    } finally {
-      await this.oracle.discardStage?.((observed.current.exported as { stage?: string } | null)?.stage);
-    }
+    return withFreshConnectedReads(async () => {
+      const observed = await this.recoveryRead(ctx, runId, await this.recoverySetup(ctx, runId));
+      try {
+        return observed.result;
+      } finally {
+        await this.oracle.discardStage?.((observed.current.exported as { stage?: string } | null)?.stage);
+      }
+    });
   }
   /** Recovery makes no SQL write. One resumable decision owns the target through publication. */
   async recover(ctx: ProjectContext, runId: string, requestedEnvironment?: string) {
+    return withFreshConnectedReads(() => this.recoverObserved(ctx, runId, requestedEnvironment));
+  }
+  private async recoverObserved(ctx: ProjectContext, runId: string, requestedEnvironment?: string) {
     return withSourceWriter(ctx, async () => {
       const setup = await this.recoverySetup(ctx, runId, requestedEnvironment);
       const { plan, env, directory, control, journal, mixed, attestation } = setup;
@@ -3847,9 +3877,12 @@ export class DeploymentService {
               plan.mixed.requiredPackageBodies?.includes(step.file),
             );
         }
-        const second = await this.fingerprint(env, connection, scoped);
+        const second = await this.fingerprint(env, connection, scoped, undefined, observed.release);
         try {
-          if (second.fingerprint !== current.fingerprint)
+          if (
+            second.fingerprint !== current.fingerprint ||
+            canonical(second.versions) !== canonical(current.versions)
+          )
             throw new Fault('TARGET_DRIFT', 'Server changed during reconciliation.', 5);
         } finally {
           await this.oracle.discardStage?.((second.exported as { stage?: string } | null)?.stage);
@@ -3872,6 +3905,25 @@ export class DeploymentService {
             'Current observation no longer matches the durable recovery decision.',
             5,
           );
+        const finalObservation =
+          working && !checkpointed
+            ? await this.oracle.targetWithMetadata(env, connection, !!observed.release)
+            : null;
+        if (finalObservation) {
+          const versions = observed.release
+            ? (finalObservation.versions ?? (await this.oracle.targetVersions(connection)))
+            : null;
+          if (
+            canonical(finalObservation.target) !== canonical(current.target) ||
+            (versions && canonical(versions) !== canonical(current.versions))
+          )
+            throw new Fault(
+              'TARGET_DRIFT',
+              'Server identity or release changed before recovery checkpoint.',
+              5,
+            );
+          await control.assertOwner(runId);
+        }
         const at = new Date().toISOString();
         const decisionFile = path.join(directory, 'recovery', 'decision.json');
         const decision = { ...binding, observed: current.fingerprint, applied: result.importedSourcesMatch };
@@ -3889,7 +3941,7 @@ export class DeploymentService {
             await store.write({ ...latest, status: 'ready', importingRunId: null });
           });
         }
-        if (working && !checkpointed) {
+        if (working && finalObservation) {
           if (working.importingRunId && working.importingRunId !== runId)
             throw new Fault('TARGET_LOCKED', 'Another import owns the working copy.', 5);
           let server = await persistSnapshot(
@@ -3918,19 +3970,17 @@ export class DeploymentService {
           if (result.importedSourcesMatch) {
             if (!working.importingRunId)
               await store.lock(() => store.write({ ...working, importingRunId: runId }));
-            const recoveredObservation = await this.oracle.targetWithMetadata(env, connection);
             await this.completeWorkingCopy(
               ctx,
               plan,
               env,
               runId,
               { ...working, importingRunId: runId },
-              recoveredObservation.target,
+              finalObservation.target,
               server,
-              recoveredObservation.metadata,
+              finalObservation.metadata,
             );
           } else {
-            const metadata = await this.oracle.applicationMetadata(env, connection);
             await store.lock(async () => {
               const latest = await store.read();
               if (!latest || latest.revision !== working.revision)
@@ -3941,7 +3991,7 @@ export class DeploymentService {
                 importingRunId: null,
                 revision: latest.revision + 1,
                 target: current.target,
-                observedMetadata: metadata,
+                observedMetadata: finalObservation.metadata,
                 recoveryCheckpoint: { at: new Date().toISOString(), runId, snapshot: server },
               });
             });

@@ -19,7 +19,7 @@ import {
   readPlan,
   receiptMetrics,
   sourceInventory
-} from "./chunk-4YIFF5U6.mjs";
+} from "./chunk-ZGPXJTUF.mjs";
 import {
   readDocument,
   safePath,
@@ -27,7 +27,7 @@ import {
 } from "./chunk-ENSHKJHL.mjs";
 import {
   JOB_WAIT_MAX_SECONDS
-} from "./chunk-NJDKGSZL.mjs";
+} from "./chunk-QA735MKW.mjs";
 import {
   recordRevision,
   revisionOf
@@ -36,7 +36,7 @@ import {
   ordsUrl,
   ordsUsername,
   savedConnectionName
-} from "./chunk-KBPFW5BD.mjs";
+} from "./chunk-25MYLAQT.mjs";
 import {
   databaseTransport,
   sqlclMode,
@@ -130,7 +130,7 @@ async function checkFinal(ctx, plan, operation) {
   return revision;
 }
 async function startLocal(ctx, pages, signal) {
-  const { previewCheck, previewStart } = await import("./chunk-JPSBJX7P.mjs");
+  const { previewCheck, previewStart } = await import("./chunk-E3EE6RXW.mjs");
   const check = await previewCheck(ctx.root, pages ? { pages } : {}, signal);
   if (check.counts.error || check.pages.length === 0 || check.pages.some((page) => page.error || !page.bytes))
     throw new Fault("PREVIEW_RENDER_FAILED", "The local preview did not render the requested pages.", 1);
@@ -744,7 +744,7 @@ var schemas = {
   "db.plan": external_exports.strictObject({ ...base, env }),
   "deploy.plan": external_exports.strictObject({ ...base, env, out: relativePath, ...importOptions }).superRefine(checkImportOptions),
   "deploy.apply": external_exports.strictObject({ ...base, plan: relativePath }),
-  "deploy.status": external_exports.strictObject({ ...base, run: external_exports.uuid() }),
+  "deploy.status": external_exports.strictObject({ ...base, run: external_exports.uuid(), debugTimings: external_exports.boolean().optional() }),
   "deploy.reconcile": external_exports.strictObject({
     ...base,
     env,

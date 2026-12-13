@@ -252,7 +252,8 @@ SQLcl write sessions (imports, migrations, packages, restores) may run for up to
 ### Recover a stopped run
 
 - `apexrest_ship mode:recover` with the original `run` UUID and task instruction resumes that workflow after a stopped worker.
-- CLI `deploy status --run UUID` remains read-only and reports the observed classification.
+- CLI `deploy status --run UUID` remains read-only and reports the observed classification. Use `--debug-timings` to see the SQLcl calls. A later restore can put a page back at an earlier baseline. For a completed import, this difference is a conflict with the current server state and `retryAllowed` stays false.
+- Status and recovery each start a new read session independent of an interrupted request. Within recovery, the adapter resets it for every observation. The runtime compares two exports after regaining ownership. It checks versioned targets for a release change and verifies identity again before publishing the working-copy checkpoint. `APEXREST_CONNECTED_READS=0` keeps separate connections for these calls.
 - Third-party content changes, live/foreign workers and local source/configuration drift block recovery.
 - SQL migrations/packages and metadata restore scripts are never blindly replayed: their actual database effects and durable history require separate review.
 - Production remains blocked.

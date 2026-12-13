@@ -35,6 +35,11 @@ export async function withConnectedReads<T>(action: () => Promise<T>): Promise<T
     await closeSqlclReadScope(scope.id);
   }
 }
+/** Recovery starts independently of an interrupted caller, even inside a shared ship intent.
+ * Subsequent observations in this operation still issue separate, reset SQLcl batches. */
+export function withFreshConnectedReads<T>(action: () => Promise<T>): Promise<T> {
+  return storage.exit(() => withConnectedReads(action));
+}
 export function currentReadScope() {
   return storage.getStore()?.id;
 }

@@ -18,6 +18,8 @@
 
 - On the test instance, use distinct read and write users for both grids, check the saved-parent restriction and concurrent versions, open two records with the same first key part, test DATE end handling and clear each facet.
 
+- Repeat recovery measurements across transports and hosts. Keep client-side acknowledgement loss after confirmed SQLcl completion distinct from an interruption during a server call. The latter requires explicit evidence of settlement before recovery.
+
 - Repeat the one-page restore comparison on more targets before generalizing its timing. Check a full APEXlang restore and a separately authorized change in page permissions with independent exports. Keep those results separate from the metadata-only calendar restore.
 
 - The connected negative cases and the column-state catalog checks are complete. Check mixed package, page and migration recovery under an approved exact remote plan. Keep an independent unselected-file audit for that operation. The application-only round trip cannot qualify the mixed route.
