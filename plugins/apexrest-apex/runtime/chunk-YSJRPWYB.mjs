@@ -2,11 +2,11 @@ import { createRequire as __createRequire } from 'node:module'; const require = 
 import {
   behaviorEntries,
   pageFile
-} from "./chunk-3QLSWJPC.mjs";
+} from "./chunk-74V4GX6S.mjs";
 import {
   changeManifest,
   sourceInventory
-} from "./chunk-M6DJBPCX.mjs";
+} from "./chunk-5TIVM6KR.mjs";
 import {
   ApexLangDocument,
   applyEdits,
@@ -18,17 +18,17 @@ import {
   scalarText,
   setFencedText,
   setProperty
-} from "./chunk-PKXJBND5.mjs";
+} from "./chunk-O4QATOMY.mjs";
 import {
   sourceChange
 } from "./chunk-Q7JTHMRV.mjs";
 import {
   sourceRelease
-} from "./chunk-6SLDDDW7.mjs";
+} from "./chunk-LQR6YLTV.mjs";
 import {
   assertReadable,
   withSourceWriter
-} from "./chunk-F67PLV7I.mjs";
+} from "./chunk-MR7A4SP3.mjs";
 import {
   atomicWrite,
   contained,
@@ -797,7 +797,7 @@ async function loadRelated(ctx, key) {
   const [kind, id = ""] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
   let file;
   if (kind === "page") file = await pageFile(ctx, String(Number(id))).catch(() => void 0);
-  else if (kind === "lov") file = await (await import("./chunk-KZ32H4A6.mjs")).lovFile(ctx, id).catch(() => void 0);
+  else if (kind === "lov") file = await (await import("./chunk-GLN7NM5K.mjs")).lovFile(ctx, id).catch(() => void 0);
   if (!file) return void 0;
   const text2 = await readFile2(file, "utf8");
   const parsed = parseApexLang(text2, "related").find(

@@ -2,7 +2,7 @@ import { assertReadableApplication } from '../source-lease.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadProject, type ProjectContext } from '../config.ts';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, realpath } from 'node:fs/promises';
 import { hash, hashFile, PREVIEW_STATE_DIR, inventory } from '../fs.ts';
 import { Fault } from '../result.ts';
 import { APEX_DOWNLOAD_URL, APEX_FULL_VERSION, defaultAssetsDir, loadAssets, setupAssets } from './assets.ts';
@@ -52,8 +52,18 @@ async function resolveSource(root: string, explicit: string | undefined): Promis
       `${source} has no application.apx. Pass sourceDir with the APEXlang application folder.`,
       2,
     );
-  assertReadableApplication(fs.realpathSync(source));
-  return fs.realpathSync(source);
+  const physical = await realpath(source);
+  assertReadableApplication(physical);
+  return physical;
+}
+
+// Use the native resolver used by loadProject on both sides. The legacy JS
+// realpathSync can preserve an 8.3 temporary directory name on Windows.
+async function projectSource(ctx: ProjectContext, physical: string) {
+  const mapped = await realpath(path.resolve(ctx.root, ctx.config.application.sourceDir)).catch(
+    () => undefined,
+  );
+  return mapped === physical;
 }
 
 /**
@@ -72,8 +82,7 @@ async function projectData(
   } catch {
     return {};
   }
-  const appDir = path.resolve(ctx.root, ctx.config.application.sourceDir);
-  if (!fs.existsSync(appDir) || fs.realpathSync(appDir) !== sourceDir) return {};
+  if (!(await projectSource(ctx, sourceDir))) return {};
   return {
     database: path.join(ctx.root, '.apexrest', 'preview', 'preview.sqlite'),
     seedDirs: [path.resolve(ctx.root, ctx.config.database.migrationsDir), path.join(ctx.root, '.apex-local')],
@@ -228,8 +237,8 @@ export async function previewRevisionRecorder(root: string, sourceDir: string) {
   } catch {
     return undefined;
   }
-  const appDir = path.resolve(ctx.root, ctx.config.application.sourceDir);
-  if (!fs.existsSync(appDir) || fs.realpathSync(appDir) !== fs.realpathSync(sourceDir)) return undefined;
+  const appDir = await realpath(sourceDir).catch(() => undefined);
+  if (!appDir || !(await projectSource(ctx, appDir))) return undefined;
   const project = ctx;
   const known = new Map<string, { signature: string; sha: string }>();
   return (startedAt: string, snapshot?: Map<string, string>) => {
@@ -400,7 +409,7 @@ async function selector(root: string, input: PreviewSelector, fallback: 'project
   } else if (input.project !== undefined) {
     let projectRoot: string;
     try {
-      projectRoot = fs.realpathSync(path.resolve(input.project));
+      projectRoot = await realpath(path.resolve(input.project));
     } catch {
       throw new Fault('INVALID_INPUT', `Project directory ${input.project} does not exist.`, 2);
     }
@@ -521,10 +530,7 @@ export async function previewCheck(
   checkCancellation();
   const sourceDir = await resolveSource(root, input.sourceDir);
   const project = await loadProject(root).catch(() => undefined);
-  const ctx =
-    project && path.resolve(project.root, project.config.application.sourceDir) === sourceDir
-      ? project
-      : undefined;
+  const ctx = project && (await projectSource(project, sourceDir)) ? project : undefined;
   const observe = async () => {
     const app = revisionOf(await inventory(sourceDir));
     if (!ctx) return { app, revision: app };

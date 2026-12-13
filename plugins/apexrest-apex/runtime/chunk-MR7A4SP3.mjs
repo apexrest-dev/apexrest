@@ -53,7 +53,7 @@ function evaluatePartialImportCompatibility(input) {
 // packages/core/src/source-lease.ts
 import { AsyncLocalStorage } from "node:async_hooks";
 import path2 from "node:path";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 var lock = ".apexrest/composer/ownership.lock";
 var journals = { composer: ".apexrest/composer/journal.json", author: ".apexrest/authoring/journal.json" };
 var local = new AsyncLocalStorage();
@@ -90,7 +90,8 @@ function assertReadable(root) {
     );
 }
 function assertReadableApplication(directory) {
-  let dir = path2.resolve(directory);
+  const physical = existsSync(directory) ? realpathSync.native(directory) : path2.resolve(directory);
+  let dir = physical;
   for (; ; ) {
     const config = path2.join(dir, "apexrest.json");
     if (existsSync(config)) {
@@ -99,7 +100,11 @@ function assertReadableApplication(directory) {
         mapped = JSON.parse(readFileSync(config, "utf8")).application?.sourceDir;
       } catch {
       }
-      if (mapped && path2.resolve(dir, mapped) === path2.resolve(directory)) assertReadable(dir);
+      if (mapped) {
+        const candidate = path2.resolve(dir, mapped);
+        if (candidate === physical || existsSync(candidate) && realpathSync.native(candidate) === physical)
+          assertReadable(dir);
+      }
       return;
     }
     const parent = path2.dirname(dir);

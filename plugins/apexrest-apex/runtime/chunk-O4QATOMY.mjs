@@ -2,7 +2,7 @@ import { createRequire as __createRequire } from 'node:module'; const require = 
 import {
   APEX_262_PROFILE,
   assertReadableApplication
-} from "./chunk-F67PLV7I.mjs";
+} from "./chunk-MR7A4SP3.mjs";
 import {
   canonical,
   contained,

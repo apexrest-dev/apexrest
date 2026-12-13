@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { fixture } from '../fixtures/project.ts';
 import { inventory, atomicWrite, hash, readJson } from '../../packages/core/src/fs.ts';
 import {
@@ -10,7 +11,11 @@ import {
   planWrites,
   recoverWrites,
 } from '../../packages/core/src/source-journal.ts';
-import { assertReadable, withSourceWriter } from '../../packages/core/src/source-lease.ts';
+import {
+  assertReadable,
+  assertReadableApplication,
+  withSourceWriter,
+} from '../../packages/core/src/source-lease.ts';
 import { pageContext } from '../../packages/core/src/edit/patch.ts';
 import { projectInspect } from '../../packages/core/src/project.ts';
 import { loadApplication } from '../../packages/core/src/preview/apexlang.ts';
@@ -46,6 +51,19 @@ async function setup(t: test.TestContext) {
     };
   return { ctx, root, a, b, old, next, plan, ...frozen, journal };
 }
+test('an external alias to a managed application cannot bypass an interrupted journal', async (t) => {
+  const { ctx, root } = await setup(t);
+  const external = await mkdtemp(path.join(os.tmpdir(), 'apexrest-alias-'));
+  t.after(() => rm(external, { recursive: true, force: true }));
+  const alias = path.join(external, 'SOURCE~1');
+  await symlink(root, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  assert.doesNotThrow(() => assertReadableApplication(alias));
+  await atomicWrite(path.join(ctx.root, '.apexrest/authoring/journal.json'), '{"phase":"recovery-required"}');
+  assert.throws(() => assertReadableApplication(alias), { code: 'RECOVERY_REQUIRED' });
+  assert.throws(() => loadApplication(alias), { code: 'RECOVERY_REQUIRED' });
+  assert.doesNotThrow(() => assertReadableApplication(external));
+});
+
 test('source commit refuses a stale dependency, occupied absence and unrecognized plan before writing', async (t) => {
   const s = await setup(t);
   assert.equal(s.manifest.status, 'planned');

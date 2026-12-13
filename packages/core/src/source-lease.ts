@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import path from 'node:path';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import type { ProjectContext } from './config.ts';
 import { withLock, guardWrites, contained } from './fs.ts';
 import { Fault } from './result.ts';
@@ -53,7 +53,8 @@ export function assertReadable(root: string) {
 }
 /** Enforce the same boundary for explicit source folders and live preview reloads. */
 export function assertReadableApplication(directory: string) {
-  let dir = path.resolve(directory);
+  const physical = existsSync(directory) ? realpathSync.native(directory) : path.resolve(directory);
+  let dir = physical;
   for (;;) {
     const config = path.join(dir, 'apexrest.json');
     if (existsSync(config)) {
@@ -63,7 +64,11 @@ export function assertReadableApplication(directory: string) {
       } catch {
         /* Unmanaged sources have no journal. */
       }
-      if (mapped && path.resolve(dir, mapped) === path.resolve(directory)) assertReadable(dir);
+      if (mapped) {
+        const candidate = path.resolve(dir, mapped);
+        if (candidate === physical || (existsSync(candidate) && realpathSync.native(candidate) === physical))
+          assertReadable(dir);
+      }
       return;
     }
     const parent = path.dirname(dir);

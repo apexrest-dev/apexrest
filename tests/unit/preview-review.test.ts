@@ -466,6 +466,36 @@ test('preview edits change one property through the digest-bound patch service',
   assert.equal(await readFile(pageFile, 'utf8'), after);
 });
 
+test('preview resolves one physical project even if the JS realpath spelling preserves an alias', async (t) => {
+  const { root } = await project(t);
+  const { symlink } = await import('node:fs/promises');
+  const fs = (await import('node:fs')).default;
+  const { previewRevisionRecorder } = await import('../../packages/core/src/preview/service.ts');
+  const app = path.join(root, 'app'),
+    alias = path.join(root, 'PREVIE~1'),
+    foreign = path.join(root, 'unrelated');
+  await symlink(app, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  await mkdir(foreign);
+  // Like an 8.3 path returned by tmpdir() on Windows, the legacy JS resolver can
+  // preserve a spelling that the native resolver used by loadProject expands.
+  const legacy = fs.realpathSync;
+  const spy = t.mock.method(
+    fs,
+    'realpathSync',
+    new Proxy(legacy, {
+      apply(target, self, args) {
+        return args[0] === alias ? alias : Reflect.apply(target, self, args);
+      },
+    }),
+  );
+  try {
+    assert.equal(typeof (await previewRevisionRecorder(root, alias)), 'function');
+    assert.equal(await previewRevisionRecorder(root, foreign), undefined);
+  } finally {
+    spy.mock.restore();
+  }
+});
+
 test('a project preview records the source revision it rendered, separately from deploys', async (t) => {
   const { root } = await project(t);
   const { previewRevisionRecorder } = await import('../../packages/core/src/preview/service.ts');

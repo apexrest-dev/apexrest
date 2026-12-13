@@ -8,7 +8,7 @@ import {
   databaseMeetsApex262Minimum,
   evaluatePartialImportCompatibility,
   sourceMmdVersion
-} from "./chunk-F67PLV7I.mjs";
+} from "./chunk-MR7A4SP3.mjs";
 import {
   openSpan,
   spanned

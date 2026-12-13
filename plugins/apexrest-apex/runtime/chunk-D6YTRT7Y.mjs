@@ -32,14 +32,14 @@ import {
   sharedThemeIndex,
   templateOptions,
   text
-} from "./chunk-DW3VUSPH.mjs";
-import "./chunk-3NGWQXJM.mjs";
+} from "./chunk-AXDHFFD7.mjs";
+import "./chunk-YZ5KQ64N.mjs";
 import {
   redoEdit,
   undoEdit
-} from "./chunk-DLX4XIHX.mjs";
-import "./chunk-3QLSWJPC.mjs";
-import "./chunk-M6DJBPCX.mjs";
+} from "./chunk-YSJRPWYB.mjs";
+import "./chunk-74V4GX6S.mjs";
+import "./chunk-5TIVM6KR.mjs";
 import {
   affectedPages,
   apxSignatures,
@@ -56,7 +56,7 @@ import {
   replaceableRegions,
   statSignature,
   str
-} from "./chunk-PKXJBND5.mjs";
+} from "./chunk-O4QATOMY.mjs";
 import {
   recordRevision,
   revisionOf
@@ -89,11 +89,11 @@ import {
   OracleAdapter,
   resolveConnection,
   targetIdentitySql
-} from "./chunk-6SLDDDW7.mjs";
+} from "./chunk-LQR6YLTV.mjs";
 import "./chunk-6BXMD5K2.mjs";
 import {
   assertReadableApplication
-} from "./chunk-F67PLV7I.mjs";
+} from "./chunk-MR7A4SP3.mjs";
 import "./chunk-52HCGAV7.mjs";
 import {
   environment,
@@ -119,7 +119,7 @@ import "./chunk-NNKK245H.mjs";
 // packages/core/src/preview/service.ts
 import fs14 from "node:fs";
 import path15 from "node:path";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, realpath } from "node:fs/promises";
 
 // packages/core/src/preview/gaps.ts
 var NOT_APPLIED = /* @__PURE__ */ new Set(["initJavaScriptFunction", "columnInitJavaScriptFunction"]);
@@ -34028,8 +34028,15 @@ async function resolveSource(root, explicit) {
       `${source} has no application.apx. Pass sourceDir with the APEXlang application folder.`,
       2
     );
-  assertReadableApplication(fs14.realpathSync(source));
-  return fs14.realpathSync(source);
+  const physical = await realpath(source);
+  assertReadableApplication(physical);
+  return physical;
+}
+async function projectSource(ctx, physical) {
+  const mapped = await realpath(path15.resolve(ctx.root, ctx.config.application.sourceDir)).catch(
+    () => void 0
+  );
+  return mapped === physical;
 }
 async function projectData(root, sourceDir) {
   if (fs14.existsSync(path15.join(sourceDir, ".apex-local"))) return {};
@@ -34039,8 +34046,7 @@ async function projectData(root, sourceDir) {
   } catch {
     return {};
   }
-  const appDir = path15.resolve(ctx.root, ctx.config.application.sourceDir);
-  if (!fs14.existsSync(appDir) || fs14.realpathSync(appDir) !== sourceDir) return {};
+  if (!await projectSource(ctx, sourceDir)) return {};
   return {
     database: path15.join(ctx.root, ".apexrest", "preview", "preview.sqlite"),
     seedDirs: [path15.resolve(ctx.root, ctx.config.database.migrationsDir), path15.join(ctx.root, ".apex-local")]
@@ -34152,8 +34158,8 @@ async function previewRevisionRecorder(root, sourceDir) {
   } catch {
     return void 0;
   }
-  const appDir = path15.resolve(ctx.root, ctx.config.application.sourceDir);
-  if (!fs14.existsSync(appDir) || fs14.realpathSync(appDir) !== fs14.realpathSync(sourceDir)) return void 0;
+  const appDir = await realpath(sourceDir).catch(() => void 0);
+  if (!appDir || !await projectSource(ctx, appDir)) return void 0;
   const project2 = ctx;
   const known = /* @__PURE__ */ new Map();
   return (startedAt, snapshot2) => {
@@ -34277,7 +34283,7 @@ async function selector(root, input, fallback) {
   } else if (input.project !== void 0) {
     let projectRoot;
     try {
-      projectRoot = fs14.realpathSync(path15.resolve(input.project));
+      projectRoot = await realpath(path15.resolve(input.project));
     } catch {
       throw new Fault("INVALID_INPUT", `Project directory ${input.project} does not exist.`, 2);
     }
@@ -34376,11 +34382,11 @@ async function previewCheck(root, input, signal) {
   checkCancellation();
   const sourceDir = await resolveSource(root, input.sourceDir);
   const project2 = await loadProject(root).catch(() => void 0);
-  const ctx = project2 && path15.resolve(project2.root, project2.config.application.sourceDir) === sourceDir ? project2 : void 0;
+  const ctx = project2 && await projectSource(project2, sourceDir) ? project2 : void 0;
   const observe = async () => {
     const app = revisionOf(await inventory(sourceDir));
     if (!ctx) return { app, revision: app };
-    const { sourceInventory } = await import("./chunk-D6V6J4TV.mjs");
+    const { sourceInventory } = await import("./chunk-SPOPUJQC.mjs");
     return { app, revision: revisionOf(await sourceInventory(ctx)) };
   };
   const initial = await observe();
