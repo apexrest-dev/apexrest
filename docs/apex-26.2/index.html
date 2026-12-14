@@ -44,6 +44,7 @@
 <p>In TEST, change the title of the Customers page, rename its Create button to Add customer, and update the headings of Orders and Accounts. Preserve all other pages.</p>
 </blockquote>
 <p>Use one <a href="https://github.com/apexrest-dev/apexrest/blob/main/plugins/apexrest-apex/skills/apexrest-work/references/author.md#change-several-pages-of-one-application">author change set</a> with the inspected targets and a single source revision. APEXREST renders independent pages in local worker threads. Edits to the same page follow dependency order. A conflict or failed worker prevents the whole local commit. The resulting plan digest is independent of the number of threads. The default local limit is four. Set <code>pageConcurrency</code> in the change set to an integer from 1 to 8 to adjust it.</p>
+<p>A large MCP change set can include <code>data.lineReview</code> beside the full result artifact. It lists every changed line and both file digests for every edited page. <code>otherReads</code> supplies the remaining input hashes. Line numbers start at one and use LF boundaries. The line counts must stay the same and sanitization must preserve the file hashes for both versions. If the entire review does not fit, read the full diff from the artifact before committing.</p>
 <p>After review, commit once. For changes to existing pages the commit returns <code>ship.authorPlan</code>. Pass that digest to a single ship request. It binds the changed pages to the last completed author commit and checks their preimages against the sync checkpoint. Other dirty pages are excluded.</p>
 <pre><code class="language-sh">apexrest ship --project /abs/project --env test --mode plan \
   --user-request &quot;$USER_REQUEST&quot; --author-plan &quot;$AUTHOR_PLAN&quot; --json
@@ -52,6 +53,7 @@ apexrest ship --project /abs/project --env test --mode apply \
 </code></pre>
 <p>Use the original task instruction and the returned plan path. For a direct authorized apply, pass the author digest with <code>--mode apply</code> instead of a saved plan. MCP accepts the same inputs as <code>userRequest</code>, <code>authorPlan</code> and <code>plan</code>. With an author digest, omit <code>files</code> and <code>importMode</code>. A stale journal, an intervening edit or a changed baseline stops delivery.</p>
 <p>The plan reports <code>importSelection.pageDelivery</code> for eligible multi-file selections. Direct SQLcl defaults to at most two concurrent imports. Set <code>--page-concurrency 1</code> (MCP <code>pageConcurrency: 1</code>) when all edits should share one native batch. Values up to 4 bound parallel work. Choose this when creating a plan. The saved plan fixes the partition and the limit. Existing <code>auto</code> and <code>files</code> requests also use this grouping.</p>
+<p>For repeated changes, start with the default of two import groups. Each extra group needs a separate process and connection. The first request for more groups can take longer and the broker can retain more offline compilers after the request. Compare <a href="/apexrest/implementation-status/#paired-page-changes-with-310">startup and repeated changes</a> for your application before increasing the limit.</p>
 <p><strong>Groups commit independently.</strong> Declared dependencies, page links and item references keep related pages together. Unresolved targets, shared components, global or login pages, creation, identity and mapping changes, restore, database operations and reviewed risks retain their existing single-import or refusal paths. Declare dependencies hidden in business logic or use a single batch. Each parallel import runs the documented <a href="https://docs.oracle.com/en/database/oracle/apex/26.2/apxdc/using-sqlcl-apexlang.html">SQLcl file import</a> in a private frozen copy. Oracle can serialize database work internally.</p>
 <h2 id="generate-routine-pages">Generate routine pages</h2>
 <p>For supported reports, cards, charts, calendars, query forms and native page behavior on an Oracle-generated 26.1 or 26.2 Universal Theme starter, use one JSON specification containing verified queries, PL/SQL, column aliases/types and labels. <code>project scaffold</code> emits native APEXlang and navigation together. See the <a href="https://github.com/apexrest-dev/apexrest/blob/main/plugins/apexrest-apex/skills/apexrest-work/references/scaffold.md">specification guide</a>. Partial import described on this page remains specific to 26.2.</p>
@@ -177,13 +179,13 @@ node &quot;$APEXREST_CLI&quot; ship --project &quot;$APEXREST_PROJECT&quot; --en
 </ul>
 <h3 id="exports-and-backups">Exports and backups</h3>
 <ul>
-<li>Page-only plan/apply uses one native <code>apex export -expComponents</code> per page with bounded readers. An explicit matching cost profile can select a full export and extract only the selected pages.</li>
+<li>For page-only changes, a matching export cost profile chooses between individual <code>apex export -expComponents</code> commands with bounded readers and one full export with extraction. Without a usable profile, ordinary pages keep the individual commands. Eligible multi-page author plans use full extraction with the <a href="#paired-page-comparison">paired comparison</a>.</li>
 <li>Shared-component selections use the explicitly recorded full APEXlang observation; their retained snapshots and import scope remain selected.</li>
 <li>Existing pages need a selected export; new pages have a live ID collision check and no export when absent.</li>
 <li>The pre-apply selected export is also the backup source, avoiding a separate backup round trip.</li>
 <li>Backups record scope, exact files, checksums and absent components.</li>
 <li>Full changes use full APEXlang snapshots.</li>
-<li>Ordinary operation creates no SQL application dumps; explicitly requested restore of an existing legacy SQL backup remains compatible.</li>
+<li>All new backups contain APEXlang. Initial qualification can use a transient split SQL export in private staging. It is never a deployment input. Legacy SQL restore remains an explicit compatibility operation.</li>
 </ul>
 <h3 id="apply-and-concurrency">Apply and concurrency</h3>
 <ul>
@@ -192,9 +194,18 @@ node &quot;$APEXREST_CLI&quot; ship --project &quot;$APEXREST_PROJECT&quot; --en
 <li>Independent homes/machines still require external serialization.</li>
 <li>There is no claim of a distributed atomic compare-and-import protocol.</li>
 </ul>
+<h3 id="paired-page-comparison">Paired page comparison</h3>
+<p>The accelerated path covers an existing 26.2.1 application on Database 23.26.x with direct SQLcl 26.3. Commit a reviewed multi-page change set, then pass the returned <code>ship</code> selection to an authorized <code>mode:apply</code>. Keep the same project and saved connection. A compatible profile that prefers individual page exports takes precedence. An explicit sync can prepare the comparison while it exports the baseline. Sync remains an independent operation and can add to first-use time.</p>
+<ol>
+<li>Oracle supplies both a real APEXlang tree and the complete split SQL for the application. The initial raw SQL file digests must match a second export read through <a href="https://docs.oracle.com/en/database/oracle/apex/26.2/aeapi/GET_APPLICATION_Function.html">APEX_EXPORT.GET_APPLICATION</a>. The private record binds the two representations.</li>
+<li>Planning, the last check before writing and the readback after all imports each read a <strong>fresh</strong> complete SQL export on the qualified path. All three compare both file inventories with the paired layout. Each editable value must appear under the same component key in the SQL and the proposed APEXlang. The prewrite SQL digest must match the planned one whenever both comparisons qualify.</li>
+<li>Supported differences are simple, pre-existing page and region titles, item prompts, button labels and column headings. Certain grid display IDs may change only with the same declaration order, owner references and no external references. The full remaining text stays bound, including SQL, authorizations, shared definitions and other files. The reviewed selection still limits what can be written and backed up.</li>
+<li>If the representations cannot be matched, APEXREST uses a native APEXlang export. A failed target check, SQLcl error or genuine conflict stops the operation. Status, reconciliation, restore and mixed database steps keep their own checks. No comparison authorizes a write.</li>
+</ol>
+<p>A plan records <code>importSelection.observation.pageProof</code> when available. <code>native-apexlang-pair</code> means qualification used the Oracle APEXlang export. <code>native-sql-comparison</code> means the current APEXlang candidate was corroborated by the live SQL export. That method does not fetch another APEXlang tree. For a qualified plan, <code>verification.pageReadback</code> identifies the final method, including <code>native-apexlang</code> when the fallback ran. See <a href="/apexrest/configuration/#deployment-speed-up-switches">retention and opt-outs</a>.</p>
 <h3 id="readback-verification">Readback verification</h3>
 <ul>
-<li>After page imports, the planned observation strategy runs again. Only selected APEXlang sources are compared.</li>
+<li>After page imports, the planned strategy runs again. The selected APEXlang files must pass the final equivalence check even when a paired comparison verifies the wider context.</li>
 <li>Shared-component imports use a full APEXlang observation and compare only selected files; the observation scope is recorded separately.</li>
 <li>Qualified Oracle 26.2 default elision covers native select-list/region start-new-row, checksum page protection and bar-chart type; uniquely identified regions with explicit unique layout sequences and native chart axes/series may be reordered.</li>
 <li>Scalar strings, fenced code, nondefault security values and ambiguous identities stay strict.</li>

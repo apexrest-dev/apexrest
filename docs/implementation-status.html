@@ -1,62 +1,222 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'"><meta name="description" content="APEXREST for Codex and Claude Code: Oracle APEX development, APEX 26.2 partial imports, and source-backed verification."><title>Implementation status · APEXREST</title><link rel="canonical" href="https://apexrest-dev.github.io/apexrest/implementation-status/"><link rel="alternate" hreflang="en" href="https://apexrest-dev.github.io/apexrest/implementation-status/"><link rel="icon" href="/apexrest/assets/apexrest-logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/apexrest/assets/styles.css"><script src="/apexrest/assets/search.js" defer></script></head><body data-base="/apexrest/" data-search-empty="No matching documentation." data-search-error="Search index unavailable. Use the navigation links."><a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="/apexrest/"><img src="/apexrest/assets/apexrest-logo.svg" width="40" height="40" alt=""><span>APEXREST<span class="brand-subtitle">Documentation</span></span></a><div class="top-links"><a href="https://github.com/apexrest-dev/apexrest">GitHub</a><span class="badge">3.1.0</span></div></header><div class="layout"><aside class="sidebar"><div class="search"><label class="search-label" for="search">Search documentation</label><input id="search" type="search" placeholder="Try “partial import”" autocomplete="off" aria-controls="search-results"><ul class="search-results" id="search-results" aria-live="polite"></ul></div><details open><summary>Documentation</summary><nav aria-label="Documentation"><ul><li class="nav-group"><span>Start here</span><ul><li><a href="/apexrest/">Overview</a></li><li><a href="/apexrest/features/">Features</a></li><li><a href="/apexrest/install/">Install</a></li><li><a href="/apexrest/getting-started/">Getting started</a></li><li><a href="/apexrest/docs/">Documentation</a></li><li><a href="/apexrest/apex-design-race/">Field report: with and without the plugin</a></li></ul></li><li class="nav-group"><span>Build applications</span><ul><li><a href="/apexrest/chat-workflow/">Work in a conversation</a></li><li><a href="/apexrest/existing-app/">Existing applications</a></li><li><a href="/apexrest/local-preview/">Local preview</a></li><li><a href="/apexrest/component-catalog/">Component catalog</a></li><li><a href="/apexrest/pattern-catalog/">Pattern catalog</a></li><li><a href="/apexrest/internet-template-sources/">Public APEXlang templates</a></li><li><a href="/apexrest/testing/">Testing</a></li><li><a href="/apexrest/troubleshooting/">Troubleshooting</a></li></ul></li><li class="nav-group"><span>Run and deploy</span><ul><li><a href="/apexrest/apex-26.2/">APEX 26.2 partial imports</a></li><li><a href="/apexrest/deployment/">Deployment safety</a></li><li><a href="/apexrest/clean-apex-deployment/">Clean APEX deployment</a></li><li><a href="/apexrest/configuration/">Configuration</a></li><li><a href="/apexrest/ords/">SQL through ORDS</a></li><li><a href="/apexrest/codex-cloud/">Codex Cloud</a></li><li><a href="/apexrest/status/">Development status</a></li></ul></li><li class="nav-group"><span>Reference</span><ul><li><a href="/apexrest/versions/">Supported versions</a></li><li><a href="/apexrest/architecture/">Architecture</a></li><li><a href="/apexrest/oracle-apexlang-coverage/">Oracle APEXlang coverage</a></li><li><a href="/apexrest/composer/">Composer (experimental)</a></li><li><a href="/apexrest/codex-integration/">Host integration</a></li><li><a href="/apexrest/codex-automation/">Programmatic automation</a></li><li><a href="/apexrest/plugin-qualification-harness/">Plugin qualification harness</a></li></ul></li><li class="nav-group"><span>Project</span><ul><li><a href="/apexrest/releases/">Releases</a></li><li><a href="/apexrest/security/">Security and privacy</a></li><li><a href="/apexrest/contributing/">Contributing</a></li><li><a href="/apexrest/implementation-status/" aria-current="page">Implementation status</a></li><li><a href="/apexrest/next-actions/">Next actions</a></li><li><a href="/apexrest/publishing/">Publishing policy</a></li><li><a href="/apexrest/release-notes/">Current release notes</a></li><li><a href="/apexrest/changelog/">Changelog</a></li></ul></li></ul></nav></details></aside><main id="main" tabindex="-1"><div class="eyebrow">Project / Implementation status</div><h1 id="implementation-status">Implementation status</h1><details class="on-this-page"><summary>On this page</summary><ul><li><a href="#paired-page-changes-with-310">Paired page changes with 3.1.0</a></li><li><a href="#preview-of-an-existing-multi-page-export">Preview of an existing multi-page export</a></li><li><a href="#parallel-editing-and-delivery-of-existing-pages">Parallel editing and delivery of existing pages</a></li><li><a href="#release-boundary-and-reference-search">Release boundary and reference search</a></li><li><a href="#preview-and-local-recovery">Preview and local recovery</a></li><li><a href="#connected-qualification-of-the-authoring-path">Connected qualification of the authoring path</a></li><li><a href="#isolated-authoring-and-handoff-fast-027028-046">Isolated authoring and handoff (FAST-027–028, 046)</a></li><li><a href="#mixed-deployment-preconditions">Mixed deployment preconditions</a></li><li><a href="#selected-plan-timing-and-native-import">Selected plan timing and native import</a></li><li><a href="#exact-offline-validation-fast-029030-047">Exact offline validation (FAST-029–030, 047)</a></li><li><a href="#behavior-context-and-incremental-parsing-fast-021022-026-043">Behavior context and incremental parsing (FAST-021–022, 026, 043)</a></li><li><a href="#compiler-repairs-fast-018020">Compiler repairs (FAST-018–020)</a></li><li><a href="#native-maps-and-queue-actions-fast-013014-044045">Native maps and queue actions (FAST-013–014, 044–045)</a></li><li><a href="#native-business-pages-and-modules-fast-009012-015-041">Native business pages and modules (FAST-009–012, 015, 041)</a></li><li><a href="#local-journals-and-change-sets-fast-024025">Local journals and change sets (FAST-024–025)</a></li><li><a href="#metadata-drafts-fast-006-042">Metadata drafts (FAST-006, 042)</a></li><li><a href="#entity-contracts-and-generation-fast-005-007008">Entity contracts and generation (FAST-005, 007–008)</a></li><li><a href="#exact-references-and-export-estimates-fast-023-035036-048">Exact references and export estimates (FAST-023, 035–036, 048)</a></li><li><a href="#local-generation-and-preview-fast-001004-016017-037040">Local generation and preview (FAST-001–004, 016–017, 037–040)</a></li><li><a href="#experiment-1-fixes-package-compile-failures-and-validation-defaults-2026-11-28-local">Experiment 1 fixes: package compile failures and validation defaults (2026-11-28, local)</a></li><li><a href="#working-copy-after-reviewed-reconciliation-2026-11-28-local">Working copy after reviewed reconciliation (2026-11-28, local)</a></li><li><a href="#bounded-deployment-and-recovery-fast-031034-049">Bounded deployment and recovery (FAST-031–034, 049)</a></li><li><a href="#omarchy-bar-widget-2026-11-26-local">Omarchy bar widget (2026-11-26, local)</a></li><li><a href="#fast-development-follow-up-backlog-2026-11-25-local">Fast-development follow-up backlog (2026-11-25, local)</a></li><li><a href="#linear-issues-as-task-briefs-2026-11-25-local">Linear issues as task briefs (2026-11-25, local)</a></li><li><a href="#oracle-skills-refresh-2026-11-22">Oracle skills refresh (2026-11-22)</a></li><li><a href="#fast-development-verification-and-handoff-2026-11-22-local">Fast-development verification and handoff (2026-11-22, local)</a></li><li><a href="#visual-editing-in-the-developer-preview-slice-h-2026-11-22-local">Visual editing in the developer preview, Slice H (2026-11-22, local)</a></li><li><a href="#measured-oracle-optimizations-slice-g-2026-11-22-local">Measured Oracle optimizations, Slice G (2026-11-22, local)</a></li><li><a href="#compound-edits-and-recipes-slice-f-2026-11-22-local">Compound edits and recipes, Slice F (2026-11-22, local)</a></li><li><a href="#warm-state-and-session-qualification-slice-e-2026-11-22-local">Warm state and session qualification, Slice E (2026-11-22, local)</a></li><li><a href="#reviewed-database-reconciliation-2026-11-22-local">Reviewed database reconciliation (2026-11-22, local)</a></li><li><a href="#development-broker-slice-d-2026-11-22-local">Development broker, Slice D (2026-11-22, local)</a></li><li><a href="#incremental-preview-slice-c-2026-11-22-local">Incremental preview, Slice C (2026-11-22, local)</a></li><li><a href="#semantic-page-edits-slice-b-2026-11-22-local">Semantic page edits, Slice B (2026-11-22, local)</a></li><li><a href="#fast-development-slice-a-2026-11-22-local">Fast-development Slice A (2026-11-22, local)</a></li><li><a href="#preview-review-comments-and-fast-development-slice-2026-11-22-local">Preview review comments and fast-development slice (2026-11-22, local)</a></li><li><a href="#npm-280-qualification-2026-11-18">npm 2.8.0 qualification (2026-11-18)</a></li><li><a href="#codex-waits-and-offline-references-2026-11-18">Codex waits and offline references (2026-11-18)</a></li><li><a href="#production-qualification-2026-11-18">Production qualification (2026-11-18)</a></li><li><a href="#local-verification-2026-11-17">Local verification (2026-11-17)</a></li><li><a href="#release-review-remediation-2026-11-17">Release review remediation (2026-11-17)</a></li><li><a href="#home-finance-qualification-2026-11-17">Home Finance qualification (2026-11-17)</a></li><li><a href="#implemented">Implemented</a></li><li><a href="#verification">Verification</a></li><li><a href="#repository-automation">Repository automation</a></li><li><a href="#documentation-website">Documentation website</a></li></ul></details>
 <p>The current source and bundled plugin version is <strong>3.1.0</strong>. The current contract is described in <a href="/apexrest/architecture/">architecture</a>, <a href="/apexrest/testing/">testing</a> and the <a href="/apexrest/acceptance.json">acceptance matrix</a>.</p>
 <h2 id="paired-page-changes-with-310">Paired page changes with 3.1.0</h2>
-<p>On 2026-12-13 we measured revision <code>a0c1cd32</code> on one macOS arm64 host against one 19-page Oracle Autonomous Database TEST application with APEX 26.2.1 and SQLcl 26.3. We timed the tools from a <strong>fixed list of edits</strong> through confirmed import and readback. This excludes model inference, initial setup and a second independent full export. No new Codex or Claude Code chats were measured.</p>
-<p>We ran five paired blocks per task, rotating the order so each mode appeared in each position once. Each of the 75 changes had a separate measured reversal. All 150 operations matched the expected 40 files in a separate session. The table shows arithmetic means in seconds for forward changes only.</p>
+<p>On 2026-12-14 we compared revision <code>7e591fc5</code> with Oracle APEXlang 26.2 skills (<code>a1b574010841</code>) on one macOS arm64 host and one 19-page Autonomous Database TEST application. The target ran APEX 26.2.1, the client SQLcl 26.3. We timed <strong>a fixed set of edits through confirmed import and readback</strong>. These measurements exclude interpretation by a model, initial setup, human response time, browser work and a separate independent audit.</p>
+<h3 id="repeated-requests">Repeated requests</h3>
+<p>Each task used all six orderings of three methods. Numbers are arithmetic means in seconds for forward changes after the first request. Ratios divide total control time by total plugin time on the same pairs. Counts show how many individual pairs reached 3× before rounding.</p>
 <div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
 <thead>
 <tr>
 <th>Pages</th>
 <th>Edits</th>
-<th>Oracle, new import process</th>
-<th>Oracle, open session</th>
-<th>Plugin, 1 batch</th>
-<th>Plugin, 2 groups</th>
-<th>Plugin, 4 groups</th>
+<th>Fresh import C</th>
+<th>Open session S</th>
+<th>APEXREST D</th>
+<th>C / D</th>
+<th>S / D</th>
+<th>C / D ≥ 3</th>
+<th>S / D ≥ 3</th>
 </tr>
 </thead>
 <tbody><tr>
 <td>4</td>
 <td>4</td>
-<td>23.53</td>
-<td>17.89</td>
-<td>30.34</td>
-<td>29.19</td>
-<td>32.10</td>
+<td>23.76</td>
+<td>17.64</td>
+<td>5.06</td>
+<td>4.69×</td>
+<td>3.49×</td>
+<td>6/6</td>
+<td>6/6</td>
 </tr>
 <tr>
 <td>8</td>
 <td>14</td>
-<td>23.73</td>
-<td>17.93</td>
-<td>30.43</td>
-<td>30.12</td>
-<td>32.51</td>
+<td>24.06</td>
+<td>18.03</td>
+<td>5.30</td>
+<td>4.54×</td>
+<td>3.40×</td>
+<td>6/6</td>
+<td>6/6</td>
 </tr>
 <tr>
 <td>16</td>
 <td>50</td>
-<td>24.75</td>
-<td>18.92</td>
-<td>32.54</td>
-<td>30.14</td>
-<td>31.42</td>
+<td>25.03</td>
+<td>19.07</td>
+<td>6.09</td>
+<td>4.11×</td>
+<td>3.13×</td>
+<td>6/6</td>
+<td>6/6</td>
 </tr>
 <tr>
 <td>All</td>
 <td></td>
-<td>24.00</td>
+<td>24.28</td>
 <td>18.25</td>
-<td>31.10</td>
-<td>29.81</td>
-<td>32.01</td>
+<td>5.48</td>
+<td>4.43×</td>
+<td>3.33×</td>
+<td>18/18</td>
+<td>18/18</td>
 </tr>
 </tbody></table>
 </div>
-<p>The Oracle controls applied scripted edits to page titles, labels and report headings. Both used the Oracle APEXlang 26.2 compile helper pinned at <code>a1b574010841</code> and reused the connection for pre- and post-import exports. The standard deployment helper imports a whole application and requests supporting object installation. We scoped the native SQLcl command to exactly the selected files in both controls. The plugin also prepared and committed a reviewed change set, ran preview, checked drift and kept a backup. Its resident MCP broker used a calibrated export profile. Signed validation reuse was disabled.</p>
-<p>The default configuration of four local threads and two import groups took <strong>24.2% more time</strong> than the fresh import control and won 0 of 15 pairs. It took 63.4% more time than the open session. Submission alone took 3.41 s against 7.82 s with a fresh process. Plugin preparation overlaps earlier work, whereas a fresh import includes JVM startup and connection. Relative to one plugin batch, two groups took 4.1% less time overall and four groups took 2.9% more time. Two groups won 4 of 15 pairs. The median wall time was 29.44 s with two groups and 29.10 s with one. Several slow single-batch runs shifted the mean. These trials do not establish a repeatable advantage for more groups.</p>
-<p>A separate sensitivity check ran three balanced blocks per task. Starting a new SQLcl process for each export and import averaged 31.86 s, compared with 24.67 s reusing the export session. Two plugin groups with <code>APEXREST_SHIP_SHARED_READS=1</code> and <code>APEXREST_VALIDATION_REUSE=project</code> averaged 28.29 s. Receipts were reused on 6 of 9 forward changes. All 27 changes and 27 reversals passed the same independent comparison. Both plugin settings changed together. Repeated inputs favor receipt reuse.</p>
-<p>Two additional offline tasks localized 40 captions on eight pages and 89 captions on 18 pages of Oracle&#39;s HR examples. Eight trials per mode and task used identical output checks. The direct editors received verified line numbers. Plugin plans used component identifiers, and validation included advisory CodeScan analysis. A direct edit with the stock compile script averaged 4.92 s. With a warm SQLcl compiler it averaged 0.36 s. One and four plugin threads averaged 2.99 and 3.10 s respectively, with the compiler warm and receipt reuse off. No database or preview was involved. Four plugin threads took 36.9% less time than the fresh helper and 3.9% more time than a single thread. These workloads measure scripted changes on one machine and application set. Conversational authoring speed remains unmeasured for this version.</p>
+<p>C and S applied known edits directly to titles, field and button labels, and column headings. Both invoked the original Oracle compile helper, reused an open read session and imported just the selected files in one <code>apex import -files</code> batch. C opened a new import process. S used the existing session for import too. The Oracle whole-application deployment wrapper was outside this page-only test.</p>
+<p>The smallest speedup in this series of repeated forward changes was 3.976× against C and 3.009× against S. These are sample minima. Server load, startup and unsupported edits can change the result.</p>
+<p>D used the packaged MCP server, four local threads and two SQLcl groups. Its time includes a reviewed change set, journaled writes, preview checks, real compiler validation, drift protection, backup, import and <a href="/apexrest/apex-26.2/#paired-page-comparison">paired readback</a>. A calibrated profile selected full extraction. Reuse of validation receipts was off. The two import calls overlapped on the client in 18 of 18 forward changes. In a separate session we verified all 40 APEXlang files after each of 114 operations including reversals and first requests (4,560 file comparisons). The original state was restored.</p>
+<h3 id="six-different-sets-of-region-names">Six different sets of region names</h3>
+<p>A second task used eight different region titles on eight pages in every round, alternating English and Ukrainian. All six sets had distinct expected revisions. C averaged 24.53 s, S 18.46 s and D 5.59 s. Their respective ratios to D were 4.39× (6/6 pairs at or above 3×) and 3.30× (6/6). An independent APEXlang export matched the expected 40 files after every one of 42 operations including restoration and startup. Static region identifiers and exact native fields are required for paired comparison.</p>
+<h3 id="first-use-and-independent-audit">First use and independent audit</h3>
+<p>The first four-page change took 15.08 s for APEXREST, 24.57 s for C and 22.07 s for S. This was a stopped broker with a previously synchronized project and an existing signed export correspondence. One such run provides limited evidence about startup. Across the 19 forward changes including startup, C / D was 4.06× and S / D was 3.08×. Including a second independent full APEXlang export in every repeated forward timing gave 2.65× and 2.12×, respectively. The 3× threshold is workload-specific.</p>
+<p>A second working copy was synchronized with pairing disabled. Its first change with the default page settings had no export profile, no paired record and a stopped broker. That operation took 17.58 s including qualification. Six subsequent forward changes averaged 6.10 s. An independent export verified all 14 operations including reversals. These startup observations came from separate time windows. On an earlier revision an attempt at the unprofiled test stopped when an auxiliary export timed out after the plugin confirmed a 16-page change. A new session verified all 40 files before a separate reversal, then verified the original files. The 14 operations above ran independently on the current revision.</p>
+<h3 id="why-the-earlier-implementation-was-slower">Why the earlier implementation was slower</h3>
+<p>At <code>a0c1cd32</code>, five blocks per task gave 29.81 s for D, 24.00 s for C and 18.25 s for S. D lost all 15 forward pairs against C. Three full APEXlang exports and repeated SQLcl startup dominated. Planning, target checks at apply, the prewrite check and readback accounted for 9.11, 3.17, 6.46 and 6.32 s respectively. The import itself took 3.41 s.</p>
+<p>With the current paired export checks the same four phases averaged 0.90 s, 0.22 s, 0.71 s and 0.89 s. Together these four stages took 2.71 s compared with 25.06 s in the earlier series. Submission took 1.68 s. Each check uses live server data. Simple captions are compared through the complete native SQL export after a verified pairing with APEXlang. Other edits and unrecognized layouts can require a fresh APEXlang export. A previous optimization run on <code>3dd5cd13</code> measured 5.88 s for D and ratios of 4.00× and 2.99×. Server and network timings varied across series. Each ratio above uses only its own paired controls.</p>
+<h3 id="same-build-diagnostic-runs">Same-build diagnostic runs</h3>
+<p>Four separate blocks on the same revision each started an explicit broker, measured a first request separately, then repeated the same 14 edits on eight pages three times with four local threads and two writers. Each setting had its own time window. The observations describe the combined behavior of each configuration.</p>
+<div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>APEXREST_PAGE_PROOF</th>
+<th>APEXREST_SHIP_SHARED_READS</th>
+<th>Mean time for one change</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>0</td>
+<td>29.20 s</td>
+</tr>
+<tr>
+<td>0</td>
+<td>1</td>
+<td>26.50 s</td>
+</tr>
+<tr>
+<td>1</td>
+<td>0</td>
+<td>14.15 s</td>
+</tr>
+<tr>
+<td>1</td>
+<td>1</td>
+<td>5.46 s</td>
+</tr>
+</tbody></table>
+</div>
+<p>With paired checks off, Oracle produced full APEXlang exports. The shared read scope then lasted for one ship. With both settings on, the broker also retained the resettable reader between eligible jobs and prepared the next offline import compilers. Each write used its own session. The independent audit matched every file after all 32 operations including first requests and reversals.</p>
+<h3 id="switching-between-batch-sizes">Switching between batch sizes</h3>
+<p>Two blocks of 114 operations used the same six orderings of one, two and four import groups on each page task. A separate export matched all 40 files after every operation. We measured the longest wait for a compiler and connection among all writers at submission. This time excludes preparation that already overlapped planning or prewrite checks. These are separate blocks recorded at different times.</p>
+<div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Changes per block</th>
+<th>Wait at <code>22930b6d</code></th>
+<th>Wait at <code>7e591fc5</code></th>
+<th>Total at <code>22930b6d</code></th>
+<th>Total at <code>7e591fc5</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>One group</td>
+<td>18</td>
+<td>0.01 s</td>
+<td>0.47 s</td>
+<td>5.77 s</td>
+<td>6.65 s</td>
+</tr>
+<tr>
+<td>Two after one</td>
+<td>6</td>
+<td>4.45 s</td>
+<td>0.39 s</td>
+<td>9.78 s</td>
+<td>6.52 s</td>
+</tr>
+<tr>
+<td>Two after two or four</td>
+<td>12</td>
+<td>0.00 s</td>
+<td>0.74 s</td>
+<td>5.58 s</td>
+<td>7.07 s</td>
+</tr>
+<tr>
+<td>Four groups</td>
+<td>18</td>
+<td>6.24 s</td>
+<td>2.97 s</td>
+<td>11.80 s</td>
+<td>9.15 s</td>
+</tr>
+</tbody></table>
+</div>
+<p>An intermediate build <code>11b08b6c</code> counted time spent deploying towards its 30-second history. Its 114 operations used the same sequence, with mean times of 6.18 s, 6.80 s and 9.82 s for one, two and four groups. The current broker uses the actual group count for 30 seconds of cumulative idle time between requests to prepare up to four offline processes. A larger reserve uses more memory and CPU. The first request for more groups can still wait for startup. A single batch is appropriate when changes must stay together.</p>
+<h3 id="holding-the-number-of-groups-constant">Holding the number of groups constant</h3>
+<p>Four further blocks kept local rendering at four threads and held the requested SQLcl group count fixed. Each task ran twice after the separate first request, with a matching reversal every time. Each of the 56 operations passed an independent 40-file comparison. The overlap count describes simultaneous client calls. These small blocks used separate time windows.</p>
+<div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Import groups</th>
+<th>4 pages</th>
+<th>8 pages</th>
+<th>16 pages</th>
+<th>All</th>
+<th>Submission within total</th>
+<th>Overlap</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>5.15 s</td>
+<td>5.86 s</td>
+<td>7.27 s</td>
+<td>6.09 s</td>
+<td>2.38 s</td>
+<td>0/6</td>
+</tr>
+<tr>
+<td>2</td>
+<td>5.18 s</td>
+<td>5.47 s</td>
+<td>6.22 s</td>
+<td>5.62 s</td>
+<td>1.75 s</td>
+<td>6/6</td>
+</tr>
+<tr>
+<td>3</td>
+<td>5.68 s</td>
+<td>6.24 s</td>
+<td>6.84 s</td>
+<td>6.25 s</td>
+<td>2.33 s</td>
+<td>6/6</td>
+</tr>
+<tr>
+<td>4</td>
+<td>6.78 s</td>
+<td>7.23 s</td>
+<td>7.57 s</td>
+<td>7.19 s</td>
+<td>2.47 s</td>
+<td>6/6</td>
+</tr>
+</tbody></table>
+</div>
+<h3 id="other-checks">Other checks</h3>
+<ul>
+<li>In 18 separate offline MCP plans the compact line review reconstructed all file edits, dependency hashes and planned revisions. A full result required 11, 26 or 49 additional artifact reads for the 4-, 8- and 16-page cases. The primary comparison retrieved the full plan during timing. A separate 114-operation series on the same revision verified all affected lines, file digests and dependencies from the first reply. It checked the complete archive again outside timing for all 38 plugin operations. Those repeated forward changes averaged 5.62 s for D, 24.36 s for C and 18.18 s for S. The ratios were 4.34× for C and 3.24× for S. The 3× threshold held for 18/18 pairs against C and 15/18 against S. The lowest observed ratio against S was 2.83×.</li>
+<li>In the current 114-operation group comparison, mean times were 6.65 s, 6.89 s and 9.15 s for one, two and four import groups. Corresponding submission times were 2.55 s, 2.28 s and 4.58 s. The single-batch case also used one local thread. Every additional group requires a writer and can commit separately.</li>
+<li>A separate burst test ran 14 operations with an immediate reversal after each change. An explicit refresh took 13.04 s and the first change took 6.61 s. Later changes averaged 6.35 s and immediate reversals 6.51 s. Each pair ended with an independent 40-file comparison.</li>
+<li>In two trials a separate TEST edit after planning caused <code>TARGET_DRIFT</code> before submission. The first plan established a new export pair, the second used an existing pair. Both preserved the conflicting edit and released the single-use grant and lease. A mismatched application alias blocked the reader and stopped a prepared writer before a harmless marker. Three separate probes with a mismatched database, service or schema also stopped before the marker. A Ukrainian caption change used paired readback. An unsupported caption required a native APEXlang export. After restoration an independent query confirmed the original titles of all 19 pages. Both working copies matched the original 40 files, with no active grant or lease.</li>
+<li>Two offline Oracle HR examples covered 40 edits on eight pages and 89 edits on eighteen pages, eight trials per variant per task. The Oracle helper averaged 4.91 s and a warmed SQLcl compiler 0.35 s. The plugin with one or four threads averaged 2.53 s and 2.59 s, respectively. Those paths included CodeScan (1.86 s on average), journaled changes and compiler validation. The controls used exact line offsets and the compiler alone. All 64 resulting trees matched across 7,488 file comparisons. The ratio of stock script time to four-thread plugin time was 1.89×. The warm compiler alone was faster than the full plugin path. These local runs included no deployment.</li>
+</ul>
+<p>The results apply to the measured tools, application and host. They do not predict general agent speed, other workloads, separate writer credentials or new native Codex and Claude Code sessions.</p>
 <h2 id="preview-of-an-existing-multi-page-export">Preview of an existing multi-page export</h2>
 <p>A 16-page check exposed three SQLite preview gaps. A project with a single parsing schema can now resolve its qualified table references in local queries. Sample tables use one constraint for composite primary keys. Generated map layers can read SDO JSON by type and SRID. The preview warns that Oracle Spatial validity requires connected mode.</p>
 <p>In a local check of the export all 16 selected pages rendered. Tests cover ambiguous schemas, aliases, sample key uniqueness and filtering malformed or mismatched SDO fixtures. The connected rollback preview used Oracle on the same TEST application. These checks cover source rendering and leave actual browser interactions unverified.</p>

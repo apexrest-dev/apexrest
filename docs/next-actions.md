@@ -2,7 +2,8 @@
 
 ## Source bundle 3.1.0
 
-- On the same task and target, isolate shared read scope from project receipt reuse. The combined setting changed both. Report the first use of a revision separately from exact repeats. Investigate planning and pre-write observation costs before raising concurrency. Preserve the fresh server check after source freeze.
+- Extend [paired page measurements](implementation-status.md#paired-page-changes-with-310) to other application sizes, grid layouts and network paths. On each target compare the first sync, first apply and repeated use. Include a missing or expired pairing, caption edits, and changes that require fresh APEXlang. Keep validation receipt reuse off and verify each timed comparison with a separate APEXlang export.
+- Investigate cold SQLcl startup, CodeScan time in standalone validation, and contention when the number of import groups changes. Measure latency and memory with separate read and deployment logins. Preserve the final server observation and separate first-use, warm and audited times.
 - Repeat the 3.1.0 comparison with new native sessions on the same model and reasoning budget. Include the time to interpret the request, repair failures and obtain identical compiler results. Keep model work separate from the scripted tool measurements.
 
 - Extend the exported-page preview check to more schema combinations and spatial datasets. Use connected Oracle for spatial validity and keep interactive map selection as a separate browser check.

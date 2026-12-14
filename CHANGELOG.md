@@ -2,6 +2,7 @@
 
 ## Source bundle 3.1.0
 
+- **Faster repeated page changes.** On qualified APEX 26.2.1 targets the plugin checks reviewed caption edits against fresh Oracle SQL exports paired with APEXlang, and prepares isolated SQLcl processes while work is in progress. The [comparison and fallback](docs/apex-26.2.md#paired-page-comparison) preserve the selected backup, the final drift check and server verification.
 - **Parallel page delivery.** Prepare independent APEX 26.2 pages in one change set, review one diff and ship the exact selection. Local renderers and SQLcl imports have independent concurrency limits. A linked group stays together. Recovery checks the live source before planning any remaining work.
 - **Authoring workflows.** The project tool accepts versioned draft, module, change-set, repair and worker requests. The experimental [Composer](docs/composer.md) tool brings the bundle to thirteen MCP tools and six skills.
 - **Preview existing exports.** Resolve one configured parsing schema in local queries, keep composite sample keys intact and filter SDO JSON for generated map layers. Oracle Spatial validity remains a connected check.

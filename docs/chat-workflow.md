@@ -73,9 +73,9 @@ What planning and import do:
 - Planning compares the checkpoint, local edits and a fresh server export. It preserves remote-only edits and blocks unequal edits to the same component.
 - The effective application is compiled with the selected page and LOV together.
 - Dependencies are not silently added: an explicit `files` request never widens or falls back to `full`.
-- Page-only changes use native selected-page exports. Supported shared files disclose full APEXlang observation because Oracle rejects their native selected export.
+- Page-only changes can read individual pages or extract the selection from a full export. Reviewed multi-page changes may use [paired Oracle exports](apex-26.2.md#paired-page-comparison). Supported shared files require full APEXlang observation.
 - The retained backup and readback cover only the selected files, and the checkpoint preserves local dependency context.
-- Ordinary operations create no SQL application dumps.
+- Backups use APEXlang. A temporary split SQL export can establish the page comparison in private staging. Its SQL is never executed.
 
 What is not checked: unselected server freshness is not established by scoped readback.
 

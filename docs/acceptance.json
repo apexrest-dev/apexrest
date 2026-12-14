@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "asOf": "2026-12-13",
+  "asOf": "2026-12-14",
   "release": "3.1.0",
   "overall": "partial-local",
   "statusSemantics": {
@@ -1404,19 +1404,21 @@
     },
     {
       "id": "FASTDEV-D06",
-      "criterion": "An experimental, default-off switch runs a ship intent's contiguous plan and apply in one connected read scope with fresh reset reads, isolated writes and a scope that ends with the run; the default path is retained until native qualification",
+      "criterion": "An opt-in switch shares one read scope for ordinary contiguous ship intents. Qualified multi-page author jobs have a separate, bounded broker scope. Reads reset session state, writers stay isolated and failed operations release readers.",
       "implementation": "implemented",
       "verification": "passed",
       "evidence": [
         "packages/core/src/ship-intent.ts",
         "tests/unit/ship-shared-reads.test.ts",
+        "tests/unit/page-session.test.ts",
+        "docs/implementation-status.md",
         "docs/evidence/fast-dev/qualification-2026-11-25-mac.json"
       ],
-      "blocker": "Qualified on local DEV and retained as experimental (off by default): median gain 4-7 % per scenario, below the 10 % promotion threshold; safeguards unchanged."
+      "blocker": "For ordinary ship intents the isolated change measured on local DEV remains opt-in. The multi-page broker path has separate ATP evidence and a narrower scope."
     },
     {
       "id": "FASTDEV-D07",
-      "criterion": "File-selection plans choose per-page or full-export observation from a compatible explicit measurement profile with a deterministic per-page fallback, record strategy, reason and provenance separately from the import files, and extract only the reviewed files",
+      "criterion": "File-selection plans choose per-page or full-export observation from a compatible explicit measurement profile with a per-page fallback for ordinary selections and full extraction for eligible authored pages, record strategy, reason and provenance separately from the import files, and extract only the reviewed files",
       "implementation": "implemented",
       "verification": "passed",
       "evidence": [
@@ -1517,13 +1519,19 @@
         "packages/core/src/page-authoring.ts",
         "packages/core/src/page-delivery.ts",
         "packages/core/src/page-imports.ts",
+        "packages/core/src/page-session.ts",
+        "packages/core/src/page-export-proof.ts",
+        "packages/core/src/page-pair-store.ts",
+        "tests/unit/page-session.test.ts",
+        "tests/unit/page-export-proof.test.ts",
+        "tests/unit/page-pair-store.test.ts",
         "tests/unit/change-set.test.ts",
         "tests/unit/partial-import.test.ts",
         "tests/unit/partial-export.test.ts",
         "tests/contracts/author.test.mjs",
         "docs/implementation-status.md"
       ],
-      "blocker": "One ATP TEST application and local transport fixtures. Native host sessions, additional target versions and independent managed homes remain outside this verification."
+      "blocker": "Paired SQL and APEXlang checks cover existing page captions on one ATP TEST application. Other layouts require fresh evidence. Native host sessions, additional target versions and independent managed homes remain outside this verification."
     }
   ]
 }

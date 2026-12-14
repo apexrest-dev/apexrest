@@ -79,9 +79,9 @@
 <li>Planning compares the checkpoint, local edits and a fresh server export. It preserves remote-only edits and blocks unequal edits to the same component.</li>
 <li>The effective application is compiled with the selected page and LOV together.</li>
 <li>Dependencies are not silently added: an explicit <code>files</code> request never widens or falls back to <code>full</code>.</li>
-<li>Page-only changes use native selected-page exports. Supported shared files disclose full APEXlang observation because Oracle rejects their native selected export.</li>
+<li>Page-only changes can read individual pages or extract the selection from a full export. Reviewed multi-page changes may use <a href="/apexrest/apex-26.2/#paired-page-comparison">paired Oracle exports</a>. Supported shared files require full APEXlang observation.</li>
 <li>The retained backup and readback cover only the selected files, and the checkpoint preserves local dependency context.</li>
-<li>Ordinary operations create no SQL application dumps.</li>
+<li>Backups use APEXlang. A temporary split SQL export can establish the page comparison in private staging. Its SQL is never executed.</li>
 </ul>
 <p>What is not checked: unselected server freshness is not established by scoped readback.</p>
 <p>See <a href="/apexrest/existing-app/">existing applications</a> for CLI examples and <a href="/apexrest/deployment/#apex-262-partial-imports">deployment safeguards</a> for fallback and recovery rules.</p>

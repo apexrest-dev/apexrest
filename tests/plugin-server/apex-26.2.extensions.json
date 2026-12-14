@@ -477,14 +477,16 @@
       "authorization": "An explicitly authorized disposable TEST application and a reviewed reversible page selection",
       "steps": [
         "Freeze source hashes, toolchain, Oracle skill revision and expected edits. Exercise 4, 8 and 16 pages. Rotate order between one native SQLcl batch, a persistent SQLcl session and plugin delivery with limits 1, 2 and 4.",
-        "Hold one schema lease. Validate the complete source, verify the target and preimages, retain a fresh backup and import only the selected pages. Compare the full export after each forward change and each reversal. Stop on unknown outcomes."
+        "Hold one schema lease. Validate the complete source, verify the target and preimages, retain a fresh backup and import only the selected pages. Compare the full export after each forward change and each reversal. Stop on unknown outcomes.",
+        "Separate cold startup from warmed jobs. Rotate all six orderings of the two Oracle controls and default plugin delivery. Turn off validation receipt reuse and verify full source compilation, page comparison methods, grant removal and backup hashes.",
+        "On a disposable copy, change one selected caption on the server after planning and confirm that apply stops before submission. Separately exercise Ukrainian text, a value that requires native fallback and rapid reversals. Restore and verify all files."
       ],
       "expected": [
         "All arms produce identical bytes and preserve unrelated files. Related pages share an import group. Each cycle returns to the same verified baseline. Keep agent session time, operator wall time, compiler, import and extra audit measurements separate."
       ],
       "evidence": [
         "toolchain and immutable input digests, balanced schedule and every attempt",
-        "group membership, timing spans and independent export comparisons",
+        "group membership, timing spans, readback method, prewrite proof and independent export comparisons",
         "separate inference evidence when running native host trials"
       ],
       "budgetMs": null

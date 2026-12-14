@@ -286,14 +286,25 @@ See [testing](testing.md).
 
 ### Deployment speed-up switches
 
-Four switches turn off the deployment speed-ups described in [architecture](architecture.md#persistent-sqlcl-engine); each restores the previous behavior when set to `0`:
+Set any of these host variables to `0` to disable the corresponding optimization. See the [SQLcl engine](architecture.md#persistent-sqlcl-engine) and [paired page comparison](apex-26.2.md#paired-page-comparison).
 
 | Switch                      | Speed-up it turns off                                       |
 | --------------------------- | ----------------------------------------------------------- |
 | `APEXREST_CONNECTED_READS`  | One connected SQLcl server for the reads of a plan or apply |
 | `APEXREST_WARM_IMPORT`      | The prepared import server                                  |
 | `APEXREST_CAPABILITY_CACHE` | The capability files in the managed home                    |
-| `APEXREST_PREWARM`          | The background compiler preload in the MCP server           |
+| `APEXREST_PREWARM`          | Background compiler preload and advance reservation of page compilers |
+| `APEXREST_PAGE_PROOF`       | Qualification and reuse of paired Oracle exports |
+| `APEXREST_PAGE_BROKER`      | Automatic broker startup for page delivery and explicit sync |
+| `APEXREST_SHIP_SHARED_READS` | A shared reader for authored multi-page jobs |
+
+Ordinary ship intents use separate plan and apply scopes unless `APEXREST_SHIP_SHARED_READS=1`. A running broker inherits its startup environment. After changing switches, stop it with `apexrest dev stop --project PATH` and restart the MCP host to apply the settings. Disabling automatic startup leaves an explicitly started broker available.
+
+A qualifying project may keep one read-only connection and up to two offline compilers ready by default. An explicit `pageConcurrency` of 3 or 4 can prepare up to that many. When replenishing the pool, the broker remembers each recent group count for 30 seconds of cumulative idle time between requests. Time spent running a deployment does not count towards this interval. A single smaller request can therefore leave extra offline processes ready. Only the current plan determines the number of imports. A larger pool takes CPU and memory, and the first request for more groups can still wait for startup.
+
+During bursts, replacements can start while the current import runs. The idle page session closes after ten minutes. An automatically started broker also defaults to ten idle minutes. An explicit `dev start` defaults to thirty. `APEXREST_BROKER_IDLE_MINUTES` configures the broker lifetime.
+
+Paired comparison records are separate from compiler receipts. A verified installation can retain up to 16 signed records under `$APEXREST_HOME/page-pairs-v1`. They hold digests, counts and timestamps. Each expires 24 hours after Oracle supplied the pair. The in-memory limit is eight layouts. Reuse never extends expiry. The SQL files used during qualification stay in private temporary staging. The managed home and the project's deployment records should remain private.
 
 ### Trust, proxies and paths
 

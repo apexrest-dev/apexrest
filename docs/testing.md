@@ -9,6 +9,17 @@ APEXREST develops and deploys Oracle APEX applications. Keep these boundaries in
 - Oracle compiler validation and read-only metadata checks remain development/deployment checks.
 - Browser observations are separate from compiler and import outcomes.
 
+## Multi-page delivery measurements
+
+Compare the same predeclared edits to the same application revision. Bind each file to the expected bytes before timing. Use the same SQLcl installation and database target, alternate the order of methods and record failures. Time from a structured change request through confirmed server readback. Separate first use, forward changes and reversals. Keep model work, setup and any additional independent audit visible as separate costs.
+
+- With Oracle skills alone, run the original validation helper and import the same selected pages in a single native command. Measure fresh and already connected import processes separately. Reuse an export connection in both controls.
+- With APEXREST, time planning and committing the change set, preview checks, compiler validation, guarded import and readback. Record the observation method at every stage. Do not equate paired SQL confirmation with another APEXlang export.
+- Verify every timed result independently with a full Oracle APEXlang export and compare all files with the expected inventory. Check the plan digest, exact selection, backup hashes, submission journal, group results and grant cleanup. For an immediate reversal experiment, report the missing intermediate independent export explicitly.
+- Compare the ratio of total times over the same paired tasks. Report each task separately and show how many individual pairs reached the target. Warm averages apply only to the measured cases.
+
+See the [measured cases](implementation-status.md#paired-page-changes-with-310) and [scope of the paired comparison](apex-26.2.md#paired-page-comparison).
+
 ## Offline validation reuse
 
 The default is off. Set `APEXREST_VALIDATION_REUSE=project` for explicitly repeated local checks. `machine` permits reuse across byte-identical copies with the same project ID, configuration, lock, user, machine and managed home. Use `off` to force normal validation. A private signing key and regular POSIX files are required for reuse. Each store retains up to 24 positive records for at most 24 hours. An unsupported installation, missing permissions or an invalid signature falls back to the compiler.

@@ -172,7 +172,7 @@ apexrest apex export-profile --project /abs/project --env dev --action status --
 
 Choose one to five existing positive page IDs. The budget includes a full and a page warmup, then at least three alternating pairs covering every requested page. The minimum budget is two plus twice the larger of three and the page count. The maximum is 24 exports and 900 seconds. The command records startup, reuse, artifact checks, timings, application size and failures. It stops early when both relative median absolute deviations are at most 20%. A timeout, changed identity or contents, missing page, incomplete series or incompatible transport leaves the previous profile intact.
 
-The profile is valid for 30 days for the same target, application, APEX version and compiler. Its crossover is an estimate based on medians. A missing, incompatible, invalid or expired profile uses the normal per-page fallback. Shared observations still require a full export. A saved plan retains its chosen strategy and exact selected scope.
+The profile is valid for 30 days for the same target, application, APEX version and compiler. Its crossover is an estimate based on medians. With a missing, incompatible, invalid or expired profile, [qualified multi-page author plans](apex-26.2.md#paired-page-comparison) use full extraction. Other page selections use individual exports. Shared observations still require a full export. A saved plan retains its chosen strategy and exact selected scope.
 
 ### Optional drift review
 

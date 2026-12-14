@@ -23,6 +23,8 @@
 
 Use one [author change set](../plugins/apexrest-apex/skills/apexrest-work/references/author.md#change-several-pages-of-one-application) with the inspected targets and a single source revision. APEXREST renders independent pages in local worker threads. Edits to the same page follow dependency order. A conflict or failed worker prevents the whole local commit. The resulting plan digest is independent of the number of threads. The default local limit is four. Set `pageConcurrency` in the change set to an integer from 1 to 8 to adjust it.
 
+A large MCP change set can include `data.lineReview` beside the full result artifact. It lists every changed line and both file digests for every edited page. `otherReads` supplies the remaining input hashes. Line numbers start at one and use LF boundaries. The line counts must stay the same and sanitization must preserve the file hashes for both versions. If the entire review does not fit, read the full diff from the artifact before committing.
+
 After review, commit once. For changes to existing pages the commit returns `ship.authorPlan`. Pass that digest to a single ship request. It binds the changed pages to the last completed author commit and checks their preimages against the sync checkpoint. Other dirty pages are excluded.
 
 ```sh
@@ -35,6 +37,8 @@ apexrest ship --project /abs/project --env test --mode apply \
 Use the original task instruction and the returned plan path. For a direct authorized apply, pass the author digest with `--mode apply` instead of a saved plan. MCP accepts the same inputs as `userRequest`, `authorPlan` and `plan`. With an author digest, omit `files` and `importMode`. A stale journal, an intervening edit or a changed baseline stops delivery.
 
 The plan reports `importSelection.pageDelivery` for eligible multi-file selections. Direct SQLcl defaults to at most two concurrent imports. Set `--page-concurrency 1` (MCP `pageConcurrency: 1`) when all edits should share one native batch. Values up to 4 bound parallel work. Choose this when creating a plan. The saved plan fixes the partition and the limit. Existing `auto` and `files` requests also use this grouping.
+
+For repeated changes, start with the default of two import groups. Each extra group needs a separate process and connection. The first request for more groups can take longer and the broker can retain more offline compilers after the request. Compare [startup and repeated changes](implementation-status.md#paired-page-changes-with-310) for your application before increasing the limit.
 
 **Groups commit independently.** Declared dependencies, page links and item references keep related pages together. Unresolved targets, shared components, global or login pages, creation, identity and mapping changes, restore, database operations and reviewed risks retain their existing single-import or refusal paths. Declare dependencies hidden in business logic or use a single batch. Each parallel import runs the documented [SQLcl file import](https://docs.oracle.com/en/database/oracle/apex/26.2/apxdc/using-sqlcl-apexlang.html) in a private frozen copy. Oracle can serialize database work internally.
 
@@ -169,13 +173,13 @@ Review `importSelection.requestedMode`, `resolvedMode`, `files`, supporting-comp
 
 ### Exports and backups
 
-- Page-only plan/apply uses one native `apex export -expComponents` per page with bounded readers. An explicit matching cost profile can select a full export and extract only the selected pages.
+- For page-only changes, a matching export cost profile chooses between individual `apex export -expComponents` commands with bounded readers and one full export with extraction. Without a usable profile, ordinary pages keep the individual commands. Eligible multi-page author plans use full extraction with the [paired comparison](#paired-page-comparison).
 - Shared-component selections use the explicitly recorded full APEXlang observation; their retained snapshots and import scope remain selected.
 - Existing pages need a selected export; new pages have a live ID collision check and no export when absent.
 - The pre-apply selected export is also the backup source, avoiding a separate backup round trip.
 - Backups record scope, exact files, checksums and absent components.
 - Full changes use full APEXlang snapshots.
-- Ordinary operation creates no SQL application dumps; explicitly requested restore of an existing legacy SQL backup remains compatible.
+- All new backups contain APEXlang. Initial qualification can use a transient split SQL export in private staging. It is never a deployment input. Legacy SQL restore remains an explicit compatibility operation.
 
 ### Apply and concurrency
 
@@ -184,9 +188,20 @@ Review `importSelection.requestedMode`, `resolvedMode`, `files`, supporting-comp
 - Independent homes/machines still require external serialization.
 - There is no claim of a distributed atomic compare-and-import protocol.
 
+### Paired page comparison
+
+The accelerated path covers an existing 26.2.1 application on Database 23.26.x with direct SQLcl 26.3. Commit a reviewed multi-page change set, then pass the returned `ship` selection to an authorized `mode:apply`. Keep the same project and saved connection. A compatible profile that prefers individual page exports takes precedence. An explicit sync can prepare the comparison while it exports the baseline. Sync remains an independent operation and can add to first-use time.
+
+1. Oracle supplies both a real APEXlang tree and the complete split SQL for the application. The initial raw SQL file digests must match a second export read through [APEX_EXPORT.GET_APPLICATION](https://docs.oracle.com/en/database/oracle/apex/26.2/aeapi/GET_APPLICATION_Function.html). The private record binds the two representations.
+2. Planning, the last check before writing and the readback after all imports each read a **fresh** complete SQL export on the qualified path. All three compare both file inventories with the paired layout. Each editable value must appear under the same component key in the SQL and the proposed APEXlang. The prewrite SQL digest must match the planned one whenever both comparisons qualify.
+3. Supported differences are simple, pre-existing page and region titles, item prompts, button labels and column headings. Certain grid display IDs may change only with the same declaration order, owner references and no external references. The full remaining text stays bound, including SQL, authorizations, shared definitions and other files. The reviewed selection still limits what can be written and backed up.
+4. If the representations cannot be matched, APEXREST uses a native APEXlang export. A failed target check, SQLcl error or genuine conflict stops the operation. Status, reconciliation, restore and mixed database steps keep their own checks. No comparison authorizes a write.
+
+A plan records `importSelection.observation.pageProof` when available. `native-apexlang-pair` means qualification used the Oracle APEXlang export. `native-sql-comparison` means the current APEXlang candidate was corroborated by the live SQL export. That method does not fetch another APEXlang tree. For a qualified plan, `verification.pageReadback` identifies the final method, including `native-apexlang` when the fallback ran. See [retention and opt-outs](configuration.md#deployment-speed-up-switches).
+
 ### Readback verification
 
-- After page imports, the planned observation strategy runs again. Only selected APEXlang sources are compared.
+- After page imports, the planned strategy runs again. The selected APEXlang files must pass the final equivalence check even when a paired comparison verifies the wider context.
 - Shared-component imports use a full APEXlang observation and compare only selected files; the observation scope is recorded separately.
 - Qualified Oracle 26.2 default elision covers native select-list/region start-new-row, checksum page protection and bar-chart type; uniquely identified regions with explicit unique layout sequences and native chart axes/series may be reordered.
 - Scalar strings, fenced code, nondefault security values and ambiguous identities stay strict.

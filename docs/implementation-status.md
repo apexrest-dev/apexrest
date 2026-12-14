@@ -4,24 +4,87 @@ The current source and bundled plugin version is **3.1.0**. The current contract
 
 ## Paired page changes with 3.1.0
 
-On 2026-12-13 we measured revision `a0c1cd32` on one macOS arm64 host against one 19-page Oracle Autonomous Database TEST application with APEX 26.2.1 and SQLcl 26.3. We timed the tools from a **fixed list of edits** through confirmed import and readback. This excludes model inference, initial setup and a second independent full export. No new Codex or Claude Code chats were measured.
+On 2026-12-14 we compared revision `7e591fc5` with Oracle APEXlang 26.2 skills (`a1b574010841`) on one macOS arm64 host and one 19-page Autonomous Database TEST application. The target ran APEX 26.2.1, the client SQLcl 26.3. We timed **a fixed set of edits through confirmed import and readback**. These measurements exclude interpretation by a model, initial setup, human response time, browser work and a separate independent audit.
 
-We ran five paired blocks per task, rotating the order so each mode appeared in each position once. Each of the 75 changes had a separate measured reversal. All 150 operations matched the expected 40 files in a separate session. The table shows arithmetic means in seconds for forward changes only.
+### Repeated requests
 
-| Pages | Edits | Oracle, new import process | Oracle, open session | Plugin, 1 batch | Plugin, 2 groups | Plugin, 4 groups |
+Each task used all six orderings of three methods. Numbers are arithmetic means in seconds for forward changes after the first request. Ratios divide total control time by total plugin time on the same pairs. Counts show how many individual pairs reached 3× before rounding.
+
+| Pages | Edits | Fresh import C | Open session S | APEXREST D | C / D | S / D | C / D ≥ 3 | S / D ≥ 3 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 4 | 4 | 23.76 | 17.64 | 5.06 | 4.69× | 3.49× | 6/6 | 6/6 |
+| 8 | 14 | 24.06 | 18.03 | 5.30 | 4.54× | 3.40× | 6/6 | 6/6 |
+| 16 | 50 | 25.03 | 19.07 | 6.09 | 4.11× | 3.13× | 6/6 | 6/6 |
+| All |  | 24.28 | 18.25 | 5.48 | 4.43× | 3.33× | 18/18 | 18/18 |
+
+C and S applied known edits directly to titles, field and button labels, and column headings. Both invoked the original Oracle compile helper, reused an open read session and imported just the selected files in one `apex import -files` batch. C opened a new import process. S used the existing session for import too. The Oracle whole-application deployment wrapper was outside this page-only test.
+
+The smallest speedup in this series of repeated forward changes was 3.976× against C and 3.009× against S. These are sample minima. Server load, startup and unsupported edits can change the result.
+
+D used the packaged MCP server, four local threads and two SQLcl groups. Its time includes a reviewed change set, journaled writes, preview checks, real compiler validation, drift protection, backup, import and [paired readback](apex-26.2.md#paired-page-comparison). A calibrated profile selected full extraction. Reuse of validation receipts was off. The two import calls overlapped on the client in 18 of 18 forward changes. In a separate session we verified all 40 APEXlang files after each of 114 operations including reversals and first requests (4,560 file comparisons). The original state was restored.
+
+### Six different sets of region names
+
+A second task used eight different region titles on eight pages in every round, alternating English and Ukrainian. All six sets had distinct expected revisions. C averaged 24.53 s, S 18.46 s and D 5.59 s. Their respective ratios to D were 4.39× (6/6 pairs at or above 3×) and 3.30× (6/6). An independent APEXlang export matched the expected 40 files after every one of 42 operations including restoration and startup. Static region identifiers and exact native fields are required for paired comparison.
+
+### First use and independent audit
+
+The first four-page change took 15.08 s for APEXREST, 24.57 s for C and 22.07 s for S. This was a stopped broker with a previously synchronized project and an existing signed export correspondence. One such run provides limited evidence about startup. Across the 19 forward changes including startup, C / D was 4.06× and S / D was 3.08×. Including a second independent full APEXlang export in every repeated forward timing gave 2.65× and 2.12×, respectively. The 3× threshold is workload-specific.
+
+A second working copy was synchronized with pairing disabled. Its first change with the default page settings had no export profile, no paired record and a stopped broker. That operation took 17.58 s including qualification. Six subsequent forward changes averaged 6.10 s. An independent export verified all 14 operations including reversals. These startup observations came from separate time windows. On an earlier revision an attempt at the unprofiled test stopped when an auxiliary export timed out after the plugin confirmed a 16-page change. A new session verified all 40 files before a separate reversal, then verified the original files. The 14 operations above ran independently on the current revision.
+
+### Why the earlier implementation was slower
+
+At `a0c1cd32`, five blocks per task gave 29.81 s for D, 24.00 s for C and 18.25 s for S. D lost all 15 forward pairs against C. Three full APEXlang exports and repeated SQLcl startup dominated. Planning, target checks at apply, the prewrite check and readback accounted for 9.11, 3.17, 6.46 and 6.32 s respectively. The import itself took 3.41 s.
+
+With the current paired export checks the same four phases averaged 0.90 s, 0.22 s, 0.71 s and 0.89 s. Together these four stages took 2.71 s compared with 25.06 s in the earlier series. Submission took 1.68 s. Each check uses live server data. Simple captions are compared through the complete native SQL export after a verified pairing with APEXlang. Other edits and unrecognized layouts can require a fresh APEXlang export. A previous optimization run on `3dd5cd13` measured 5.88 s for D and ratios of 4.00× and 2.99×. Server and network timings varied across series. Each ratio above uses only its own paired controls.
+
+### Same-build diagnostic runs
+
+Four separate blocks on the same revision each started an explicit broker, measured a first request separately, then repeated the same 14 edits on eight pages three times with four local threads and two writers. Each setting had its own time window. The observations describe the combined behavior of each configuration.
+
+| APEXREST_PAGE_PROOF | APEXREST_SHIP_SHARED_READS | Mean time for one change |
+| --- | --- | --- |
+| 0 | 0 | 29.20 s |
+| 0 | 1 | 26.50 s |
+| 1 | 0 | 14.15 s |
+| 1 | 1 | 5.46 s |
+
+With paired checks off, Oracle produced full APEXlang exports. The shared read scope then lasted for one ship. With both settings on, the broker also retained the resettable reader between eligible jobs and prepared the next offline import compilers. Each write used its own session. The independent audit matched every file after all 32 operations including first requests and reversals.
+
+### Switching between batch sizes
+
+Two blocks of 114 operations used the same six orderings of one, two and four import groups on each page task. A separate export matched all 40 files after every operation. We measured the longest wait for a compiler and connection among all writers at submission. This time excludes preparation that already overlapped planning or prewrite checks. These are separate blocks recorded at different times.
+
+| Request | Changes per block | Wait at `22930b6d` | Wait at `7e591fc5` | Total at `22930b6d` | Total at `7e591fc5` |
+| --- | --- | --- | --- | --- | --- |
+| One group | 18 | 0.01 s | 0.47 s | 5.77 s | 6.65 s |
+| Two after one | 6 | 4.45 s | 0.39 s | 9.78 s | 6.52 s |
+| Two after two or four | 12 | 0.00 s | 0.74 s | 5.58 s | 7.07 s |
+| Four groups | 18 | 6.24 s | 2.97 s | 11.80 s | 9.15 s |
+
+An intermediate build `11b08b6c` counted time spent deploying towards its 30-second history. Its 114 operations used the same sequence, with mean times of 6.18 s, 6.80 s and 9.82 s for one, two and four groups. The current broker uses the actual group count for 30 seconds of cumulative idle time between requests to prepare up to four offline processes. A larger reserve uses more memory and CPU. The first request for more groups can still wait for startup. A single batch is appropriate when changes must stay together.
+
+### Holding the number of groups constant
+
+Four further blocks kept local rendering at four threads and held the requested SQLcl group count fixed. Each task ran twice after the separate first request, with a matching reversal every time. Each of the 56 operations passed an independent 40-file comparison. The overlap count describes simultaneous client calls. These small blocks used separate time windows.
+
+| Import groups | 4 pages | 8 pages | 16 pages | All | Submission within total | Overlap |
 | --- | --- | --- | --- | --- | --- | --- |
-| 4 | 4 | 23.53 | 17.89 | 30.34 | 29.19 | 32.10 |
-| 8 | 14 | 23.73 | 17.93 | 30.43 | 30.12 | 32.51 |
-| 16 | 50 | 24.75 | 18.92 | 32.54 | 30.14 | 31.42 |
-| All |  | 24.00 | 18.25 | 31.10 | 29.81 | 32.01 |
+| 1 | 5.15 s | 5.86 s | 7.27 s | 6.09 s | 2.38 s | 0/6 |
+| 2 | 5.18 s | 5.47 s | 6.22 s | 5.62 s | 1.75 s | 6/6 |
+| 3 | 5.68 s | 6.24 s | 6.84 s | 6.25 s | 2.33 s | 6/6 |
+| 4 | 6.78 s | 7.23 s | 7.57 s | 7.19 s | 2.47 s | 6/6 |
 
-The Oracle controls applied scripted edits to page titles, labels and report headings. Both used the Oracle APEXlang 26.2 compile helper pinned at `a1b574010841` and reused the connection for pre- and post-import exports. The standard deployment helper imports a whole application and requests supporting object installation. We scoped the native SQLcl command to exactly the selected files in both controls. The plugin also prepared and committed a reviewed change set, ran preview, checked drift and kept a backup. Its resident MCP broker used a calibrated export profile. Signed validation reuse was disabled.
+### Other checks
 
-The default configuration of four local threads and two import groups took **24.2% more time** than the fresh import control and won 0 of 15 pairs. It took 63.4% more time than the open session. Submission alone took 3.41 s against 7.82 s with a fresh process. Plugin preparation overlaps earlier work, whereas a fresh import includes JVM startup and connection. Relative to one plugin batch, two groups took 4.1% less time overall and four groups took 2.9% more time. Two groups won 4 of 15 pairs. The median wall time was 29.44 s with two groups and 29.10 s with one. Several slow single-batch runs shifted the mean. These trials do not establish a repeatable advantage for more groups.
+- In 18 separate offline MCP plans the compact line review reconstructed all file edits, dependency hashes and planned revisions. A full result required 11, 26 or 49 additional artifact reads for the 4-, 8- and 16-page cases. The primary comparison retrieved the full plan during timing. A separate 114-operation series on the same revision verified all affected lines, file digests and dependencies from the first reply. It checked the complete archive again outside timing for all 38 plugin operations. Those repeated forward changes averaged 5.62 s for D, 24.36 s for C and 18.18 s for S. The ratios were 4.34× for C and 3.24× for S. The 3× threshold held for 18/18 pairs against C and 15/18 against S. The lowest observed ratio against S was 2.83×.
+- In the current 114-operation group comparison, mean times were 6.65 s, 6.89 s and 9.15 s for one, two and four import groups. Corresponding submission times were 2.55 s, 2.28 s and 4.58 s. The single-batch case also used one local thread. Every additional group requires a writer and can commit separately.
+- A separate burst test ran 14 operations with an immediate reversal after each change. An explicit refresh took 13.04 s and the first change took 6.61 s. Later changes averaged 6.35 s and immediate reversals 6.51 s. Each pair ended with an independent 40-file comparison.
+- In two trials a separate TEST edit after planning caused `TARGET_DRIFT` before submission. The first plan established a new export pair, the second used an existing pair. Both preserved the conflicting edit and released the single-use grant and lease. A mismatched application alias blocked the reader and stopped a prepared writer before a harmless marker. Three separate probes with a mismatched database, service or schema also stopped before the marker. A Ukrainian caption change used paired readback. An unsupported caption required a native APEXlang export. After restoration an independent query confirmed the original titles of all 19 pages. Both working copies matched the original 40 files, with no active grant or lease.
+- Two offline Oracle HR examples covered 40 edits on eight pages and 89 edits on eighteen pages, eight trials per variant per task. The Oracle helper averaged 4.91 s and a warmed SQLcl compiler 0.35 s. The plugin with one or four threads averaged 2.53 s and 2.59 s, respectively. Those paths included CodeScan (1.86 s on average), journaled changes and compiler validation. The controls used exact line offsets and the compiler alone. All 64 resulting trees matched across 7,488 file comparisons. The ratio of stock script time to four-thread plugin time was 1.89×. The warm compiler alone was faster than the full plugin path. These local runs included no deployment.
 
-A separate sensitivity check ran three balanced blocks per task. Starting a new SQLcl process for each export and import averaged 31.86 s, compared with 24.67 s reusing the export session. Two plugin groups with `APEXREST_SHIP_SHARED_READS=1` and `APEXREST_VALIDATION_REUSE=project` averaged 28.29 s. Receipts were reused on 6 of 9 forward changes. All 27 changes and 27 reversals passed the same independent comparison. Both plugin settings changed together. Repeated inputs favor receipt reuse.
-
-Two additional offline tasks localized 40 captions on eight pages and 89 captions on 18 pages of Oracle's HR examples. Eight trials per mode and task used identical output checks. The direct editors received verified line numbers. Plugin plans used component identifiers, and validation included advisory CodeScan analysis. A direct edit with the stock compile script averaged 4.92 s. With a warm SQLcl compiler it averaged 0.36 s. One and four plugin threads averaged 2.99 and 3.10 s respectively, with the compiler warm and receipt reuse off. No database or preview was involved. Four plugin threads took 36.9% less time than the fresh helper and 3.9% more time than a single thread. These workloads measure scripted changes on one machine and application set. Conversational authoring speed remains unmeasured for this version.
+The results apply to the measured tools, application and host. They do not predict general agent speed, other workloads, separate writer credentials or new native Codex and Claude Code sessions.
 
 ## Preview of an existing multi-page export
 

@@ -74,6 +74,8 @@ Where a long operation runs depends on the tool:
 
 The `apexrest_ship` `mode:apply` call waits up to `waitSeconds` (default 25, maximum 120; 25 and 30 for other long tools) and otherwise returns the `jobId`.
 
+For large multi-page edits the MCP result can include `lineReview` alongside the complete private artifact. The compact form binds every changed line to exact before and after SHA-256 digests. It needs the complete read set, unchanged line counts, matching sanitized images and space within the existing 8,192-character response limit. The server never sends a partial set of line edits as a complete review.
+
 ### Jobs, timeouts and unknown outcomes
 
 - `apexrest_job` reads or cancels an existing job; the agent never restarts an operation to fetch its result.
@@ -85,7 +87,8 @@ The `apexrest_ship` `mode:apply` call waits up to `waitSeconds` (default 25, max
 
 `apexrest dev start --project PATH` starts one long-lived process for the project, `dev status` shows it with its running and waiting jobs, and `dev stop` stops it after its running jobs finish.
 
-- **What it runs.** It runs the same durable job records as a detached worker, in a warm process, and its pooled read sessions survive between jobs. Plans, grants, backups, drift checks, the deployment lease and unknown-outcome handling are unchanged. Database write sessions keep their isolation per operation.
+- **Automatic startup.** On an existing 26.2 working copy with direct SQLcl, an eligible multi-page apply with an author plan or an explicit MCP sync can start the broker. Startup does no database work. The user's request determines which operations may run. Automatic brokers default to ten idle minutes. See [deployment switches](configuration.md#deployment-speed-up-switches).
+- **What it runs.** It runs the same durable job records as a detached worker, in a warm process, and its pooled read sessions survive between jobs. Plans, grants, backups, drift checks, the deployment lease and unknown-outcome handling are unchanged. Database write sessions keep their isolation per operation. Before planning, the broker reads intent statuses in batches of eight. Matching terminal markers avoid reopening finished source inventories. Pending intents still require a verified digest and a fresh status at the predecessor check.
 - **Endpoint.** It listens on a private OS-local endpoint, a Unix socket or named pipe, and accepts only requests carrying the token in its 0600 record under `.apexrest/broker/`. It exits after `APEXREST_BROKER_IDLE_MINUTES` (default 30) idle minutes.
 - **No double runs.** Every runner claims a job exclusively (`claim.json`) before it runs. When a starter cannot confirm the broker took a job, it starts a detached worker as before; the job still runs once. A starter never marks a claimed job failed: its heartbeat decides the outcome.
 - **One apply per environment.** `ship.apply` jobs of one environment run one at a time. When several are waiting and the newest plan is at least as recent as the others, only the newest runs and the others are recorded `superseded`, naming the job that applies their changes. A running import is never cancelled or changed.
@@ -119,11 +122,13 @@ Deployment planning and apply can reuse SQLcl processes on a saved connection in
 - **Operation read scope** (`sqlcl-read-scope.ts`). The read-only batches of one plan or one apply share a connected server. Concurrent page exports use additional read-only servers within the same operation, bounded by the page limit.
   - Each observation is still a new query at the moment it is requested.
   - Every batch starts with `ROLLBACK`, a package-state reset and the session user's schema.
-  - The server belongs to that operation only and closes with it; a failed batch closes it at once.
+  - The server normally closes with the operation. The qualified page flow below can retain a single reader. A failed batch always closes its server.
   - Writes and restricted scripts never run on it.
   - `APEXREST_CONNECTED_READS=0` restores one process per read.
-- **Prepared import server** (`sqlcl-warm.ts`). A full or selected-file APEXlang import runs on a server started at the beginning of apply with the same restriction level as the import process (`-R 2 -mcp`).
-  - It loads the compiler with an offline `apex validate` while the target is observed and backed up.
+- **Paired page observations** (`page-export-proof.ts` and `page-session.ts`). A broker can retain one resettable read scope for a successful, qualified sync or multi-page ship. The key binds the project root, environment, target, configuration and toolchain. A concurrent job gets a separate scope. A different key, a failed job, expiry or shutdown releases idle resources. Reconciliation always uses fresh scopes. Each live batch rechecks identity before a guarded full export. See [verification and fallback](apex-26.2.md#paired-page-comparison).
+- **Prepared import server** (`sqlcl-warm.ts`). Each prepared APEXlang import runs on a server with the same restriction level as the import process (`-R 2 -mcp`).
+  - It loads the compiler with an offline `apex validate`. For authored pages the broker normally prepares up to two replacements in empty private directories. For wider partitions it can prepare up to four. A group count remains eligible for the next reserve until 30 seconds of idle time have elapsed across jobs. Each use of that count restarts its interval. It closes unused processes before early login. At most two prepared processes can start a login on the shared saved name during planning. Additional processes remain offline until apply knows the authorized groups. For interactive work it waits for success to avoid competing for CPU during the import. When the next request arrives within two seconds, the broker starts preparing the next offline processes as soon as the current job takes its writers. An idle gap longer than the read probe interval ends this behavior. Only a successful qualified job can release those replacements for another job. The next job checks directory identity, compiler options and saved login again.
+  - During an explicit apply, the same saved login used for reads and deployment can connect while the plan is prepared. Before early login the broker checks that every reserved directory is still empty and has the original identity. It drops unused writers when the request reduces concurrency. A read-only probe checks the database, service and schema against the expected SHA-256. A distinct deployment login can connect during apply. Imports still require a matching grant, backup, lease, frozen files and a fresh drift check. Each prepared writer verifies the target on its own connection before the native page import.
   - It handles one native import with the fail-stop preamble, explicit `COMMIT` and completion marker, then closes. Parallel groups have separate servers keyed by their frozen working directories.
   - Each start proves that the SQLcl build refuses `HOST` in server mode. When that proof, the warm-up or the connection fails, nothing has been submitted and the ordinary import process runs.
   - A selected-file import names its files relative to SQLcl's working directory, so its server starts in the run's frozen source directory, which is created empty and then filled in place.
@@ -143,7 +148,7 @@ Deployment planning and apply can reuse SQLcl processes on a saved connection in
 - The capability probe (`help apex`, compiler version) runs once per SQLcl installation per process and is invalidated when the installation changes.
 - Its answer is also kept for one day in `$APEXREST_HOME/cache/sqlcl-capabilities/`, keyed by the same installation marks, so a deployment worker does not start two JVMs for it. `help apex import` (selected-file support) is kept the same way. `APEXREST_CAPABILITY_CACHE=0` disables the files.
 - **Compiler preload** (MCP server). After the first successful tool call that names a project, the server validates that project's sources offline in the background on the pooled server, so the first real validation does not wait for a cold compiler. The result is discarded; validate, ship and preview calls wait for a running preload. Once per project per process; `APEXREST_PREWARM=0` disables it.
-- Connected timing requires separate qualification.
+- Standalone validation stages independent copies for the compiler and advisory CodeScan. It waits for both and the upgrade audit. CodeScan uses a separate offline pool of one so its SQLcl metadata state cannot affect the compiler. A failed compiler always takes precedence.
 - Compiler output is parsed into structured diagnostics (`file`, `line`, `column`, `type`, `message`, `validValues`, `hint`).
 
 ### Environment switches
@@ -153,7 +158,10 @@ Deployment planning and apply can reuse SQLcl processes on a saved connection in
 | `APEXREST_CONNECTED_READS=0`  | Restores one process per read.       |
 | `APEXREST_WARM_IMPORT=0`      | Disables the prepared import server. |
 | `APEXREST_CAPABILITY_CACHE=0` | Disables the capability cache files. |
-| `APEXREST_PREWARM=0`          | Disables the compiler preload.       |
+| `APEXREST_PREWARM=0`          | Disables compiler preload and standby page compilers. |
+| `APEXREST_PAGE_PROOF=0`       | Uses ordinary APEXlang observations. |
+| `APEXREST_PAGE_BROKER=0`      | Disables automatic page broker startup. |
+| `APEXREST_SHIP_SHARED_READS=0` | Disables the shared page reader. |
 
 ## Oracle boundary
 
@@ -199,14 +207,14 @@ Partial planning requires all of the following:
 How the scope is chosen and bounded:
 
 - The agent chooses automatic, exact-files or full mode from the intended change.
-- Native page selectors export only selected pages.
+- Individual page selectors export only selected pages. When the planner chooses full extraction, the import and backup still cover exactly the reviewed pages.
 - Shared-component file imports explicitly bind full APEXlang observation where native component export is unavailable; only selected files enter conflict checks, backups and readback comparison.
 - Unsupported import families and global changes require a full import.
 - Explicit selection never silently widens, and a conflict never causes fallback.
 
 ### How a partial plan is computed
 
-An author change set uses one source snapshot. `page-authoring.ts` partitions the dependency graph and gives local worker threads immutable inputs. The parent checks disjoint outputs, restores operation order and publishes one reviewable plan. One journaled commit can hand its exact page selection to ship via `authorPlan`. Worker threads have no connection configuration or deploy grant.
+An author change set uses one source snapshot. `page-authoring.ts` partitions the dependency graph and gives local worker threads immutable inputs. The parent checks disjoint outputs, restores operation order and publishes one reviewable plan. One journaled commit can hand its exact page selection to ship via `authorPlan`. Worker threads have no connection configuration or deploy grant. The local editor reads source identities through `revision.ts` so page workers can start without loading the Oracle adapter or deployment service.
 
 `partial-import.ts` compares the saved baseline, local intent and freshly selected server content.
 
@@ -227,7 +235,7 @@ A separate full import observes the full server inventory and refuses to overwri
 
 ### Backups, restore and recovery
 
-- New backups use APEXlang, including full initial sync snapshots; ordinary flows do not create SQL application dumps.
+- Backups and initial snapshots use APEXlang. The paired comparison can inspect transient split SQL files from Oracle. It never deploys that SQL or keeps it as a backup.
 - Selected restore uses a separate exact plan and the same scope.
 - Creation backups record absence and do not masquerade as a deletion rollback.
 - Explicit old SQL backups remain restore-compatible.
