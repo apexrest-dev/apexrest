@@ -3,31 +3,31 @@ import {
   dispatch,
   shutdownOracle,
   waitsForCompilerPrewarm
-} from "./chunk-XLKRXH54.mjs";
-import "./chunk-453YIC7Z.mjs";
-import "./chunk-JRSGK2EF.mjs";
-import "./chunk-4WVWZJQU.mjs";
-import "./chunk-EQTT65FP.mjs";
+} from "./chunk-CGAOXX7H.mjs";
+import "./chunk-D6UTZBN2.mjs";
+import "./chunk-L7NA3V24.mjs";
+import "./chunk-NBT6TN7H.mjs";
+import "./chunk-MGTY545T.mjs";
 import "./chunk-WWPJQUAF.mjs";
 import {
   schemas,
   toolCatalog
-} from "./chunk-OKDTFES5.mjs";
+} from "./chunk-ZMGFXB2J.mjs";
 import "./chunk-FVMKNTGJ.mjs";
 import {
   JobService,
   jobToolResult,
   settleInlineJobs
-} from "./chunk-IM365ZWB.mjs";
+} from "./chunk-THIM2FAS.mjs";
 import {
   compilerPrewarmed,
   prewarmCompiler
-} from "./chunk-UQK2XCWW.mjs";
+} from "./chunk-IWR7XJAR.mjs";
 import "./chunk-ME2JEABV.mjs";
 import "./chunk-OEJYIVNR.mjs";
 import "./chunk-PHTDK5HR.mjs";
-import "./chunk-PAWYUVW3.mjs";
-import "./chunk-DMOATY3H.mjs";
+import "./chunk-DY2JXFTC.mjs";
+import "./chunk-2MN2ME45.mjs";
 import "./chunk-PSE636YS.mjs";
 import "./chunk-BFGXVQ3U.mjs";
 import "./chunk-L4CGUCKY.mjs";
@@ -1300,14 +1300,14 @@ async function startMcp() {
       const peerStatus = tool.operation === "peer" && input.action === "status";
       const inProcess = localSync || planOnly || peerStatus;
       if (inProcess) delete input.waitSeconds;
-      const resident = tool.operation === "ship" && input.mode === "apply" && typeof input.plan !== "string" && await (await import("./chunk-C4KXOMWI.mjs")).shipBroker(await loadProject(String(input.project)), input, runtime);
+      const resident = tool.operation === "ship" && input.mode === "apply" && typeof input.plan !== "string" && await (await import("./chunk-PR5ZEV7R.mjs")).shipBroker(await loadProject(String(input.project)), input, runtime);
       if (project && !resident && waitsForCompilerPrewarm(tool.operation, input))
         await compilerPrewarmed(project);
       if (tool.long && !inProcess) {
         const jobs = new JobService(await loadProject(String(input.project)));
         if (resident) {
           const { waitSeconds } = input;
-          const { captureShipIntent } = await import("./chunk-C4KXOMWI.mjs");
+          const { captureShipIntent } = await import("./chunk-PR5ZEV7R.mjs");
           const ctx = await loadProject(String(input.project));
           const intent = await captureShipIntent(ctx, {
             env: String(input.env),
@@ -1368,7 +1368,7 @@ async function startMcp() {
             };
           }
         } else {
-          const warmSync = tool.operation === "apex.sync" && (input.action === "init" || input.action === "refresh") && await (await import("./chunk-C4KXOMWI.mjs")).shipBroker(await loadProject(String(input.project)), input, runtime, "sync");
+          const warmSync = tool.operation === "apex.sync" && (input.action === "init" || input.action === "refresh") && await (await import("./chunk-PR5ZEV7R.mjs")).shipBroker(await loadProject(String(input.project)), input, runtime, "sync");
           const inline = warmSync || detachedJob(tool.operation, input) ? void 0 : (operation, domainInput) => jobs.startInline(
             operation,
             domainInput,

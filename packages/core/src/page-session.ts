@@ -52,19 +52,35 @@ async function dispose(run: Reservation) {
 }
 
 /** A broker can retain one resettable read scope and at most two OFFLINE
- * restricted compilers. A reserved UUID is never reused. Each server starts
+ * restricted compilers by default. Explicit wider jobs can prepare up to four.
+ * A reserved UUID is never reused. Each server starts
  * in an empty private CWD and can take just one import after authorization. */
 export class PageSession {
   readonly reader = randomUUID();
   qualified?: { target: string; workspace: string; alias: string };
   private primed = false;
   private continuous = false;
+  // A short single-batch request should not force the next parallel request
+  // to cold-start. Keep only the widths observed in a recent apply. The
+  // session (and any provisional demand) is discarded on failed work.
+  private readonly widths = new Map<number, number>();
+  private standbyWidth(initial: number) {
+    const now = performance.now();
+    let width = initial;
+    for (const [size, at] of this.widths) {
+      if (now - at > PROBE_AFTER_MS) this.widths.delete(size);
+      else width = Math.max(width, size);
+    }
+    return width;
+  }
   // A pair of new compiler JVMs takes CPU away from the import in progress.
   // Start after success for interactive work. An immediate follow-up predicts
   // a burst, where that would put cold startup on the next critical path.
   resume(idleMs: number) {
-    if (idleMs > PROBE_AFTER_MS) this.continuous = false;
-    else if (idleMs < 2_000) this.continuous = true;
+    if (idleMs > PROBE_AFTER_MS) {
+      this.continuous = false;
+      this.widths.clear();
+    } else if (idleMs < 2_000) this.continuous = true;
   }
   async connectReader(name: string, expected?: LoginIdentity) {
     this.primed = false;
@@ -73,7 +89,10 @@ export class PageSession {
     // Audit every CWD before any early login. A changed reserve is optional.
     // Drop its UUID now so apply would have to use a new staging root.
     for (const [directory, slot] of run.slots) if (!(await intact(directory, slot))) return this.drop();
-    for (const { server } of run.slots.values()) server.connectForApply(name, expected);
+    // Slots beyond the default stay offline until apply has the approved
+    // partition. Linked pages can reduce the actual number of groups.
+    for (const directory of run.directories.slice(0, 2))
+      run.slots.get(directory)?.server.connectForApply(name, expected);
   }
   private next: Reservation | undefined;
   private refill: (() => Promise<Reservation>) | undefined;
@@ -90,9 +109,10 @@ export class PageSession {
   }
   async prepare(ctx: ProjectContext, count: number, factory: Factory) {
     this.primed = false;
-    const limit = Math.min(count, 2);
-    const fill = async (run: Reservation) => {
-      for (let index = run.directories.length; index < limit; index++) {
+    const limit = Math.min(count, 4);
+    const initial = Math.min(limit, 2);
+    const fill = async (run: Reservation, size: number) => {
+      for (let index = run.directories.length; index < size; index++) {
         const directory = await syncPath(
           ctx,
           path.join(pageRoot(run.root, index), ctx.config.application.sourceDir),
@@ -112,7 +132,7 @@ export class PageSession {
         if (server) run.slots.set(directory, { server, device: info.dev, inode: info.ino });
       }
     };
-    this.refill = async () => {
+    const allocate = async (size: number) => {
       const id = randomUUID();
       const root = await syncPath(ctx, '.apexrest/deployments/' + id);
       await mkdir(path.dirname(root), { recursive: true, mode: 0o700 });
@@ -120,7 +140,7 @@ export class PageSession {
       if ((await realpath(root)) !== root) throw new Error('Untrusted page staging root');
       const run: Reservation = { id, root, directories: [], slots: new Map() };
       try {
-        await fill(run);
+        await fill(run, size);
         return run;
       } catch (error) {
         await dispose(run);
@@ -128,7 +148,8 @@ export class PageSession {
       }
     };
     try {
-      if (!this.next) this.next = await this.refill();
+      this.refill = () => allocate(this.standbyWidth(initial));
+      if (!this.next) this.next = await allocate(initial);
       else {
         // A sync or previous job may have requested a different concurrency.
         // Never start an unnecessary login when the new job requests one.
@@ -137,7 +158,7 @@ export class PageSession {
           this.next.slots.delete(directory);
           await slot?.server.close();
         }
-        await fill(this.next);
+        await fill(this.next, this.qualified ? limit : initial);
       }
     } catch {
       // Preparation is optional. No import has been submitted.
@@ -152,19 +173,14 @@ export class PageSession {
     this.next.slots.delete(directory);
     return slot.server;
   }
-  /** Once both writers have left the reserve, prepare the next empty
+  /** Once the writers have left the reserve, prepare the next empty
    * directories and offline JVMs alongside the current operation. No login,
    * sharing of working directories, or promotion before success. */
-  startReplacement(runId: string) {
-    if (
-      !this.continuous ||
-      !this.qualified ||
-      !this.refill ||
-      this.replacement ||
-      this.next?.id !== runId ||
-      this.next.slots.size
-    )
-      return false;
+  startReplacement(runId: string, writers = 0) {
+    if (!this.qualified || !this.refill || this.replacement || this.next?.id !== runId) return false;
+    // Use the effective, approved partition, never the requested upper bound.
+    if (Number.isInteger(writers) && writers > 1 && writers <= 4) this.widths.set(writers, performance.now());
+    if (!this.continuous || this.next.slots.size) return false;
     this.replacement = this.refill().catch(() => undefined);
     this.refill = undefined;
     return true;
@@ -188,6 +204,7 @@ export class PageSession {
   }
   async close() {
     this.primed = false;
+    this.widths.clear();
     await closeSqlclReadScope(this.reader);
     await this.drop();
     const pending = await this.replacement;

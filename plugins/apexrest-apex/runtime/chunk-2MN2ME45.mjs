@@ -117,19 +117,35 @@ var PageSession = class {
   qualified;
   primed = false;
   continuous = false;
+  // A short single-batch request should not force the next parallel request
+  // to cold-start. Keep only the widths observed in a recent apply. The
+  // session (and any provisional demand) is discarded on failed work.
+  widths = /* @__PURE__ */ new Map();
+  standbyWidth(initial) {
+    const now = performance.now();
+    let width = initial;
+    for (const [size, at] of this.widths) {
+      if (now - at > PROBE_AFTER_MS) this.widths.delete(size);
+      else width = Math.max(width, size);
+    }
+    return width;
+  }
   // A pair of new compiler JVMs takes CPU away from the import in progress.
   // Start after success for interactive work. An immediate follow-up predicts
   // a burst, where that would put cold startup on the next critical path.
   resume(idleMs) {
-    if (idleMs > PROBE_AFTER_MS) this.continuous = false;
-    else if (idleMs < 2e3) this.continuous = true;
+    if (idleMs > PROBE_AFTER_MS) {
+      this.continuous = false;
+      this.widths.clear();
+    } else if (idleMs < 2e3) this.continuous = true;
   }
   async connectReader(name, expected) {
     this.primed = false;
     const run = this.next;
     if (!run) return;
     for (const [directory, slot] of run.slots) if (!await intact(directory, slot)) return this.drop();
-    for (const { server } of run.slots.values()) server.connectForApply(name, expected);
+    for (const directory of run.directories.slice(0, 2))
+      run.slots.get(directory)?.server.connectForApply(name, expected);
   }
   next;
   refill;
@@ -146,9 +162,10 @@ var PageSession = class {
   }
   async prepare(ctx, count, factory) {
     this.primed = false;
-    const limit = Math.min(count, 2);
-    const fill = async (run) => {
-      for (let index = run.directories.length; index < limit; index++) {
+    const limit = Math.min(count, 4);
+    const initial = Math.min(limit, 2);
+    const fill = async (run, size) => {
+      for (let index = run.directories.length; index < size; index++) {
         const directory = await syncPath(
           ctx,
           path2.join(pageRoot(run.root, index), ctx.config.application.sourceDir)
@@ -163,7 +180,7 @@ var PageSession = class {
         if (server) run.slots.set(directory, { server, device: info.dev, inode: info.ino });
       }
     };
-    this.refill = async () => {
+    const allocate = async (size) => {
       const id = randomUUID();
       const root = await syncPath(ctx, ".apexrest/deployments/" + id);
       await mkdir(path2.dirname(root), { recursive: true, mode: 448 });
@@ -171,7 +188,7 @@ var PageSession = class {
       if (await realpath(root) !== root) throw new Error("Untrusted page staging root");
       const run = { id, root, directories: [], slots: /* @__PURE__ */ new Map() };
       try {
-        await fill(run);
+        await fill(run, size);
         return run;
       } catch (error) {
         await dispose(run);
@@ -179,14 +196,15 @@ var PageSession = class {
       }
     };
     try {
-      if (!this.next) this.next = await this.refill();
+      this.refill = () => allocate(this.standbyWidth(initial));
+      if (!this.next) this.next = await allocate(initial);
       else {
         for (const directory of this.next.directories.slice(limit)) {
           const slot = this.next.slots.get(directory);
           this.next.slots.delete(directory);
           await slot?.server.close();
         }
-        await fill(this.next);
+        await fill(this.next, this.qualified ? limit : initial);
       }
     } catch {
       await this.drop();
@@ -200,12 +218,13 @@ var PageSession = class {
     this.next.slots.delete(directory);
     return slot.server;
   }
-  /** Once both writers have left the reserve, prepare the next empty
+  /** Once the writers have left the reserve, prepare the next empty
    * directories and offline JVMs alongside the current operation. No login,
    * sharing of working directories, or promotion before success. */
-  startReplacement(runId) {
-    if (!this.continuous || !this.qualified || !this.refill || this.replacement || this.next?.id !== runId || this.next.slots.size)
-      return false;
+  startReplacement(runId, writers = 0) {
+    if (!this.qualified || !this.refill || this.replacement || this.next?.id !== runId) return false;
+    if (Number.isInteger(writers) && writers > 1 && writers <= 4) this.widths.set(writers, performance.now());
+    if (!this.continuous || this.next.slots.size) return false;
     this.replacement = this.refill().catch(() => void 0);
     this.refill = void 0;
     return true;
@@ -229,6 +248,7 @@ var PageSession = class {
   }
   async close() {
     this.primed = false;
+    this.widths.clear();
     await closeSqlclReadScope(this.reader);
     await this.drop();
     const pending = await this.replacement;

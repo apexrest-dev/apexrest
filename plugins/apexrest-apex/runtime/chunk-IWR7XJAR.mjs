@@ -23,7 +23,7 @@ import {
   resourceRoot,
   sqlclToken,
   targetIdentitySql
-} from "./chunk-PAWYUVW3.mjs";
+} from "./chunk-DY2JXFTC.mjs";
 import {
   checkPageDirectories,
   connectionLost,
@@ -32,7 +32,7 @@ import {
   pageRoots,
   runPageImports,
   together
-} from "./chunk-DMOATY3H.mjs";
+} from "./chunk-2MN2ME45.mjs";
 import {
   withConnectedReads,
   withFreshConnectedReads
@@ -5748,11 +5748,12 @@ var DeploymentService = class {
     }
     const env = environment(ctx, name4), connection = await resolveConnection(env.readConnectionRef);
     const session = currentPageSession();
-    const multi = (authored?.files.length ?? 0) > 1 && !!stored && stored.status === "ready" && pageProofEnabled();
+    const authoredPages = authored?.files.length ?? 0;
+    const multi = authoredPages > 1 && !!stored && stored.status === "ready" && pageProofEnabled();
     if (multi && session && this.oracle.offlinePageCompiler && !/^(?:off|false|0)$/iu.test(process.env.APEXREST_PREWARM ?? "") && !/^(?:off|false|0)$/iu.test(process.env.APEXREST_WARM_IMPORT ?? ""))
       await session.prepare(
         ctx,
-        requested.pageConcurrency,
+        Math.min(requested.pageConcurrency, authoredPages),
         (dir) => this.oracle.offlinePageCompiler(source3, dir)
       );
     if (multi && session?.qualified?.target === hash(canonical([env, connection])) && env.readConnectionRef === env.deployConnectionRef && connection.name)
@@ -6597,7 +6598,7 @@ var DeploymentService = class {
           directories.length ? directories.map((dir) => prepareOne(source3, dir)) : [prepareOne(source3)]
         );
       }
-      if (scoped?.candidate) currentPageSession()?.startReplacement(runId);
+      if (scoped?.candidate) currentPageSession()?.startReplacement(runId, directories.length);
       return await this.applyPrepared(
         ctx,
         plan,

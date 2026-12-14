@@ -1518,8 +1518,8 @@ export class DeploymentService {
     const env = environment(ctx, name),
       connection = await resolveConnection(env.readConnectionRef);
     const session = currentPageSession();
-    const multi =
-      (authored?.files.length ?? 0) > 1 && !!stored && stored.status === 'ready' && pageProofEnabled();
+    const authoredPages = authored?.files.length ?? 0;
+    const multi = authoredPages > 1 && !!stored && stored.status === 'ready' && pageProofEnabled();
     if (
       multi &&
       session &&
@@ -1527,7 +1527,7 @@ export class DeploymentService {
       !/^(?:off|false|0)$/iu.test(process.env.APEXREST_PREWARM ?? '') &&
       !/^(?:off|false|0)$/iu.test(process.env.APEXREST_WARM_IMPORT ?? '')
     )
-      await session.prepare(ctx, requested.pageConcurrency, (dir) =>
+      await session.prepare(ctx, Math.min(requested.pageConcurrency, authoredPages), (dir) =>
         this.oracle.offlinePageCompiler(source, dir),
       );
     // A previous read on this exact saved login qualified the session.
@@ -2632,7 +2632,7 @@ export class DeploymentService {
           directories.length ? directories.map((dir) => prepareOne(source, dir)) : [prepareOne(source)],
         );
       }
-      if (scoped?.candidate) currentPageSession()?.startReplacement(runId);
+      if (scoped?.candidate) currentPageSession()?.startReplacement(runId, directories.length);
       return await this.applyPrepared(
         ctx,
         plan,

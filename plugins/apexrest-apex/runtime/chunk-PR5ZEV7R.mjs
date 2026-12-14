@@ -2,18 +2,18 @@ import { createRequire as __createRequire } from 'node:module'; const require = 
 import {
   shipApply,
   shipPlan
-} from "./chunk-453YIC7Z.mjs";
-import "./chunk-UQK2XCWW.mjs";
+} from "./chunk-D6UTZBN2.mjs";
+import "./chunk-IWR7XJAR.mjs";
 import {
   committedPages
 } from "./chunk-ME2JEABV.mjs";
 import {
   pageProofEnabled
-} from "./chunk-PAWYUVW3.mjs";
+} from "./chunk-DY2JXFTC.mjs";
 import {
   brokerPages,
   currentPageSession
-} from "./chunk-DMOATY3H.mjs";
+} from "./chunk-2MN2ME45.mjs";
 import {
   connectedReadsDisabled
 } from "./chunk-PSE636YS.mjs";
@@ -345,7 +345,7 @@ function autoPageBroker() {
   ].some((value) => /^(?:off|false|0)$/iu.test(value ?? ""));
 }
 async function shipBroker(ctx, input, runtime, operation = "ship") {
-  const { liveBroker, startBroker } = await import("./chunk-J3QQJ3FW.mjs");
+  const { liveBroker, startBroker } = await import("./chunk-XOQKWSZF.mjs");
   if (operation === "ship" && await liveBroker(ctx.root)) return true;
   if (!autoPageBroker() || typeof input.env !== "string") return false;
   if (operation === "ship") {
@@ -375,7 +375,7 @@ async function shipBroker(ctx, input, runtime, operation = "ship") {
   }
 }
 async function shipThroughBroker(raw, execute) {
-  const { schemas } = await import("./chunk-EEWPYNZS.mjs");
+  const { schemas } = await import("./chunk-WXIWXXKY.mjs");
   const { parse } = await import("./chunk-54AVKMGW.mjs");
   const input = parse(schemas.ship, raw);
   if (input.mode !== "apply" || typeof input.plan === "string" || input.confirmation !== void 0)
@@ -393,7 +393,7 @@ async function shipThroughBroker(raw, execute) {
     ...Array.isArray(input.files) ? { files: input.files } : {},
     client: "cli"
   });
-  const { JobService } = await import("./chunk-T6EQQDAO.mjs");
+  const { JobService } = await import("./chunk-BSJGULGC.mjs");
   const jobs = new JobService(ctx);
   const { jobId, runner } = await jobs.submit(
     "ship.intent",
@@ -404,7 +404,7 @@ async function shipThroughBroker(raw, execute) {
   while (state.status === "queued" || state.status === "running") state = await jobs.status(jobId, 30);
   const provenance = runner === "broker" ? "resident-cli" : "cold-cli";
   const nested = state.result;
-  const { jobToolResult } = await import("./chunk-T6EQQDAO.mjs");
+  const { jobToolResult } = await import("./chunk-BSJGULGC.mjs");
   const result = nested && typeof nested === "object" && "ok" in nested ? nested : jobToolResult("ship.intent", state);
   return {
     ...result,

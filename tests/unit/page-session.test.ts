@@ -259,10 +259,11 @@ test('adjust the offline reserve to the new request before any saved-name login'
   const next = session.runId!;
   await session.prepare(ctx, 4, factory);
   assert.equal(session.runId, next);
-  assert.equal(servers.length, 4);
-  assert.ok(servers.slice(2).every((s) => !s.user && !s.closed));
+  assert.equal(servers.length, 6);
+  assert.ok(servers.slice(2).every((s) => !s.user && !s.closed && s.cwd.includes(next)));
   await session.connectReader('dev');
-  assert.ok(servers.slice(2).every((s) => s.user === 'dev' && s.cwd.includes(next)));
+  assert.ok(servers.slice(2, 4).every((s) => s.user === 'dev'));
+  assert.ok(servers.slice(4).every((s) => !s.user && !s.closed));
 });
 
 test('reject the entire reservation before login when any writer directory changed', async (t) => {
@@ -276,4 +277,76 @@ test('reject the entire reservation before login when any writer directory chang
   assert.equal(session.runId, undefined);
   assert.ok(servers.every((s) => s.closed === 1 && !s.user));
   assert.equal(await readFile(journal, 'utf8'), 'retained');
+});
+
+test('a brief single batch keeps recently used offline slots without extra logins', async (t) => {
+  const { ctx, factory, servers } = await setup(t);
+  const session = new PageSession();
+  t.after(() => session.close());
+  const open = () => servers.filter((s) => !s.closed);
+  const ids = new Set<string>();
+  const complete = async (count: number, actual: number, expectedWidth: number) => {
+    await session.prepare(ctx, count, factory);
+    const id = session.runId!;
+    assert.ok(!ids.has(id));
+    ids.add(id);
+    const available = open();
+    assert.ok(available.every((w) => !w.user && w.cwd.includes(id)));
+    assert.equal(available.length, count);
+    await session.connectReader('test');
+    assert.equal(available.filter((w) => w.user === 'test').length, Math.min(count, 2));
+    session.qualified = { target: 'a', workspace: '123', alias: 'TEST' };
+    for (const w of available.slice(0, actual)) {
+      const server = await session.take(id, w.cwd);
+      assert.ok(server);
+      await server.close();
+    }
+    assert.equal(session.startReplacement('wrong', 4), false);
+    session.startReplacement(id, actual);
+    assert.ok(await session.advance());
+    assert.equal(open().length, expectedWidth);
+    assert.ok(open().every((w) => !w.user && w.cwd.includes(session.runId!)));
+  };
+  await complete(2, 2, 2);
+  await complete(1, 1, 2);
+  await complete(4, 4, 4);
+  await complete(1, 1, 4);
+  session.resume(31_000);
+  await complete(1, 1, 1);
+  // A requested upper limit is not evidence that four groups were needed.
+  await complete(4, 2, 2);
+  await complete(3, 3, 3);
+  session.resume(31_000);
+  await complete(2, 2, 2);
+});
+
+test('additional offline compilers stay disconnected and are retired on a failed wide job', async (t) => {
+  const { ctx, factory, pool, servers } = await setup(t);
+  await pool.use('a', async () => {
+    const session = currentPageSession()!;
+    await session.prime(ctx, factory);
+    session.qualified = { target: 'a', workspace: '123', alias: 'TEST' };
+  });
+  await assert.rejects(
+    pool.use('a', async () => {
+      const session = currentPageSession()!;
+      session.resume(0);
+      await session.prepare(ctx, 4, factory);
+      const id = session.runId!;
+      assert.equal(servers.length, 4);
+      await session.connectReader('dev');
+      for (const [index, w] of servers.slice().entries()) {
+        assert.equal(w.user, index < 2 ? 'dev' : undefined);
+        const compiler = await session.take(id, w.cwd);
+        assert.ok(compiler);
+        await compiler.close();
+      }
+      assert.equal(session.startReplacement(id, 4), true);
+      throw new Error('injected failure after partitioning');
+    }),
+    /injected failure/,
+  );
+  assert.equal(servers.length, 8);
+  assert.ok(servers.every((w) => w.closed === 1));
+  assert.ok(servers.slice(2).every((w) => !w.user));
 });
