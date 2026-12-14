@@ -10,6 +10,7 @@ APEXREST is a plugin for Codex and Claude Code that builds, runs, ships and veri
 | ---------------------------------------------------- | ----------------------------------------------- |
 | Understand the product and what it can do            | [README](../README.md), [Features](features.md) |
 | Install in Codex or Claude Code and connect a target | [Getting started](getting-started.md)           |
+| Compare 3.1.0 with Oracle APEXlang on the same TEST app | [Paired page measurements](implementation-status.md#paired-page-changes-with-310) |
 | See what the plugin changes, in a measured story     | [Field report](apex-design-race.md)             |
 
 ## Build and change an application
@@ -29,6 +30,7 @@ APEXREST is a plugin for Codex and Claude Code that builds, runs, ships and veri
 
 | Goal                                                          | Guide                                             |
 | ------------------------------------------------------------- | ------------------------------------------------- |
+| Edit and deploy several existing pages in one request | [Parallel page changes](apex-26.2.md#change-several-pages-together) |
 | Import only the changed pages and components on APEX 26.2     | [APEX 26.2 partial imports](apex-26.2.md)         |
 | Learn the plan, grant, import and recovery model              | [Deployment safety](deployment-safety.md)         |
 | Deploy without service tables                                 | [Clean APEX deployment](clean-apex-deployment.md) |

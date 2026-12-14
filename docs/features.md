@@ -10,6 +10,7 @@ APEXREST is one Oracle APEX plugin for Codex and Claude Code. It helps an agent 
 | Watch the page follow each edit                 | [Live preview](#live-preview-the-page-follows-the-agent)                                                                               |
 | Tell the agent what to change, on the page      | [Review mode](#review-mode-point-at-what-should-change)                                                                                |
 | Make small edits and generate CRUD pages safely | [Semantic edits and recipes](#semantic-edits-and-recipes)                                                                              |
+| Change several pages in a single request | [Parallel page changes](#parallel-page-changes) |
 | Import only what changed                        | [Partial imports](#apex-262-import-only-what-changed)                                                                                  |
 | Deploy without surprises                        | [Safe deployment](#safe-deployment), [Oracle access](#oracle-access)                                                                   |
 | Know what the agent can call                    | [Work in one session](#work-in-one-session), [Tools](#tools), [Skills](#skills)                                                        |
@@ -123,6 +124,16 @@ The agent applies the comment with `project patch` and that digest, then resolve
 
 The recipes were compiled, imported and checked in the browser on a local APEX 26.2 application. Source edits are not compiler or import evidence; validate and ship as usual. See the [scaffold reference](../plugins/apexrest-apex/skills/apexrest-work/references/scaffold.md).
 
+## Parallel page changes
+
+> In the Sales TEST app, rename the Orders page to Open orders, change the Customers page heading to Active customers and rename the Regions page to Sales regions. Keep the remaining pages unchanged.
+
+On an existing APEX 26.2 application, the agent can prepare these edits in one `changeSet`. APEXREST uses up to four local threads by default. Review the combined diff once. The commit returns `ship.authorPlan`, which selects the reviewed pages for a single authorized deployment.
+
+With direct SQLcl, the default is up to two simultaneous imports. The planner groups linked pages together. **Each group can commit independently.** Request one batch if the changes must travel together. After an interruption, check the job and reconcile with Oracle before submitting further work.
+
+See the [step-by-step guide](apex-26.2.md#change-several-pages-together), [server verification](apex-26.2.md#paired-page-comparison) and [measured timings on one TEST application](implementation-status.md#paired-page-changes-with-310).
+
 ## APEX 26.2: import only what changed
 
 Update a page and its shared list of values without re-importing the rest of the application. APEXREST compares the saved baseline, local edits and a fresh server export. It preserves remote-only changes and blocks conflicts before writing.
@@ -187,12 +198,12 @@ An explicit request to create, update or import an identified DEV/QA/TEST applic
 
 | Tool                     | Purpose                                                                                                                                                                                                  |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apexrest_project`       | `init`, `adopt`, `inspect`, `scaffold`, `context`, `patch`, `insert`, `connection_add`, `connection_list`, `connection_test`; passwords only through a private `passwordFile` or ignored local `envFile` |
+| `apexrest_project`       | `init`, `adopt`, `inspect`, `scaffold`, `context`, `patch`, `insert`, `author`, `connection_add`, `connection_list`, `connection_test`; passwords only through a private `passwordFile` or ignored local `envFile` |
 | `apexrest_reference`     | Offline Oracle APEXlang references, component recipes and UX patterns: `mode:search`, `mode:read` and optional Decisions `mode:select`                                                                   |
 | `apexrest_metadata_read` | Allowlisted, paginated metadata reads; `requests[]` batches up to 8 scoped queries with one target verification                                                                                          |
 | `apexrest_apex_validate` | Real Oracle compiler on a staging copy, in-process, with structured diagnostics (`file`, `line`, `column`, `type`, `message`, `validValues`, `hint`); `sourceDir` validates another APEXlang folder      |
-| `apexrest_ship`          | `mode:plan` validates and plans; `mode:apply` records a plan-bound grant, backs up, imports and verifies in a detached worker; `mode:recover` resumes a stopped `run`                                    |
-| `apexrest_apex_sync`     | Working source and trusted baseline for an existing dev/test app: `init`, `status`, `refresh`, `invalidate`                                                                                              |
+| `apexrest_ship`          | `mode:plan` validates and plans; `mode:apply` binds a grant to the plan, backs up, imports and verifies. `mode:recover` checks an interrupted `run` against Oracle                                    |
+| `apexrest_apex_sync`     | `init` establishes a baseline. `status` reads local state, `changes` compares the server, `refresh` updates a clean copy and `invalidate` retires the checkpoint.                                                                                              |
 | `apexrest_browser_open`  | Resolve the configured application URL for the host in-app browser (alias `codex`); opening is not verification                                                                                          |
 | `apexrest_preview`       | Local preview: `setup` once, `start` serves page URLs on loopback, `check` renders every page and lists unsupported features, `comments` and `resolve` for review comments, `stop`, `status`             |
 | `apexrest_job`           | `status` (waits up to 120 s, reports `phase`) and `cancel` for an existing `jobId`                                                                                                                       |
@@ -200,7 +211,7 @@ An explicit request to create, update or import an identified DEV/QA/TEST applic
 | `apexrest_peer_review`   | `status` shows the other vendor CLI and the review mode; `review` asks it for a read-only, schema-checked verdict bound to a plan digest or a plan-less source review                                    |
 | `apexrest_status`        | `doctor` probes SQLcl, Java and the host without downloads; `project` returns the read-only status snapshot (settings, connections, sync, jobs, deployments, grants)                                     |
 
-Validation, planning, references, metadata and sync run inside the MCP server process on a pooled SQLcl engine. `ship` apply runs in a detached worker, so a database write survives host termination. The CLI keeps granular commands (`project`, `connection`, `apex`, `deploy`, `jobs`, `compose`, `sqlcl`, `dependencies`, `preview`) plus `ship`, `status`, `job` and `reference`; run `apexrest --help`.
+The MCP server handles standalone validation, plan previews, references and metadata. A broker or detached worker runs deployment jobs independently of the host session. Eligible sync jobs can also use the broker. See the [request lifecycle](architecture.md#request-lifecycle). The CLI keeps granular commands (`project`, `connection`, `apex`, `deploy`, `jobs`, `compose`, `sqlcl`, `dependencies`, `preview`) plus `ship`, `status`, `job` and `reference`; run `apexrest --help`.
 
 ## Skills
 

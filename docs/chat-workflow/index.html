@@ -25,11 +25,13 @@
 <li><strong>Edit</strong> <code>.apx</code> files under the application source directory.<ul>
 <li>Keep <code>.apex/apexlang.json</code>, Oracle IDs, authentication and authorization.</li>
 <li>Edit related components together and never leave placeholders.</li>
+<li>For <a href="/apexrest/apex-26.2/#change-several-pages-together">several existing 26.2 pages</a>, prepare one <code>changeSet</code>. Review all affected lines, file hashes and dependencies, then commit the change set once.</li>
 <li>For layout and UX work, <code>apexrest_preview</code> <code>action:start</code> serves the pages locally without a database (see the <a href="/apexrest/local-preview/">local preview</a>); it is a design aid, not validation.</li>
 </ul>
 </li>
 <li><strong>Ship</strong> ordinary authorized edits with one <code>apexrest_ship</code> <code>mode:apply</code> call, <code>env</code> and <code>userRequest</code> (the user&#39;s literal instruction).<ul>
 <li>Both hosts use the same compiler, plan, grant, backup, import and readback implementation.</li>
+<li>For a reviewed page commit, pass <code>ship.authorPlan</code> as <code>authorPlan</code> on that call. Omit <code>files</code> and <code>importMode</code>. The default allows two import groups. Set <code>pageConcurrency: 1</code> when all files must share one batch.</li>
 <li><code>importMode:auto</code> selects eligible changed pages/shared files; <code>files</code> binds an exact application-relative list; global or unsupported changes require <code>full</code>.</li>
 </ul>
 </li>
@@ -37,13 +39,13 @@
 <li>Standalone <code>apexrest_apex_validate</code> is for compiler diagnostics.</li>
 <li><code>mode:plan</code> is for an explicit review of selection, dependencies, reasons, risks, sources and target.</li>
 <li>Neither is a required extra call before an ordinary apply.</li>
-<li>A separate <code>mode:apply</code> prepares a fresh plan; granular <code>deploy apply</code> consumes the particular saved plan when exact-plan review is required.</li>
+<li>To apply the exact preview, send its <code>planPath</code> as <code>plan</code> with <code>mode:apply</code>, <code>env</code> and the original <code>userRequest</code>. Omit all selection and concurrency options. Without <code>plan</code>, apply prepares a fresh plan.</li>
 </ul>
 </li>
 <li><strong>Wait.</strong><ul>
 <li>The identified DEV/QA/TEST app task authorizes its necessary import; the runtime records and removes the exact-plan grant.</li>
 <li>If the call is still running (<code>waitSeconds</code> default 25), read <code>apexrest_job action:status</code> with the returned <code>jobId</code>.</li>
-<li>Never rerun ship to fetch results.</li>
+<li>Never rerun ship to fetch results. If a group failed, inspect <code>pageResults</code> and follow <a href="/apexrest/deployment/#interrupted-page-groups">interrupted page recovery</a>.</li>
 </ul>
 </li>
 <li><strong>When requested, verify</strong> visibly changed pages.<ul>

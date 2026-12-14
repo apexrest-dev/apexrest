@@ -200,6 +200,13 @@
 </tr>
 </tbody></table>
 </div>
+<h3 id="a-multi-page-change-is-slow-or-incomplete">A multi-page change is slow or incomplete</h3>
+<ul>
+<li><strong>One group instead of several.</strong> Inspect <code>importSelection.pageDelivery</code> and the dependencies. Related pages may need to travel together. The edit thread limit and the import group limit are separate.</li>
+<li><strong>A slower first request.</strong> SQLcl startup and the first comparison of Oracle exports can add time. Check <code>importSelection.observation.pageProof</code> and <code>verification.pageReadback</code> when present. A full APEXlang readback is expected when a caption or layout cannot be compared safely. See <a href="/apexrest/apex-26.2/#paired-page-comparison">paired page comparison</a>.</li>
+<li><strong><code>TARGET_DRIFT</code>.</strong> Compare current server content with the reviewed plan. Reconcile conflicting edits before creating a new plan.</li>
+<li><strong>A group failed or a response was lost.</strong> Check the existing <code>jobId</code>, <code>runId</code> and <code>pageResults</code>. Other groups may already have committed. Follow <a href="/apexrest/deployment/#interrupted-page-groups">interrupted page recovery</a> before submitting anything else.</li>
+</ul>
 <p>The <a href="/apexrest/apex-26.2/">partial-import guide</a> lists exclusions and the narrowly allowed readback transformations. <code>OUTCOME_UNKNOWN</code> still requires the recovery procedure below.</p>
 <h3 id="general-deployment-checks">General deployment checks</h3>
 <div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>

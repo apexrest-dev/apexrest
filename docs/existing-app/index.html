@@ -34,14 +34,19 @@ apexrest apex sync --env dev --action init --json
 </tr>
 <tr>
 <td>Synchronize</td>
-<td><code>apexrest_apex_sync</code> (<code>init</code>, <code>status</code>, <code>refresh</code>, <code>invalidate</code>)</td>
+<td><code>apexrest_apex_sync</code> (<code>init</code>, <code>status</code>, <code>changes</code>, <code>refresh</code>, <code>invalidate</code>)</td>
 </tr>
 <tr>
-<td>Plan and apply</td>
-<td><code>apexrest_ship</code> (<code>mode:plan</code>, then <code>mode:apply</code> with the same <code>importMode</code>, any <code>files</code> and the user&#39;s request)</td>
+<td>Apply directly</td>
+<td><code>apexrest_ship</code> with <code>mode: &quot;apply&quot;</code>, the environment, selection and original request</td>
+</tr>
+<tr>
+<td>Review first</td>
+<td><code>apexrest_ship</code> with <code>mode: &quot;plan&quot;</code>, then <code>mode: &quot;apply&quot;</code> with <code>plan</code> set to the returned <code>planPath</code>. Omit selection and concurrency options on apply.</td>
 </tr>
 </tbody></table>
 </div>
+<p>For <a href="/apexrest/apex-26.2/#change-several-pages-together">several existing 26.2 pages</a>, use the reviewed local commit&#39;s <code>ship.authorPlan</code> as <code>authorPlan</code> when planning or applying directly. Omit <code>files</code> and <code>importMode</code>. The <a href="/apexrest/apex-26.2/#apply-a-particular-saved-plan">saved plan</a> fixes the grouped import and file list.</p>
 <p><code>apex diff</code> and <code>apex export</code> remain CLI-only.</p>
 <h3 id="what-the-initial-operation-does">What the initial operation does</h3>
 <ul>

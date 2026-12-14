@@ -121,6 +121,13 @@ The managed Java baseline is 21; `APEXREST_JAVA_HOME` selects an existing compat
 | `IMPORT_CONFLICT` or `SYNC_SERVER_CHANGED`                      | Reconcile local and server changes before planning again. A dirty refresh is not a merge, and a full import must not conceal a detected conflict.                                    |
 | `POST_DEPLOY_CONTENT_FAILED` or `LOCAL_RECONCILIATION_REQUIRED` | The import may already be confirmed. Inspect the retained server/source snapshots and readback receipt, then reconcile; do not immediately import again.                             |
 
+### A multi-page change is slow or incomplete
+
+- **One group instead of several.** Inspect `importSelection.pageDelivery` and the dependencies. Related pages may need to travel together. The edit thread limit and the import group limit are separate.
+- **A slower first request.** SQLcl startup and the first comparison of Oracle exports can add time. Check `importSelection.observation.pageProof` and `verification.pageReadback` when present. A full APEXlang readback is expected when a caption or layout cannot be compared safely. See [paired page comparison](apex-26.2.md#paired-page-comparison).
+- **`TARGET_DRIFT`.** Compare current server content with the reviewed plan. Reconcile conflicting edits before creating a new plan.
+- **A group failed or a response was lost.** Check the existing `jobId`, `runId` and `pageResults`. Other groups may already have committed. Follow [interrupted page recovery](deployment-safety.md#interrupted-page-groups) before submitting anything else.
+
 The [partial-import guide](apex-26.2.md) lists exclusions and the narrowly allowed readback transformations. `OUTCOME_UNKNOWN` still requires the recovery procedure below.
 
 ### General deployment checks

@@ -23,19 +23,21 @@ This page describes how the agent implements an Oracle APEX change inside the cu
 3. **Edit** `.apx` files under the application source directory.
    - Keep `.apex/apexlang.json`, Oracle IDs, authentication and authorization.
    - Edit related components together and never leave placeholders.
+   - For [several existing 26.2 pages](apex-26.2.md#change-several-pages-together), prepare one `changeSet`. Review all affected lines, file hashes and dependencies, then commit the change set once.
    - For layout and UX work, `apexrest_preview` `action:start` serves the pages locally without a database (see the [local preview](local-preview.md)); it is a design aid, not validation.
 4. **Ship** ordinary authorized edits with one `apexrest_ship` `mode:apply` call, `env` and `userRequest` (the user's literal instruction).
    - Both hosts use the same compiler, plan, grant, backup, import and readback implementation.
+   - For a reviewed page commit, pass `ship.authorPlan` as `authorPlan` on that call. Omit `files` and `importMode`. The default allows two import groups. Set `pageConcurrency: 1` when all files must share one batch.
    - `importMode:auto` selects eligible changed pages/shared files; `files` binds an exact application-relative list; global or unsupported changes require `full`.
 5. **Review when needed.**
    - Standalone `apexrest_apex_validate` is for compiler diagnostics.
    - `mode:plan` is for an explicit review of selection, dependencies, reasons, risks, sources and target.
    - Neither is a required extra call before an ordinary apply.
-   - A separate `mode:apply` prepares a fresh plan; granular `deploy apply` consumes the particular saved plan when exact-plan review is required.
+   - To apply the exact preview, send its `planPath` as `plan` with `mode:apply`, `env` and the original `userRequest`. Omit all selection and concurrency options. Without `plan`, apply prepares a fresh plan.
 6. **Wait.**
    - The identified DEV/QA/TEST app task authorizes its necessary import; the runtime records and removes the exact-plan grant.
    - If the call is still running (`waitSeconds` default 25), read `apexrest_job action:status` with the returned `jobId`.
-   - Never rerun ship to fetch results.
+   - Never rerun ship to fetch results. If a group failed, inspect `pageResults` and follow [interrupted page recovery](deployment-safety.md#interrupted-page-groups).
 7. **When requested, verify** visibly changed pages.
    - Call `apexrest_browser_open` for `env`, then open the returned URL with the selected browser's controls (`host` in-app browser of Codex or Claude Code, legacy alias `codex`, or the user-selected browser).
    - Check rendering, navigation and the changed interaction, following the [browser verification rule](testing.md#browser-verification).

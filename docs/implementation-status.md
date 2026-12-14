@@ -27,6 +27,19 @@ D used the packaged MCP server, four local threads and two SQLcl groups. Its tim
 
 A second task used eight different region titles on eight pages in every round, alternating English and Ukrainian. All six sets had distinct expected revisions. C averaged 24.53 s, S 18.46 s and D 5.59 s. Their respective ratios to D were 4.39× (6/6 pairs at or above 3×) and 3.30× (6/6). An independent APEXlang export matched the expected 40 files after every one of 42 operations including restoration and startup. Static region identifiers and exact native fields are required for paired comparison.
 
+### How often the speedup reached 3×
+
+We counted the repeated forward changes in three series on the same build. Each pair starts and ends with the same source revisions. The table counts comparisons against each control separately. It excludes startup, reversals and the extra independent export. The first two series repeat the same tasks with different ways of reviewing the local authoring plan.
+
+| Review and task | C / D ≥ 3 | Lowest C / D | S / D ≥ 3 | Lowest S / D |
+| --- | --- | --- | --- | --- |
+| Full authoring plan, 4, 8 and 16 pages | 18/18 | 3.976× | 18/18 | 3.009× |
+| First MCP response, 4, 8 and 16 pages | 18/18 | 3.762× | 15/18 | 2.832× |
+| Six sets of region names, 8 pages | 6/6 | 4.204× | 6/6 | 3.167× |
+| All repeated pairs | 42/42 | 3.762× | 39/42 | 2.832× |
+
+All three results below 3× occurred on the 16-page task against the open import session. The counts describe these particular requests. They do not predict how often a different application will reach the same threshold.
+
 ### First use and independent audit
 
 The first four-page change took 15.08 s for APEXREST, 24.57 s for C and 22.07 s for S. This was a stopped broker with a previously synchronized project and an existing signed export correspondence. One such run provides limited evidence about startup. Across the 19 forward changes including startup, C / D was 4.06× and S / D was 3.08×. Including a second independent full APEXlang export in every repeated forward timing gave 2.65× and 2.12×, respectively. The 3× threshold is workload-specific.

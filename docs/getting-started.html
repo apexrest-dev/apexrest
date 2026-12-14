@@ -322,7 +322,12 @@ apexrest connection test dev-read --json
 <li>Report confirmed server completion.</li>
 <li>Inspect requested pages with the selected browser. Browser checks run only when requested.</li>
 </ol>
-<p>Standalone validation is for diagnostics and a separate plan is for explicit review. The steps are listed in the <a href="/apexrest/features/#work-in-one-session">features page</a>.</p>
+<p>Use standalone validation for compiler diagnostics. For a separate deployment review, start with <code>mode: &quot;plan&quot;</code>. After reviewing the result, send its <code>planPath</code> as <code>plan</code> with <code>mode: &quot;apply&quot;</code>, the same project, environment and original request. If the job is still running, check <code>apexrest_job</code> with its <code>jobId</code>. See the <a href="/apexrest/chat-workflow/">conversation workflow</a>.</p>
+<h3 id="change-several-pages-in-one-request">Change several pages in one request</h3>
+<blockquote>
+<p>In the TEST sales app, rename the Customers page to Clients, change the Create button to Add client and update the order total heading on Orders. Keep all other pages unchanged.</p>
+</blockquote>
+<p>On a synchronized APEX 26.2 project, the agent can prepare independent page edits in parallel. It reviews one <code>changeSet</code> and commits the local edits together. The returned <code>ship.authorPlan</code> selects those pages for one deployment request. By default, up to two independent groups can import at once. Each can commit separately. Ask for one batch when the changes must travel together. See <a href="/apexrest/apex-26.2/#change-several-pages-together">parallel edits and imports</a>.</p>
 <h3 id="apex-262-partial-imports">APEX 26.2 partial imports</h3>
 <p>For an existing qualified APEX 26.2 application:</p>
 <ol>
@@ -427,6 +432,7 @@ apexrest browser open --project ./crm --env dev --json
 <p>What the commands do:</p>
 <ul>
 <li><code>ship --mode plan</code> validates with the Oracle compiler, reads the target and writes <code>.apexrest/plans/ship-&lt;id&gt;.json</code> for review.</li>
+<li><code>ship --mode apply --plan PATH</code> uses the <a href="/apexrest/apex-26.2/#apply-a-particular-saved-plan">reviewed plan</a>. Omit file selection and concurrency flags when passing <code>--plan</code>.</li>
 <li><code>--mode apply</code> and granular deploy/restore refuse production targets.</li>
 <li>The granular commands (<code>deploy plan|apply|status|restore-plan</code>, <code>apex export|generate|sync|diff</code>, <code>jobs status|cancel</code>, <code>compose plan|materialize</code>, <code>status</code>) remain available.</li>
 <li><code>apexrest apex validate --source-dir PATH</code> compiles any APEXlang folder that holds <code>application.apx</code>, also outside a project: it uses the folder&#39;s own <code>.apex/apexlang.json</code>, else that of the nearest project application, and otherwise fails with <code>MMD_METADATA_REQUIRED</code>.</li>

@@ -125,14 +125,12 @@ node &quot;$APEXREST_CLI&quot; apex sync --project &quot;$APEXREST_PROJECT&quot;
 <li>An already initialized ready working copy can be reused.</li>
 </ul>
 <h3 id="2-edit-then-apply">2. Edit, then apply</h3>
-<p>After editing, ordinary authorized work needs one apply call: it compiles and plans before import. Use a separate plan preview only when review is useful:</p>
-<pre><code class="language-sh">node &quot;$APEXREST_CLI&quot; ship --project &quot;$APEXREST_PROJECT&quot; --env dev --mode plan --import-mode auto --user-request &quot;Update the Home page and status LOV in the configured dev application&quot; --json
-node &quot;$APEXREST_CLI&quot; ship --project &quot;$APEXREST_PROJECT&quot; --env dev --mode apply --import-mode auto --user-request &quot;Update the Home page and status LOV in the configured dev application&quot; --json
+<p>For an ordinary authorized change, make one apply call after editing. It compiles and plans before import.</p>
+<pre><code class="language-sh">node &quot;$APEXREST_CLI&quot; ship --project &quot;$APEXREST_PROJECT&quot; --env dev --mode apply --import-mode auto --user-request &quot;Update the Home page and status LOV in the configured dev application&quot; --json
 </code></pre>
 <h3 id="3-or-import-an-explicit-selection">3. Or import an explicit selection</h3>
-<p>For an explicit selection, list exact files. Shared components use a full APEXlang observation because native component export is not qualified on the tested server; the import still touches only these files:</p>
-<pre><code class="language-sh">node &quot;$APEXREST_CLI&quot; ship --project &quot;$APEXREST_PROJECT&quot; --env dev --mode plan --import-mode files --files pages/p00001-home.apx shared-components/lovs/status.apx --user-request &quot;Import only the Home page and status LOV into the configured dev application&quot; --json
-node &quot;$APEXREST_CLI&quot; ship --project &quot;$APEXREST_PROJECT&quot; --env dev --mode apply --import-mode files --files pages/p00001-home.apx shared-components/lovs/status.apx --user-request &quot;Import only the Home page and status LOV into the configured dev application&quot; --json
+<p>List the exact files for an explicit selection. Shared components use a full APEXlang observation because native component export is unqualified on this server. The import touches only the selected files.</p>
+<pre><code class="language-sh">node &quot;$APEXREST_CLI&quot; ship --project &quot;$APEXREST_PROJECT&quot; --env dev --mode apply --import-mode files --files pages/p00001-home.apx shared-components/lovs/status.apx --user-request &quot;Import only the Home page and status LOV into the configured dev application&quot; --json
 </code></pre>
 <ul>
 <li>Paths are relative to the configured application source directory.</li>
@@ -140,11 +138,13 @@ node &quot;$APEXREST_CLI&quot; ship --project &quot;$APEXREST_PROJECT&quot; --en
 <li>The MCP equivalents are <code>importMode: &quot;files&quot;</code> and <code>files: [&quot;pages/p00001-home.apx&quot;, &quot;shared-components/lovs/status.apx&quot;]</code> on <code>apexrest_ship</code>.</li>
 </ul>
 <h3 id="apply-a-particular-saved-plan">Apply a particular saved plan</h3>
-<ul>
-<li><code>ship --mode apply</code> prepares a fresh plan and then binds its grant to that plan; it does not consume the earlier preview file.</li>
-<li>To execute a particular saved plan, use the granular <code>deploy plan</code> / <code>deploy apply</code> flow with its exact-plan authorization.</li>
-<li>Once a plan is bound for apply, its selection cannot widen.</li>
-</ul>
+<p>For a separate review, set <code>USER_REQUEST</code> to the original instruction and create a plan.</p>
+<pre><code class="language-sh">node &quot;$APEXREST_CLI&quot; ship --project &quot;$APEXREST_PROJECT&quot; --env dev --mode plan --import-mode auto --user-request &quot;$USER_REQUEST&quot; --json
+</code></pre>
+<p>Review the target, selection and risks. Set <code>PLAN_PATH</code> to the project-relative <code>planPath</code> in the result. An apply without <code>--plan</code> prepares a fresh plan.</p>
+<pre><code class="language-sh">node &quot;$APEXREST_CLI&quot; ship --project &quot;$APEXREST_PROJECT&quot; --env dev --mode apply --plan &quot;$PLAN_PATH&quot; --user-request &quot;$USER_REQUEST&quot; --json
+</code></pre>
+<p>For MCP, use <code>apexrest_ship</code> with <code>mode: &quot;apply&quot;</code>, the same <code>project</code>, <code>env</code> and <code>userRequest</code>, and <code>plan</code> set to the returned path. The saved plan already fixes the selection and group limit. Omit <code>authorPlan</code>, <code>importMode</code>, <code>files</code> and <code>pageConcurrency</code>. The worker rechecks the plan before granting access or writing. If it has expired or the source or target has changed, inspect the difference and review a new plan.</p>
 <h2 id="what-the-planner-checks">What the planner checks</h2>
 <h3 id="baseline-local-edits-and-server-export">Baseline, local edits and server export</h3>
 <p>The planner compares the <strong>saved baseline</strong>, <strong>local edits</strong> and <strong>fresh export of the selected server components</strong>.</p>

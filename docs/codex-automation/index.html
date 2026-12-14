@@ -13,12 +13,27 @@
 </thead>
 <tbody><tr>
 <td><code>project</code></td>
-<td><code>init</code> scaffolds a project and generates the starter application with the Oracle generator; <code>adopt</code>, <code>inspect</code>, <code>connection_add/list/test</code> manage identity</td>
-<td>Choose template, alias and target; ask only for missing non-secret values</td>
+<td><code>init</code> scaffolds a project and generates the starter application with the Oracle generator; <code>adopt</code>, <code>inspect</code> and connection actions manage identity. <code>author</code> prepares and commits reviewed local edits.</td>
+<td>Choose the template, alias and target. Review the proposed changes.</td>
+</tr>
+<tr>
+<td><code>compose</code></td>
+<td>Plan and materialize an experimental local workflow</td>
+<td>Define intent and review the plan and output</td>
+</tr>
+<tr>
+<td><code>preview</code></td>
+<td>Render local pages, check unsupported features and collect review comments</td>
+<td>Inspect the design and resolve comments</td>
+</tr>
+<tr>
+<td><code>peer_review</code></td>
+<td>Run the configured peer CLI and record its verdict</td>
+<td>Assess findings and address required changes</td>
 </tr>
 <tr>
 <td><code>reference</code></td>
-<td>Rank, cache, paginate and read pinned Oracle references, component and pattern recipes (offline)</td>
+<td>Search and read pinned Oracle references, components and patterns locally. Optional Decisions ranking uses a network request.</td>
 <td>Select applicable syntax and resolve design choices</td>
 </tr>
 <tr>
@@ -38,7 +53,7 @@
 </tr>
 <tr>
 <td><code>apex_sync</code></td>
-<td>Establish and manage an existing application&#39;s trusted local checkpoint (init, status, refresh, invalidate)</td>
+<td>Establish and manage an existing application&#39;s trusted local checkpoint (init, status, changes, refresh, invalidate)</td>
 <td>Select the target and reconcile changes requiring explicit refresh</td>
 </tr>
 <tr>
@@ -72,25 +87,29 @@
 </ul>
 <p>The experimental <code>apexrest_compose</code> tool supports plan, materialize, workflow and resume. Use the CLI for <code>apex export/generate</code>.</p>
 <h2 id="round-trips">Round trips</h2>
-<p>A typical work cycle uses the following operations; actual calls depend on the change and required repairs:</p>
+<p>Choose the shortest path that covers the authorized task. For an existing application, first check the project and its working copy. Read references as needed.</p>
 <div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
 <thead>
 <tr>
 <th>Task</th>
-<th>Calls</th>
+<th>Calls after inspection</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>Edit an existing page</td>
-<td><code>project inspect</code> → ≤3 <code>reference</code> → edit files → <code>apex_validate</code> (×1–2) → <code>ship plan</code> → <code>ship apply</code> → <code>browser_open</code> = 8–10</td>
+<td>Change an existing page</td>
+<td>Edit the source and call <code>ship</code> once with <code>mode: &quot;apply&quot;</code>, <code>env</code> and the user&#39;s original <code>userRequest</code>.</td>
 </tr>
 <tr>
-<td>Create a new application</td>
-<td><code>project init</code> → ≤3 <code>reference</code> → edit files → <code>apex_validate</code> (×1–2) → <code>ship plan</code> → <code>ship apply</code> → <code>browser_open</code> = 8–10</td>
+<td>Change several existing 26.2 pages</td>
+<td>Use <code>project</code> with <code>action: &quot;author&quot;</code> to take a snapshot. Inspect targets with <code>context</code>, prepare one <code>changeSet</code>, review the edits and commit once. Send <code>ship.authorPlan</code> as <code>authorPlan</code> on one apply.</td>
+</tr>
+<tr>
+<td>Review a deployment before applying it</td>
+<td>Call <code>ship</code> with <code>mode: &quot;plan&quot;</code>. Review the target, files, dependencies and risks. Apply the saved plan by passing its <code>planPath</code> as <code>plan</code> with the same project, environment and instruction.</td>
 </tr>
 </tbody></table>
 </div>
-<p>Reference files load on demand. Validation repairs, authorization requirements and browser observations can add steps.</p>
+<p>Direct apply includes validation and planning. Use <code>apex_validate</code> separately for diagnostics. If a call returns a running job, check that <code>jobId</code> with <code>job</code>. Open the browser only when requested.</p>
 <h2 id="implemented-reductions">Implemented reductions</h2>
 <h3 id="apex_validate"><code>apex_validate</code></h3>
 <ul>
@@ -100,18 +119,15 @@
 </ul>
 <h3 id="ship"><code>ship</code></h3>
 <ul>
-<li>Folds validate, plan, grant, apply and verify into one call.</li>
-<li><code>mode:plan</code> runs in-process.</li>
-<li><code>mode:apply</code> validates and plans in-process, then runs the apply phase in a detached worker so a database write survives host termination, waiting up to <code>waitSeconds</code> (default 25, maximum 120).</li>
-<li>Job status carries <code>phase</code> (<code>validating</code>, <code>planning</code>, <code>backing_up</code>, <code>migrating</code>, <code>importing</code>, <code>verifying</code>).</li>
+<li><code>mode: &quot;plan&quot;</code> runs in the MCP server and returns a saved plan for review.</li>
+<li>For direct apply, a running development broker can queue the request and handle preparation and import together. Otherwise the MCP server validates and plans, then a detached worker applies the plan. With <code>plan</code> the worker checks the exact saved selection before applying it.</li>
+<li><code>waitSeconds</code> controls how long to wait for the job result. Ship defaults to 25 seconds. The limit is 30 seconds in Codex and 120 seconds in Claude Code. Zero returns the job ID once queued. Follow the <a href="/apexrest/configuration/#native-job-waits">existing job</a> to see its current phase.</li>
+<li>For an interrupted write, <code>mode: &quot;recover&quot;</code> compares the run with live server state. Review the remaining changes before authorizing any further write. See <a href="/apexrest/deployment/#interrupted-page-groups">interrupted page groups</a>.</li>
 </ul>
 <h3 id="apex_sync-jobs-and-sessions"><code>apex_sync</code> jobs and sessions</h3>
 <ul>
-<li>Jobs for <code>apex_sync</code> run inside the MCP process (same <code>state.json</code> and heartbeat, so <code>job</code> observes them identically).</li>
-<li>They reuse one <code>OracleAdapter</code> per managed-home settings digest, keeping the offline SQLcl JVM pool and capability cache warm.</li>
-<li>Connected sessions are discarded after each batch; no warm connected-session pool is claimed.</li>
-<li>The ship apply phase runs in a detached worker.</li>
-<li>Browser verification uses the host controls after the import.</li>
+<li><code>status</code> reads the local working copy. Eligible 26.2 <code>init</code> and <code>refresh</code> requests over direct SQLcl can use the development broker. Other sync jobs run inside the MCP process.</li>
+<li>The MCP process reuses the Oracle adapter and offline compiler pool. For eligible consecutive jobs the broker can also reuse a read session after rollback and reset. Each parallel import uses a separate write session.</li>
 </ul>
 <h3 id="metadata_read-and-project-inspect"><code>metadata_read</code> and <code>project inspect</code></h3>
 <ul>
@@ -152,7 +168,7 @@
 <ol>
 <li>Initialize a trusted checkpoint with <code>apexrest_apex_sync</code> <code>action: &quot;init&quot;</code>.</li>
 <li>Edit a page and its shared LOV.</li>
-<li>Pass one of these selections to both the plan and apply calls:</li>
+<li>Choose a selection when planning or applying directly. To apply a reviewed plan, pass its <code>planPath</code> as <code>plan</code> and omit the selection options.</li>
 </ol>
 <div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
 <thead>
@@ -179,6 +195,7 @@
 </tr>
 </tbody></table>
 </div>
+<p>For <a href="/apexrest/apex-26.2/#change-several-pages-together">changes limited to existing pages</a>, <code>authorPlan</code> selects the reviewed author commit. Omit <code>files</code> and <code>importMode</code>. Set <code>pageConcurrency: 1</code> when all files should share one batch.</p>
 <h3 id="what-the-model-reviews">What the model reviews</h3>
 <p>The model reviews <code>importSelection.requestedMode</code>, <code>resolvedMode</code>, <code>files</code>, <code>dependencies</code> and <code>reasons</code>; the saved plan holds the complete lists if the preview is truncated.</p>
 <h3 id="what-the-program-does">What the program does</h3>
@@ -187,7 +204,7 @@
 <li>It validates the effective tree, so selected pages must have their required components on the server or included explicitly.</li>
 <li><code>files</code> never adds dependencies or becomes <code>full</code>; observed remote changes must be reconciled before an automatic full fallback.</li>
 <li>Partial apply retains a scoped APEXlang backup and verifies selected sources while leaving unselected local edits dirty.</li>
-<li>Pages use native selected export; shared files disclose full APEXlang observation.</li>
+<li>Page checks use selected exports or full extraction. Qualified edits can use <a href="/apexrest/apex-26.2/#paired-page-comparison">paired Oracle exports</a>. Shared components require a full APEXlang observation.</li>
 </ul>
 <h3 id="what-a-partial-import-does-not-establish">What a partial import does not establish</h3>
 <ul>

@@ -69,6 +69,49 @@
 <p>D used the packaged MCP server, four local threads and two SQLcl groups. Its time includes a reviewed change set, journaled writes, preview checks, real compiler validation, drift protection, backup, import and <a href="/apexrest/apex-26.2/#paired-page-comparison">paired readback</a>. A calibrated profile selected full extraction. Reuse of validation receipts was off. The two import calls overlapped on the client in 18 of 18 forward changes. In a separate session we verified all 40 APEXlang files after each of 114 operations including reversals and first requests (4,560 file comparisons). The original state was restored.</p>
 <h3 id="six-different-sets-of-region-names">Six different sets of region names</h3>
 <p>A second task used eight different region titles on eight pages in every round, alternating English and Ukrainian. All six sets had distinct expected revisions. C averaged 24.53 s, S 18.46 s and D 5.59 s. Their respective ratios to D were 4.39× (6/6 pairs at or above 3×) and 3.30× (6/6). An independent APEXlang export matched the expected 40 files after every one of 42 operations including restoration and startup. Static region identifiers and exact native fields are required for paired comparison.</p>
+<h3 id="how-often-the-speedup-reached-3">How often the speedup reached 3×</h3>
+<p>We counted the repeated forward changes in three series on the same build. Each pair starts and ends with the same source revisions. The table counts comparisons against each control separately. It excludes startup, reversals and the extra independent export. The first two series repeat the same tasks with different ways of reviewing the local authoring plan.</p>
+<div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Review and task</th>
+<th>C / D ≥ 3</th>
+<th>Lowest C / D</th>
+<th>S / D ≥ 3</th>
+<th>Lowest S / D</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Full authoring plan, 4, 8 and 16 pages</td>
+<td>18/18</td>
+<td>3.976×</td>
+<td>18/18</td>
+<td>3.009×</td>
+</tr>
+<tr>
+<td>First MCP response, 4, 8 and 16 pages</td>
+<td>18/18</td>
+<td>3.762×</td>
+<td>15/18</td>
+<td>2.832×</td>
+</tr>
+<tr>
+<td>Six sets of region names, 8 pages</td>
+<td>6/6</td>
+<td>4.204×</td>
+<td>6/6</td>
+<td>3.167×</td>
+</tr>
+<tr>
+<td>All repeated pairs</td>
+<td>42/42</td>
+<td>3.762×</td>
+<td>39/42</td>
+<td>2.832×</td>
+</tr>
+</tbody></table>
+</div>
+<p>All three results below 3× occurred on the 16-page task against the open import session. The counts describe these particular requests. They do not predict how often a different application will reach the same threshold.</p>
 <h3 id="first-use-and-independent-audit">First use and independent audit</h3>
 <p>The first four-page change took 15.08 s for APEXREST, 24.57 s for C and 22.07 s for S. This was a stopped broker with a previously synchronized project and an existing signed export correspondence. One such run provides limited evidence about startup. Across the 19 forward changes including startup, C / D was 4.06× and S / D was 3.08×. Including a second independent full APEXlang export in every repeated forward timing gave 2.65× and 2.12×, respectively. The 3× threshold is workload-specific.</p>
 <p>A second working copy was synchronized with pairing disabled. Its first change with the default page settings had no export profile, no paired record and a stopped broker. That operation took 17.58 s including qualification. Six subsequent forward changes averaged 6.10 s. An independent export verified all 14 operations including reversals. These startup observations came from separate time windows. On an earlier revision an attempt at the unprofiled test stopped when an auxiliary export timed out after the plugin confirmed a 16-page change. A new session verified all 40 files before a separate reversal, then verified the original files. The 14 operations above ran independently on the current revision.</p>

@@ -3,9 +3,9 @@
 ## Source bundle 3.1.0
 
 - Extend [paired page measurements](implementation-status.md#paired-page-changes-with-310) to other application sizes, grid layouts and network paths. On each target compare the first sync, first apply and repeated use. Include a missing or expired pairing, caption edits, and changes that require fresh APEXlang. Keep validation receipt reuse off and verify each timed comparison with a separate APEXlang export.
+- Investigate the three 16-page requests that fell below 3× against the open SQLcl session in the [compact review series](implementation-status.md#paired-page-changes-with-310). Repeat both review paths in alternating order and record the time spent in the client, compiler and database separately.
 - Investigate cold SQLcl startup, CodeScan time in standalone validation, and contention when the number of import groups changes. Measure latency and memory with separate read and deployment logins. Preserve the final server observation and separate first-use, warm and audited times.
 - Repeat the 3.1.0 comparison with new native sessions on the same model and reasoning budget. Include the time to interpret the request, repair failures and obtain identical compiler results. Keep model work separate from the scripted tool measurements.
-
 - Extend the exported-page preview check to more schema combinations and spatial datasets. Use connected Oracle for spatial validity and keep interactive map selection as a separate browser check.
 
 ## Parallel page delivery
@@ -264,9 +264,9 @@ A261-058 unknown-connection now records `CONNECTION_REQUIRED` / 3 with a next ac
 
 ## Release and repository policy
 
-Hosted CI runs only on `main`. Repository release and integration workflows remain disabled. The approved 2.8.0 npm exception requires three current local reports. Full qualification requires all nine source-bound reports.
+Hosted CI runs only on `main`. Repository release and integration workflows remain disabled. The npm exception applied only to 2.8.0. Full qualification requires all nine source-bound reports.
 
-- Complete final-source hosted CI on all four jobs when main integration is authorized. For the approved 2.8.0 npm publication, verify the exact source with the local CI run, then check public archive integrity and a fresh registry installation with CLI, MCP and reference probes.
+- Verify all four hosted CI jobs and the documentation deployment against the same `main` commit after each push. Any 3.1.0 registry publication requires its own approval and current qualification reports.
 - Use the current production qualification records for Composer runtime and new chat, native macOS, Linux and Windows, and Oracle integration. Keep original 26.1 records separate from the newer block compiler proofs.
 - Preserve the passing Windows cleanup regression, `.github/workflows/ci.yml`, all three local npm gates and the default full-qualification gate. Hosted CI is separate from native model-host qualification.
 - Future native qualification needs supported config profiles with the exact current plugin and accessible dedicated Linux x64 and Windows x64 hosts. Do not copy authentication tokens or treat the existing ARM64 Podman VM as Linux x64 qualification.

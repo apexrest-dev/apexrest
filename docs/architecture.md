@@ -65,16 +65,18 @@ There are two kinds of operation:
 - **Short operations** return one structured result (`ok`, `status`, `runId`, `diagnostics`, `artifacts`, `nextActions`, `data`).
 - **Long operations** are jobs with a durable `state.json`, heartbeat and `phase`.
 
-Where a long operation runs depends on the tool:
+Execution depends on the tool and whether the project has a running development broker.
 
-| Tools                                                                                                                       | Where they run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apexrest_apex_validate`, `apexrest_reference`, `apexrest_metadata_read`, `apexrest_ship` `mode:plan`, `apexrest_apex_sync` | Inside the MCP server process, reusing one `OracleAdapter` per managed-home settings digest.                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `apexrest_ship` `mode:apply`                                                                                                | Without a saved plan and with a running development broker, queues a ship intent (the captured source revision, target and request; no export or compile) that the broker prepares and applies under one claim, so a superseded edit pays for neither. Without a broker, validates and plans with this warm MCP process's compiler and a detached worker applies the plan. With a saved plan, the apply job checks that exact plan. A database write survives host termination in every case. |
+| Tool | Where it runs |
+| --- | --- |
+| `apexrest_apex_validate`, `apexrest_reference`, `apexrest_metadata_read`, `apexrest_ship` `mode:plan` | The MCP server handles these calls and reuses an `OracleAdapter` per managed-home settings digest. |
+| `apexrest_apex_sync` | Eligible `init` and `refresh` requests can run in the broker. Other sync operations run in the MCP server. |
+| `apexrest_ship` `mode:apply` with a saved plan | An independent job checks and applies that exact plan. |
+| `apexrest_ship` `mode:apply` without a saved plan | A live broker can queue the source revision, target and request before export or compilation. It prepares and applies the change under one claim. Otherwise the MCP server validates and plans, then a detached worker applies the plan. |
 
-The `apexrest_ship` `mode:apply` call waits up to `waitSeconds` (default 25, maximum 120; 25 and 30 for other long tools) and otherwise returns the `jobId`.
+The `apexrest_ship` `mode:apply` call waits 25 seconds by default for a job result. Set `waitSeconds` up to 30 in Codex or 120 in Claude Code. If the job is still running, use the returned `jobId` to [check its status](configuration.md#native-job-waits).
 
-For large multi-page edits the MCP result can include `lineReview` alongside the complete private artifact. The compact form binds every changed line to exact before and after SHA-256 digests. It needs the complete read set, unchanged line counts, matching sanitized images and space within the existing 8,192-character response limit. The server never sends a partial set of line edits as a complete review.
+For large multi-page edits the MCP result can include `lineReview` alongside the complete private artifact. The compact form binds every changed line to exact before and after SHA-256 digests. It needs the complete read set, unchanged line counts, matching file hashes after sanitization and space within the existing 8,192-character response limit. The server never sends a partial set of line edits as a complete review.
 
 ### Jobs, timeouts and unknown outcomes
 

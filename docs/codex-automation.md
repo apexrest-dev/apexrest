@@ -10,12 +10,15 @@ Names below omit the `apexrest_` MCP prefix. Programmatic execution still requir
 
 | Tool                   | Programmatic responsibility                                                                                                                                | What the model contributes                                                   |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `project`              | `init` scaffolds a project and generates the starter application with the Oracle generator; `adopt`, `inspect`, `connection_add/list/test` manage identity | Choose template, alias and target; ask only for missing non-secret values    |
-| `reference`            | Rank, cache, paginate and read pinned Oracle references, component and pattern recipes (offline)                                                           | Select applicable syntax and resolve design choices                          |
+| `project`              | `init` scaffolds a project and generates the starter application with the Oracle generator; `adopt`, `inspect` and connection actions manage identity. `author` prepares and commits reviewed local edits. | Choose the template, alias and target. Review the proposed changes.    |
+| `compose` | Plan and materialize an experimental local workflow | Define intent and review the plan and output |
+| `preview` | Render local pages, check unsupported features and collect review comments | Inspect the design and resolve comments |
+| `peer_review` | Run the configured peer CLI and record its verdict | Assess findings and address required changes |
+| `reference`            | Search and read pinned Oracle references, components and patterns locally. Optional Decisions ranking uses a network request.                                                           | Select applicable syntax and resolve design choices                          |
 | `metadata_read`        | Validate scope, verify target, execute allowlisted paginated queries                                                                                       | Select objects and interpret their business meaning                          |
 | `apex_validate`        | Run the Oracle compiler in-process on a staging copy and return structured `diagnostics[]` (code, file, line, column, type, hint, validValues)             | Repair the named file and line                                               |
 | `ship`                 | Validate, resolve `auto`/`files`/`full` import scope, create an immutable plan, record a plan-bound grant, back up, import, verify and remove the grant    | Review selected files, fallback reasons, target and risks; assess completion |
-| `apex_sync`            | Establish and manage an existing application's trusted local checkpoint (init, status, refresh, invalidate)                                                | Select the target and reconcile changes requiring explicit refresh           |
+| `apex_sync`            | Establish and manage an existing application's trusted local checkpoint (init, status, changes, refresh, invalidate)                                                | Select the target and reconcile changes requiring explicit refresh           |
 | `browser_open`         | Resolve the configured URL and browser handoff                                                                                                             | Use the host browser controls and assess visible behavior                    |
 | `job`, `artifact_read` | Wait with `phase` reporting, cancel, and read bounded sanitized artifacts                                                                                  | Interpret the result; reconcile an unknown outcome before retrying writes    |
 | `status`               | `doctor` probes local tools; `project` aggregates settings, connections, sync, jobs, deployments and grants                                                | Interpret missing prerequisites                                              |
@@ -37,14 +40,15 @@ The experimental `apexrest_compose` tool supports plan, materialize, workflow an
 
 ## Round trips
 
-A typical work cycle uses the following operations; actual calls depend on the change and required repairs:
+Choose the shortest path that covers the authorized task. For an existing application, first check the project and its working copy. Read references as needed.
 
-| Task                     | Calls                                                                                                                         |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| Edit an existing page    | `project inspect` → ≤3 `reference` → edit files → `apex_validate` (×1–2) → `ship plan` → `ship apply` → `browser_open` = 8–10 |
-| Create a new application | `project init` → ≤3 `reference` → edit files → `apex_validate` (×1–2) → `ship plan` → `ship apply` → `browser_open` = 8–10    |
+| Task | Calls after inspection |
+| --- | --- |
+| Change an existing page | Edit the source and call `ship` once with `mode: "apply"`, `env` and the user's original `userRequest`. |
+| Change several existing 26.2 pages | Use `project` with `action: "author"` to take a snapshot. Inspect targets with `context`, prepare one `changeSet`, review the edits and commit once. Send `ship.authorPlan` as `authorPlan` on one apply. |
+| Review a deployment before applying it | Call `ship` with `mode: "plan"`. Review the target, files, dependencies and risks. Apply the saved plan by passing its `planPath` as `plan` with the same project, environment and instruction. |
 
-Reference files load on demand. Validation repairs, authorization requirements and browser observations can add steps.
+Direct apply includes validation and planning. Use `apex_validate` separately for diagnostics. If a call returns a running job, check that `jobId` with `job`. Open the browser only when requested.
 
 ## Implemented reductions
 
@@ -56,18 +60,15 @@ Reference files load on demand. Validation repairs, authorization requirements a
 
 ### `ship`
 
-- Folds validate, plan, grant, apply and verify into one call.
-- `mode:plan` runs in-process.
-- `mode:apply` validates and plans in-process, then runs the apply phase in a detached worker so a database write survives host termination, waiting up to `waitSeconds` (default 25, maximum 120).
-- Job status carries `phase` (`validating`, `planning`, `backing_up`, `migrating`, `importing`, `verifying`).
+- `mode: "plan"` runs in the MCP server and returns a saved plan for review.
+- For direct apply, a running development broker can queue the request and handle preparation and import together. Otherwise the MCP server validates and plans, then a detached worker applies the plan. With `plan` the worker checks the exact saved selection before applying it.
+- `waitSeconds` controls how long to wait for the job result. Ship defaults to 25 seconds. The limit is 30 seconds in Codex and 120 seconds in Claude Code. Zero returns the job ID once queued. Follow the [existing job](configuration.md#native-job-waits) to see its current phase.
+- For an interrupted write, `mode: "recover"` compares the run with live server state. Review the remaining changes before authorizing any further write. See [interrupted page groups](deployment-safety.md#interrupted-page-groups).
 
 ### `apex_sync` jobs and sessions
 
-- Jobs for `apex_sync` run inside the MCP process (same `state.json` and heartbeat, so `job` observes them identically).
-- They reuse one `OracleAdapter` per managed-home settings digest, keeping the offline SQLcl JVM pool and capability cache warm.
-- Connected sessions are discarded after each batch; no warm connected-session pool is claimed.
-- The ship apply phase runs in a detached worker.
-- Browser verification uses the host controls after the import.
+- `status` reads the local working copy. Eligible 26.2 `init` and `refresh` requests over direct SQLcl can use the development broker. Other sync jobs run inside the MCP process.
+- The MCP process reuses the Oracle adapter and offline compiler pool. For eligible consecutive jobs the broker can also reuse a read session after rollback and reset. Each parallel import uses a separate write session.
 
 ### `metadata_read` and `project inspect`
 
@@ -97,7 +98,7 @@ For an existing dev/test application:
 
 1. Initialize a trusted checkpoint with `apexrest_apex_sync` `action: "init"`.
 2. Edit a page and its shared LOV.
-3. Pass one of these selections to both the plan and apply calls:
+3. Choose a selection when planning or applying directly. To apply a reviewed plan, pass its `planPath` as `plan` and omit the selection options.
 
 | `apexrest_ship` inputs                                                                       | Behavior                                                                                                                  |
 | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -105,6 +106,8 @@ For an existing dev/test application:
 | `importMode: "files", files: ["pages/p00001-home.apx", "shared-components/lovs/status.apx"]` | Import only the selected eligible files; retain other local work. Paths are relative to the application source directory. |
 | `importMode: "full"`                                                                         | Plan a complete application import.                                                                                       |
 | `importMode: "none"`                                                                         | Deploy only pending migrations and changed package scripts; the application is not backed up or imported.                 |
+
+For [changes limited to existing pages](apex-26.2.md#change-several-pages-together), `authorPlan` selects the reviewed author commit. Omit `files` and `importMode`. Set `pageConcurrency: 1` when all files should share one batch.
 
 ### What the model reviews
 
@@ -116,7 +119,7 @@ The model reviews `importSelection.requestedMode`, `resolvedMode`, `files`, `dep
 - It validates the effective tree, so selected pages must have their required components on the server or included explicitly.
 - `files` never adds dependencies or becomes `full`; observed remote changes must be reconciled before an automatic full fallback.
 - Partial apply retains a scoped APEXlang backup and verifies selected sources while leaving unselected local edits dirty.
-- Pages use native selected export; shared files disclose full APEXlang observation.
+- Page checks use selected exports or full extraction. Qualified edits can use [paired Oracle exports](apex-26.2.md#paired-page-comparison). Shared components require a full APEXlang observation.
 
 ### What a partial import does not establish
 

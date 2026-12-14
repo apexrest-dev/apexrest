@@ -138,26 +138,34 @@
 <li><strong>Short operations</strong> return one structured result (<code>ok</code>, <code>status</code>, <code>runId</code>, <code>diagnostics</code>, <code>artifacts</code>, <code>nextActions</code>, <code>data</code>).</li>
 <li><strong>Long operations</strong> are jobs with a durable <code>state.json</code>, heartbeat and <code>phase</code>.</li>
 </ul>
-<p>Where a long operation runs depends on the tool:</p>
+<p>Execution depends on the tool and whether the project has a running development broker.</p>
 <div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
 <thead>
 <tr>
-<th>Tools</th>
-<th>Where they run</th>
+<th>Tool</th>
+<th>Where it runs</th>
 </tr>
 </thead>
 <tbody><tr>
-<td><code>apexrest_apex_validate</code>, <code>apexrest_reference</code>, <code>apexrest_metadata_read</code>, <code>apexrest_ship</code> <code>mode:plan</code>, <code>apexrest_apex_sync</code></td>
-<td>Inside the MCP server process, reusing one <code>OracleAdapter</code> per managed-home settings digest.</td>
+<td><code>apexrest_apex_validate</code>, <code>apexrest_reference</code>, <code>apexrest_metadata_read</code>, <code>apexrest_ship</code> <code>mode:plan</code></td>
+<td>The MCP server handles these calls and reuses an <code>OracleAdapter</code> per managed-home settings digest.</td>
 </tr>
 <tr>
-<td><code>apexrest_ship</code> <code>mode:apply</code></td>
-<td>Without a saved plan and with a running development broker, queues a ship intent (the captured source revision, target and request; no export or compile) that the broker prepares and applies under one claim, so a superseded edit pays for neither. Without a broker, validates and plans with this warm MCP process&#39;s compiler and a detached worker applies the plan. With a saved plan, the apply job checks that exact plan. A database write survives host termination in every case.</td>
+<td><code>apexrest_apex_sync</code></td>
+<td>Eligible <code>init</code> and <code>refresh</code> requests can run in the broker. Other sync operations run in the MCP server.</td>
+</tr>
+<tr>
+<td><code>apexrest_ship</code> <code>mode:apply</code> with a saved plan</td>
+<td>An independent job checks and applies that exact plan.</td>
+</tr>
+<tr>
+<td><code>apexrest_ship</code> <code>mode:apply</code> without a saved plan</td>
+<td>A live broker can queue the source revision, target and request before export or compilation. It prepares and applies the change under one claim. Otherwise the MCP server validates and plans, then a detached worker applies the plan.</td>
 </tr>
 </tbody></table>
 </div>
-<p>The <code>apexrest_ship</code> <code>mode:apply</code> call waits up to <code>waitSeconds</code> (default 25, maximum 120; 25 and 30 for other long tools) and otherwise returns the <code>jobId</code>.</p>
-<p>For large multi-page edits the MCP result can include <code>lineReview</code> alongside the complete private artifact. The compact form binds every changed line to exact before and after SHA-256 digests. It needs the complete read set, unchanged line counts, matching sanitized images and space within the existing 8,192-character response limit. The server never sends a partial set of line edits as a complete review.</p>
+<p>The <code>apexrest_ship</code> <code>mode:apply</code> call waits 25 seconds by default for a job result. Set <code>waitSeconds</code> up to 30 in Codex or 120 in Claude Code. If the job is still running, use the returned <code>jobId</code> to <a href="/apexrest/configuration/#native-job-waits">check its status</a>.</p>
+<p>For large multi-page edits the MCP result can include <code>lineReview</code> alongside the complete private artifact. The compact form binds every changed line to exact before and after SHA-256 digests. It needs the complete read set, unchanged line counts, matching file hashes after sanitization and space within the existing 8,192-character response limit. The server never sends a partial set of line edits as a complete review.</p>
 <h3 id="jobs-timeouts-and-unknown-outcomes">Jobs, timeouts and unknown outcomes</h3>
 <ul>
 <li><code>apexrest_job</code> reads or cancels an existing job; the agent never restarts an operation to fetch its result.</li>

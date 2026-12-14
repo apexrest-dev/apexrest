@@ -109,19 +109,17 @@ node "$APEXREST_CLI" apex sync --project "$APEXREST_PROJECT" --env dev --action 
 
 ### 2. Edit, then apply
 
-After editing, ordinary authorized work needs one apply call: it compiles and plans before import. Use a separate plan preview only when review is useful:
+For an ordinary authorized change, make one apply call after editing. It compiles and plans before import.
 
 ```sh
-node "$APEXREST_CLI" ship --project "$APEXREST_PROJECT" --env dev --mode plan --import-mode auto --user-request "Update the Home page and status LOV in the configured dev application" --json
 node "$APEXREST_CLI" ship --project "$APEXREST_PROJECT" --env dev --mode apply --import-mode auto --user-request "Update the Home page and status LOV in the configured dev application" --json
 ```
 
 ### 3. Or import an explicit selection
 
-For an explicit selection, list exact files. Shared components use a full APEXlang observation because native component export is not qualified on the tested server; the import still touches only these files:
+List the exact files for an explicit selection. Shared components use a full APEXlang observation because native component export is unqualified on this server. The import touches only the selected files.
 
 ```sh
-node "$APEXREST_CLI" ship --project "$APEXREST_PROJECT" --env dev --mode plan --import-mode files --files pages/p00001-home.apx shared-components/lovs/status.apx --user-request "Import only the Home page and status LOV into the configured dev application" --json
 node "$APEXREST_CLI" ship --project "$APEXREST_PROJECT" --env dev --mode apply --import-mode files --files pages/p00001-home.apx shared-components/lovs/status.apx --user-request "Import only the Home page and status LOV into the configured dev application" --json
 ```
 
@@ -131,9 +129,19 @@ node "$APEXREST_CLI" ship --project "$APEXREST_PROJECT" --env dev --mode apply -
 
 ### Apply a particular saved plan
 
-- `ship --mode apply` prepares a fresh plan and then binds its grant to that plan; it does not consume the earlier preview file.
-- To execute a particular saved plan, use the granular `deploy plan` / `deploy apply` flow with its exact-plan authorization.
-- Once a plan is bound for apply, its selection cannot widen.
+For a separate review, set `USER_REQUEST` to the original instruction and create a plan.
+
+```sh
+node "$APEXREST_CLI" ship --project "$APEXREST_PROJECT" --env dev --mode plan --import-mode auto --user-request "$USER_REQUEST" --json
+```
+
+Review the target, selection and risks. Set `PLAN_PATH` to the project-relative `planPath` in the result. An apply without `--plan` prepares a fresh plan.
+
+```sh
+node "$APEXREST_CLI" ship --project "$APEXREST_PROJECT" --env dev --mode apply --plan "$PLAN_PATH" --user-request "$USER_REQUEST" --json
+```
+
+For MCP, use `apexrest_ship` with `mode: "apply"`, the same `project`, `env` and `userRequest`, and `plan` set to the returned path. The saved plan already fixes the selection and group limit. Omit `authorPlan`, `importMode`, `files` and `pageConcurrency`. The worker rechecks the plan before granting access or writing. If it has expired or the source or target has changed, inspect the difference and review a new plan.
 
 ## What the planner checks
 

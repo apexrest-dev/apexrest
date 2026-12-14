@@ -27,8 +27,11 @@ This page shows how to bring an existing development/test APEX application into 
 | Step           | Tool call                                                                                                       |
 | -------------- | --------------------------------------------------------------------------------------------------------------- |
 | Adopt          | `apexrest_project` `action:adopt` (`env`, `appId`, `workingCopy: true`)                                         |
-| Synchronize    | `apexrest_apex_sync` (`init`, `status`, `refresh`, `invalidate`)                                                |
-| Plan and apply | `apexrest_ship` (`mode:plan`, then `mode:apply` with the same `importMode`, any `files` and the user's request) |
+| Synchronize    | `apexrest_apex_sync` (`init`, `status`, `changes`, `refresh`, `invalidate`)                                                |
+| Apply directly | `apexrest_ship` with `mode: "apply"`, the environment, selection and original request |
+| Review first | `apexrest_ship` with `mode: "plan"`, then `mode: "apply"` with `plan` set to the returned `planPath`. Omit selection and concurrency options on apply. |
+
+For [several existing 26.2 pages](apex-26.2.md#change-several-pages-together), use the reviewed local commit's `ship.authorPlan` as `authorPlan` when planning or applying directly. Omit `files` and `importMode`. The [saved plan](apex-26.2.md#apply-a-particular-saved-plan) fixes the grouped import and file list.
 
 `apex diff` and `apex export` remain CLI-only.
 

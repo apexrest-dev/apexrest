@@ -256,7 +256,13 @@ Describe the change, or invoke the work skill (`$apexrest-work` in Codex, `/apex
 5. Report confirmed server completion.
 6. Inspect requested pages with the selected browser. Browser checks run only when requested.
 
-Standalone validation is for diagnostics and a separate plan is for explicit review. The steps are listed in the [features page](features.md#work-in-one-session).
+Use standalone validation for compiler diagnostics. For a separate deployment review, start with `mode: "plan"`. After reviewing the result, send its `planPath` as `plan` with `mode: "apply"`, the same project, environment and original request. If the job is still running, check `apexrest_job` with its `jobId`. See the [conversation workflow](chat-workflow.md).
+
+### Change several pages in one request
+
+> In the TEST sales app, rename the Customers page to Clients, change the Create button to Add client and update the order total heading on Orders. Keep all other pages unchanged.
+
+On a synchronized APEX 26.2 project, the agent can prepare independent page edits in parallel. It reviews one `changeSet` and commits the local edits together. The returned `ship.authorPlan` selects those pages for one deployment request. By default, up to two independent groups can import at once. Each can commit separately. Ask for one batch when the changes must travel together. See [parallel edits and imports](apex-26.2.md#change-several-pages-together).
 
 ### APEX 26.2 partial imports
 
@@ -330,6 +336,7 @@ apexrest browser open --project ./crm --env dev --json
 What the commands do:
 
 - `ship --mode plan` validates with the Oracle compiler, reads the target and writes `.apexrest/plans/ship-<id>.json` for review.
+- `ship --mode apply --plan PATH` uses the [reviewed plan](apex-26.2.md#apply-a-particular-saved-plan). Omit file selection and concurrency flags when passing `--plan`.
 - `--mode apply` and granular deploy/restore refuse production targets.
 - The granular commands (`deploy plan|apply|status|restore-plan`, `apex export|generate|sync|diff`, `jobs status|cancel`, `compose plan|materialize`, `status`) remain available.
 - `apexrest apex validate --source-dir PATH` compiles any APEXlang folder that holds `application.apx`, also outside a project: it uses the folder's own `.apex/apexlang.json`, else that of the nearest project application, and otherwise fails with `MMD_METADATA_REQUIRED`.

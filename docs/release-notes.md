@@ -6,6 +6,8 @@ Codex and Claude Code share six skills and thirteen MCP tools. The experimental 
 
 [Multi-page edits](apex-26.2.md#change-several-pages-together) can render up to four independent pages locally by default. Review the combined diff and pass the author plan to ship. The default allows two concurrent SQLcl imports for independent groups under one target lock. Linked pages travel together. Reconcile interrupted groups against the current server source before applying a residual plan.
 
+For supported caption edits, [paired page comparison](apex-26.2.md#paired-page-comparison) checks live Oracle SQL exports against a verified APEXlang baseline. Changes outside that scope can require a fresh APEXlang export. See [first use, repeated requests and independent audit times](implementation-status.md#paired-page-changes-with-310) on APEX 26.2.1.
+
 Refresh a clean working copy before using this version. See [implementation status](implementation-status.md) for the scope of the checks. Registry availability and native host qualification are tracked separately.
 
 ## Source bundle 2.9.0
