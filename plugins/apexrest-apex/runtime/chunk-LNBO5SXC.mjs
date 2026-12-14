@@ -11,7 +11,7 @@ import {
 } from "./chunk-ME2JEABV.mjs";
 import {
   resourceRoot
-} from "./chunk-DY2JXFTC.mjs";
+} from "./chunk-KULLDARA.mjs";
 import {
   declarations,
   editSpans

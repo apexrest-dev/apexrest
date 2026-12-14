@@ -13,8 +13,8 @@ import {
   OracleAdapter,
   resolveConnection,
   targetIdentitySql
-} from "./chunk-DY2JXFTC.mjs";
-import "./chunk-2MN2ME45.mjs";
+} from "./chunk-KULLDARA.mjs";
+import "./chunk-L57NMNRN.mjs";
 import "./chunk-PSE636YS.mjs";
 import "./chunk-BFGXVQ3U.mjs";
 import "./chunk-L4CGUCKY.mjs";
@@ -34458,7 +34458,7 @@ async function previewCheck(root, input, signal) {
   const observe = async () => {
     const app = revisionOf(await inventory(sourceDir));
     if (!ctx) return { app, revision: app };
-    const { sourceInventory } = await import("./chunk-VBRCGEYF.mjs");
+    const { sourceInventory } = await import("./chunk-RMKIC3O5.mjs");
     return { app, revision: revisionOf(await sourceInventory(ctx)) };
   };
   const initial = await observe();

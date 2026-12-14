@@ -310,7 +310,14 @@ test('a brief single batch keeps recently used offline slots without extra login
   await complete(2, 2, 2);
   await complete(1, 1, 2);
   await complete(4, 4, 4);
+  // Only idle gaps count. Extra processes remain offline and leave when
+  // the cumulative gap reaches the probe interval, even across many jobs.
+  session.resume(12_000);
   await complete(1, 1, 4);
+  session.resume(12_000);
+  await complete(2, 2, 4);
+  session.resume(6_001);
+  await complete(1, 1, 2);
   session.resume(31_000);
   await complete(1, 1, 1);
   // A requested upper limit is not evidence that four groups were needed.

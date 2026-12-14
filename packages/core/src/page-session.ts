@@ -60,27 +60,20 @@ export class PageSession {
   qualified?: { target: string; workspace: string; alias: string };
   private primed = false;
   private continuous = false;
-  // A short single-batch request should not force the next parallel request
-  // to cold-start. Keep only the widths observed in a recent apply. The
-  // session (and any provisional demand) is discarded on failed work.
-  private readonly widths = new Map<number, number>();
-  private standbyWidth(initial: number) {
-    const now = performance.now();
-    let width = initial;
-    for (const [size, at] of this.widths) {
-      if (now - at > PROBE_AFTER_MS) this.widths.delete(size);
-      else width = Math.max(width, size);
-    }
-    return width;
-  }
+  // Only charge time between jobs to the reserve. An active Oracle call
+  // (especially a cold import) says nothing about a change in user demand.
+  // A failed job discards the session and its provisional counts.
+  private readonly idleBudget = new Map<number, number>();
   // A pair of new compiler JVMs takes CPU away from the import in progress.
   // Start after success for interactive work. An immediate follow-up predicts
   // a burst, where that would put cold startup on the next critical path.
   resume(idleMs: number) {
-    if (idleMs > PROBE_AFTER_MS) {
-      this.continuous = false;
-      this.widths.clear();
-    } else if (idleMs < 2_000) this.continuous = true;
+    for (const [size, remaining] of this.idleBudget) {
+      if (idleMs >= remaining) this.idleBudget.delete(size);
+      else this.idleBudget.set(size, remaining - idleMs);
+    }
+    if (idleMs > PROBE_AFTER_MS) this.continuous = false;
+    else if (idleMs < 2_000) this.continuous = true;
   }
   async connectReader(name: string, expected?: LoginIdentity) {
     this.primed = false;
@@ -148,7 +141,7 @@ export class PageSession {
       }
     };
     try {
-      this.refill = () => allocate(this.standbyWidth(initial));
+      this.refill = () => allocate(Math.max(initial, ...this.idleBudget.keys()));
       if (!this.next) this.next = await allocate(initial);
       else {
         // A sync or previous job may have requested a different concurrency.
@@ -179,7 +172,8 @@ export class PageSession {
   startReplacement(runId: string, writers = 0) {
     if (!this.qualified || !this.refill || this.replacement || this.next?.id !== runId) return false;
     // Use the effective, approved partition, never the requested upper bound.
-    if (Number.isInteger(writers) && writers > 1 && writers <= 4) this.widths.set(writers, performance.now());
+    if (Number.isInteger(writers) && writers > 1 && writers <= 4)
+      this.idleBudget.set(writers, PROBE_AFTER_MS);
     if (!this.continuous || this.next.slots.size) return false;
     this.replacement = this.refill().catch(() => undefined);
     this.refill = undefined;
@@ -204,7 +198,7 @@ export class PageSession {
   }
   async close() {
     this.primed = false;
-    this.widths.clear();
+    this.idleBudget.clear();
     await closeSqlclReadScope(this.reader);
     await this.drop();
     const pending = await this.replacement;
