@@ -5,7 +5,7 @@ import { mkdir, lstat, readdir, rmdir, realpath } from 'node:fs/promises';
 import type { ProjectContext } from './config.ts';
 import { syncPath } from './sync.ts';
 import { pageRoot } from './page-imports.ts';
-import type { WarmImportServer } from './sqlcl-warm.ts';
+import type { WarmImportServer, LoginIdentity } from './sqlcl-warm.ts';
 import { closeSqlclReadScope, IDLE_MS, PROBE_AFTER_MS } from './sqlcl-session.ts';
 import { currentReadScope, withConnectedReads } from './sqlcl-read-scope.ts';
 
@@ -20,6 +20,20 @@ interface Reservation {
   root: string;
   directories: string[];
   slots: Map<string, Slot>;
+}
+async function intact(directory: string, slot: Slot) {
+  try {
+    const info = await lstat(directory);
+    return (
+      info.isDirectory() &&
+      (await realpath(directory)) === directory &&
+      info.dev === slot.device &&
+      info.ino === slot.inode &&
+      !(await readdir(directory)).length
+    );
+  } catch {
+    return false;
+  }
 }
 async function dispose(run: Reservation) {
   await Promise.allSettled([...run.slots.values()].map(({ server }) => server.close()));
@@ -52,9 +66,14 @@ export class PageSession {
     if (idleMs > PROBE_AFTER_MS) this.continuous = false;
     else if (idleMs < 2_000) this.continuous = true;
   }
-  connectReader(name: string) {
+  async connectReader(name: string, expected?: LoginIdentity) {
     this.primed = false;
-    for (const { server } of this.next?.slots.values() ?? []) server.connectForApply(name);
+    const run = this.next;
+    if (!run) return;
+    // Audit every CWD before any early login. A changed reserve is optional.
+    // Drop its UUID now so apply would have to use a new staging root.
+    for (const [directory, slot] of run.slots) if (!(await intact(directory, slot))) return this.drop();
+    for (const { server } of run.slots.values()) server.connectForApply(name, expected);
   }
   private next: Reservation | undefined;
   private refill: (() => Promise<Reservation>) | undefined;
@@ -71,6 +90,28 @@ export class PageSession {
   }
   async prepare(ctx: ProjectContext, count: number, factory: Factory) {
     this.primed = false;
+    const limit = Math.min(count, 2);
+    const fill = async (run: Reservation) => {
+      for (let index = run.directories.length; index < limit; index++) {
+        const directory = await syncPath(
+          ctx,
+          path.join(pageRoot(run.root, index), ctx.config.application.sourceDir),
+        );
+        await mkdir(path.dirname(directory), { recursive: true, mode: 0o700 });
+        // Even when expanding a previous reserve, never launch in a pre-existing CWD.
+        await mkdir(directory, { mode: 0o700 });
+        run.directories.push(directory);
+        const info = await lstat(directory);
+        if (
+          !info.isDirectory() ||
+          (await realpath(directory)) !== directory ||
+          (await readdir(directory)).length
+        )
+          throw new Error('Untrusted page staging directory');
+        const server = await factory(directory);
+        if (server) run.slots.set(directory, { server, device: info.dev, inode: info.ino });
+      }
+    };
     this.refill = async () => {
       const id = randomUUID();
       const root = await syncPath(ctx, '.apexrest/deployments/' + id);
@@ -79,46 +120,35 @@ export class PageSession {
       if ((await realpath(root)) !== root) throw new Error('Untrusted page staging root');
       const run: Reservation = { id, root, directories: [], slots: new Map() };
       try {
-        for (let index = 0; index < Math.min(count, 2); index++) {
-          const directory = await syncPath(
-            ctx,
-            path.join(pageRoot(root, index), ctx.config.application.sourceDir),
-          );
-          run.directories.push(directory);
-          await mkdir(directory, { recursive: true, mode: 0o700 });
-          const info = await lstat(directory);
-          const server = await factory(directory);
-          if (server) run.slots.set(directory, { server, device: info.dev, inode: info.ino });
-        }
+        await fill(run);
         return run;
       } catch (error) {
         await dispose(run);
         throw error;
       }
     };
-    if (!this.next) {
-      try {
-        this.next = await this.refill();
-      } catch {
-        // Preparation is optional. No import has been submitted.
-        await this.drop();
+    try {
+      if (!this.next) this.next = await this.refill();
+      else {
+        // A sync or previous job may have requested a different concurrency.
+        // Never start an unnecessary login when the new job requests one.
+        for (const directory of this.next.directories.slice(limit)) {
+          const slot = this.next.slots.get(directory);
+          this.next.slots.delete(directory);
+          await slot?.server.close();
+        }
+        await fill(this.next);
       }
+    } catch {
+      // Preparation is optional. No import has been submitted.
+      await this.drop();
     }
   }
   async take(id: string, directory: string) {
     this.primed = false;
     if (!this.next || id !== this.next.id) return;
     const slot = this.next.slots.get(directory);
-    if (!slot) return;
-    const info = await lstat(directory);
-    if (
-      !info.isDirectory() ||
-      (await realpath(directory)) !== directory ||
-      info.dev !== slot.device ||
-      info.ino !== slot.inode ||
-      (await readdir(directory)).length
-    )
-      return;
+    if (!slot || !(await intact(directory, slot))) return;
     this.next.slots.delete(directory);
     return slot.server;
   }

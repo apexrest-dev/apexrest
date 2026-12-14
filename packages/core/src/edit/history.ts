@@ -4,10 +4,9 @@ import { randomUUID } from 'node:crypto';
 import type { ProjectContext } from '../config.ts';
 import { atomicWrite, contained, exists } from '../fs.ts';
 import { Fault } from '../result.ts';
-import { sourceInventory } from '../deploy.ts';
 import { committedView } from '../preview/authoring-view.ts';
 import { changeManifest } from '../change-manifest.ts';
-import { sourceChange } from '../revision.ts';
+import { sourceChange, sourceInventory } from '../revision.ts';
 import { digestOf } from './apexlang-edit.ts';
 
 /**

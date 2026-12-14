@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { cp, mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { z } from 'zod';
-import { canonical, contained, hash, inventory, readJson } from './fs.ts';
+import { canonical, contained, hash, inventory } from './fs.ts';
+export { sourceRelease } from './revision.ts';
 import { relativePath, type ProjectContext } from './config.ts';
 import { checkSnapshot, privateCopy, snapshotSchema, syncPath, type SourceSnapshot } from './sync.ts';
 import { Fault } from './result.ts';
@@ -111,14 +112,6 @@ export function importOptions(
     ...(value.mixedFile ? { mixedFile: value.mixedFile } : {}),
     ...(value.authorPlan ? { authorPlan: value.authorPlan } : {}),
   };
-}
-export async function sourceRelease(root: string): Promise<string | null> {
-  try {
-    const value = (await readJson(path.join(root, '.apex/apexlang.json'))) as { mmdVersion?: unknown };
-    return typeof value.mmdVersion === 'string' ? (value.mmdVersion.match(/^\d+\.\d+/)?.[0] ?? null) : null;
-  } catch {
-    return null;
-  }
 }
 /** Deliberately bounded to the two qualified APEX streams, not future releases. */
 export function supportedFile(file: string) {

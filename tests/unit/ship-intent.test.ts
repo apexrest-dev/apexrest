@@ -272,3 +272,39 @@ test('a predecessor that failed before submission lets the next intent prepare a
   assert.notEqual(result.planPath, undefined);
   assert.equal(result.grant.planDigest, result.planDigest);
 });
+
+test('old unknown outcomes remain blocking in the middle of completed intent batches', async (t) => {
+  const { f, capture } = await intentFixture(t);
+  const old = [];
+  for (let i = 0; i < 19; i++) old.push(await capture());
+  old.sort((a, b) => a.id.localeCompare(b.id));
+  const folder = path.join(f.ctx.root, '.apexrest/intents');
+  for (const [i, intent] of old.entries()) {
+    const status = ['succeeded', 'failed', 'superseded'][i % 3];
+    await writeFile(
+      path.join(folder, intent.id + '.state.json'),
+      JSON.stringify({
+        id: intent.id,
+        at: intent.createdAt,
+        status,
+      }),
+    );
+  }
+  const next = await capture();
+  assert.deepEqual(next.changedFiles, []);
+  const earlier = old[9]!;
+  // Replace a previously completed marker. A prior successful lookup is never authoritative.
+  await writeFile(
+    path.join(folder, earlier.id + '.state.json'),
+    JSON.stringify({
+      id: earlier.id,
+      at: earlier.createdAt,
+      status: 'outcome_unknown',
+    }),
+  );
+  await assert.rejects(runShipIntent(f.ctx, next.id, f.service, fallbackCompilerDiagnostics), {
+    code: 'PREDECESSOR_OUTCOME_UNKNOWN',
+    details: { predecessorIntentId: earlier.id, intentId: next.id },
+  });
+  assert.deepEqual(f.calls, []);
+});

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { hash } from '../../packages/core/src/fs.ts';
 import assert from 'node:assert/strict';
 import { WarmImportServer } from '../../packages/core/src/sqlcl-warm.ts';
 import type { SqlclMcpClient } from '../../packages/core/src/sqlcl-mcp.ts';
@@ -126,6 +127,43 @@ test('failed or mismatched early login, cancellation and restriction failure nev
     assert.equal(await run(server, control.signal), undefined);
     assert.ok(!sent.includes('apex import ...'));
     if (kind === 'unrestricted') assert.ok(!sent.some((s) => s.startsWith('connect')));
+    await server.close();
+  }
+});
+
+test('verify the optional early login with a fixed identity query before accepting an import', async () => {
+  const expected = {
+    databaseIdentity: { dbUniqueName: 'DEMO', serviceName: 'demo_high' },
+    parsingSchema: 'APP',
+  };
+  const digest = hash('DEMO\ndemo_high\nAPP').toUpperCase();
+  for (const kind of ['valid', 'mismatch', 'invalid', 'lost']) {
+    const { client, sent } = fake();
+    const execute = client.execute.bind(client);
+    client.execute = async (command, options, mutation) => {
+      if (!command.includes('APEXREST_LOGIN_')) return execute(command, options, mutation);
+      sent.push(command);
+      assert.equal(mutation(), false);
+      if (kind === 'lost') throw new Error('lost');
+      return {
+        text:
+          kind === 'valid'
+            ? 'APEXREST_LOGIN_PROBE_OK\n'
+            : kind === 'invalid'
+              ? 'APEXREST_LOGIN_PROBE_OK_EXTRA'
+              : 'ORA-01403\nAPEXREST_LOGIN_PROBE_OK',
+      } as unknown as Awaited<ReturnType<SqlclMcpClient['execute']>>;
+    };
+    const server = new WarmImportServer(request, client);
+    server.connectForApply('dev', expected);
+    const result = await run(server);
+    assert.equal(!!result, kind === 'valid');
+    assert.equal(sent.includes('apex import ...'), kind === 'valid');
+    const probes = sent.filter((s) => s.includes('APEXREST_LOGIN_'));
+    assert.equal(probes.length, 1);
+    assert.ok(probes[0]!.includes("variable p_login varchar2(64) = '" + digest + "'"));
+    assert.match(probes[0]!, /select 1 into matched from dual/u);
+    assert.doesNotMatch(probes[0]!, /\b(?:DEMO|APP|demo_high|insert|delete|update|import|commit)\b/iu);
     await server.close();
   }
 });

@@ -47,7 +47,8 @@ import {
 } from './page-imports.ts';
 import { committedPages } from './source-journal.ts';
 import { planPageDelivery } from './page-delivery.ts';
-import { recordRevision, revisionOf } from './revision.ts';
+import { recordRevision, revisionOf, sourceInventory } from './revision.ts';
+export { sourceInventory } from './revision.ts';
 import { Fault } from './result.ts';
 import { OracleAdapter, SCRIPT_RESTRICT_LEVEL, sqlclToken } from './oracle.ts';
 import { LocalDeploymentControl, coordination } from './deployment-control.ts';
@@ -760,22 +761,6 @@ function applicationFiles(ctx: ProjectContext, sources: Record<string, string>) 
       .filter(([file]) => file.startsWith(prefix))
       .map(([file, sha]) => [file.slice(prefix.length), sha]),
   );
-}
-export async function sourceInventory(ctx: ProjectContext) {
-  const files: Record<string, string> = {};
-  for (const relative of [
-    ctx.config.application.sourceDir,
-    ctx.config.database.migrationsDir,
-    ctx.config.database.packagesDir,
-  ]) {
-    const dir = await contained(ctx.root, relative);
-    if (await exists(dir))
-      for (const [file, sha] of Object.entries(await inventory(dir))) files[relative + '/' + file] = sha;
-  }
-  for (const relative of ['package.json', 'package-lock.json'])
-    if (await exists(path.join(ctx.root, relative)))
-      files[relative] = hash(await readFile(await contained(ctx.root, relative)));
-  return Object.fromEntries(Object.entries(files).sort());
 }
 /**
  * What a confirmed, verified full application import left on the server: the exact
@@ -1553,7 +1538,7 @@ export class DeploymentService {
       env.readConnectionRef === env.deployConnectionRef &&
       connection.name
     )
-      session.connectReader(connection.name);
+      await session.connectReader(connection.name, env);
     const [inspection, preparation] = await Promise.allSettled([
       this.oracle.versionedTarget?.(env, connection, undefined, multi),
       multi && session?.qualified ? this.compileAuthored(ctx, stored, source, requested) : undefined,
@@ -1736,7 +1721,7 @@ export class DeploymentService {
         env.readConnectionRef === env.deployConnectionRef &&
         connection.name
       )
-        session.connectReader(connection.name);
+        await session.connectReader(connection.name, env);
     }
     const current = await this.fingerprint(
       env,

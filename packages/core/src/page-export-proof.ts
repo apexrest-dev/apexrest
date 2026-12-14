@@ -197,6 +197,9 @@ function pageLayouts(apx: string, sql: string, page: string, app: string, releas
       if (node) caption(node, button ? 'label' : 'label.label', args, button ? 'button_image_alt' : 'prompt');
     } else if (kind === 'create_page_plug' || kind === 'create_report_region') {
       region = component(root.children, 'region', identifier(args, 'static_id'));
+      // The semantic region title lives in APEXlang "name". Classic
+      // reports and page plugs use different native argument names.
+      if (region) caption(region, 'name', args, kind === 'create_report_region' ? 'name' : 'plug_name');
     } else if (
       region &&
       ['create_region_column', 'create_report_columns', 'create_worksheet_column'].includes(kind)

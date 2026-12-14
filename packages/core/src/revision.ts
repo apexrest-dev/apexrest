@@ -1,6 +1,7 @@
 import path from 'node:path';
+import { readFile } from 'node:fs/promises';
 import type { ProjectContext } from './config.ts';
-import { canonical, exists, hash, readJson, withLock, writeJson } from './fs.ts';
+import { canonical, contained, exists, hash, inventory, readJson, withLock, writeJson } from './fs.ts';
 
 /**
  * Source revisions: one identity for a consistent set of project sources, shared by validation,
@@ -15,6 +16,34 @@ import { canonical, exists, hash, readJson, withLock, writeJson } from './fs.ts'
  */
 
 export type Inventory = Record<string, string>;
+
+// Keep source-only readers independent of the deployment and SQLcl modules.
+// Local edit workers share these modules with the single-page editor.
+export async function sourceInventory(ctx: ProjectContext) {
+  const files: Record<string, string> = {};
+  for (const relative of [
+    ctx.config.application.sourceDir,
+    ctx.config.database.migrationsDir,
+    ctx.config.database.packagesDir,
+  ]) {
+    const dir = await contained(ctx.root, relative);
+    if (await exists(dir))
+      for (const [file, sha] of Object.entries(await inventory(dir))) files[relative + '/' + file] = sha;
+  }
+  for (const relative of ['package.json', 'package-lock.json'])
+    if (await exists(path.join(ctx.root, relative)))
+      files[relative] = hash(await readFile(await contained(ctx.root, relative)));
+  return Object.fromEntries(Object.entries(files).sort());
+}
+
+export async function sourceRelease(root: string): Promise<string | null> {
+  try {
+    const value = (await readJson(path.join(root, '.apex/apexlang.json'))) as { mmdVersion?: unknown };
+    return typeof value.mmdVersion === 'string' ? (value.mmdVersion.match(/^\d+\.\d+/)?.[0] ?? null) : null;
+  } catch {
+    return null;
+  }
+}
 
 export interface SourceRevision {
   revision: string;

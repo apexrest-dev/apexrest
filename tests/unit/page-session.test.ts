@@ -54,7 +54,7 @@ test('reuse a reader only for the same broker target, allocate fresh offline wri
       id = session.runId!;
       assert.ok(id);
       session.qualified = { target: 'a', workspace: '123', alias: 'TEST' };
-      session.connectReader('dev');
+      await session.connectReader('dev');
       const first = servers[0]!;
       assert.equal(first.user, 'dev');
       assert.equal(await session.take('wrong', first.cwd), undefined);
@@ -153,7 +153,7 @@ test('only untouched compilers from a qualified synchronization can serve the ne
     assert.equal(ship.runId, id);
     await ship.prepare(ctx, 2, factory);
     assert.equal(servers.length, 2);
-    ship.connectReader('test');
+    await ship.connectReader('test');
     ship.qualified = { target: 'a', workspace: '123', alias: 'TEST' };
     const one = await ship.take(id!, servers[0]!.cwd);
     assert.ok(one);
@@ -172,7 +172,7 @@ test('only untouched compilers from a qualified synchronization can serve the ne
     const used = currentPageSession()!;
     used.qualified = { target: 'a', workspace: '123', alias: 'TEST' };
     await used.prime(ctx, factory);
-    used.connectReader('test');
+    await used.connectReader('test');
   });
   assert.ok(servers.every((s) => s.closed === 1));
 });
@@ -205,7 +205,7 @@ test('a pending replacement is offline, single-use and discarded when an in-flig
     assert.equal(session.startReplacement(id), false);
     await launched;
     assert.equal(session.runId, id);
-    session.connectReader('test');
+    await session.connectReader('test');
     assert.equal(servers.length, 4);
     assert.ok(servers.slice(2).every((w) => !w.user && !w.closed && !w.cwd.includes(id!)));
     throw Error('drift');
@@ -237,4 +237,43 @@ test('interactive and long-idle deliveries defer replacement until success', asy
     assert.equal(servers.length, size + 2);
     assert.ok(servers.slice(-2).every((w) => !w.user && !w.closed));
   }
+});
+
+test('adjust the offline reserve to the new request before any saved-name login', async (t) => {
+  const { ctx, factory, servers } = await setup(t);
+  const session = new PageSession();
+  t.after(() => session.close());
+  await session.prime(ctx, factory);
+  session.qualified = { target: 'a', workspace: '123', alias: 'TEST' };
+  assert.ok(await session.advance());
+  const reserved = session.runId;
+  await session.prepare(ctx, 1, factory);
+  assert.equal(session.runId, reserved);
+  await session.connectReader('dev');
+  assert.equal(servers.length, 2);
+  assert.equal(servers[0]!.user, 'dev');
+  assert.equal(servers[1]!.user, undefined);
+  assert.equal(servers[1]!.closed, 1);
+  assert.ok(await session.advance());
+  assert.equal(servers.length, 3);
+  const next = session.runId!;
+  await session.prepare(ctx, 4, factory);
+  assert.equal(session.runId, next);
+  assert.equal(servers.length, 4);
+  assert.ok(servers.slice(2).every((s) => !s.user && !s.closed));
+  await session.connectReader('dev');
+  assert.ok(servers.slice(2).every((s) => s.user === 'dev' && s.cwd.includes(next)));
+});
+
+test('reject the entire reservation before login when any writer directory changed', async (t) => {
+  const { ctx, factory, servers } = await setup(t);
+  const session = new PageSession();
+  t.after(() => session.close());
+  await session.prepare(ctx, 2, factory);
+  const journal = path.join(servers[1]!.cwd, 'retained.json');
+  await writeFile(journal, 'retained');
+  await session.connectReader('dev');
+  assert.equal(session.runId, undefined);
+  assert.ok(servers.every((s) => s.closed === 1 && !s.user));
+  assert.equal(await readFile(journal, 'utf8'), 'retained');
 });

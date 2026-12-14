@@ -3,11 +3,9 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import type { ProjectContext } from '../config.ts';
 import { atomicWrite, contained } from '../fs.ts';
-import { sourceRelease } from '../partial-import.ts';
 import { Fault } from '../result.ts';
-import { sourceInventory } from '../deploy.ts';
 import { changeManifest, type ChangeManifest } from '../change-manifest.ts';
-import { sourceChange, type SourceChange } from '../revision.ts';
+import { sourceChange, sourceInventory, sourceRelease, type SourceChange } from '../revision.ts';
 import type { ApxComponent } from '../preview/apexlang.ts';
 import {
   ApexLangDocument,

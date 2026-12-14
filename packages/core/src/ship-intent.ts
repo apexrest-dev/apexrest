@@ -152,15 +152,34 @@ export async function captureShipIntent(
   return intent;
 }
 
+// Read small batches in the directory's original order. Completed deployments
+// cannot block a new one. Check their state files on every pass without
+// loading hundreds of historical source inventories. Non-terminal statuses
+// still require the original verified intent and a fresh status at the barrier.
+async function* projectIntents(ctx: ProjectContext, dir: string, pendingOnly = false) {
+  const names = (await readdir(dir)).filter((n) => n.endsWith('.json') && !n.endsWith('.state.json'));
+  for (let i = 0; i < names.length; i += 8) {
+    const batch = await Promise.all(
+      names.slice(i, i + 8).map(async (name) => {
+        const id = name.slice(0, -5);
+        if (pendingOnly) {
+          const state = await shipIntentStatus(ctx, id).catch(() => undefined);
+          if (state?.id === id && ['succeeded', 'failed', 'superseded'].includes(state.status)) return;
+        }
+        return readShipIntent(ctx, id).catch(() => undefined);
+      }),
+    );
+    for (const intent of batch) if (intent) yield intent;
+  }
+}
+
 /** The most recently captured readable intent of an environment. */
 async function latestIntent(ctx: ProjectContext, env: string): Promise<ShipIntent | undefined> {
   const dir = await contained(ctx.root, '.apexrest/intents');
   if (!(await exists(dir))) return undefined;
   let latest: ShipIntent | undefined;
-  for (const name of await readdir(dir)) {
-    if (!name.endsWith('.json') || name.endsWith('.state.json')) continue;
-    const intent = await readShipIntent(ctx, name.slice(0, -5)).catch(() => undefined);
-    if (intent?.env === env && (!latest || intent.createdAt > latest.createdAt)) latest = intent;
+  for await (const intent of projectIntents(ctx, dir)) {
+    if (intent.env === env && (!latest || intent.createdAt > latest.createdAt)) latest = intent;
   }
   return latest;
 }
@@ -184,7 +203,7 @@ async function setIntentStatus(ctx: ProjectContext, id: string, status: IntentSt
 export async function shipIntentStatus(ctx: ProjectContext, id: string) {
   const file = await statePath(ctx, id);
   return (await exists(file))
-    ? ((await readJson(file)) as { status: IntentStatus; detail?: string; at: string })
+    ? ((await readJson(file)) as { id: string; status: IntentStatus; detail?: string; at: string })
     : undefined;
 }
 
@@ -366,10 +385,8 @@ async function awaitConfirmedPredecessor(ctx: ProjectContext, intent: ShipIntent
 async function earlierIntents(ctx: ProjectContext, intent: ShipIntent) {
   const dir = await contained(ctx.root, '.apexrest/intents');
   const found: ShipIntent[] = [];
-  for (const name of await readdir(dir)) {
-    if (!name.endsWith('.json') || name.endsWith('.state.json')) continue;
-    const other = await readShipIntent(ctx, name.slice(0, -5)).catch(() => undefined);
-    if (other && other.id !== intent.id && other.env === intent.env && other.createdAt <= intent.createdAt)
+  for await (const other of projectIntents(ctx, dir, true)) {
+    if (other.id !== intent.id && other.env === intent.env && other.createdAt <= intent.createdAt)
       found.push(other);
   }
   return found;

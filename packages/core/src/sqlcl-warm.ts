@@ -1,4 +1,6 @@
 import { performance } from 'node:perf_hooks';
+import type { Environment } from './config.ts';
+import { hash } from './fs.ts';
 import { executionTiming, emitSqlclTiming } from './sqlcl-timings.ts';
 import { SQLCL_WRITE_TIMEOUT_MS, type ProcessRequest, type ProcessResult } from './process.ts';
 import { SqlclMcpClient, mcpCallOptions, mcpFailure, mcpResult } from './sqlcl-mcp.ts';
@@ -26,6 +28,33 @@ export interface WarmImportRequest extends Pick<ProcessRequest, 'executable' | '
 }
 const READY_TIMEOUT_MS = 60_000;
 const PROBE = 'APEXREST_RESTRICT_PROBE';
+// Prime the PL/SQL driver while checking this login's physical identity.
+// Only a locally computed SHA-256 goes on the wire. The complete app guard
+// inside the import batch still runs after the final drift check.
+export type LoginIdentity = Pick<Environment, 'databaseIdentity' | 'parsingSchema'>;
+const LOGIN_MARKER = 'APEXREST_LOGIN_PROBE_OK';
+function loginCheck({ databaseIdentity, parsingSchema }: LoginIdentity) {
+  const expectedDigest = hash(
+    [databaseIdentity.dbUniqueName, databaseIdentity.serviceName, parsingSchema].join('\n'),
+  ).toUpperCase();
+  return `set define off
+set echo off
+set feedback off
+whenever oserror exit failure rollback
+whenever sqlerror exit failure rollback
+set serveroutput off
+set sqlformat default
+variable p_login varchar2(64) = '${expectedDigest}'
+declare matched number; begin
+ select 1 into matched from dual
+ where rawtohex(standard_hash(sys_context('USERENV','DB_UNIQUE_NAME') || chr(10) ||
+       sys_context('USERENV','SERVICE_NAME') || chr(10) || sys_context('USERENV','CURRENT_SCHEMA'),'SHA256'))=:p_login;
+end;
+/
+prompt
+prompt ${LOGIN_MARKER}
+`;
+}
 
 export function warmImportDisabled() {
   return /^(?:0|false|off)$/i.test(process.env.APEXREST_WARM_IMPORT ?? '');
@@ -83,7 +112,7 @@ export class WarmImportServer {
   }
   /** Start a saved-name login inside a requested ship. There is no import text
    * here. The caller must still check drift, the grant and the lease. */
-  connectForApply(name: string) {
+  connectForApply(name: string, expected?: LoginIdentity) {
     if (this.closed || this.taken || this.connecting) return;
     this.connecting = {
       name,
@@ -92,7 +121,17 @@ export class WarmImportServer {
           if (!ok || this.closed) return false;
           const options = mcpCallOptions({ timeoutMs: READY_TIMEOUT_MS }, Date.now() + READY_TIMEOUT_MS);
           const result = await this.client.connect(name, options, true);
-          return !result.isError && this.client.alive && !this.closed;
+          if (result.isError || !this.client.alive || this.closed) return false;
+          if (!expected) return true;
+          const response = await this.client.execute(loginCheck(expected), options, () => false);
+          const text = this.client.text(response);
+          return (
+            !response.isError &&
+            this.client.alive &&
+            !this.closed &&
+            !/(?:ORA-|SP2-|PLS-)\d+/iu.test(text) &&
+            text.split(/\r?\n/u).some((line) => line.trim() === LOGIN_MARKER)
+          );
         })
         .catch(() => false),
     };

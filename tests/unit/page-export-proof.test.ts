@@ -372,3 +372,36 @@ test('sync keeps only the native APEXlang tree, qualifies matching SQL and refus
   await assert.rejects(sync(), { code: 'ORACLE_COMMAND_FAILED' });
   assert.deepEqual(exports, []);
 });
+
+test('region titles stay bound to the exact plug or classic report static ID and native field', async (t) => {
+  const { witness } = await pair(t);
+  for (const [kind, field] of [
+    ['create_page_plug', 'plug_name'],
+    ['create_report_region', 'name'],
+  ] as const) {
+    const original = page
+      .replace('create_page_plug(', kind + '(')
+      .replace(" p_static_id=>'details'", " p_static_id=>'details'\n,p_" + field + "=>'Detail'");
+    const base = await witness(baseline, native(original));
+    assert.equal(base.captions, 5);
+    const proposed = baseline.replace('name: Detail', 'name: Order detail');
+    const actual = original.replace("=>'Detail'", "=>'Order detail'");
+    const confirmed = await witness(proposed, native(actual));
+    assert.equal(confirmed.layout, base.layout);
+    assert.notEqual(confirmed.native, base.native);
+    assert.notEqual((await witness(proposed, native(original))).layout, base.layout);
+    assert.notEqual((await witness(baseline, native(actual))).layout, base.layout);
+    for (const text of [
+      actual.replace("p_static_id=>'details'", "p_static_id=>'different'"),
+      actual.replace(
+        'p_' + field + "=>'Order detail'",
+        'p_' + (field === 'name' ? 'plug_name' : 'name') + "=>'Order detail'",
+      ),
+      actual.replace(
+        "p_plug_source=>'select total from orders'",
+        "p_plug_source=>'select total from another_view'",
+      ),
+    ])
+      assert.notEqual((await witness(proposed, native(text))).layout, base.layout);
+  }
+});
