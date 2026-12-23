@@ -2,11 +2,11 @@
 
 Source reference only. A page is not a standalone recipe: preserve its application dependency closure, table/API contracts, shared components, plug-ins, static assets and destination pages. No local compiler, SQL execution, import or browser verification is implied. Preserve target authentication and authorization when adapting.
 
-Source: https://github.com/oracle/apex/blob/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/ux-pattern-catalog/apexlang/ux-pattern-catalog/pages/p00004-component-primitives.apx
+Source: https://github.com/oracle/apex/blob/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/ux-pattern-catalog/apexlang/ux-pattern-catalog/pages/p00004-component-primitives.apx
 
 Copyright (c) Oracle and/or its affiliates. UPL-1.0; see ORACLE-LICENSE.txt.
 
-APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: 98705bc49e10a414f2f6f2470aff10ec12c79a32890ec6b102dc082c6f8204d7.
+APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: a955eaa8cfc9ecfae8e8d6ac62c56cd47150b9c52d6d69c9faecf5f5527deb33.
 
 Application dependency inventory: oracle:26.2:public-template/ux-pattern-catalog/dependencies.
 
@@ -97,7 +97,7 @@ page 4 (
                 union all
                 
                 select
-                    'fa-tachometer' as icon_class,
+                    'fa-dial-gauge-chart' as icon_class,
                     'Metrics' as title,
                     'Highlight key values, trends, targets, and supporting context using clear and appropriately emphasized metric displays.' as description,
                     'metrics' as page_alias

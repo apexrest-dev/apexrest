@@ -477,7 +477,7 @@
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$"
       },
       "profile": {
-        "description": "Starter APEX release. Defaults to verified env, then installed SQLcl.",
+        "description": "Starter APEX release. Defaults to the verified env or the latest reviewed profile.",
         "type": "string",
         "enum": [
           "26.1",
@@ -3102,7 +3102,7 @@
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$"
       },
       "profile": {
-        "description": "init: explicit release, else verified env or installed SQLcl",
+        "description": "init: explicit release, else verified env or latest reviewed profile",
         "type": "string",
         "enum": [
           "26.1",

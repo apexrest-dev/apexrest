@@ -87,6 +87,20 @@ try {
   const refs = await query('apexrest_reference', { mode: 'search', query: 'validate' });
   assert.ok(Array.isArray(refs) && refs.length > 0, 'reference search returns hits');
   assert.match(JSON.stringify(refs), /validate/i);
+  assert.ok(refs.every((entry) => entry.version.startsWith('26.2')));
+  const latest = hits(
+    await query('apexrest_reference', {
+      mode: 'search',
+      query: 'Forms Patterns',
+      corpus: 'components',
+      kind: 'template',
+      limit: 3,
+    }),
+  );
+  assert.ok(latest[0].id.startsWith('oracle:26.2:public-template/forms-patterns/'));
+  const page = await query('apexrest_reference', { mode: 'read', id: latest[0].id, limit: 1024 });
+  assert.equal(page.compatibility.mmdVersion, '26.2.0+3479');
+  assert.equal(cli('docs', 'read', latest[0].id, '--limit', '1024', '--json').data.content, page.content);
   const blocks = hits(
     await query('apexrest_reference', { mode: 'search', query: 'підсумки', corpus: 'blocks' }),
   );
@@ -107,6 +121,7 @@ try {
   assert.ok(components.some((entry) => entry.id.includes('template-components/metric-card/recipes/')));
   const component = await query('apexrest_reference', {
     mode: 'read',
+    version: '26.1',
     id: components.find((entry) => entry.id.includes('template-components/metric-card/recipes/')).id,
     limit: 2048,
   });
@@ -124,7 +139,12 @@ try {
   const patterns = hits(patternSearch);
   const patternId = 'pattern:browse/full-page-search/recipes/basic';
   assert.ok(patterns.some((entry) => entry.id === patternId));
-  const pattern = await query('apexrest_reference', { mode: 'read', id: patternId, limit: 2048 });
+  const pattern = await query('apexrest_reference', {
+    mode: 'read',
+    id: patternId,
+    version: '26.1',
+    limit: 2048,
+  });
   assert.equal(pattern.readiness, 'ready');
   assert.equal(pattern.classification, 'pattern-reference-data');
   assert.equal(pattern.compatibility.mmdVersion, '26.1.0+3102');
@@ -146,7 +166,10 @@ try {
     '--json',
   );
   assert.deepEqual(patternCli.data, patternSearch);
-  assert.equal(cli('docs', 'read', patternId, '--limit', '2048', '--json').data.content, pattern.content);
+  assert.equal(
+    cli('docs', 'read', patternId, '--version', '26.1', '--limit', '2048', '--json').data.content,
+    pattern.content,
+  );
   const status = await query('apexrest_status', { project, detail: 'project' });
   assert.equal(status.configured, true);
   console.log(
@@ -162,6 +185,7 @@ try {
         'stdio MCP catalog',
         'project summary',
         'pinned reference search',
+        '26.2 default and new public templates through CLI and MCP',
         'Composer block discovery and compiler evidence read through the reference corpus',
         'offline Ukrainian component search and recipe read',
         'projectless Ukrainian pattern search and recipe read through CLI and MCP',

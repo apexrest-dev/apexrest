@@ -9,16 +9,19 @@ import { dispatch } from '../../packages/core/src/service.ts';
 
 const ids = (hits: { id: string }[]) => hits.map((hit) => hit.id);
 
-test('a project scopes context without dropping the component recipe corpus', async (t) => {
+test('default CLI and MCP discovery follow the latest profile and honor older project pins', async (t) => {
   const { ctx } = await fixture();
   t.after(() => rm(ctx.root, { recursive: true, force: true }));
-  const plain = ids(await referenceSearch('metric card', undefined, { corpus: 'components' }));
-  assert.ok(plain.some((id) => id.startsWith('component:template-components/metric-card/recipes/')));
+  const current = ids(await referenceSearch('metric card', undefined, { corpus: 'components' }));
+  const legacy = ids(await referenceSearch('metric card', '26.1', { corpus: 'components' }));
+  assert.ok(current.length && current.every((id) => id.startsWith('oracle:26.2:inventory/')));
+  assert.ok(legacy.some((id) => id.startsWith('component:template-components/metric-card/recipes/')));
   for (const profile of ['26.1', '26.2']) {
     await writeJson(path.join(ctx.root, 'apexrest.json'), {
       ...ctx.config,
       toolchain: { ...ctx.config.toolchain, profile },
     });
+    const plain = profile === '26.1' ? legacy : current;
     assert.deepEqual(
       ids(await referenceSearch('metric card', undefined, { corpus: 'components', project: ctx.root })),
       plain,
@@ -35,15 +38,14 @@ test('a project scopes context without dropping the component recipe corpus', as
     assert.deepEqual(ids(mcp.data as { id: string }[]), plain, `MCP profile ${profile}`);
     const read = await referenceRead(plain[0]!, 0, 200, ctx.root);
     assert.equal(read.id, plain[0]);
-    assert.ok(
+    assert.equal(
       (await referenceSearch('metric card', undefined, { corpus: 'patterns', project: ctx.root })).length > 0,
+      profile === '26.1',
       `patterns for profile ${profile}`,
     );
   }
-  // An explicit 26.2 version still selects the official inventory.
-  const official = ids(
-    await referenceSearch('metric card', '26.2', { corpus: 'components', project: ctx.root }),
+  assert.deepEqual(
+    ids(await referenceSearch('metric card', '26.1', { corpus: 'components', project: ctx.root })),
+    legacy,
   );
-  assert.ok(official.length > 0);
-  assert.ok(official.every((id) => id.startsWith('oracle:26.2:')));
 });

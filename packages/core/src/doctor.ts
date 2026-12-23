@@ -3,15 +3,14 @@ import { runProcess } from './process.ts';
 import { runtimeState } from '../../installer/src/toolchain.ts';
 import { sqlclConfig } from './sqlcl-config.ts';
 import { loadProject } from './config.ts';
-import { contained, readJson } from './fs.ts';
+import {
+  compilerForBuild,
+  pinnedSqlcl,
+  projectCompilerBuild,
+  type LockArtifact,
+} from './project-compiler.ts';
 import type { Diagnostic } from './result.ts';
 
-interface LockArtifact {
-  id: string;
-  version: string;
-  os?: string;
-  arch?: string;
-}
 export type SqlclLockCheck =
   | { status: 'no-project' | 'unpinned' }
   | { status: 'match' | 'mismatch' | 'unknown'; lockFile: string; expected: string; found: string | null };
@@ -24,15 +23,20 @@ export function checkLockedSqlcl(
   os: string = process.platform,
   arch: string = process.arch,
 ): SqlclLockCheck {
-  const pinned = lock.artifacts?.find(
-    (a) => a.id === 'sqlcl' && (a.os ?? os) === os && (a.arch ?? arch) === arch,
-  );
+  const pinned = pinnedSqlcl(lock, os, arch);
+  return compareBuild(pinned, lockFile, probeOutput);
+}
+function compareBuild(
+  pinned: string | undefined,
+  lockFile: string,
+  probeOutput: string | undefined,
+): SqlclLockCheck {
   if (!pinned) return { status: 'unpinned' };
   const found = /\bBuild:? (\d+(?:\.\d+)+)\b/.exec(probeOutput ?? '')?.[1] ?? null;
   return {
-    status: found === null ? 'unknown' : found === pinned.version ? 'match' : 'mismatch',
+    status: found === null ? 'unknown' : found === pinned ? 'match' : 'mismatch',
     lockFile,
-    expected: pinned.version,
+    expected: pinned,
     found,
   };
 }
@@ -56,26 +60,24 @@ export function lockDiagnostics(check: SqlclLockCheck): Diagnostic[] {
     ];
   return [];
 }
-async function projectSqlclCheck(root: string, probeOutput: string | undefined): Promise<SqlclLockCheck> {
-  let lockFile: string, lock: { artifacts?: LockArtifact[] };
+async function projectPin(root: string) {
   try {
     const ctx = await loadProject(root);
-    lockFile = ctx.config.toolchain.lockFile;
-    lock = (await readJson(await contained(ctx.root, lockFile))) as typeof lock;
+    return { lockFile: ctx.config.toolchain.lockFile, build: await projectCompilerBuild(ctx) };
   } catch {
-    return { status: 'no-project' };
+    return undefined;
   }
-  return checkLockedSqlcl(lock, lockFile, probeOutput);
 }
 export async function doctor(root: string = process.cwd()) {
   const state = await runtimeState();
+  const pin = await projectPin(root);
   const java = process.env.APEXREST_JAVA_HOME
     ? path.join(process.env.APEXREST_JAVA_HOME, 'bin', process.platform === 'win32' ? 'java.exe' : 'java')
     : (state.java ?? 'java');
   const probes = await Promise.all(
     [
       ['codex', ['--version']],
-      [process.env.APEXREST_SQLCL ?? state.sqlcl ?? 'sql', ['-version']],
+      [(await compilerForBuild(pin?.build, state.sqlcl)) ?? 'sql', ['-version']],
       [java, ['-version']],
     ].map(async ([exe, args]) => {
       try {
@@ -100,7 +102,9 @@ export async function doctor(root: string = process.cwd()) {
       }
     }),
   );
-  const toolchainLock = await projectSqlclCheck(root, probes[1]?.version);
+  const toolchainLock: SqlclLockCheck = pin
+    ? compareBuild(pin.build, pin.lockFile, probes[1]?.version)
+    : { status: 'no-project' };
   return {
     platform: process.platform,
     architecture: process.arch,

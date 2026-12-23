@@ -189,7 +189,9 @@ A supported version 4 file plan can partition existing pages of one 26.2 applica
 ### Readback and conflicts
 
 - Readback checks selected files using the qualified formatting/default equivalence rules.
-- Scalar values, fenced code, nondefault security and ambiguous identities remain strict.
+- A chart-only `security` group containing solely `escapeSpecialChars: true` may be omitted on export. Explicit false and additional security properties remain significant.
+- For a one-line `componentAdvanced.initJavaScriptFunction`, decode Oracle's JSON quoting and compare the function body exactly. Code changes, other scalar differences and ambiguous identities remain significant.
+- A page-level faceted search may export direct search and checkbox facets in key order. Only uniquely named facets with distinct explicit display sequences qualify. A changed sequence, mapping or filter definition still fails verification.
 - Both hashes, normalization rules and observation scope are retained.
 - Unselected server freshness is not established by a selected comparison.
 - A real mismatch remains a verification failure and enters reconciliation; successful command output does not mask a different result.

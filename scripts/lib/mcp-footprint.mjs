@@ -16,7 +16,7 @@ export const responseCases = [
     id: 'focusedReferenceSearch',
     request: {
       name: 'apexrest_reference',
-      arguments: { mode: 'search', query: 'chart series', kind: 'grammar', limit: 3 },
+      arguments: { mode: 'search', query: 'chart series', kind: 'grammar', version: '26.1', limit: 3 },
     },
     maxBytes: 3500,
   },
@@ -24,7 +24,28 @@ export const responseCases = [
     id: 'boundedReferenceRead',
     request: {
       name: 'apexrest_reference',
-      arguments: { mode: 'read', id: 'oracle:templates/region-components/chart/chart.bar', limit: 1024 },
+      arguments: {
+        mode: 'read',
+        id: 'oracle:templates/region-components/chart/chart.bar',
+        version: '26.1',
+        limit: 1024,
+      },
+    },
+    maxBytes: 4096,
+  },
+  {
+    id: 'currentContractSearch',
+    request: {
+      name: 'apexrest_reference',
+      arguments: { mode: 'search', query: 'chart series', kind: 'contract', limit: 3 },
+    },
+    maxBytes: 6144,
+  },
+  {
+    id: 'currentInventoryRead',
+    request: {
+      name: 'apexrest_reference',
+      arguments: { mode: 'read', id: 'oracle:26.2:inventory/app/page/region/series/series', limit: 1024 },
     },
     maxBytes: 4096,
   },
@@ -58,6 +79,8 @@ export function responseFootprint(response, sample) {
   assert.equal(typeof text, 'string', `${sample.id} must include a JSON text result`);
   const result = JSON.parse(text);
   assert.equal(result.ok, true, `${sample.id} must return successful domain data`);
+  if (sample.request.arguments.mode === 'search')
+    assert.ok(result.data.length > 0, `${sample.id} must include search hits`);
   const payload = jsonFootprint(response);
   assertByteBudget(sample.id, payload.bytes, sample.maxBytes);
   return {

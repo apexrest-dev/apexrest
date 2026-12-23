@@ -2,21 +2,21 @@
   "schemaVersion": 1,
   "source": {
     "repository": "https://github.com/oracle/apex",
-    "commit": "fbe095e4c6e783b3fa930ffae927e4826e549190",
-    "archiveSha256": "f7ec2c4f5f04755b0744e7c3b6b87e326e0f4a575c666db720cef43297472bcc",
+    "commit": "4124cd1dac0405d0ff20d0279945264167ae4e7c",
+    "archiveSha256": "659a837a20ba7a8d599b0b92805eecb91021d372cd5fecd06f621cbc5f09f889",
     "license": "UPL-1.0",
     "apexVersion": "26.2",
     "themeVersion": "26.2",
     "mmdVersion": "26.2.0+3479"
   },
-  "selection": "Every page with numeric ID 1 through 9998 from all 33 APEXlang applications. Page 0, page 9999, higher-numbered pages and shared objects are inventoried as dependencies. Lower-numbered login/admin examples can be included; the numeric selection is not a readiness or security classification.",
+  "selection": "Every page with numeric ID 1 through 9998 from all 36 APEXlang applications. Page 0, page 9999, higher-numbered pages and shared objects are inventoried as dependencies. Lower-numbered login/admin examples can be included; the numeric selection is not a readiness or security classification.",
   "apps": [
     {
       "id": "apex-pwa-reference",
       "path": "sample-apps/apex-pwa-reference/apexlang/apex-pwa-reference/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/apex-pwa-reference/apexlang/apex-pwa-reference/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/apex-pwa-reference/apexlang/apex-pwa-reference/",
       "totalPages": 16,
       "includedPages": 15,
       "apexlangFiles": 33,
@@ -138,7 +138,7 @@
       "path": "sample-apps/apextogo/apexlang/apextogo/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/apextogo/apexlang/apextogo/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/apextogo/apexlang/apextogo/",
       "totalPages": 18,
       "includedPages": 14,
       "apexlangFiles": 39,
@@ -278,7 +278,7 @@
       "path": "sample-apps/brookstrut-sample-app/apexlang/brookstrut/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/brookstrut-sample-app/apexlang/brookstrut/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/brookstrut-sample-app/apexlang/brookstrut/",
       "totalPages": 48,
       "includedPages": 46,
       "apexlangFiles": 98,
@@ -429,7 +429,7 @@
       "path": "utility-apps/cloud-apps-rest-explorer/apexlang/cloud-apps-rest-explorer/",
       "category": "utility-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/utility-apps/cloud-apps-rest-explorer/apexlang/cloud-apps-rest-explorer/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/utility-apps/cloud-apps-rest-explorer/apexlang/cloud-apps-rest-explorer/",
       "totalPages": 4,
       "includedPages": 2,
       "apexlangFiles": 21,
@@ -479,7 +479,7 @@
       "path": "starter-apps/customers/apexlang/customers/",
       "category": "starter-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/customers/apexlang/customers/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/customers/apexlang/customers/",
       "totalPages": 127,
       "includedPages": 125,
       "apexlangFiles": 255,
@@ -863,11 +863,125 @@
       ]
     },
     {
+      "id": "faceted-search-pattern",
+      "path": "sample-apps/faceted-search-pattern/apexlang/oracle-apex-faceted-search-patterns/",
+      "category": "sample-apps",
+      "mmdVersion": "26.2.0+3479",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/faceted-search-pattern/apexlang/oracle-apex-faceted-search-patterns/",
+      "totalPages": 13,
+      "includedPages": 11,
+      "apexlangFiles": 29,
+      "sourceFiles": [
+        ".apex/apexlang.json",
+        "application.apx",
+        "deployments/default.json",
+        "page-groups.apx",
+        "pages/p00000-global-page.apx",
+        "pages/p00001-faceted-search-patterns.apx",
+        "pages/p00004-fs-01-content-row.apx",
+        "pages/p00005-fs-02-cards.apx",
+        "pages/p00007-fs-03-search-only-classic-report.apx",
+        "pages/p00009-fs-04-map.apx",
+        "pages/p00010-fs-05-calendar.apx",
+        "pages/p00011-event-invitation.apx",
+        "pages/p00012-fs-06-timeline.apx",
+        "pages/p00015-employee-profile.apx",
+        "pages/p00017-fs-07-search-dashboard.apx",
+        "pages/p00020-fs-08-grouped-rows.apx",
+        "pages/p09999-login.apx",
+        "shared-components/authentications.apx",
+        "shared-components/authorizations.apx",
+        "shared-components/breadcrumbs/breadcrumb.apx",
+        "shared-components/build-options.apx",
+        "shared-components/component-settings.apx",
+        "shared-components/lists/navigation-bar.apx",
+        "shared-components/lists/navigation-menu.apx",
+        "shared-components/lovs/boolean.apx",
+        "shared-components/static-files.apx",
+        "shared-components/static-files/APEX$DATA$PKG/FSP_COST_CENTERS$188552.zip",
+        "shared-components/static-files/APEX$DATA$PKG/FSP_COUNTRIES$663609.zip",
+        "shared-components/static-files/APEX$DATA$PKG/FSP_EMPLOYEES$534467.zip",
+        "shared-components/static-files/APEX$DATA$PKG/FSP_EMPLOYEE_EVENTS$50463.zip",
+        "shared-components/static-files/APEX$DATA$PKG/FSP_EMPLOYEE_GROUPS$182398.zip",
+        "shared-components/static-files/APEX$DATA$PKG/FSP_EMPLOYEE_SKILLS$908337.zip",
+        "shared-components/static-files/APEX$DATA$PKG/FSP_GROUPS$17017.zip",
+        "shared-components/static-files/APEX$DATA$PKG/FSP_LOCATIONS$280096.zip",
+        "shared-components/static-files/APEX$DATA$PKG/FSP_PATTERNS$674302.zip",
+        "shared-components/static-files/APEX$DATA$PKG/FSP_SKILLS$950790.zip",
+        "shared-components/static-files/APEX$DATA$PKG/FSP_TASKS$682287.zip",
+        "shared-components/static-files/icons/app-icon-144-rounded.png",
+        "shared-components/static-files/icons/app-icon-192.png",
+        "shared-components/static-files/icons/app-icon-256-rounded.png",
+        "shared-components/static-files/icons/app-icon-32.png",
+        "shared-components/static-files/icons/app-icon-512.png",
+        "shared-components/themes/universal-theme/static-files.apx",
+        "shared-components/themes/universal-theme/static-files/4397854249859164597.css",
+        "shared-components/themes/universal-theme/theme.apx",
+        "supporting-objects/deinstall-script.sql",
+        "supporting-objects/install-scripts.apx",
+        "supporting-objects/install-scripts/faceted-search-patterns-data-model.sql",
+        "supporting-objects/install-scripts/faceted-search-patterns-data-pkg.sql",
+        "supporting-objects/substitutions.apx",
+        "supporting-objects/supporting-objects.apx"
+      ]
+    },
+    {
+      "id": "forms-patterns",
+      "path": "sample-apps/forms-patterns/apexlang/sample-forms/",
+      "category": "sample-apps",
+      "mmdVersion": "26.2.0+3479",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/forms-patterns/apexlang/sample-forms/",
+      "totalPages": 12,
+      "includedPages": 10,
+      "apexlangFiles": 26,
+      "sourceFiles": [
+        ".apex/apexlang.json",
+        "application.apx",
+        "deployments/default.json",
+        "page-groups.apx",
+        "pages/p00000-global-page.apx",
+        "pages/p00001-expense-reports.apx",
+        "pages/p00002-expense-report.apx",
+        "pages/p00004-expense.apx",
+        "pages/p00005-receipts.apx",
+        "pages/p00006-receipt.apx",
+        "pages/p00007-categories.apx",
+        "pages/p00008-category.apx",
+        "pages/p00009-receipt-file.apx",
+        "pages/p00010-forms-patterns.apx",
+        "pages/p00011-fp-04-editable-grid.apx",
+        "pages/p09999-login.apx",
+        "shared-components/authentications.apx",
+        "shared-components/breadcrumbs/breadcrumb.apx",
+        "shared-components/build-options.apx",
+        "shared-components/component-settings.apx",
+        "shared-components/lists/navigation-bar.apx",
+        "shared-components/lists/navigation-menu.apx",
+        "shared-components/static-files.apx",
+        "shared-components/static-files/forms-patterns.css",
+        "shared-components/static-files/icons/app-icon-144-rounded.png",
+        "shared-components/static-files/icons/app-icon-192.png",
+        "shared-components/static-files/icons/app-icon-256-rounded.png",
+        "shared-components/static-files/icons/app-icon-32.png",
+        "shared-components/static-files/icons/app-icon-512.png",
+        "shared-components/themes/universal-theme/static-files.apx",
+        "shared-components/themes/universal-theme/static-files/4397854249859164597.css",
+        "shared-components/themes/universal-theme/theme.apx",
+        "supporting-objects/deinstall-script.sql",
+        "supporting-objects/install-scripts.apx",
+        "supporting-objects/install-scripts/forms-patterns-receipts.sql",
+        "supporting-objects/install-scripts/forms-patterns-sample-data.sql",
+        "supporting-objects/install-scripts/forms-patterns-schema.sql",
+        "supporting-objects/supporting-objects.apx",
+        "supporting-objects/validations.apx"
+      ]
+    },
+    {
       "id": "image-support-rte",
       "path": "sample-apps/image-support-rte/apexlang/image-support-rte/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/image-support-rte/apexlang/image-support-rte/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/image-support-rte/apexlang/image-support-rte/",
       "totalPages": 7,
       "includedPages": 5,
       "apexlangFiles": 22,
@@ -917,7 +1031,7 @@
       "path": "sample-apps/json-duality-views/apexlang/json-duality-views/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/json-duality-views/apexlang/json-duality-views/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/json-duality-views/apexlang/json-duality-views/",
       "totalPages": 12,
       "includedPages": 10,
       "apexlangFiles": 29,
@@ -968,7 +1082,7 @@
       "path": "sample-apps/json-sample-sources/apexlang/json-sample-sources/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/json-sample-sources/apexlang/json-sample-sources/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/json-sample-sources/apexlang/json-sample-sources/",
       "totalPages": 33,
       "includedPages": 31,
       "apexlangFiles": 77,
@@ -1070,7 +1184,7 @@
       "path": "starter-apps/opportunities/apexlang/opportunities/",
       "category": "starter-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/opportunities/apexlang/opportunities/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/opportunities/apexlang/opportunities/",
       "totalPages": 153,
       "includedPages": 152,
       "apexlangFiles": 279,
@@ -1464,7 +1578,7 @@
       "path": "starter-apps/poll/apexlang/poll/",
       "category": "starter-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/poll/apexlang/poll/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/poll/apexlang/poll/",
       "totalPages": 83,
       "includedPages": 79,
       "apexlangFiles": 164,
@@ -1687,7 +1801,7 @@
       "path": "starter-apps/qask/apexlang/qask/",
       "category": "starter-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/qask/apexlang/qask/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/qask/apexlang/qask/",
       "totalPages": 42,
       "includedPages": 18,
       "apexlangFiles": 74,
@@ -1792,7 +1906,7 @@
       "path": "sample-apps/sample-application-search/apexlang/sample-application-search/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-application-search/apexlang/sample-application-search/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-application-search/apexlang/sample-application-search/",
       "totalPages": 31,
       "includedPages": 29,
       "apexlangFiles": 75,
@@ -1892,7 +2006,7 @@
       "path": "sample-apps/sample-approvals/apexlang/sample-workflow-approvals/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-approvals/apexlang/sample-workflow-approvals/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-approvals/apexlang/sample-workflow-approvals/",
       "totalPages": 34,
       "includedPages": 32,
       "apexlangFiles": 89,
@@ -2022,7 +2136,7 @@
       "path": "sample-apps/sample-calendar/apexlang/sample-calendar/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-calendar/apexlang/sample-calendar/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-calendar/apexlang/sample-calendar/",
       "totalPages": 37,
       "includedPages": 37,
       "apexlangFiles": 75,
@@ -2120,7 +2234,7 @@
       "path": "sample-apps/sample-cards/apexlang/sample-cards/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-cards/apexlang/sample-cards/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-cards/apexlang/sample-cards/",
       "totalPages": 25,
       "includedPages": 23,
       "apexlangFiles": 59,
@@ -2223,7 +2337,7 @@
       "path": "sample-apps/sample-charts/apexlang/sample-charts/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-charts/apexlang/sample-charts/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-charts/apexlang/sample-charts/",
       "totalPages": 49,
       "includedPages": 49,
       "apexlangFiles": 98,
@@ -2349,7 +2463,7 @@
       "path": "sample-apps/sample-collections/apexlang/sample-collections/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-collections/apexlang/sample-collections/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-collections/apexlang/sample-collections/",
       "totalPages": 14,
       "includedPages": 14,
       "apexlangFiles": 38,
@@ -2409,7 +2523,7 @@
       "path": "sample-apps/sample-data-loading/apexlang/sample-data-loading/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-data-loading/apexlang/sample-data-loading/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-data-loading/apexlang/sample-data-loading/",
       "totalPages": 18,
       "includedPages": 18,
       "apexlangFiles": 59,
@@ -2492,11 +2606,68 @@
       ]
     },
     {
+      "id": "sample-directory-search",
+      "path": "sample-apps/sample-directory-search/apexlang/sample-directory-search/",
+      "category": "sample-apps",
+      "mmdVersion": "26.2.0+3479",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-directory-search/apexlang/sample-directory-search/",
+      "totalPages": 8,
+      "includedPages": 6,
+      "apexlangFiles": 30,
+      "sourceFiles": [
+        ".apex/apexlang.json",
+        "application.apx",
+        "deployments/default.json",
+        "page-groups.apx",
+        "pages/p00000-global-page.apx",
+        "pages/p00001-home.apx",
+        "pages/p00002-employees.apx",
+        "pages/p00003-employees-content-row.apx",
+        "pages/p00004-edit-employee.apx",
+        "pages/p00006-employee-faceted-search.apx",
+        "pages/p00201-data-and-index.apx",
+        "pages/p09999-login.apx",
+        "shared-components/authentications.apx",
+        "shared-components/authorizations.apx",
+        "shared-components/breadcrumbs/breadcrumb.apx",
+        "shared-components/build-options.apx",
+        "shared-components/component-settings.apx",
+        "shared-components/lists/navigation-bar.apx",
+        "shared-components/lists/navigation-menu.apx",
+        "shared-components/lovs/boolean.apx",
+        "shared-components/lovs/cost-center.apx",
+        "shared-components/lovs/cost-centers-cost-center-description.apx",
+        "shared-components/lovs/employees-first-name.apx",
+        "shared-components/lovs/groups.apx",
+        "shared-components/search-configs/employees.apx",
+        "shared-components/static-files.apx",
+        "shared-components/static-files/icons/app-icon-144-rounded.png",
+        "shared-components/static-files/icons/app-icon-192.png",
+        "shared-components/static-files/icons/app-icon-256-rounded.png",
+        "shared-components/static-files/icons/app-icon-32.png",
+        "shared-components/static-files/icons/app-icon-512.png",
+        "shared-components/themes/universal-theme/static-files.apx",
+        "shared-components/themes/universal-theme/static-files/2457324691270432357.css",
+        "shared-components/themes/universal-theme/theme.apx",
+        "supporting-objects/deinstall-script.sql",
+        "supporting-objects/install-scripts.apx",
+        "supporting-objects/install-scripts/create-tables.sql",
+        "supporting-objects/install-scripts/eba-search-text-data-body.sql",
+        "supporting-objects/install-scripts/eba-search-text-data-spec.sql",
+        "supporting-objects/install-scripts/eba-search-text-helper-body.sql",
+        "supporting-objects/install-scripts/eba-search-text-helper-spec.sql",
+        "supporting-objects/install-scripts/initialize.sql",
+        "supporting-objects/substitutions.apx",
+        "supporting-objects/supporting-objects.apx",
+        "supporting-objects/validations.apx"
+      ]
+    },
+    {
       "id": "sample-document-generator",
       "path": "sample-apps/sample-document-generator/apexlang/sample-docgen/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-document-generator/apexlang/sample-docgen/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-document-generator/apexlang/sample-docgen/",
       "totalPages": 4,
       "includedPages": 1,
       "apexlangFiles": 27,
@@ -2551,7 +2722,7 @@
       "path": "sample-apps/sample-dynamic-actions/apexlang/sample-dynamic-actions/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-dynamic-actions/apexlang/sample-dynamic-actions/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-dynamic-actions/apexlang/sample-dynamic-actions/",
       "totalPages": 27,
       "includedPages": 27,
       "apexlangFiles": 81,
@@ -2657,7 +2828,7 @@
       "path": "sample-apps/sample-email-authentication/apexlang/ema/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-email-authentication/apexlang/ema/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-email-authentication/apexlang/ema/",
       "totalPages": 16,
       "includedPages": 4,
       "apexlangFiles": 43,
@@ -2729,7 +2900,7 @@
       "path": "sample-apps/sample-file-upload-download/apexlang/sample-file-upload-download/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-file-upload-download/apexlang/sample-file-upload-download/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-file-upload-download/apexlang/sample-file-upload-download/",
       "totalPages": 13,
       "includedPages": 12,
       "apexlangFiles": 34,
@@ -2786,7 +2957,7 @@
       "path": "sample-apps/sample-interactive-grids/apexlang/sample-interactive-grids/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-interactive-grids/apexlang/sample-interactive-grids/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-interactive-grids/apexlang/sample-interactive-grids/",
       "totalPages": 49,
       "includedPages": 49,
       "apexlangFiles": 81,
@@ -2891,7 +3062,7 @@
       "path": "sample-apps/sample-maps/apexlang/sample-maps/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-maps/apexlang/sample-maps/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-maps/apexlang/sample-maps/",
       "totalPages": 17,
       "includedPages": 15,
       "apexlangFiles": 60,
@@ -3007,7 +3178,7 @@
       "path": "sample-apps/sample-master-detail/apexlang/sample-master-detail/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-master-detail/apexlang/sample-master-detail/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-master-detail/apexlang/sample-master-detail/",
       "totalPages": 34,
       "includedPages": 33,
       "apexlangFiles": 67,
@@ -3094,7 +3265,7 @@
       "path": "sample-apps/sample-reporting/apexlang/sample-reporting/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-reporting/apexlang/sample-reporting/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-reporting/apexlang/sample-reporting/",
       "totalPages": 42,
       "includedPages": 42,
       "apexlangFiles": 77,
@@ -3205,7 +3376,7 @@
       "path": "sample-apps/sample-rest-services/apexlang/sample-rest-services/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-rest-services/apexlang/sample-rest-services/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-rest-services/apexlang/sample-rest-services/",
       "totalPages": 37,
       "includedPages": 35,
       "apexlangFiles": 91,
@@ -3321,7 +3492,7 @@
       "path": "sample-apps/sample-trees/apexlang/sample-trees/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-trees/apexlang/sample-trees/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-trees/apexlang/sample-trees/",
       "totalPages": 11,
       "includedPages": 11,
       "apexlangFiles": 39,
@@ -3386,7 +3557,7 @@
       "path": "sample-apps/sample-vector-search/apexlang/sample-vector-search/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-vector-search/apexlang/sample-vector-search/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-vector-search/apexlang/sample-vector-search/",
       "totalPages": 27,
       "includedPages": 25,
       "apexlangFiles": 73,
@@ -3482,7 +3653,7 @@
       "path": "starter-apps/strategic-planner/apexlang/strategic-planner/",
       "category": "starter-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/strategic-planner/apexlang/strategic-planner/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/strategic-planner/apexlang/strategic-planner/",
       "totalPages": 277,
       "includedPages": 200,
       "apexlangFiles": 370,
@@ -4016,7 +4187,7 @@
       "path": "starter-apps/team-calendar/apexlang/team-calendar/",
       "category": "starter-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/team-calendar/apexlang/team-calendar/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/team-calendar/apexlang/team-calendar/",
       "totalPages": 51,
       "includedPages": 50,
       "apexlangFiles": 121,
@@ -4202,7 +4373,7 @@
       "path": "sample-apps/universal-theme-reference/apexlang/ut/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/universal-theme-reference/apexlang/ut/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/universal-theme-reference/apexlang/ut/",
       "totalPages": 122,
       "includedPages": 120,
       "apexlangFiles": 168,
@@ -4437,7 +4608,7 @@
       "path": "sample-apps/ux-pattern-catalog/apexlang/ux-pattern-catalog/",
       "category": "sample-apps",
       "mmdVersion": "26.2.0+3479",
-      "sourceUrl": "https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/ux-pattern-catalog/apexlang/ux-pattern-catalog/",
+      "sourceUrl": "https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/ux-pattern-catalog/apexlang/ux-pattern-catalog/",
       "totalPages": 28,
       "includedPages": 27,
       "apexlangFiles": 45,
@@ -5527,6 +5698,111 @@
       "path": "starter-apps/customers/apexlang/customers/pages/p01001-page-help-dialog.apx",
       "sha256": "1d71cbf6cefb0ff3b37a8e6a9f3f707c2e16721886be18c55f9f594dd1d38cb1",
       "application": "customers"
+    },
+    "oracle:26.2:public-template/faceted-search-pattern/p00001-faceted-search-patterns": {
+      "path": "sample-apps/faceted-search-pattern/apexlang/oracle-apex-faceted-search-patterns/pages/p00001-faceted-search-patterns.apx",
+      "sha256": "c1d44c321f22f57ad381a96ec4323b9b6abe56e0cc53e2947abf04d41eca79d5",
+      "application": "faceted-search-pattern"
+    },
+    "oracle:26.2:public-template/faceted-search-pattern/p00004-fs-01-content-row": {
+      "path": "sample-apps/faceted-search-pattern/apexlang/oracle-apex-faceted-search-patterns/pages/p00004-fs-01-content-row.apx",
+      "sha256": "df79e1a441af51c59c50de404bd3ec30b4663f76ec53bcf9deb2e1c84d8c52ff",
+      "application": "faceted-search-pattern"
+    },
+    "oracle:26.2:public-template/faceted-search-pattern/p00005-fs-02-cards": {
+      "path": "sample-apps/faceted-search-pattern/apexlang/oracle-apex-faceted-search-patterns/pages/p00005-fs-02-cards.apx",
+      "sha256": "e106b442b8dc104ce1b83bc44f8003843a306062641382f13bc79a6a47da7382",
+      "application": "faceted-search-pattern"
+    },
+    "oracle:26.2:public-template/faceted-search-pattern/p00007-fs-03-search-only-classic-report": {
+      "path": "sample-apps/faceted-search-pattern/apexlang/oracle-apex-faceted-search-patterns/pages/p00007-fs-03-search-only-classic-report.apx",
+      "sha256": "3afe14bb77388928642c2b5d1eaea8e183801af57894e452fb3eaa4e6eca2c23",
+      "application": "faceted-search-pattern"
+    },
+    "oracle:26.2:public-template/faceted-search-pattern/p00009-fs-04-map": {
+      "path": "sample-apps/faceted-search-pattern/apexlang/oracle-apex-faceted-search-patterns/pages/p00009-fs-04-map.apx",
+      "sha256": "ca75440ddffae9da8dd6177f83ab435801f031444428b0e4efb9878418e49151",
+      "application": "faceted-search-pattern"
+    },
+    "oracle:26.2:public-template/faceted-search-pattern/p00010-fs-05-calendar": {
+      "path": "sample-apps/faceted-search-pattern/apexlang/oracle-apex-faceted-search-patterns/pages/p00010-fs-05-calendar.apx",
+      "sha256": "0badd30023bebef587f83a241e9a81f62541fdcf06001edbae78491d750258ee",
+      "application": "faceted-search-pattern"
+    },
+    "oracle:26.2:public-template/faceted-search-pattern/p00011-event-invitation": {
+      "path": "sample-apps/faceted-search-pattern/apexlang/oracle-apex-faceted-search-patterns/pages/p00011-event-invitation.apx",
+      "sha256": "de2520762b75f29154324edfaf3dbfadd12fae800b04c8367c79ee7e4bf6c5ca",
+      "application": "faceted-search-pattern"
+    },
+    "oracle:26.2:public-template/faceted-search-pattern/p00012-fs-06-timeline": {
+      "path": "sample-apps/faceted-search-pattern/apexlang/oracle-apex-faceted-search-patterns/pages/p00012-fs-06-timeline.apx",
+      "sha256": "227453e095d24b1abad44cbc0f339b8f9788dc9f26e74be28f65463bcf7fa4bf",
+      "application": "faceted-search-pattern"
+    },
+    "oracle:26.2:public-template/faceted-search-pattern/p00015-employee-profile": {
+      "path": "sample-apps/faceted-search-pattern/apexlang/oracle-apex-faceted-search-patterns/pages/p00015-employee-profile.apx",
+      "sha256": "df8d1fe6f7e87498882ebf4590bb01026872fa35edae2904ae0e1672014a0f00",
+      "application": "faceted-search-pattern"
+    },
+    "oracle:26.2:public-template/faceted-search-pattern/p00017-fs-07-search-dashboard": {
+      "path": "sample-apps/faceted-search-pattern/apexlang/oracle-apex-faceted-search-patterns/pages/p00017-fs-07-search-dashboard.apx",
+      "sha256": "b2afef85e16d917909d2a98fe36c7ca121a682106646160e6ceaf470b0ea5354",
+      "application": "faceted-search-pattern"
+    },
+    "oracle:26.2:public-template/faceted-search-pattern/p00020-fs-08-grouped-rows": {
+      "path": "sample-apps/faceted-search-pattern/apexlang/oracle-apex-faceted-search-patterns/pages/p00020-fs-08-grouped-rows.apx",
+      "sha256": "e9f41bcce0b0a06aa99aea8a49a0fdcca0ef9c36d622d821ccbec0aa8ced63b5",
+      "application": "faceted-search-pattern"
+    },
+    "oracle:26.2:public-template/forms-patterns/p00001-expense-reports": {
+      "path": "sample-apps/forms-patterns/apexlang/sample-forms/pages/p00001-expense-reports.apx",
+      "sha256": "7cc023ce08273287f263a28c7ebb8779b872a48d3a640b081208413d9e6385ea",
+      "application": "forms-patterns"
+    },
+    "oracle:26.2:public-template/forms-patterns/p00002-expense-report": {
+      "path": "sample-apps/forms-patterns/apexlang/sample-forms/pages/p00002-expense-report.apx",
+      "sha256": "a979e3241f80860d5edc082fa846735db753e4dcd82abfed4bf61f48b9f8937c",
+      "application": "forms-patterns"
+    },
+    "oracle:26.2:public-template/forms-patterns/p00004-expense": {
+      "path": "sample-apps/forms-patterns/apexlang/sample-forms/pages/p00004-expense.apx",
+      "sha256": "ab9cf3a519f39e662206aa0e4b8dad3307175391719275ef2b232108c1601d8a",
+      "application": "forms-patterns"
+    },
+    "oracle:26.2:public-template/forms-patterns/p00005-receipts": {
+      "path": "sample-apps/forms-patterns/apexlang/sample-forms/pages/p00005-receipts.apx",
+      "sha256": "2344ac5ad0030738e030361c0f697177c628a95935089d516aa8dec6c2f6fc27",
+      "application": "forms-patterns"
+    },
+    "oracle:26.2:public-template/forms-patterns/p00006-receipt": {
+      "path": "sample-apps/forms-patterns/apexlang/sample-forms/pages/p00006-receipt.apx",
+      "sha256": "73fa46404dcbe002b27742201c57f97712182a52d526e2a8ea91a9147063b7c7",
+      "application": "forms-patterns"
+    },
+    "oracle:26.2:public-template/forms-patterns/p00007-categories": {
+      "path": "sample-apps/forms-patterns/apexlang/sample-forms/pages/p00007-categories.apx",
+      "sha256": "56ce65ed451f21aba7ca8408f3a6b483e2b9bd20f13e3487a2fb72cb0df54ed9",
+      "application": "forms-patterns"
+    },
+    "oracle:26.2:public-template/forms-patterns/p00008-category": {
+      "path": "sample-apps/forms-patterns/apexlang/sample-forms/pages/p00008-category.apx",
+      "sha256": "854a77e8f02d640449ee29982a42be87088dee9edbd4bcc387878da9d181e37c",
+      "application": "forms-patterns"
+    },
+    "oracle:26.2:public-template/forms-patterns/p00009-receipt-file": {
+      "path": "sample-apps/forms-patterns/apexlang/sample-forms/pages/p00009-receipt-file.apx",
+      "sha256": "50dbfb60181d7103224fb81258d30b1064eb2a3767c974f5878ea6618e6a88de",
+      "application": "forms-patterns"
+    },
+    "oracle:26.2:public-template/forms-patterns/p00010-forms-patterns": {
+      "path": "sample-apps/forms-patterns/apexlang/sample-forms/pages/p00010-forms-patterns.apx",
+      "sha256": "db2b91fc6ec124710c3db3a440d9eb2a3d9a88fa3b5bcd810b49434f97a1c023",
+      "application": "forms-patterns"
+    },
+    "oracle:26.2:public-template/forms-patterns/p00011-fp-04-editable-grid": {
+      "path": "sample-apps/forms-patterns/apexlang/sample-forms/pages/p00011-fp-04-editable-grid.apx",
+      "sha256": "bbddd9644bf6d089315f0bdcf111b778af1e0fa8688effe3234ff588fdedc5df",
+      "application": "forms-patterns"
     },
     "oracle:26.2:public-template/image-support-rte/p00001-home": {
       "path": "sample-apps/image-support-rte/apexlang/image-support-rte/pages/p00001-home.apx",
@@ -8013,6 +8289,36 @@
       "sha256": "3d75b6f990c52845c05359cc2619cc89e6f8ebd89c769d8532b30ba97b8abffd",
       "application": "sample-data-loading"
     },
+    "oracle:26.2:public-template/sample-directory-search/p00001-home": {
+      "path": "sample-apps/sample-directory-search/apexlang/sample-directory-search/pages/p00001-home.apx",
+      "sha256": "935d92107d2e9c58ca795a54aa82ad655bae86196d026163b8a937d3caea5571",
+      "application": "sample-directory-search"
+    },
+    "oracle:26.2:public-template/sample-directory-search/p00002-employees": {
+      "path": "sample-apps/sample-directory-search/apexlang/sample-directory-search/pages/p00002-employees.apx",
+      "sha256": "95b0687c7fa57b9bebe90efdafb46fb7bceeee34a282ffd27b9aee6046303a2a",
+      "application": "sample-directory-search"
+    },
+    "oracle:26.2:public-template/sample-directory-search/p00003-employees-content-row": {
+      "path": "sample-apps/sample-directory-search/apexlang/sample-directory-search/pages/p00003-employees-content-row.apx",
+      "sha256": "330d788384226f8103cc1dd094a1dd1ae0cf694e5d1b5f7885089ec2b4c0d048",
+      "application": "sample-directory-search"
+    },
+    "oracle:26.2:public-template/sample-directory-search/p00004-edit-employee": {
+      "path": "sample-apps/sample-directory-search/apexlang/sample-directory-search/pages/p00004-edit-employee.apx",
+      "sha256": "ea2a9c43a0523154f3c3473da9d2e394d5141e9438851deb96f373f4e25edcd4",
+      "application": "sample-directory-search"
+    },
+    "oracle:26.2:public-template/sample-directory-search/p00006-employee-faceted-search": {
+      "path": "sample-apps/sample-directory-search/apexlang/sample-directory-search/pages/p00006-employee-faceted-search.apx",
+      "sha256": "65d8481e9b38c7c0e6ae2fc1b794f6aec8efd9396434ec8520cda7e433823a07",
+      "application": "sample-directory-search"
+    },
+    "oracle:26.2:public-template/sample-directory-search/p00201-data-and-index": {
+      "path": "sample-apps/sample-directory-search/apexlang/sample-directory-search/pages/p00201-data-and-index.apx",
+      "sha256": "a3c10b7d5821b5b0c89f1277818071560da7ff7d19ca823389225f2b916dee3d",
+      "application": "sample-directory-search"
+    },
     "oracle:26.2:public-template/sample-document-generator/p00001-home": {
       "path": "sample-apps/sample-document-generator/apexlang/sample-docgen/pages/p00001-home.apx",
       "sha256": "95676035dddf17c1dc65beb13d6b91eca456ecb8cd58ee72d446fbdb3609fe97",
@@ -9275,12 +9581,12 @@
     },
     "oracle:26.2:public-template/sample-vector-search/p00054-set-ai-provider": {
       "path": "sample-apps/sample-vector-search/apexlang/sample-vector-search/pages/p00054-set-ai-provider.apx",
-      "sha256": "719bb81aa3f1f50db8ca6660184f9634a03583dddf70d2977186a2957f3e10d4",
+      "sha256": "4a333f4aef5ae61cc1ee3efea7c3caf60f7ea20cfa36cc42700771bade5e6d2c",
       "application": "sample-vector-search"
     },
     "oracle:26.2:public-template/sample-vector-search/p00100-getting-started": {
       "path": "sample-apps/sample-vector-search/apexlang/sample-vector-search/pages/p00100-getting-started.apx",
-      "sha256": "0bb80e3e4070f43f05c181cd377ee9b84f81a31f90c3ca16700870748696130b",
+      "sha256": "f01be3edda722236f46697da77498f9a07d35d05848b02615568e1cfe4fcfeef",
       "application": "sample-vector-search"
     },
     "oracle:26.2:public-template/strategic-planner/p00001-home": {
@@ -9300,7 +9606,7 @@
     },
     "oracle:26.2:public-template/strategic-planner/p00005-userdetail": {
       "path": "starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00005-userdetail.apx",
-      "sha256": "95c2fd6c083a22b02173333555de3301093fc5a5977c651854adb71d69ce1a12",
+      "sha256": "88d71f33ab2d74e07f33891e075a5b20837e2194f622a4331ae9c2267d706682",
       "application": "strategic-planner"
     },
     "oracle:26.2:public-template/strategic-planner/p00006-link": {
@@ -9390,7 +9696,7 @@
     },
     "oracle:26.2:public-template/strategic-planner/p00024-project": {
       "path": "starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00024-project.apx",
-      "sha256": "f11f6c708e2650de3441215c7fd2ceadd9a086a112a702a94a19c16bd48a8a9c",
+      "sha256": "6fdacb9616e3e9205643f938f396c660f63dc4e526eaf0b620a345dc69312606",
       "application": "strategic-planner"
     },
     "oracle:26.2:public-template/strategic-planner/p00025-about-release-dashboard": {
@@ -9635,7 +9941,7 @@
     },
     "oracle:26.2:public-template/strategic-planner/p00073-person-quick-look": {
       "path": "starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00073-person-quick-look.apx",
-      "sha256": "d757373e62851bbdfb7b2b6e91524f12c670d17a08f54e490472b9fbb96a068f",
+      "sha256": "a14099f6d2ea340647dbb563e4cbc7648c1209398517a0cb7a6c1f542658803a",
       "application": "strategic-planner"
     },
     "oracle:26.2:public-template/strategic-planner/p00074-people": {
@@ -9720,7 +10026,7 @@
     },
     "oracle:26.2:public-template/strategic-planner/p00090-project-group": {
       "path": "starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00090-project-group.apx",
-      "sha256": "7c1aa8e86d536ccf73b8b688d56a41841c8ea74e53b77a794961ef98ccc453da",
+      "sha256": "b134fdfb938c7ea81fa9dd9724184e71341b1f67258099b7870774a20b39224e",
       "application": "strategic-planner"
     },
     "oracle:26.2:public-template/strategic-planner/p00091-favorite-projects": {
@@ -9775,7 +10081,7 @@
     },
     "oracle:26.2:public-template/strategic-planner/p00101-activity": {
       "path": "starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00101-activity.apx",
-      "sha256": "a15fb1c93128c3a5e1f543fbb9b326771ba80082f3e3a9ff9ceb33a8884afe1d",
+      "sha256": "53eb40ba6b13d9337a6fead33d4010f15ab9634dfe1e00b5f35d17d70b358c92",
       "application": "strategic-planner"
     },
     "oracle:26.2:public-template/strategic-planner/p00102-activities": {
@@ -9895,7 +10201,7 @@
     },
     "oracle:26.2:public-template/strategic-planner/p00125-approval-requst": {
       "path": "starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00125-approval-requst.apx",
-      "sha256": "3153b4fc27ede1033f9ad28468ed1d1c12406398aa2b2ed0543ea34b0c203bb2",
+      "sha256": "4abca40a5b36a28f96d499a0874c7da1a417cc06a56cd888b6487ccf3d424023",
       "application": "strategic-planner"
     },
     "oracle:26.2:public-template/strategic-planner/p00126-clarification-requested": {
@@ -11135,7 +11441,7 @@
     },
     "oracle:26.2:public-template/ux-pattern-catalog/p00001-home": {
       "path": "sample-apps/ux-pattern-catalog/apexlang/ux-pattern-catalog/pages/p00001-home.apx",
-      "sha256": "01b7903c80943d1c30aa52a8db484657a42fd2823146e89c85aa3ee6cd4cea97",
+      "sha256": "21538f4f09e19e9aecdb34eefb3f6237d1f42d426907988915c9bc3728d15b7e",
       "application": "ux-pattern-catalog"
     },
     "oracle:26.2:public-template/ux-pattern-catalog/p00002-patterns": {
@@ -11150,7 +11456,7 @@
     },
     "oracle:26.2:public-template/ux-pattern-catalog/p00004-component-primitives": {
       "path": "sample-apps/ux-pattern-catalog/apexlang/ux-pattern-catalog/pages/p00004-component-primitives.apx",
-      "sha256": "98705bc49e10a414f2f6f2470aff10ec12c79a32890ec6b102dc082c6f8204d7",
+      "sha256": "a955eaa8cfc9ecfae8e8d6ac62c56cd47150b9c52d6d69c9faecf5f5527deb33",
       "application": "ux-pattern-catalog"
     },
     "oracle:26.2:public-template/ux-pattern-catalog/p00100-dashboards": {
@@ -11180,12 +11486,12 @@
     },
     "oracle:26.2:public-template/ux-pattern-catalog/p00210-faceted-search-cards": {
       "path": "sample-apps/ux-pattern-catalog/apexlang/ux-pattern-catalog/pages/p00210-faceted-search-cards.apx",
-      "sha256": "dffb7cb0332ca42715b595707656bc0ba65d1e0bc524e125f2788b68a8594ef2",
+      "sha256": "35b2dc99298631762a736f9baf03f3726d40c76583f5dccc49b7a71304e8bd36",
       "application": "ux-pattern-catalog"
     },
     "oracle:26.2:public-template/ux-pattern-catalog/p00220-faceted-search-content-row": {
       "path": "sample-apps/ux-pattern-catalog/apexlang/ux-pattern-catalog/pages/p00220-faceted-search-content-row.apx",
-      "sha256": "6dd1729a42463e6efd43880e956d88efe5b7b518f86304d2554df013ed570228",
+      "sha256": "3976aad36805344060256a86e22c1102cef00592ea64bcecd1d9c75b796c3ad0",
       "application": "ux-pattern-catalog"
     },
     "oracle:26.2:public-template/ux-pattern-catalog/p00230-browse-interactive-report": {

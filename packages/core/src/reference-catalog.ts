@@ -21,6 +21,7 @@ import {
   CODE_LIMIT,
   SEARCH_LINKS,
   SEARCH_PAGE_BYTES,
+  searchPayloadBytes,
   type CodeBlock,
 } from './reference-index.ts';
 import type { ReferenceLink, SearchOptions } from './references.ts';
@@ -307,14 +308,15 @@ export function createReferenceCatalog<
     }
     // Reserve room for the Result envelope. Measure serialized UTF-8, including escaping.
     const budget = limit === 3 ? SEARCH_PAGE_BYTES : 7000;
-    fitResults(candidates, budget, bytes);
+    const size = (page: unknown[]) => searchPayloadBytes(sanitized(page), limit);
+    fitResults(candidates, budget, size);
     const results: typeof candidates = [];
     for (const hit of candidates) {
-      while (bytes([...results, hit]) > budget && hit.text.length) {
+      while (size([...results, hit]) > budget && hit.text.length) {
         const remaining = Math.floor(hit.text.length / 2);
         hit.text = remaining < 2 ? '' : window(hit.text, 0, remaining);
       }
-      if (bytes([...results, hit]) > budget) break;
+      if (size([...results, hit]) > budget) break;
       results.push(hit);
     }
     if (!results.length && candidates.length)

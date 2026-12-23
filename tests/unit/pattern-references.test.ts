@@ -99,14 +99,17 @@ test('patterns route separately with bilingual ranking, filters and lazy cross-c
   assert.deepEqual(await patternSearch('master detail', '26.1@different'), []);
   assert.deepEqual(await patternSearch('master detail', undefined, { kind: 'grammar' }), []);
   assert.equal((await patternSearch(basic.id))[0]!.id, basic.id);
-  const page = await referenceRead(basic.id, 0, 8192);
+  const page = await referenceRead(basic.id, 0, 8192, undefined, '26.1');
   assert.equal(page.classification, 'pattern-reference-data');
   assert.deepEqual(page.requires, basic.requires);
   assert.ok('compatibility' in page);
   assert.deepEqual(page.compatibility, compatibility);
   assert.ok(page.content.includes('component:reports/interactive-grid'));
-  assert.deepEqual(await referenceSearch('головний запис деталі'), []);
-  assert.equal((await referenceRead('apexlang-lifecycle', 0, 8192)).content, references[0]!.text);
+  assert.deepEqual(await referenceSearch('головний запис деталі', '26.1'), []);
+  assert.equal(
+    (await referenceRead('apexlang-lifecycle', 0, 8192, undefined, '26.1')).content,
+    references[0]!.text,
+  );
   await assert.rejects(componentSearch('master detail'), { code: 'COMPONENT_CATALOG_UNAVAILABLE' });
   await catalog(
     root,
@@ -204,7 +207,13 @@ test('pattern search preserves every result within actual projectless MCP respon
   const ids: string[] = [];
   let offset: number | null = 0;
   do {
-    const result = await dispatch('docs.search', { query: 'keyword', corpus: 'patterns', offset, limit: 8 });
+    const result = await dispatch('docs.search', {
+      version: '26.1',
+      query: 'keyword',
+      corpus: 'patterns',
+      offset,
+      limit: 8,
+    });
     assert.equal(result.ok, true);
     assert.ok(Buffer.byteLength(JSON.stringify(result), 'utf8') < 8192);
     const output = await toolOutput(result);
@@ -241,7 +250,7 @@ test('pattern read recovers Unicode, redacted text and all cross-corpus dependen
   const pieces: string[] = [];
   let offset: number | null = 0;
   do {
-    const result = await dispatch('docs.read', { id: recipe.id, offset, limit: 8192 });
+    const result = await dispatch('docs.read', { version: '26.1', id: recipe.id, offset, limit: 8192 });
     assert.equal(result.ok, true);
     const output = await toolOutput(result);
     assert.ok(Buffer.byteLength(output.content[0]!.text, 'utf8') < 32768);
@@ -270,11 +279,20 @@ test('patterns are an optional public corpus and work without project or connect
     schemas['docs.search'].parse({ query: 'master detail', corpus: 'patterns' }).corpus,
     'patterns',
   );
-  assert.equal((await dispatch('docs.search', { query: 'master detail', corpus: 'patterns' })).ok, true);
-  assert.equal((await dispatch('docs.search', { query: 'master detail', corpus: 'other' })).exitCode, 2);
-  assert.equal((await dispatch('docs.read', { id: 'pattern:forms/master-detail' })).ok, true);
   assert.equal(
-    (await dispatch('docs.read', { id: 'pattern:missing' })).diagnostics[0]!.code,
+    (await dispatch('docs.search', { version: '26.1', query: 'master detail', corpus: 'patterns' })).ok,
+    true,
+  );
+  assert.equal(
+    (await dispatch('docs.search', { version: '26.1', query: 'master detail', corpus: 'other' })).exitCode,
+    2,
+  );
+  assert.equal(
+    (await dispatch('docs.read', { version: '26.1', id: 'pattern:forms/master-detail' })).ok,
+    true,
+  );
+  assert.equal(
+    (await dispatch('docs.read', { version: '26.1', id: 'pattern:missing' })).diagnostics[0]!.code,
     'REFERENCE_NOT_FOUND',
   );
 });

@@ -14,6 +14,7 @@ import {
 import { loadProject, managedHome, parse } from '../../core/src/config.ts';
 import type { ProjectContext } from '../../core/src/config.ts';
 import { resourceRoot } from '../../core/src/project.ts';
+import { profileLockName } from '../../core/src/profiles.ts';
 import { runProcess } from '../../core/src/process.ts';
 import { Fault } from '../../core/src/result.ts';
 import { download, proxyStatus } from './download.ts';
@@ -222,7 +223,7 @@ async function projectContext(r: SetupRequest): Promise<ProjectContext | undefin
  */
 export async function lockedArtifacts(r: SetupRequest, os: string, arch: string) {
   const locks = await reviewedLocks();
-  const baseline = locks.find((entry) => entry.name === 'toolchain.lock.json');
+  const baseline = locks.find((entry) => entry.name === profileLockName());
   if (!baseline) throw new Fault('TOOLCHAIN_LOCK_REQUIRED', 'The plugin toolchain lock is missing.', 3);
   const forPlatform = (artifacts: LockedArtifact[]) =>
     artifacts.filter((a) => a.os === os && a.arch === arch);
@@ -231,7 +232,7 @@ export async function lockedArtifacts(r: SetupRequest, os: string, arch: string)
   if (!ctx)
     return {
       artifacts: base,
-      toolchain: { source: 'baseline', lockFile: 'toolchains/toolchain.lock.json' } as ToolchainSource,
+      toolchain: { source: 'baseline', lockFile: 'toolchains/' + baseline.name } as ToolchainSource,
     };
   const lockFile = ctx.config.toolchain.lockFile;
   const file = await contained(ctx.root, lockFile);

@@ -11,12 +11,12 @@ const prefix = 'oracle:26.2:public-template/';
 const readJson = async (file) => JSON.parse(await readFile(path.join(root, file), 'utf8'));
 const json = (value) => JSON.stringify(value, null, 2) + '\n';
 
-test('public library retains all 1350 source pages and 33 dependency inventories with pinned provenance', async () => {
+test('public library retains all 1377 source pages and 36 dependency inventories with pinned provenance', async () => {
   assert.deepEqual(await checkPublicTemplateCatalog(root), {
     status: 'verified',
-    applications: 33,
-    pageTemplates: 1350,
-    records: 1384,
+    applications: 36,
+    pageTemplates: 1377,
+    records: 1414,
   });
   const [manifest, index, lock] = await Promise.all([
     readJson('manifest.json'),
@@ -24,12 +24,12 @@ test('public library retains all 1350 source pages and 33 dependency inventories
     readJson('source-lock.json'),
   ]);
   assert.equal(lock.source.repository, 'https://github.com/oracle/apex');
-  assert.equal(lock.source.commit, 'fbe095e4c6e783b3fa930ffae927e4826e549190');
+  assert.equal(lock.source.commit, '4124cd1dac0405d0ff20d0279945264167ae4e7c');
   assert.equal(lock.source.license, 'UPL-1.0');
   assert.match(lock.source.archiveSha256, /^[a-f0-9]{64}$/);
-  assert.equal(lock.apps.length, 33);
-  assert.equal(new Set(lock.apps.map((app) => app.id)).size, 33);
-  assert.equal(index.filter((entry) => entry.kind === 'template').length, 1350);
+  assert.equal(lock.apps.length, 36);
+  assert.equal(new Set(lock.apps.map((app) => app.id)).size, 36);
+  assert.equal(index.filter((entry) => entry.kind === 'template').length, 1377);
   const byId = new Map(index.map((entry) => [entry.id, entry]));
   for (const app of lock.apps) {
     const guide = byId.get(prefix + app.id + '/dependencies');
@@ -69,7 +69,7 @@ async function compactFixture(t) {
   ]);
   const page = originalIndex.find((entry) => entry.kind === 'template');
   const source = originalLock.pages[page.id];
-  // Keep the 33 application declarations, their small guides and one page; no full catalog copy.
+  // Keep the 36 application declarations, their small guides and one page; no full catalog copy.
   const index = originalIndex
     .filter((entry) => entry.id === page.id || entry.id.endsWith('/dependencies'))
     .map((entry) => ({ ...entry, related: entry.related.filter((id) => id === page.id) }));
@@ -96,7 +96,7 @@ async function compactFixture(t) {
       generatorSha256: sha256(await readFile('scripts/build-public-template-catalog.mjs')),
       indexSha256: sha256(content['index.json']),
       files: Object.fromEntries(Object.entries(content).map(([file, text]) => [file, sha256(text)])),
-      counts: { applications: 33, pageTemplates: 1, records: value.index.length },
+      counts: { applications: 36, pageTemplates: 1, records: value.index.length },
     };
     changeManifest(manifest);
     for (const [file, text] of Object.entries({ ...content, 'manifest.json': json(manifest) })) {

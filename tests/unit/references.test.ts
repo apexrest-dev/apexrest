@@ -47,15 +47,18 @@ test('reference cache preserves ordering and bounds and refreshes after replacem
   );
   assert.equal(results[0]![0]!.nextResultOffset, 3);
   assert.equal(expanded[0]!.nextResultOffset, 8);
-  const page = await referenceRead('fixture-9', 7, 10);
+  const page = await referenceRead('fixture-9', 7, 10, undefined, 'fixture');
   assert.equal(page.content, entries[9]!.text.slice(7, 17));
   assert.equal(page.nextOffset, 17);
   await referenceSync('fixture', false);
   assert.deepEqual(await readJson(path.join(root, 'home/references/fixture.json')), entries);
 
   await writeJson(file, [{ ...entries[0], text: 'replacement keyword' }]);
-  assert.equal((await referenceRead('fixture-0', 0, 100)).content, 'replacement keyword');
-  assert.equal((await referenceSearch('keyword')).length, 1);
+  assert.equal(
+    (await referenceRead('fixture-0', 0, 100, undefined, 'fixture')).content,
+    'replacement keyword',
+  );
+  assert.equal((await referenceSearch('keyword', 'fixture')).length, 1);
   await referenceSync('fixture', false);
   assert.deepEqual(await readJson(path.join(root, 'home/references/fixture.json')), [
     { ...entries[0], text: 'replacement keyword' },
@@ -63,19 +66,22 @@ test('reference cache preserves ordering and bounds and refreshes after replacem
 
   await writeFile(file, '{invalid json');
   assert.deepEqual(await referenceSearch('!!!'), [], 'empty search must not load the corpus');
-  await assert.rejects(referenceSearch('keyword'));
+  await assert.rejects(referenceSearch('keyword', 'fixture'));
   await writeJson(file, entries);
-  assert.equal((await referenceSearch('keyword')).length, 3);
+  assert.equal((await referenceSearch('keyword', 'fixture')).length, 3);
   await rm(file);
-  assert.deepEqual(await referenceSearch('keyword'), []);
+  assert.deepEqual(await referenceSearch('keyword', 'fixture'), []);
   await writeJson(file, entries);
-  assert.equal((await referenceSearch('keyword')).length, 3);
+  assert.equal((await referenceSearch('keyword', 'fixture')).length, 3);
 
   const other = path.join(root, 'other');
   await mkdir(other);
   process.env.APEXREST_RESOURCES = other;
-  assert.deepEqual(await referenceSearch('keyword'), []);
-  assert.equal((await referenceRead(references[0]!.id, 0, 5000)).content, references[0]!.text);
+  assert.deepEqual(await referenceSearch('keyword', 'fixture'), []);
+  assert.equal(
+    (await referenceRead(references[0]!.id, 0, 5000, undefined, '26.1')).content,
+    references[0]!.text,
+  );
 });
 
 test('ranked lookup returns owning syntax, exact versions, match windows and stable pagination', async (t) => {
@@ -132,11 +138,11 @@ test('ranked lookup returns owning syntax, exact versions, match windows and sta
   const spaced = (await referenceSearch('page items to submit', '26.1'))[0]!;
   assert.equal(spaced.id, property.id);
   assert.match(spaced.text, /pageItemsToSubmit/);
-  assert.equal((await referenceSearch('owner'))[0]?.id, 'owner');
+  assert.equal((await referenceSearch('owner', '26.1'))[0]?.id, 'owner');
   assert.deepEqual(await referenceSearch('!!!'), []);
   assert.deepEqual(await referenceSearch('   '), []);
   assert.deepEqual(await referenceSearch('not-present anywhere'), []);
-  const production = await referenceRead('grammar:chart-series', 2400, 500);
+  const production = await referenceRead('grammar:chart-series', 2400, 500, undefined, '26.1');
   assert.equal(production.id, 'owner');
   assert.ok(production.related.includes('query-rule'));
   assert.equal(production.content, entries[12]!.text.slice(2400, 2900));
@@ -290,7 +296,7 @@ test('generation queries fall back to any-term ranking with stemming, aliases, r
   assert.equal((await search('page-item', '26.1'))[0]?.id, 'oracle-grammar-8');
   assert.equal((await search('textAreaHeight', '26.1'))[0]?.id, 'oracle-grammar-7');
   // Reading a production resolves the productions it references to their names.
-  const production = await read('grammar:page-item', 0, 4096);
+  const production = await read('grammar:page-item', 0, 4096, undefined, '26.1');
   assert.equal(production.kind, 'grammar');
   assert.deepEqual(production.relatedReferences, [
     { id: 'oracle-grammar-7', title: 'page-item-appearance-property', kind: 'grammar' },

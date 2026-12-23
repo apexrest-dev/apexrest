@@ -240,6 +240,11 @@ export const CODE_LIMIT = 2500;
 export const SEARCH_LINKS = 3;
 // The normal three-result wire response reserves room for the domain envelope.
 export const SEARCH_PAGE_BYTES = 6144 - 320;
+/** MCP carries the result JSON inside a text block. Count escaping on the wire for the default page. */
+export function searchPayloadBytes(value: unknown, limit: number) {
+  const json = JSON.stringify(value);
+  return Buffer.byteLength(limit === 3 ? JSON.stringify(json) : json, 'utf8');
+}
 // Selection results that carry a working example drop their summary text.
 type Shrinkable = { text?: string; code?: CodeBlock | null; [key: string]: unknown };
 /**

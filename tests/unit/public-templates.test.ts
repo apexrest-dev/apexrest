@@ -22,16 +22,38 @@ function useResources(t: TestContext, root: string) {
   });
 }
 
+test('the latest profile discovers the new 26.2 application families and their dependencies', async (t) => {
+  useResources(t, resources);
+  for (const [family, query, count] of [
+    ['faceted-search-pattern', 'фасетний пошук', 11],
+    ['forms-patterns', 'шаблони форм', 10],
+    ['sample-directory-search', 'directory search', 6],
+  ] as const) {
+    const hits = await referenceSearch(query, undefined, {
+      corpus: 'components',
+      kind: 'template',
+      family: 'public-templates/' + family,
+      limit: 3,
+    });
+    assert.ok(hits.length && hits.every((hit) => hit.id.startsWith(prefix + family + '/')), family);
+    const guide = await referenceRead(prefix + family + '/dependencies', 0, 8000);
+    assert.equal(guide.related.length, count);
+  }
+});
+
 test('26.2 parity search fits the wire budget and shortened document excerpts have no gaps', async (t) => {
   useResources(t, resources);
   for (const [query, kind] of [
     ['interactive report', 'contract'],
+    ['chart series', 'contract'],
+    ['Forms Patterns', 'template'],
     ['dashboard', 'template'],
     ['interactive grid', 'template'],
   ] as const) {
     const hits = await referenceSearch(query, '26.2', { corpus: 'components', kind, limit: 3 });
     assert.equal(hits.length, 3);
-    const bytes = Buffer.byteLength(JSON.stringify(success('docs.search', hits)));
+    const text = JSON.stringify(success('reference', hits));
+    const bytes = Buffer.byteLength(JSON.stringify({ content: [{ type: 'text', text }], isError: false }));
     assert.ok(bytes <= 6144, query + ' response was ' + bytes + ' bytes');
     for (const hit of hits) {
       assert.ok(hit.id.startsWith('oracle:26.2:'));

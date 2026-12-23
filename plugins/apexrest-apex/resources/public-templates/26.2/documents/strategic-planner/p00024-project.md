@@ -2,11 +2,11 @@
 
 Source reference only. A page is not a standalone recipe: preserve its application dependency closure, table/API contracts, shared components, plug-ins, static assets and destination pages. No local compiler, SQL execution, import or browser verification is implied. Preserve target authentication and authorization when adapting.
 
-Source: https://github.com/oracle/apex/blob/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00024-project.apx
+Source: https://github.com/oracle/apex/blob/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00024-project.apx
 
 Copyright (c) Oracle and/or its affiliates. UPL-1.0; see ORACLE-LICENSE.txt.
 
-APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: f11f6c708e2650de3441215c7fd2ceadd9a086a112a702a94a19c16bd48a8a9c.
+APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: 6fdacb9616e3e9205643f938f396c660f63dc4e526eaf0b620a345dc69312606.
 
 Application dependency inventory: oracle:26.2:public-template/strategic-planner/dependencies.
 
@@ -618,8 +618,10 @@ page 24 (
             sqlQuery:
                 ```sql
                 select group_name, id 
-                from sp_project_groups
-                order by 1
+                  from sp_project_groups
+                 where nvl(is_active_yn,'Y') = 'Y'
+                    or id = :P24_PROJECT_GROUP_ID
+                 order by 1
                 ```
         }
         layout {

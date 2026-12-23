@@ -2,6 +2,10 @@
 
 Use `apexrest_project action:scaffold` with `project` and a project-relative JSON `specFile` for supported Oracle APEX 26.1 and 26.2 pages. The host supplies verified SQL, PL/SQL, labels and behavior. The emitter generates native component syntax, navigation and distinct numeric process identifiers. Follow the project's pinned release.
 
+For APEX 26.2.1, use profile `26.2` and the exported `26.2.0+3479` MMD. Match each SQL alias to the region's mapping, set `itemsToSubmit` on each filtered query, and confirm the page number and alias are free. Use `navigation:false` when only a page may be added. In the JSON spec, keep the actual `timestamp` type. The writer emits the 26.2 interactive report's `date` code and preserves the SQL and format mask. A classic report has no column `source.dataType`.
+
+For first-pass measurements, keep each untouched generated page and its digest, disable validation reuse and prewarming, and plan the exact files once. Inspect the selected scope, backup and compiler result before apply. Count a repaired or retried page separately. Verify server readback and the absence of changes to unselected pages.
+
 Read the necessary metadata once, or use the verified schema supplied by the task. When Decisions is enabled, call `apexrest_reference mode:select` once with a concise UI-only request covering the components. Read this guide, write one complete specification and materialize it in one call. Shared query strings and repeated columns can be assembled programmatically in a project-local script.
 
 ```json

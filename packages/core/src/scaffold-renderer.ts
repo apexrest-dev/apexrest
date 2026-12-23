@@ -2,7 +2,7 @@ import { scaffoldMapping } from './authoring-identities.ts';
 import { sharedLovLines } from './edit/bind-lov.ts';
 import { scalarText } from './edit/apexlang-edit.ts';
 import { Fault } from './result.ts';
-import { appearance, fence, group, indent, node, refreshAction } from './apexlang-writer.ts';
+import { appearance, fence, group, indent, node, refreshAction, reportDataType } from './apexlang-writer.ts';
 import {
   scaffoldSchema,
   type ScaffoldPage,
@@ -338,10 +338,7 @@ export function renderRegion(
       ];
       if (region.type === 'interactiveReport')
         body.push(
-          g(
-            'source',
-            `dataType: ${release === '26.1' ? { varchar2: 'STRING', number: 'NUMBER', date: 'DATE', timestamp: 'TIMESTAMP' }[column.dataType] : column.dataType}`,
-          ),
+          g('source', `dataType: ${reportDataType(release, column.dataType)}`),
           g('advanced', `endUserAlias: ${reportAlias(i)}`),
         );
       if (i === 0) body.push(g('accessibility', 'valueIdentifiesRow: true'));

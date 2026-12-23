@@ -102,12 +102,30 @@ test('real Oracle retrieval covers properties, component families and dependency
     );
     results.push(found);
   }
-  const chart = await referenceRead('oracle:templates/region-components/chart/chart.bar', 0, 8192);
+  const chart = await referenceRead(
+    'oracle:templates/region-components/chart/chart.bar',
+    0,
+    8192,
+    undefined,
+    '26.1',
+  );
   assert.ok(chart.requires.some((id) => id.endsWith('chart._series._common')));
   assert.ok(chart.requires.some((id) => id.endsWith('chart._axis._common')));
-  const page = await referenceRead('oracle:templates/page-examples/form-page/form-page._index', 0, 4096);
+  const page = await referenceRead(
+    'oracle:templates/page-examples/form-page/form-page._index',
+    0,
+    4096,
+    undefined,
+    '26.1',
+  );
   assert.ok(page.requires.some((id) => id.endsWith('form-page._common')));
-  const map = await referenceRead('oracle:templates/region-components/map/map._index', 0, 8192);
+  const map = await referenceRead(
+    'oracle:templates/region-components/map/map._index',
+    0,
+    8192,
+    undefined,
+    '26.1',
+  );
   assert.equal(map.related.length, 16);
   assert.equal(map.relatedCount, 22);
   assert.equal(map.relatedOmittedCount, 6);
@@ -159,7 +177,7 @@ test('generation queries resolve to adaptable templates and recipes across the b
   let top3 = 0;
   const misses: string[] = [];
   for (const entry of cases) {
-    const found = await search(entry.query, undefined, {
+    const found = await search(entry.query, '26.1', {
       limit: 3,
       ...(entry.kind ? { kind: entry.kind } : {}),
       ...(entry.corpus ? { corpus: entry.corpus } : {}),
@@ -193,15 +211,15 @@ test('generation queries resolve to adaptable templates and recipes across the b
     'oracle:templates/region-components/interactive-report/interactive-report._index',
   );
   // Grammar reads resolve related productions to their names.
-  const production = await read('grammar:dynamic-action', 0, 4096);
+  const production = await read('grammar:dynamic-action', 0, 4096, undefined, '26.1');
   assert.equal(production.id, 'oracle-grammar-1193');
   assert.ok(production.relatedReferences.some((link) => link.title === 'dynamic-action-body-line'));
   const grammar = await search('dynamic action refresh region', '26.1', { kind: 'grammar' });
   assert.ok(grammar.length >= 3, 'any-term fallback replaces the previous empty result');
   // Unresolved recipes stay hidden unless requested.
-  const hidden = await search('master detail', undefined, { corpus: 'patterns', limit: 8 });
+  const hidden = await search('master detail', '26.1', { corpus: 'patterns', limit: 8 });
   assert.ok(hidden.every((hit) => hit.readiness !== 'unresolved'));
-  const shown = await search('master detail', undefined, {
+  const shown = await search('master detail', '26.1', {
     corpus: 'patterns',
     limit: 8,
     includeUnresolved: true,

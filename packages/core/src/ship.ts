@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { PageResults } from './page-imports.ts';
 import { previewPageDelivery } from './page-delivery.ts';
 import { validateEffective } from './validation-receipts.ts';
+import { latestRelease } from './profiles.ts';
 import { contained, exists, writeJson } from './fs.ts';
 import {
   environment,
@@ -237,7 +238,7 @@ export function planPreview(ctx: ProjectContext, plan: DeployPlan, options?: Dep
           reasons: [
             plan.scope === 'database-only'
               ? 'database-only'
-              : (ctx.config.toolchain.profile ?? '26.1') === '26.1'
+              : (ctx.config.toolchain.profile ?? latestRelease) === '26.1'
                 ? 'apex-26.1-full-import'
                 : 'legacy-full-application-plan',
           ],

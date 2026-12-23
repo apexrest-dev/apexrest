@@ -2,11 +2,11 @@
 
 Source reference only. A page is not a standalone recipe: preserve its application dependency closure, table/API contracts, shared components, plug-ins, static assets and destination pages. No local compiler, SQL execution, import or browser verification is implied. Preserve target authentication and authorization when adapting.
 
-Source: https://github.com/oracle/apex/blob/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00125-approval-requst.apx
+Source: https://github.com/oracle/apex/blob/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00125-approval-requst.apx
 
 Copyright (c) Oracle and/or its affiliates. UPL-1.0; see ORACLE-LICENSE.txt.
 
-APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: 3153b4fc27ede1033f9ad28468ed1d1c12406398aa2b2ed0543ea34b0c203bb2.
+APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: 4abca40a5b36a28f96d499a0874c7da1a417cc06a56cd888b6487ccf3d424023.
 
 Application dependency inventory: oracle:26.2:public-template/strategic-planner/dependencies.
 
@@ -771,8 +771,9 @@ page 125 (
             sqlQuery:
                 ```sql
                 select task_id
-                  from apex_tasks
-                 where to_char(detail_pk) = :P125_PROJECT_APPROVAL_CHAIN_ID
+                  from apex_task_parameters
+                 where param_static_id = 'V_PROJECT_APPROVAL_CHAIN_ID'
+                   and param_value = :P125_PROJECT_APPROVAL_CHAIN_ID
                 ```
         }
         serverSideCondition {

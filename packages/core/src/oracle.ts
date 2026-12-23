@@ -6,6 +6,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat } from 'node:fs/promises';
 import { managedHome, parse, refName } from './config.ts';
+import { compilerForBuild, metadataCompilerBuild, projectCompilerBuild } from './project-compiler.ts';
 import type { Environment, ProjectContext } from './config.ts';
 import type { Connection } from './connections.ts';
 import {
@@ -365,6 +366,20 @@ export class OracleAdapter {
     };
   }
   private localCompiler?: string;
+  private compilerBuild?: () => Promise<string | undefined>;
+  private compilerSelection:
+    Promise<{ build: string | undefined; executable: string | undefined }> | undefined;
+  /** Resolve the project's compiler lazily, once per operation, including plan and apply. */
+  forProject(ctx: ProjectContext) {
+    this.compilerBuild = () => projectCompilerBuild(ctx);
+    this.compilerSelection = undefined;
+    return this;
+  }
+  forSourceMetadata(file: string) {
+    this.compilerBuild = () => metadataCompilerBuild(file);
+    this.compilerSelection = undefined;
+    return this;
+  }
   /** A request-scoped selection. A user override always takes precedence. */
   selectLocalCompiler(executable: string) {
     this.localCompiler = executable;
@@ -372,11 +387,23 @@ export class OracleAdapter {
   async settings() {
     const file = path.join(managedHome(), 'runtime.json');
     const state = (await exists(file)) ? ((await readJson(file)) as { sqlcl?: string; java?: string }) : {};
+    if (this.compilerBuild) {
+      this.compilerSelection ??= this.compilerBuild().then(async (build) => ({
+        build,
+        executable: await compilerForBuild(build, state.sqlcl),
+      }));
+    }
+    const selection = await this.compilerSelection;
     // Pin the transport for this operation, including plan/apply preflight and writes.
     const transport = await (this.selectedTransport ??= sqlclConfig());
     return {
       ...transport,
-      executable: process.env.APEXREST_SQLCL ?? this.localCompiler ?? state.sqlcl ?? this.executable,
+      executable:
+        process.env.APEXREST_SQLCL ??
+        this.localCompiler ??
+        selection?.executable ??
+        state.sqlcl ??
+        this.executable,
       javaHome:
         process.env.APEXREST_JAVA_HOME ??
         (state.java ? path.dirname(path.dirname(state.java)) : process.env.JAVA_HOME),
@@ -846,6 +873,14 @@ export class OracleAdapter {
   }
   async requireCapability(name: 'generate' | 'export' | 'validate' | 'import', signal?: AbortSignal) {
     const capabilities = await this.capabilities(signal);
+    const expected = (await this.compilerSelection)?.build;
+    if (expected && /\bBuild:? (\d+(?:\.\d+)+)\b/.exec(capabilities.version)?.[1] !== expected)
+      throw new Fault(
+        'PROFILE_COMPILER_MISMATCH',
+        `The selected APEX profile requires SQLcl ${expected}, found ${capabilities.version}. Install the pinned toolchain or select a compatible APEXREST_SQLCL.`,
+        3,
+        'blocked',
+      );
     if (!capabilities.commands[name])
       throw new Fault('UNSUPPORTED_CAPABILITY', `This SQLcl does not advertise apex ${name}.`, 3, 'blocked');
     return { version: capabilities.version, helpHash: capabilities.helpHash };

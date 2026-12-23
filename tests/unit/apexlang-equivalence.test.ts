@@ -212,6 +212,154 @@ test('Oracle dashboard default elision and explicitly sequenced region order are
     assert.equal(compareApexlangSource(changed, exported).equivalent, false);
 });
 
+test('a native chart export may elide its only default escape flag and place axes after series', () => {
+  const axis = 'axis x (\n name: x\n title: Week\n )';
+  const series =
+    'series park (\n execution {\n sequence: 10\n }\n source {\n sqlQuery: select 184 trips from dual\n }\n )';
+  const guard = 'security {\n escapeSpecialChars: true\n }';
+  const chart = (props: string) => dashboard('', '', 'chart {\n type: line\n }\n ' + props);
+  const authored = chart([guard, axis, series].join('\n'));
+  const exported = chart([series, axis].join('\n'));
+  const comparison = compareApexlangSource(authored, exported);
+  assert.equal(comparison.equivalent, true);
+  assert.ok(comparison.rules.includes('region.chart.security.escapeSpecialChars:true-default'));
+  for (const changed of [
+    authored.replace('escapeSpecialChars: true', 'escapeSpecialChars: false'),
+    authored.replace('escapeSpecialChars: true', 'escapeSpecialChars: true\n authorizationScheme: @staff'),
+    authored.replace('escapeSpecialChars: true', 'escapeSpecialChars: true\n escapeSpecialChars: false'),
+    authored.replace('title: Week', 'title: Month'),
+    authored.replace('select 184', 'select 185'),
+    authored.replace('type: line', 'type: bar'),
+    authored.replace('type: chart', 'type: chart\n type: cards'),
+  ])
+    assert.equal(compareApexlangSource(changed, exported).equivalent, false);
+  for (const type of ['cards', 'interactiveReport', 'custom/chart'])
+    assert.equal(
+      compareApexlangSource(
+        chart(guard).replace('type: chart', 'type: ' + type),
+        chart('').replace('type: chart', 'type: ' + type),
+      ).equivalent,
+      false,
+    );
+});
+
+test('calendar init JavaScript and its Oracle quoted export preserve every code byte', () => {
+  const code = 'function(options) { options.initialDate = "2026-12-14"; return options; }';
+  const calendar = (value: string) => `page 7 (
+    region bookings (
+        type: calendar
+        componentAdvanced {
+            initJavaScriptFunction:${value}
+        }
+    )
+)
+`;
+  const source = calendar(
+    '\n                ```javascript-browser\n                ' + code + '\n                ```',
+  );
+  const exported = calendar(' ' + JSON.stringify(code));
+  const result = compareApexlangSource(source, exported);
+  assert.equal(result.equivalent, true);
+  assert.ok(result.rules.includes('componentAdvanced.initJavaScriptFunction:single-line-json-string'));
+  for (const changed of [
+    code.replace('14', '15'),
+    code.replace('return', ' return'),
+    code + ' ',
+    code + '\n',
+    code.replace('return options', 'return {}'),
+    JSON.stringify(code),
+  ])
+    assert.equal(compareApexlangSource(source, calendar(' ' + JSON.stringify(changed))).equivalent, false);
+  assert.equal(
+    compareApexlangSource(source.replace('javascript-browser', 'sql'), exported).equivalent,
+    false,
+  );
+  assert.equal(compareApexlangSource(source, exported.replace('2026', '2027')).equivalent, false);
+  assert.equal(
+    compareApexlangSource(
+      source.replace('initJavaScriptFunction', 'functionName'),
+      exported.replace('initJavaScriptFunction', 'functionName'),
+    ).equivalent,
+    false,
+  );
+});
+
+// A 26.2.1 TEST export put the gallery checkbox group before the search facet.
+// The two layout sequences and all facet properties survived the import.
+const facetedSearch = (exported = false) => {
+  const facets = [
+    `facet P12_QUERY (
+      type: search
+      layout {
+        sequence: 10
+      }
+      source {
+        dbColumns: EXHIBIT_TITLE,GALLERY_NAME
+      }
+    )`,
+    `facet P12_GALLERY (
+      type: checkboxGroup
+      layout {
+        sequence: 20
+      }
+      lov {
+        type: distinctValues
+      }
+      source {
+        databaseColumn: GALLERY_NAME
+      }
+    )`,
+  ];
+  return `page 12 (
+    region galleries (
+      type: facetedSearch
+      source {
+        filteredRegion: @exhibits
+      }
+      ${(exported ? facets.reverse() : facets).join('\n')}
+    )
+  )`;
+};
+
+test('key-ordered search and checkbox facets preserve explicit display sequences and bindings', () => {
+  const authored = facetedSearch();
+  const exported = facetedSearch(true);
+  const match = compareApexlangSource(authored, exported);
+  assert.equal(match.equivalent, true);
+  assert.ok(match.rules.includes('explicit-unique-faceted-search-facet-order'));
+  for (const [from, to] of [
+    ['sequence: 10', 'sequence: 15'],
+    ['P12_GALLERY', 'P12_TOPIC'],
+    ['databaseColumn: GALLERY_NAME', 'databaseColumn: TOPIC'],
+    ['EXHIBIT_TITLE,GALLERY_NAME', 'GALLERY_NAME,EXHIBIT_TITLE'],
+    ['@exhibits', '@elsewhere'],
+    ['distinctValues', 'sharedComponent'],
+    ['checkboxGroup', 'search'],
+  ] as const)
+    assert.equal(compareApexlangSource(authored, exported.replace(from, to)).equivalent, false, from);
+});
+
+test('ambiguous sequences, mixed children and other regions retain strict facet order', () => {
+  for (const [from, to] of [
+    ['sequence: 20', 'sequence: 10'],
+    ['sequence: 20', 'sequence: 010'],
+    ['sequence: 20', 'sequence: invalid'],
+    ['sequence: 20', ''],
+    ['sequence: 20', 'sequence: 20\nsequence: 30'],
+    ['P12_GALLERY', 'P12_QUERY'],
+    ['P12_GALLERY', ''],
+    ['type: facetedSearch', 'type: smartFilters'],
+    ['type: facetedSearch', 'type: cards'],
+    ['facet P12_GALLERY', 'facetGroup P12_GALLERY'],
+    ['type: checkboxGroup', 'type: customPlugin'],
+    ['type: facetedSearch', 'type: facetedSearch\nfacetGroup P12_GROUP (\n)'],
+  ] as const) {
+    const authored = facetedSearch().replace(from, to);
+    const exported = facetedSearch(true).replace(from, to);
+    assert.equal(compareApexlangSource(authored, exported).equivalent, false, to);
+  }
+});
+
 const report = (reverse = false) => {
   const columns = [
     `column TOTAL (\n reportColumnQueryId: 1\n layout {\n sequence: 10\n }\n )`,

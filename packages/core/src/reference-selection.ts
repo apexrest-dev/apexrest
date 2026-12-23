@@ -10,6 +10,7 @@ import {
   type PageExample,
 } from './component-examples.ts';
 import { loadProject } from './config.ts';
+import { projectRelease } from './profiles.ts';
 import { contained } from './fs.ts';
 import { readLocalEnv } from './local-env.ts';
 import { Fault, sanitized } from './result.ts';
@@ -108,7 +109,7 @@ export async function referenceSelect(
   const started = performance.now();
   cancelled(signal);
   const ctx = await loadProject(input.project ?? process.cwd());
-  const version = input.version ?? ctx.config.toolchain.profile ?? '26.1';
+  const version = input.version ?? (await projectRelease(ctx));
   const candidates = await referenceCandidates(input.request, version);
   cancelled(signal);
   const { settings, source: settingsSource } = await effectiveDecisionApi(ctx);

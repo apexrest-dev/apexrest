@@ -123,10 +123,16 @@ test('component lookup is separate, bilingual, ranked and filtered without loadi
   assert.deepEqual(await componentSearch('metric card', '26.1@different'), []);
   assert.deepEqual(await componentSearch('metric card', undefined, { kind: 'grammar' }), []);
   assert.equal((await componentSearch(entries[0]!.id))[0]!.id, entries[0]!.id);
-  assert.equal((await referenceRead(entries[0]!.id, 0, 20)).classification, 'component-reference-data');
-  assert.deepEqual(await referenceSearch('картка показника'), []);
-  assert.deepEqual(await referenceSearch('картка показника', undefined, { corpus: 'apexlang' }), []);
-  assert.equal((await referenceRead('apexlang-lifecycle', 0, 8192)).content, references[0]!.text);
+  assert.equal(
+    (await referenceRead(entries[0]!.id, 0, 20, undefined, '26.1')).classification,
+    'component-reference-data',
+  );
+  assert.deepEqual(await referenceSearch('картка показника', '26.1'), []);
+  assert.deepEqual(await referenceSearch('картка показника', '26.1', { corpus: 'apexlang' }), []);
+  assert.equal(
+    (await referenceRead('apexlang-lifecycle', 0, 8192, undefined, '26.1')).content,
+    references[0]!.text,
+  );
   await rm(path.join(root, 'components/documents'), { recursive: true });
   assert.equal((await componentSearch('metric card'))[0]!.readiness, 'ready');
   await assert.rejects(componentRead(entries[0]!.id, 0, 10), { code: 'COMPONENT_CATALOG_INVALID' });
@@ -216,6 +222,7 @@ test('bounded projectless search pagination recovers every result through actual
   let offset: number | null = 0;
   do {
     const result = await dispatch('docs.search', {
+      version: '26.1',
       query: 'keyword',
       corpus: 'components',
       offset,
@@ -276,11 +283,17 @@ test('public corpus schema remains optional and dispatch works without project s
   const root = await fixture(t);
   await catalog(root, [entry('test/recipe', 'Recipe', 'keyword')]);
   assert.equal(schemas['docs.search'].parse({ query: 'validate' }).corpus, 'apexlang');
-  assert.equal((await dispatch('docs.search', { query: 'keyword', corpus: 'components' })).ok, true);
-  assert.equal((await dispatch('docs.search', { query: 'keyword', corpus: 'other' })).exitCode, 2);
-  assert.equal((await dispatch('docs.read', { id: 'component:test/recipe' })).ok, true);
   assert.equal(
-    (await dispatch('docs.read', { id: 'component:test/missing' })).diagnostics[0]!.code,
+    (await dispatch('docs.search', { version: '26.1', query: 'keyword', corpus: 'components' })).ok,
+    true,
+  );
+  assert.equal(
+    (await dispatch('docs.search', { version: '26.1', query: 'keyword', corpus: 'other' })).exitCode,
+    2,
+  );
+  assert.equal((await dispatch('docs.read', { version: '26.1', id: 'component:test/recipe' })).ok, true);
+  assert.equal(
+    (await dispatch('docs.read', { version: '26.1', id: 'component:test/missing' })).diagnostics[0]!.code,
     'REFERENCE_NOT_FOUND',
   );
 });
@@ -320,7 +333,7 @@ test('component document redaction precedes pagination and full MCP recovery kee
   const chunks = [];
   let length = 0;
   do {
-    const result = await dispatch('docs.read', { id: recipe.id, offset, limit: 7 });
+    const result = await dispatch('docs.read', { version: '26.1', id: recipe.id, offset, limit: 7 });
     const output = await toolOutput(result);
     const page = JSON.parse(output.content[0]!.text).data;
     assert.equal(page.offset, offset);
@@ -349,7 +362,12 @@ test('search budgets include redaction expansion before projectless MCP serializ
       }),
     ),
   );
-  const result = await dispatch('docs.search', { query: 'keyword', corpus: 'components', limit: 8 });
+  const result = await dispatch('docs.search', {
+    version: '26.1',
+    query: 'keyword',
+    corpus: 'components',
+    limit: 8,
+  });
   assert.equal(result.ok, true);
   assert.ok(Buffer.byteLength(JSON.stringify(result), 'utf8') < 8192);
   const output = await toolOutput(result);

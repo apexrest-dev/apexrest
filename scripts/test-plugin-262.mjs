@@ -9,7 +9,7 @@ import {
   privateCopy,
   runProcess,
   inspectResponse,
-  fileInventory,
+  projectLockDigest,
 } from './lib/plugin-harness.mjs';
 import { statistics, savePrivateJson } from './lib/plugin-test-metrics.mjs';
 const { values } = parseArgs({
@@ -76,7 +76,7 @@ try {
     report.identity = {
       profile: '26.2',
       mmdVersion: mmd.mmdVersion,
-      lockDigest: (await fileInventory(project))['apexrest.toolchain.lock.json'],
+      lockDigest: await projectLockDigest(project, config),
       doctor: doctor.data,
     };
   });

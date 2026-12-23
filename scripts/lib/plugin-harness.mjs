@@ -1,4 +1,4 @@
-import { readFile, mkdir, writeFile, cp, readdir } from 'node:fs/promises';
+import { readFile, mkdir, writeFile, cp, readdir, lstat } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
@@ -6,15 +6,21 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { build } from 'esbuild';
 import { sha256 } from './release.mjs';
+import registry from '../../toolchains/compatibility.json' with { type: 'json' };
 
-export const defaultCatalog = 'tests/plugin-server/apex-26.1.cases.json';
+const catalogs = {
+  26.1: 'tests/plugin-server/apex-26.1.cases.json',
+  26.2: 'tests/plugin-server/apex-26.2.extensions.json',
+};
+export const defaultProfile = registry.baseline.apex;
+export const defaultCatalog = catalogs[defaultProfile];
 export async function loadHarness(values) {
-  const profile = values.profile ?? '26.1';
-  if (!['26.1', '26.2'].includes(profile)) throw new Error('Unknown APEX profile.');
-  const catalogFile = path.resolve(values.catalog ?? defaultCatalog);
+  const profile = values.profile ?? defaultProfile;
+  if (!Object.hasOwn(catalogs, profile)) throw new Error('Unknown APEX profile.');
+  const catalogFile = path.resolve(values.catalog ?? catalogs[profile]);
   const bytes = await readFile(catalogFile);
   const catalog = JSON.parse(bytes);
-  if (catalog.apexRelease && !catalog.apexRelease.startsWith(profile))
+  if (catalog.apexRelease && catalog.apexRelease.split('.').slice(0, 2).join('.') !== profile)
     throw new Error('Catalog/profile mismatch.');
   const quality = JSON.parse(await readFile('tests/plugin-server/quality-performance.json', 'utf8'));
   return { profile, catalogFile, catalog, quality, catalogDigest: sha256(bytes) };
@@ -179,19 +185,36 @@ export async function connectHarness(env = process.env) {
       ),
   };
 }
+async function projectPath(root, relative) {
+  const parts = relative.split(/[\\/]/u);
+  if (path.win32.isAbsolute(relative) || parts.some((part) => !part || part === '..' || part === '.'))
+    throw new Error('Expected a relative project path.');
+  let file = root;
+  for (const part of parts) {
+    file = path.join(file, part);
+    const info = await lstat(file).catch((error) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+    if (info?.isSymbolicLink()) throw new Error('Symlink in project path.');
+  }
+  return file;
+}
+
+export async function projectLockDigest(project, config) {
+  return sha256(await readFile(await projectPath(project, config.toolchain.lockFile)));
+}
+
 export async function privateCopy(project, destination) {
   await mkdir(destination, { recursive: true, mode: 0o700 });
   const config = JSON.parse(await readFile(path.join(project, 'apexrest.json'), 'utf8'));
+  const lock = await projectPath(project, config.toolchain.lockFile);
+  const targetLock = await projectPath(destination, config.toolchain.lockFile);
+  const source = await projectPath(project, config.application.sourceDir);
+  const targetSource = await projectPath(destination, config.application.sourceDir);
+  await mkdir(path.dirname(targetLock), { recursive: true, mode: 0o700 });
+  await cp(lock, targetLock);
   await writeFile(path.join(destination, 'apexrest.json'), JSON.stringify(config, null, 2), { mode: 0o600 });
-  await cp(
-    path.join(project, config.application.sourceDir),
-    path.join(destination, config.application.sourceDir),
-    { recursive: true },
-  );
-  await cp(
-    path.join(project, 'apexrest.toolchain.lock.json'),
-    path.join(destination, 'apexrest.toolchain.lock.json'),
-  ).catch(() => {});
+  await cp(source, targetSource, { recursive: true });
   return destination;
 }
 export async function fileInventory(directory, prefix = '') {

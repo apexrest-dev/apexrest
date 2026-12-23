@@ -108,6 +108,7 @@ test('long prose uses OR aliases, retains later needs and excludes unresolved or
 
 test('disabled selection never reads credentials or calls the network and returns bounded local references', async (t) => {
   const ctx = await setup(t, false);
+  ctx.config.toolchain.profile = '26.1';
   ctx.config.decisionApi!.envFile = 'missing.env';
   await writeJson(path.join(ctx.root, 'apexrest.json'), ctx.config);
   const result = await referenceSelect(
@@ -172,7 +173,11 @@ test('one real-shaped Decisions request selects multiple known IDs, maps names a
     response.answers.reverse();
     return Response.json(response);
   };
-  const result = await referenceSelect({ project: ctx.root, request, limit: 3 }, undefined, transport);
+  const result = await referenceSelect(
+    { project: ctx.root, request, version: '26.1', limit: 3 },
+    undefined,
+    transport,
+  );
   assert.equal(calls, 1);
   assert.equal(result.selection.method, 'openai-decisions');
   assert.deepEqual(
@@ -437,6 +442,8 @@ test('26.2 examples carry the allowed values of their enum properties within a s
 
 test('catalog and selected document integrity failures cannot become successful fallback results', async (t) => {
   const ctx = await setup(t, false);
+  ctx.config.toolchain.profile = '26.1';
+  await writeJson(path.join(ctx.root, 'apexrest.json'), ctx.config);
   const privateResources = path.join(ctx.root, 'resources');
   await mkdir(privateResources);
   await Promise.all(

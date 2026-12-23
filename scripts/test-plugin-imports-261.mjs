@@ -48,7 +48,7 @@ const page = await realpath(path.resolve(sourceRoot, values.page));
 assert.ok(page.startsWith(sourceRoot + path.sep) && /^pages\/p\d+[^/]*\.apx$/.test(values.page));
 const preparedFile = path.join(project, '.apexrest/plugin-tests/import-prepared.json');
 const output = 'docs/evidence/plugin-server/imports-261.json';
-const { quality } = await loadHarness({});
+const { quality } = await loadHarness({ profile: '26.1' });
 const report = {
   schemaVersion: 1,
   apexProfile: '26.1',

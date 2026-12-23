@@ -1,20 +1,22 @@
 ---
 name: apexrest-setup
-description: Check and set up the APEXREST toolchain and connections - doctor, Node/Java/SQLcl dependencies, SQLcl mode and ORDS transport, connection references and the project status snapshot. Use for setup, missing tools or connection onboarding.
+description: Set up APEXREST, inspect project status, check Node/Java/SQLcl dependencies and configure SQLcl or ORDS connections.
 ---
 
 # Setup
 
-Call `apexrest_status` `detail:doctor` first. It probes SQLcl and Java without downloads or database calls and reports `sqlcl.mode` (`cli` direct SQLcl, `mcp` the official SQLcl stdio server) and `databaseTransport` (`direct` or `ords`). The `codex` probe is informational. A detected tool is not a validated compiler or a live connection; say which was observed.
+Start with `apexrest_status` `detail:doctor`. It probes Java and SQLcl offline and reports `sqlcl.mode` (`cli` or `mcp`) and `databaseTransport` (`direct` or `ords`). Report detection, compiler validation and live connections separately. The `codex` probe is informational.
 
-Dependencies. Missing SQLcl or Java is a reason to install, not to stop. Use the bundled CLI at `../../runtime/apexrest.mjs` relative to this skill directory, resolved to an absolute path and run with `node` from the user's project directory (native installation adds nothing to PATH):
+New offline starters and projectless setup use the latest reviewed profile. APEX 26.2.1 uses `26.2`, SQLcl `26.3.0.260.1620` and MMD `26.2.0+3479`. Check the build against the lock. Preserve explicit pins. Never downgrade a starter or edit MMD. Refresh clean sources by protected export after a cloud upgrade.
+
+Install missing Java or SQLcl from the project directory. Resolve `../../runtime/apexrest.mjs` relative to this skill to an absolute path. Native installation leaves PATH unchanged.
 
 ```sh
 node "<plugin-root>/runtime/apexrest.mjs" dependencies install --dry-run --json
 node "<plugin-root>/runtime/apexrest.mjs" dependencies install --yes --json
 ```
 
-Preview first and summarize versions, destinations and license requirements. Add `--accept-oracle-license` only after the user accepted the Oracle terms linked in the preview. Use the pinned lockfile versions only. Rerun the doctor afterwards; with a custom `--home`, set `APEXREST_HOME` for the CLI and, before starting the host, the MCP process.
+Preview first. Summarize pinned versions, destinations and terms. Add `--accept-oracle-license` only after the user accepts the linked Oracle terms. Rerun doctor. With custom `--home`, set `APEXREST_HOME` for CLI and MCP before host startup.
 
 SQLcl backend. `apexrest sqlcl configure --mode cli|mcp --database-transport direct|ords --json`; `sqlcl status --json` reads it. ORDS requires `cli` mode and plugin-level connection credentials ([ORDS notes](references/ords.md)). Never silently retry through the other backend or transport.
 

@@ -2,11 +2,11 @@
 
 Source reference only. A page is not a standalone recipe: preserve its application dependency closure, table/API contracts, shared components, plug-ins, static assets and destination pages. No local compiler, SQL execution, import or browser verification is implied. Preserve target authentication and authorization when adapting.
 
-Source: https://github.com/oracle/apex/blob/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/ux-pattern-catalog/apexlang/ux-pattern-catalog/pages/p00220-faceted-search-content-row.apx
+Source: https://github.com/oracle/apex/blob/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/ux-pattern-catalog/apexlang/ux-pattern-catalog/pages/p00220-faceted-search-content-row.apx
 
 Copyright (c) Oracle and/or its affiliates. UPL-1.0; see ORACLE-LICENSE.txt.
 
-APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: 6dd1729a42463e6efd43880e956d88efe5b7b518f86304d2554df013ed570228.
+APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: 3976aad36805344060256a86e22c1102cef00592ea64bcecd1d9c75b796c3ad0.
 
 Application dependency inventory: oracle:26.2:public-template/ux-pattern-catalog/dependencies.
 
@@ -139,9 +139,6 @@ page 220 (
             layout {
                 sequence: 50
             }
-            appearance {
-                icon: fa-shapes
-            }
             listEntries {
                 maxDisplayedEntries: 7
                 allowToExclude: false
@@ -152,21 +149,15 @@ page 220 (
         )
 
         facet P220_PRIORITY (
-            type: radioGroup
+            type: checkboxGroup
             label {
                 label: Priority
-            }
-            settings {
-                hideRadioButtons: true
             }
             lov {
                 type: distinctValues
             }
             layout {
                 sequence: 70
-            }
-            appearance {
-                icon: fa-exclamation-square-o
             }
             listEntries {
                 zeroCountEntries: disable
@@ -197,9 +188,6 @@ page 220 (
             layout {
                 sequence: 100
             }
-            appearance {
-                icon: fa-calendar-month
-            }
             listEntries {
                 allowToExclude: false
             }
@@ -213,9 +201,6 @@ page 220 (
             label: Feature Flags
             layout {
                 sequence: 90
-            }
-            appearance {
-                icon: fa-flag-checkered
             }
             listEntries {
                 maxDisplayedEntries: 7

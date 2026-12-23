@@ -4,6 +4,11 @@ import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { resourceRoot } from '../../packages/core/src/project.ts';
+import { loadProject } from '../../packages/core/src/config.ts';
+import { OracleAdapter } from '../../packages/core/src/oracle.ts';
+import { latestRelease, profileLockName, reviewedProfiles } from '../../packages/core/src/profiles.ts';
+import { compilerForBuild, metadataCompilerBuild } from '../../packages/core/src/project-compiler.ts';
+import registry from '../../toolchains/compatibility.json' with { type: 'json' };
 import {
   ToolchainService,
   lockedArtifacts,
@@ -12,7 +17,7 @@ import {
   treeDigest,
 } from '../../packages/installer/src/toolchain.ts';
 
-const BASELINE_SQLCL = '26.1.2.132.1334';
+const LEGACY_SQLCL = '26.1.2.132.1334';
 const PROFILE_SQLCL = '26.3.0.260.1620';
 const posixOnly = process.platform === 'win32' ? 'Fixture executables use a POSIX shell.' : false;
 const platform = (() => {
@@ -29,6 +34,23 @@ interface LockFile {
 }
 const readLock = async (name: string) =>
   JSON.parse(await readFile(path.join(resourceRoot(), 'toolchains', name), 'utf8')) as LockFile;
+
+test('the default follows the newest supported profile and the matching SQLcl lock on every platform', async () => {
+  const newest = reviewedProfiles[0]!;
+  assert.equal(latestRelease, newest.apex);
+  assert.ok(
+    registry.profiles.every((entry) => entry.apex.localeCompare(latestRelease, 'en', { numeric: true }) <= 0),
+  );
+  assert.equal(registry.baseline.apex, latestRelease);
+  assert.ok(registry.baseline.apexPatch.startsWith(latestRelease + '.'));
+  assert.equal(registry.baseline.mmd, newest.mmd);
+  assert.equal(registry.baseline.sqlcl, newest.sqlcl);
+  for (const profile of reviewedProfiles) {
+    const lock = await readLock(profileLockName(profile.apex as typeof latestRelease));
+    const builds = lock.artifacts.filter((a) => a.id === 'sqlcl');
+    assert.ok(builds.length && builds.every((a) => a.version === profile.sqlcl));
+  }
+});
 
 async function temporary(t: test.TestContext) {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), 'apexrest-setup-lock-')));
@@ -91,17 +113,72 @@ test('setup for a 26.2 project plans the SQLcl its toolchain lock pins', { skip:
   assert.equal(fromFolder.toolchain.source, 'project');
 });
 
-test('setup without a project keeps the built-in baseline', { skip: supported }, async (t) => {
+test('setup without a project picks the latest reviewed profile', { skip: supported }, async (t) => {
   const root = await temporary(t);
   isolateProbes(t, root);
   const plan = await new ToolchainService().plan({ home: path.join(root, 'home'), dryRun: true, cwd: root });
-  assert.equal(sqlclStep(plan).artifact.version, BASELINE_SQLCL);
-  assert.deepEqual(plan.toolchain, { source: 'baseline', lockFile: 'toolchains/toolchain.lock.json' });
+  assert.equal(sqlclStep(plan).artifact.version, PROFILE_SQLCL);
+  assert.deepEqual(plan.toolchain, { source: 'baseline', lockFile: 'toolchains/toolchain-26.2.lock.json' });
   assert.deepEqual(
     plan.steps.map((step) => step.artifact.id),
     ['node', 'java', 'sqlcl'],
   );
 });
+
+test(
+  'an older managed compiler cannot override a project lock or redirect execution through the project',
+  { skip: supported },
+  async (t) => {
+    const root = await temporary(t);
+    const before = { ...process.env };
+    t.after(() => {
+      process.env = before;
+    });
+    const home = path.join(root, 'home');
+    process.env.APEXREST_HOME = home;
+    delete process.env.APEXREST_SQLCL;
+    const filename = process.platform === 'win32' ? 'sql.exe' : 'sql';
+    const bin = path.join(root, 'bin');
+    const candidate = path.join(bin, filename);
+    await mkdir(bin);
+    await writeFile(candidate, 'fixture');
+    process.env.PATH = ['.', bin].join(path.delimiter);
+    const managed = (build: string) =>
+      path.join(home, 'toolchains', 'sqlcl', build, 'sqlcl', 'bin', filename);
+    const legacy = managed(LEGACY_SQLCL);
+    await mkdir(path.dirname(legacy), { recursive: true });
+    await writeFile(legacy, 'fixture');
+    await writeFile(path.join(home, 'runtime.json'), JSON.stringify({ sqlcl: legacy }));
+    const ctx = await loadProject(await project26(root));
+    const adapter = new OracleAdapter().forProject(ctx);
+    assert.equal((await adapter.settings()).executable, candidate);
+    assert.equal(await compilerForBuild('../other', legacy), legacy);
+    const metadata = path.join(root, '.apex', 'apexlang.json');
+    await mkdir(path.dirname(metadata));
+    await writeFile(metadata, JSON.stringify({ mmdVersion: '26.2.0+3479' }));
+    assert.equal(await metadataCompilerBuild(metadata), PROFILE_SQLCL);
+    assert.equal((await new OracleAdapter().forSourceMetadata(metadata).settings()).executable, candidate);
+    await writeFile(metadata, JSON.stringify({ mmdVersion: '26.1.0+3102' }));
+    assert.equal((await new OracleAdapter().forSourceMetadata(metadata).settings()).executable, legacy);
+    await writeFile(metadata, JSON.stringify({ mmdVersion: '26.2.0+9999' }));
+    assert.equal(await metadataCompilerBuild(metadata), undefined, 'never guess a build for unknown MMD');
+    const matching = managed(PROFILE_SQLCL);
+    await mkdir(path.dirname(matching), { recursive: true });
+    await writeFile(matching, 'fixture');
+    assert.equal((await adapter.settings()).executable, candidate, 'one operation keeps the same compiler');
+    assert.equal((await new OracleAdapter().forProject(ctx).settings()).executable, matching);
+    process.env.APEXREST_SQLCL = legacy;
+    const override = new OracleAdapter().forProject(ctx);
+    assert.equal((await override.settings()).executable, legacy);
+    override.capabilities = async () => ({
+      version: 'SQLcl Build: ' + LEGACY_SQLCL,
+      helpHash: 'fixture',
+      help: '',
+      commands: { validate: true },
+    });
+    await assert.rejects(override.requireCapability('validate'), { code: 'PROFILE_COMPILER_MISMATCH' });
+  },
+);
 
 test(
   'an explicit project must be configured and pin only reviewed artifacts',
@@ -149,9 +226,9 @@ test(
         await writeFile(executable, `#!/bin/sh\necho "${artifact.id} ${reported}"\n`, { mode: 0o755 });
         installed.set(`${artifact.id}@${artifact.version}`, destination);
       }
-    const old = installed.get(`sqlcl@${BASELINE_SQLCL}`)!,
+    const old = installed.get(`sqlcl@${LEGACY_SQLCL}`)!,
       current = installed.get(`sqlcl@${PROFILE_SQLCL}`)!;
-    // The state an earlier setup left behind: runtime.json selects the baseline build.
+    // An earlier installation still points runtime.json at the 26.1 build.
     await writeFile(
       path.join(home, 'runtime.json'),
       JSON.stringify({ schemaVersion: 1, sqlcl: path.join(old, 'sqlcl/bin/sql'), components: {} }),
@@ -182,6 +259,6 @@ test(
     assert.equal(again.sqlcl, state.sqlcl);
     assert.deepEqual(again.integrity?.sqlcl, state.integrity?.sqlcl);
     // The baseline build stays installed but unselected.
-    assert.equal((await readFile(path.join(old, 'sqlcl/bin/sql'), 'utf8')).includes(BASELINE_SQLCL), true);
+    assert.equal((await readFile(path.join(old, 'sqlcl/bin/sql'), 'utf8')).includes(LEGACY_SQLCL), true);
   },
 );

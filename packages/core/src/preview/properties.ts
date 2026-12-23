@@ -666,6 +666,16 @@ class Checker {
         .filter((entry) => !entry.since || atLeast(this.options.mmdVersion, entry.since))
         .flatMap((entry) => entry.paths),
     );
+    // The 26.2 classic report output group applies only when printing is enabled.
+    if (
+      component.type === 'region' &&
+      type === 'classicReport' &&
+      get(component.props, 'printing.enabled') === true &&
+      atLeast(this.options.mmdVersion, '26.2')
+    ) {
+      for (const key of ['viewFileAs', 'layout', 'linkText', 'fileName', 'format', 'formatItem'])
+        extraPaths.add('output.' + key);
+    }
     for (const dotted of extraPaths) if (!paths.has(dotted)) typedGroups.add(dotted.split('.')[0]!);
     const report = this.reporter(component);
 
@@ -736,23 +746,33 @@ class Checker {
   checkRules(scope: Scope, report: (message: string) => void): void {
     this.checkRequired(scope, report);
     if (
-      !atLeast(this.options.mmdVersion, '26.2') &&
       scope.component.type === 'column' &&
       scope.parent?.component.type === 'region' &&
       get(scope.parent.component.props, 'type') === 'interactiveReport'
     ) {
       const dataType = get(scope.component.props, 'source.dataType');
-      const nativeTypes: Record<string, string> = {
-        number: 'NUMBER',
-        date: 'DATE',
-        string: 'STRING',
-        varchar2: 'STRING',
-      };
-      const expected = typeof dataType === 'string' ? nativeTypes[dataType.toLowerCase()] : undefined;
-      if (expected && dataType !== expected)
-        report(
-          `source.dataType "${dataType}" needs the native APEX 26.1 interactive report code ${expected}. The offline compiler can accept SQL datatype names or lowercase codes that Oracle import rejects`,
-        );
+      if (typeof dataType === 'string' && !isSubstitution(dataType)) {
+        if (/^26\.2(?:\.|$)/u.test(this.options.mmdVersion ?? '')) {
+          // The 26.1 parameter inventory does not enumerate the 26.2 column-c1 LOV.
+          const codes = ['boolean', 'clob', 'date', 'number', 'other', 'varchar2'];
+          if (!codes.includes(dataType))
+            report(
+              `source.dataType "${dataType}" is invalid for APEX 26.2 interactive reports (expected ${codes.join(', ')}). Use date for timestamp expressions`,
+            );
+        } else if (!atLeast(this.options.mmdVersion, '26.2')) {
+          const nativeTypes: Record<string, string> = {
+            number: 'NUMBER',
+            date: 'DATE',
+            string: 'STRING',
+            varchar2: 'STRING',
+          };
+          const expected = nativeTypes[dataType.toLowerCase()];
+          if (expected && dataType !== expected)
+            report(
+              `source.dataType "${dataType}" needs the native APEX 26.1 interactive report code ${expected}. The offline compiler can accept SQL datatype names or lowercase codes that Oracle import rejects`,
+            );
+        }
+      }
     }
     for (const variant of scope.variants)
       for (const [dotted, format] of Object.entries(

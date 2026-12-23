@@ -17,7 +17,7 @@ Also inspect `apex/SKILL.md`. Together with the skills above, the reviewed tree 
 Router rules to keep consistent with APEXREST routing:
 
 - The release comes from `mmdVersion` in `.apex/apexlang.json` (major.minor only).
-- When the release cannot be determined, Oracle's default is 26.2. APEXREST projects always carry `mmdVersion`, and an unset `toolchain.profile` keeps meaning 26.1 for existing projects.
+- Follow an explicit release or verified target. Use the project profile or Oracle source MMD for existing sources. Without a release hint, select the latest reviewed profile (26.2). APEX 26.2.1 is a server patch in that line.
 - A release without its own inventory is not substituted by another release's skills; report the missing skill instead.
 
 Upstream compile/deploy wrappers are not APEXREST launchers. Preserve the plugin's connection handling, current user authorization and deployment policy when adapting guidance. Do not copy upstream orchestration, connection strings or deployment scripts into the plugin.

@@ -18,6 +18,7 @@ const defaultRule = 'pageItem.selectList.layout.startNewRow:true-default';
 const pageDefaultRule = 'page.security.pageAccessProtection:argumentsMustHaveChecksum-default';
 const regionDefaultRule = 'region.layout.startNewRow:true-default';
 const chartDefaultRule = 'region.chart.type:bar-default';
+const chartEscapeDefaultRule = 'region.chart.security.escapeSpecialChars:true-default';
 const validationLanguageRule = 'validation.validation.language:plsql-default';
 const validationDisplayRule = 'validation.error.displayLocation:inlineWithFieldAndInNotification-default';
 const cursorDefaultRule = 'page.navigation.cursorFocus:doNotFocusCursor-default';
@@ -32,6 +33,7 @@ const autocompleteDefaultRule = 'page.security.formAutoComplete:false-default';
 const paginationDefaultRule = 'region.classicReport.pagination.type:nextAndPreviousLinks-default';
 const orderRule = 'explicit-unique-region-and-chart-component-order';
 const columnOrderRule = 'explicit-unique-report-column-order';
+const facetOrderRule = 'explicit-unique-faceted-search-facet-order';
 const memberOrderRule = 'unique-property-and-group-order';
 const quotedLiteralRule = 'single-line-literal-quoting';
 const invokeDefaultRule = 'invokeApi.parameter.direction:in,dataType:varchar2,ignoreOutput:false-default';
@@ -61,6 +63,7 @@ const SERVER_ASSIGNED: Record<string, { member: string; pattern: RegExp; rule: s
   ],
 };
 const singleLineLiteralRule = 'single-line-fenced-literal-as-scalar';
+const initFunctionRule = 'componentAdvanced.initJavaScriptFunction:single-line-json-string';
 const limit = 8 * 1024 * 1024;
 
 export type ApexlangNode = Node;
@@ -392,10 +395,48 @@ function normalizeExport(
           entry.kind + ':' + ('name' in entry ? entry.name : '') + ':' + ('key' in entry ? entry.key : ''),
       );
     if (new Set(identities).size !== identities.length) throw new Error('Duplicate structural identity.');
+    // Oracle 26.2 chart.md declares escapeSpecialChars=Y. The 26.2.1 export
+    // omits the entire group when this is its only property, while the
+    // dictionary reports ESCAPE_ON_HTTP_OUTPUT=Yes. Keep every other guard.
+    if (
+      node.kind === 'component' &&
+      node.name === 'region' &&
+      property('type').some((entry) => entry.kind === 'property' && entry.value === 'chart')
+    ) {
+      children = children.filter((entry) => {
+        if (entry.kind !== 'group' || entry.name !== 'security' || entry.children.length !== 1) return true;
+        const only = entry.children[0]!;
+        if (only.kind !== 'property' || only.name !== 'escapeSpecialChars' || only.value !== 'true')
+          return true;
+        rules.add(chartEscapeDefaultRule);
+        return false;
+      });
+    }
+    // Oracle 26.2.1 can export search and checkbox facets by key. Both contracts
+    // require layout.sequence. Preserve all values and reject mixed child families.
+    const facetedSearch =
+      node.kind === 'component' &&
+      node.name === 'region' &&
+      parent?.kind === 'component' &&
+      parent.name === 'page' &&
+      property('type').some((entry) => entry.kind === 'property' && entry.value === 'facetedSearch') &&
+      children.every(
+        (entry) =>
+          entry.kind !== 'component' ||
+          (entry.name === 'facet' &&
+            /^[A-Z][A-Z0-9_]*$/.test(entry.key) &&
+            entry.children.some(
+              (child) =>
+                child.kind === 'property' &&
+                child.name === 'type' &&
+                (child.value === 'search' || child.value === 'checkboxGroup'),
+            )),
+      );
     const sortable = children.filter(
       (entry) =>
         entry.kind === 'component' &&
-        ((node.name === 'page' && entry.name === 'region') ||
+        (facetedSearch ||
+          (node.name === 'page' && entry.name === 'region') ||
           (node.name === 'region' &&
             node.children.some(
               (child) => child.kind === 'property' && child.name === 'type' && child.value === 'chart',
@@ -422,7 +463,9 @@ function normalizeExport(
           group && 'children' in group
             ? group.children.find((child) => child.kind === 'property' && child.name === 'sequence')
             : undefined;
-        return value?.kind === 'property' && /^\d+$/.test(value.value)
+        // Noncanonical spellings such as 010 can alias another facet's sequence.
+        const numeric = facetedSearch ? /^[1-9]\d{0,14}$/ : /^\d+$/;
+        return value?.kind === 'property' && numeric.test(value.value)
           ? entry.name + ':' + value.value
           : undefined;
       };
@@ -435,9 +478,15 @@ function normalizeExport(
         );
         let index = 0;
         children = children.map((entry) => (sortable.includes(entry) ? sorted[index++]! : entry));
-        rules.add(
-          sortable.some((entry) => 'name' in entry && entry.name === 'column') ? columnOrderRule : orderRule,
-        );
+        if (facetedSearch) {
+          if (sorted.some((entry, i) => entry !== sortable[i])) rules.add(facetOrderRule);
+        } else {
+          rules.add(
+            sortable.some((entry) => 'name' in entry && entry.name === 'column')
+              ? columnOrderRule
+              : orderRule,
+          );
+        }
       }
     }
     return { ...node, children };
@@ -788,10 +837,24 @@ function mergeSplitGroups(nodes: Node[], rules: Set<string>): Node[] {
  * Oracle exports a one-line query or code as a scalar (`sqlQuery: select ...`); a fenced literal
  * whose payload is exactly one line is that scalar. Multi-line payloads keep their exact bytes.
  */
-function inlineSingleLineLiterals(nodes: Node[], rules: Set<string>): Node[] {
+function inlineSingleLineLiterals(nodes: Node[], rules: Set<string>, group?: string): Node[] {
   return nodes.map((node) => {
+    // This property contains JavaScript, even though its name ends in
+    // "Function". Oracle can export a one-line body as a JSON string.
+    // Decode the exported scalar only, never a quote inside a fenced body.
+    const initializer =
+      group === 'componentAdvanced' && node.kind === 'property' && node.name === 'initJavaScriptFunction';
+    if (initializer && node.literal === undefined && node.value.startsWith('"')) {
+      const code: unknown = JSON.parse(node.value);
+      if (typeof code === 'string' && /^function\s*\(/u.test(code) && !/[\r\n]/u.test(code)) {
+        rules.add(initFunctionRule);
+        return { ...node, value: code };
+      }
+    }
     if (node.kind === 'property' && node.literal !== undefined) {
       const lines = node.literal.split(/\r\n|\r|\n/u);
+      if (initializer && lines[0] !== '```javascript-browser')
+        throw new Error('Unexpected JavaScript fence.');
       if (lines.at(-1) === '') lines.pop();
       // The opening and closing fences enclose exactly one payload line.
       const body = lines.slice(1, -1);
@@ -810,7 +873,10 @@ function inlineSingleLineLiterals(nodes: Node[], rules: Set<string>): Node[] {
       return node;
     }
     if (!('children' in node)) return node;
-    return { ...node, children: inlineSingleLineLiterals(node.children, rules) };
+    return {
+      ...node,
+      children: inlineSingleLineLiterals(node.children, rules, node.kind === 'group' ? node.name : undefined),
+    };
   });
 }
 

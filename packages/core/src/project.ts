@@ -3,11 +3,13 @@ import path from 'node:path';
 import { cp, mkdir, lstat, readdir, writeFile, mkdtemp, rm, rename } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { contained, exists, inventory, atomicWrite, withLock, canonical, hash, readJson } from './fs.ts';
-import { loadProject, parse, refName, environment, toolchainProfile, managedHome } from './config.ts';
+import { loadProject, parse, refName, environment, toolchainProfile } from './config.ts';
 import type { ProjectContext, ProjectConfig } from './config.ts';
 import { Fault } from './result.ts';
 import { OracleAdapter, installSources } from './oracle.ts';
 import { sourceMmdVersion, databaseMeetsApex262Minimum } from './compatibility.ts';
+import { latestRelease, profileLockName, reviewedProfiles } from './profiles.ts';
+import { compilerForBuild } from './project-compiler.ts';
 import { checkLockedSqlcl } from './doctor.ts';
 import { resolveConnection } from './connections.ts';
 export function resourceRoot() {
@@ -27,11 +29,8 @@ function checkInit(signal?: AbortSignal) {
 }
 async function starterProfile(options: InitOptions, oracle: OracleAdapter, signal?: AbortSignal) {
   const directory = path.join(resourceRoot(), 'toolchains');
-  const registry = (await readJson(path.join(directory, 'compatibility.json'))) as {
-    profiles: { apex: string; sqlcl: string; mmd: string; id: string }[];
-  };
   let release = options.profile;
-  let provenance = release ? 'explicit' : 'installed-compiler';
+  let provenance = release ? 'explicit' : 'latest-reviewed';
   if (options.env) {
     if (!options.project)
       throw new Fault(
@@ -59,54 +58,23 @@ async function starterProfile(options: InitOptions, oracle: OracleAdapter, signa
     }
   }
   checkInit(signal);
-  const registryEntry = registry.profiles.find((p) => p.apex === release);
-  if (registryEntry && !process.env.APEXREST_SQLCL) {
-    const executable = path.join(
-      managedHome(),
-      'toolchains',
-      'sqlcl',
-      registryEntry.sqlcl,
-      'sqlcl',
-      'bin',
-      process.platform === 'win32' ? 'sql.exe' : 'sql',
-    );
-    if (await exists(executable)) oracle.selectLocalCompiler(executable);
-  }
-  let compiler = await oracle.requireCapability('generate', signal);
+  release ??= latestRelease;
+  const profile = reviewedProfiles.find((p) => p.apex === release);
+  if (!profile)
+    throw new Fault('PROFILE_COMPILER_MISMATCH', `No reviewed profile for APEX ${release}.`, 3, 'blocked');
+  const executable = await compilerForBuild(profile.sqlcl);
+  if (executable) oracle.selectLocalCompiler(executable);
+  const compiler = await oracle.requireCapability('generate', signal);
   const build = (version: string) => /\bBuild:? (\d+(?:\.\d+)+)\b/.exec(version)?.[1];
-  if (
-    registryEntry &&
-    !process.env.APEXREST_SQLCL &&
-    build(compiler.version) !== registryEntry.sqlcl &&
-    (await oracle.settings()).executable !== 'sql'
-  ) {
-    // An older managed runtime may coexist with a matching SQLcl on PATH.
-    const previous = compiler;
-    oracle.selectLocalCompiler('sql');
-    compiler = await oracle.requireCapability('generate', signal).catch((error) => {
-      checkInit(signal);
-      throw new Fault(
-        'PROFILE_COMPILER_MISMATCH',
-        `Expected SQLcl ${registryEntry.sqlcl}, found ${previous.version}. Select the matching APEXREST_SQLCL. ${error instanceof Fault ? error.code : 'PATH unavailable'}`,
-        3,
-        'blocked',
-      );
-    });
-  }
-  const found = build(compiler.version);
-  const profile = release ? registryEntry : registry.profiles.find((p) => p.sqlcl === found);
-  if (!profile || profile.sqlcl !== found)
+  if (profile.sqlcl !== build(compiler.version))
     throw new Fault(
       'PROFILE_COMPILER_MISMATCH',
-      `Expected SQLcl ${profile?.sqlcl ?? registry.profiles.map((p) => p.sqlcl).join(' or ')} for APEX ${release ?? '26.1/26.2'}, found ${compiler.version}. Select a compatible APEXREST_SQLCL.`,
+      `Expected SQLcl ${profile.sqlcl} for APEX ${release}, found ${compiler.version}. Install the pinned toolchain or select a compatible APEXREST_SQLCL.`,
       3,
       'blocked',
     );
   const selected = parse(toolchainProfile, profile.apex);
-  const lockFile = path.join(
-    directory,
-    selected === '26.2' ? 'toolchain-26.2.lock.json' : 'toolchain.lock.json',
-  );
+  const lockFile = path.join(directory, profileLockName(selected));
   const lock = (await readJson(lockFile)) as Parameters<typeof checkLockedSqlcl>[0];
   if (checkLockedSqlcl(lock, lockFile, compiler.version).status !== 'match')
     throw new Fault(
@@ -185,7 +153,7 @@ export async function projectInit(
       for (const dir of Object.values(config.database))
         await mkdir(path.join(root, dir), { recursive: true });
       await cp(
-        selected?.lockFile ?? path.join(resourceRoot(), 'toolchains/toolchain.lock.json'),
+        selected?.lockFile ?? path.join(resourceRoot(), 'toolchains', profileLockName()),
         path.join(root, config.toolchain.lockFile),
         { force: false, errorOnExist: true },
       );

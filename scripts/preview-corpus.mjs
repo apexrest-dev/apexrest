@@ -13,12 +13,7 @@ import { build } from 'esbuild';
 import { unzipSync } from 'fflate';
 import { sha256 } from './lib/release.mjs';
 
-/** The oracle/apex revision of the public template catalog (scripts/build-public-template-catalog.mjs). */
-const pin = {
-  repository: 'https://github.com/oracle/apex',
-  commit: 'fbe095e4c6e783b3fa930ffae927e4826e549190',
-  archiveSha256: 'f7ec2c4f5f04755b0744e7c3b6b87e326e0f4a575c666db720cef43297472bcc',
-};
+import { pin } from './build-public-template-catalog.mjs';
 
 const argument = (name) =>
   process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined;

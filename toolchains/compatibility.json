@@ -2,9 +2,10 @@
   "schemaVersion": 1,
   "baseline": {
     "node": "24.21.0",
-    "sqlcl": "26.1.2.132.1334",
-    "apex": "26.1",
-    "mmd": "26.1.0+3102"
+    "sqlcl": "26.3.0.260.1620",
+    "apex": "26.2",
+    "apexPatch": "26.2.1",
+    "mmd": "26.2.0+3479"
   },
   "platforms": [
     {

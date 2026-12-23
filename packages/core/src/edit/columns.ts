@@ -1,4 +1,5 @@
 import { Fault } from '../result.ts';
+import { reportDataType } from '../apexlang-writer.ts';
 import type { ApxComponent } from '../preview/apexlang.ts';
 import {
   ApexLangDocument,
@@ -25,12 +26,6 @@ import type { PageSnapshot, PlannedEdit } from './transaction.ts';
 export type Release = '26.1' | '26.2';
 export const REPORTS = new Set(['interactiveReport', 'classicReport']);
 const NAME = /^[A-Z][A-Z0-9_$#]{0,127}$/u;
-const DATA_TYPES_261: Record<string, string> = {
-  varchar2: 'STRING',
-  number: 'NUMBER',
-  date: 'DATE',
-  timestamp: 'TIMESTAMP',
-};
 
 export interface ColumnSpec {
   name: string;
@@ -87,16 +82,11 @@ export function columnText(
   sequence: number,
   release: Release,
 ) {
-  // The APEX 26.2 compiler accepts boolean, clob, date, number, other and varchar2 report column
-  // types (LOV_NOT_FOUND otherwise); a TIMESTAMP column is declared as date there.
-  if (release !== '26.1' && column.dataType === 'timestamp')
-    throw new Fault(
-      'INVALID_INPUT',
-      `APEX ${release} report columns have no timestamp data type; declare ${column.name.toUpperCase()} as date.`,
-      2,
-    );
+  // Classic reports on 26.2 have no source.dataType property.
   const dataType =
-    column.dataType && (release === '26.1' ? DATA_TYPES_261[column.dataType] : column.dataType);
+    column.dataType && (release === '26.1' || reportRegion(region, 'addColumn') === 'interactiveReport')
+      ? reportDataType(release, column.dataType)
+      : undefined;
   const lines = [
     `column ${column.name.toUpperCase()} (`,
     '    type: plainText',

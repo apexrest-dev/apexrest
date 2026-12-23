@@ -21,6 +21,7 @@ const MINE =
     'SEQUENCES',
     'OBJECTS',
     'SOURCE',
+    'SCHEDULER_RUNNING_JOBS',
     'SYS_PRIVS',
     'ROLE_PRIVS',
   ]
@@ -45,6 +46,9 @@ const VIEWS: Record<string, string> = {
   USER_INDEXES: `select upper(name) as index_name, upper(tbl_name) as table_name, 'NORMAL' as index_type, 'VALID' as status from sqlite_master where type = 'index' and ${MINE}`,
   USER_TRIGGERS: `select upper(name) as trigger_name, upper(tbl_name) as table_name, 'ENABLED' as status from sqlite_master where type = 'trigger' and name like 'apex\\_local\\_%' escape '\\'`,
   USER_SEQUENCES: `select upper(name) as sequence_name, value as last_number, increment as increment_by, 1 as min_value from apex_local_sequences`,
+  // The local preview never runs Oracle Scheduler jobs. Q&A's after-authentication
+  // process checks for an active job before requesting one via DBMS_SCHEDULER.
+  USER_SCHEDULER_RUNNING_JOBS: 'select cast(null as text) as job_name where 0',
   USER_OBJECTS: `select upper(name) as object_name, upper(type) as object_type, 'VALID' as status, datetime('now','localtime') as created, datetime('now','localtime') as last_ddl_time from sqlite_master where type in ('table', 'view', 'index') and ${MINE}
     union all select upper(name), 'SEQUENCE', 'VALID', datetime('now','localtime'), datetime('now','localtime') from apex_local_sequences
     union all select upper(name), upper(kind), 'VALID', datetime('now','localtime'), datetime('now','localtime') from apex_local_plsql_units where kind <> 'block'`,

@@ -4,6 +4,8 @@ This page lists the versions and platforms the current source supports, and stat
 
 ## Supported versions
 
+The default for new offline projects and projectless setup is the latest reviewed profile. APEX 26.2.1 uses profile `26.2` with the original Oracle MMD `26.2.0+3479`. Existing projects keep their locks. See [toolchain selection](../../docs/apex-26.2.md#select-the-262-toolchain).
+
 | Component         | Current source support                                                   |
 | ----------------- | ------------------------------------------------------------------------ |
 | Node.js           | 24–26; Node 24 LTS recommended                                           |

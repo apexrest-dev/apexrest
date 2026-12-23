@@ -458,6 +458,8 @@ test('installed patterns support EN/UK lookup, filtering and full pagination off
       'pattern',
       '--corpus',
       'patterns',
+      '--version',
+      registry.apexVersion,
       '--kind',
       'template',
       '--limit',
@@ -488,6 +490,8 @@ test('installed patterns support EN/UK lookup, filtering and full pagination off
       'coverage',
       '--corpus',
       'patterns',
+      '--version',
+      registry.apexVersion,
       '--kind',
       'guide',
       '--family',
@@ -525,7 +529,16 @@ test('installed patterns support EN/UK lookup, filtering and full pagination off
     offset = 0;
     let length, navigationOffset;
     do {
-      const page = invoke(['read', record.id, '--offset', String(offset), '--limit', '2048']);
+      const page = invoke([
+        'read',
+        record.id,
+        '--version',
+        registry.apexVersion,
+        '--offset',
+        String(offset),
+        '--limit',
+        '2048',
+      ]);
       assert.equal(page.readiness, record.readiness);
       assert.equal(page.classification, 'pattern-reference-data');
       assert.equal(page.compatibility.mmdVersion, registry.mmdVersion);
@@ -552,7 +565,8 @@ test('installed patterns support EN/UK lookup, filtering and full pagination off
     /corpus[\s\S]{0,100}patterns/,
   );
   assert.ok((await files(path.join(root, 'skills/apexrest-pattern-catalog'))).includes('agents/openai.yaml'));
-  const legacy = invoke(['search', 'validate']);
+  assert.deepEqual(invoke(['search', 'pattern', '--corpus', 'patterns']), []);
+  const legacy = invoke(['search', 'validate', '--version', registry.apexVersion]);
   assert.ok(legacy.length > 0 && legacy.every((entry) => !entry.id.startsWith('pattern:')));
   assert.equal(invoke(['read', 'apexlang-lifecycle']).classification, 'vendor-reference-data');
   assert.deepEqual(await files(work), [], 'Offline reference access must not initialize a project.');

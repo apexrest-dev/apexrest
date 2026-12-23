@@ -9,11 +9,11 @@ Pass the absolute project directory as `project`. Reuse source already read; ret
 
 ## Retrieval
 
-- Documentation questions: search once with the component and property names, passing `project` or an explicit release. Use the returned owning property production; read it and its owning group only if needed instead of repeating broad searches. Cite the actual entry IDs used, and distinguish reference guidance from compiler or runtime proof.
-- Page composition: call `apexrest_reference mode:select` once with `project` and concise UI-only `request` (no private source/data/credentials). Optional project Decisions settings or local retrieval select candidates. Read contracts/dependencies, adapt recipes and compose final APEXlang in this host. Supplement gaps with search; selection proves neither compilation nor runtime behavior.
+- For documentation, search once by component and property with `project` or release. Read the owning property and group as needed. Cite entry IDs. Report compiler and runtime proof separately.
+- For composition, call `apexrest_reference mode:select` once with `project` and a UI-only `request` free of private data, source and credentials. Review the selected contracts and dependencies, adapt recipes in this host and search only for gaps.
 - Known entry: `apexrest_reference` `mode:read` with the ID. `oracle:` is a complete document, `grammar:production-name` one production, `component:`/`pattern:` a bundled recipe. Follow only the `requires` and `related` links you need; page with `offset`/`nextOffset`.
-- Unknown syntax: `mode:search` with the exact property or short English terms, `kind` (`grammar`, `template`, `contract`, `guide`), the route `family` and `limit:3`. With `project`, `toolchain.profile` in apexrest.json selects the release (`26.2` or `26.1`; unset means 26.1); `version` overrides it. Pass the same version on reads. Empty results do not prove a feature absent.
-- Reusable component: `mode:search`, `corpus:components`, `kind:template`, English or Ukrainian name, `limit:3`; read the `component:` recipe and its parameter contract. `ready` proves offline compilation only.
+- Search unknown syntax with `mode:search`, an exact property or English terms, `kind`, `family` and `limit:3`. Search and read use `version`, then project profile, then source MMD, then the latest reviewed profile (`26.2` for APEX 26.2.1). Empty results are inconclusive.
+- For legacy recipes, pass `version:26.1` on search and read. Use `corpus:components`, `kind:template`, an English or Ukrainian name and `limit:3`. Read the parameter contract. `ready` proves offline compilation only.
 - For 26.2, `corpus:components`, `kind:template`, `version:26.2` searches the public Oracle page library. Read its `oracle:26.2:public-template/` result and required application dependency guide. These pages are source references, not standalone compiler-ready recipes; adapt SQL, shared objects, plug-ins, assets and destination pages, then compile the complete target application.
 - UX flow across components: `corpus:patterns` the same way; read the `pattern:` recipe and its required `component:`/`oracle:` contracts and keep its page, item and action relationships.
 
@@ -22,6 +22,8 @@ Entry IDs and search families for the 21 common forms, reports, charts, cards, i
 Other families: search the English type with `kind:contract`, then use the returned `family`. Read the owning component production to establish valid nesting; grammar presence does not prove that a combination compiles.
 
 ## Contract notes
+
+For 26.2 interactive reports, use `source.dataType: date` for time or timestamp columns. Preserve the SQL and format mask. Classic reports omit that property. Keep native timestamp types for supported form and grid fields.
 
 26.2 ordinary page work: the select result and `Fix:` hints suffice. Only for a property, enum or containment they do not cover, search `corpus:components`, `version:26.2` and read the returned `oracle:26.2:inventory/...` contract, following `nextOffset` to that property (`oracle:26.2:inventory-catalog` gives layout and syntax); summaries do not replace full properties or applicability. Deployment: `oracle:26.2:guide/file-import`. Local UX recipes and patterns remain independently bound to 26.1; do not use them as 26.2 property definitions. Partial import uses direct SQLcl CLI on a qualified 26.2 target; preserve unselected local/server work.
 

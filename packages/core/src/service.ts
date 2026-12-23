@@ -532,16 +532,13 @@ async function dispatchObserved(
         const bound = parsed.sourceDir ? undefined : await validationRevision(root);
         const startedAt = new Date().toISOString();
         try {
-          data = await validateApplication(
-            oracle,
-            await validationSource(root, {
-              project: parsed.project as string | undefined,
-              sourceDir: parsed.sourceDir as string | undefined,
-            }),
-            parseDiagnostics,
-            signal,
-            bound?.ctx,
-          );
+          const target = await validationSource(root, {
+            project: parsed.project as string | undefined,
+            sourceDir: parsed.sourceDir as string | undefined,
+          });
+          if (bound) oracle.forProject(bound.ctx);
+          else if (target.metadata) oracle.forSourceMetadata(target.metadata.file);
+          data = await validateApplication(oracle, target, parseDiagnostics, signal, bound?.ctx);
         } catch (error) {
           if (bound && error instanceof Fault && error.code === 'VALIDATION_FAILED') {
             try {
@@ -571,6 +568,7 @@ async function dispatchObserved(
       }
       default: {
         const ctx = await loadProject(root);
+        oracle.forProject(ctx);
         switch (operation) {
           case 'compose.workflow':
           case 'compose.resume':

@@ -30,7 +30,7 @@ const { values } = parseArgs({
     catalog: { type: 'string' },
     samples: { type: 'string', default: '20' },
     cases: { type: 'string' },
-    output: { type: 'string', default: 'docs/evidence/qp-harness/quality-26.1.json' },
+    output: { type: 'string' },
     resume: { type: 'boolean', default: false },
     'allow-app-writes': { type: 'boolean', default: false },
     'user-request': { type: 'string' },
@@ -39,12 +39,12 @@ const { values } = parseArgs({
 assert.ok(values.project);
 assert.ok(!values['allow-app-writes'] || values['user-request']);
 const project = path.resolve(values.project),
-  output = path.resolve(values.output),
-  directory = path.dirname(output),
-  selection = await loadHarness(values);
+  config = JSON.parse(await readFile(path.join(project, 'apexrest.json'), 'utf8')),
+  target = config.environments[values.env],
+  selection = await loadHarness({ ...values, profile: values.profile ?? config.toolchain.profile }),
+  output = path.resolve(values.output ?? `docs/evidence/qp-harness/quality-${selection.profile}.json`),
+  directory = path.dirname(output);
 assert.ok(output.startsWith(path.resolve('docs/evidence') + path.sep));
-const config = JSON.parse(await readFile(path.join(project, 'apexrest.json'), 'utf8')),
-  target = config.environments[values.env];
 assert.equal(config.toolchain.profile, selection.profile);
 assert.ok(['dev', 'development', 'test', 'qa'].includes(target?.kind));
 const samples = Number(values.samples);

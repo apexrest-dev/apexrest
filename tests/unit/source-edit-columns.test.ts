@@ -221,15 +221,23 @@ test('the query patch keeps saved reports consistent and refuses dropping a refe
   );
 });
 
+test('26.2 report edits retain timestamp SQL and use the owning column contract', () => {
+  const sql = 'select id, customer, systimestamp as event_at, amount from orders';
+  const column = { name: 'EVENT_AT', dataType: 'timestamp' as const, format: 'YYYY-MM-DD HH24:MI:SS' };
+  const added = apply([{ op: 'addColumn', region: 'orders', sql, column }]);
+  assert.ok(added.includes(sql));
+  assert.match(added, /column EVENT_AT \([\s\S]*?formatMask: .*HH24:MI:SS[\s\S]*?dataType: date/u);
+  assert.doesNotMatch(added, /dataType: timestamp/u);
+  const classic = apply([{ op: 'addColumn', region: 'recent', sql, column }]);
+  const field = region(classic, 'recent').children.find((node) => node.id === 'EVENT_AT')!;
+  assert.ok(field);
+  assert.equal(field.props.source, undefined);
+});
+
 test('invalid additions and conflicting column edits are refused', () => {
   const refuse = (operations: EditOperation[], code: string) =>
     assert.throws(() => apply(operations), { code }, code);
   refuse([{ op: 'addColumn', region: 'orders', sql: SQL, column: { name: 'AMOUNT' } }], 'TARGET_EXISTS');
-  // APEX 26.2 rejects a timestamp report column type at compile time; it is refused before writing.
-  refuse(
-    [{ op: 'addColumn', region: 'orders', sql: SQL, column: { name: 'STATUS', dataType: 'timestamp' } }],
-    'INVALID_INPUT',
-  );
   refuse(
     [{ op: 'addColumn', region: 'orders', sql: 'select id, status from orders', column: { name: 'STATUS' } }],
     'COLUMN_NOT_IN_QUERY',

@@ -23,7 +23,7 @@ export function prewarmCompiler(project: string) {
           compilerPrewarms.delete(project);
           return;
         }
-        await new OracleAdapter().validate(source);
+        await new OracleAdapter().forProject(ctx).validate(source);
       } catch {
         /* Preloading never reports: the real validation gives the diagnostics. */
       }

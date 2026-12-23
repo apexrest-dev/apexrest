@@ -28,7 +28,8 @@ const evidence = {
 try {
   const vendorCache = process.env.APEXREST_SMOKE_VENDOR_CACHE_DIR;
   if (vendorCache) {
-    const lock = JSON.parse(await readFile('toolchains/toolchain.lock.json', 'utf8'));
+    const { baseline } = JSON.parse(await readFile('toolchains/compatibility.json', 'utf8'));
+    const lock = JSON.parse(await readFile(`toolchains/toolchain-${baseline.apex}.lock.json`, 'utf8'));
     await mkdir(path.join(home, 'cache'), { recursive: true });
     for (const id of ['node', 'java']) {
       const artifact = lock.artifacts.find(

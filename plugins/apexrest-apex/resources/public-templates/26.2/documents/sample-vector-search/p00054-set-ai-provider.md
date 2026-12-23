@@ -2,11 +2,11 @@
 
 Source reference only. A page is not a standalone recipe: preserve its application dependency closure, table/API contracts, shared components, plug-ins, static assets and destination pages. No local compiler, SQL execution, import or browser verification is implied. Preserve target authentication and authorization when adapting.
 
-Source: https://github.com/oracle/apex/blob/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-vector-search/apexlang/sample-vector-search/pages/p00054-set-ai-provider.apx
+Source: https://github.com/oracle/apex/blob/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-vector-search/apexlang/sample-vector-search/pages/p00054-set-ai-provider.apx
 
 Copyright (c) Oracle and/or its affiliates. UPL-1.0; see ORACLE-LICENSE.txt.
 
-APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: 719bb81aa3f1f50db8ca6660184f9634a03583dddf70d2977186a2957f3e10d4.
+APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: 4a333f4aef5ae61cc1ee3efea7c3caf60f7ea20cfa36cc42700771bade5e6d2c.
 
 Application dependency inventory: oracle:26.2:public-template/sample-vector-search/dependencies.
 
@@ -929,14 +929,14 @@ page 54 (
                     apex_application_admin.set_remote_server(
                         p_static_id              => 'EBA_GENAI_OCI',
                         p_base_url               => 'https://inference.generativeai.' || :P54_OCI_REGION || '.oci.oraclecloud.com', 
-                        p_ai_model_name          => 'cohere.command-r-08-2024',
-                        p_ai_attributes          => '{"compartmentId":"' || apex_escape.json(:P54_OCI_COMPARTMENT_ID) || '","servingMode":{"modelId":"cohere.command-r-08-2024","servingType":"ON_DEMAND"}}' 
+                        p_ai_model_name          => 'cohere.command-a-03-2025',
+                        p_ai_attributes          => '{"compartmentId":"' || apex_escape.json(:P54_OCI_COMPARTMENT_ID) || '","servingMode":{"modelId":"cohere.command-a-03-2025","servingType":"ON_DEMAND"}}' 
                     );
                     apex_application_admin.set_remote_server(
                         p_static_id              => 'EBA_VECTOR_OCI',
                         p_base_url               => 'https://inference.generativeai.' || :P54_OCI_REGION || '.oci.oraclecloud.com', 
-                        p_ai_model_name          => 'cohere.embed-english-v3.0',
-                        p_ai_attributes          => '{"compartmentId":"' || apex_escape.json(:P54_OCI_COMPARTMENT_ID) || '","servingMode":{"modelId":"cohere.embed-english-v3.0","servingType":"ON_DEMAND"}}'
+                        p_ai_model_name          => 'cohere.embed-v4.0',
+                        p_ai_attributes          => '{"compartmentId":"' || apex_escape.json(:P54_OCI_COMPARTMENT_ID) || '","servingMode":{"modelId":"cohere.embed-v4.0","servingType":"ON_DEMAND"}}'
                     );
                     
                     if :P54_SHOW_WEB_CREDENTIALS = 'Y' then

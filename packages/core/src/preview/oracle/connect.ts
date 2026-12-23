@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { environment, isProductionTarget, loadProject } from '../../config.ts';
+import { environment, isProductionTarget, loadProject, type ProjectContext } from '../../config.ts';
 import { resolveConnection, type Connection } from '../../connections.ts';
 import { OracleAdapter, targetIdentitySql } from '../../oracle.ts';
 import { Fault } from '../../result.ts';
@@ -10,8 +10,8 @@ import { WorkerBridge, type OracleLink } from './bridge.ts';
 import type { WorkerSettings } from './worker.ts';
 
 /** SQLcl server settings for the preview worker, resolved the way OracleAdapter runs SQLcl MCP. */
-async function workerSettings(connectionName: string): Promise<WorkerSettings> {
-  const adapter = new OracleAdapter();
+async function workerSettings(connectionName: string, ctx: ProjectContext): Promise<WorkerSettings> {
+  const adapter = new OracleAdapter().forProject(ctx);
   const settings = await adapter.settings();
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries({
@@ -156,7 +156,7 @@ export async function connectOracle(
         'blocked',
       );
   }
-  const settings = { ...(await workerSettings(connection.name)), ...(commit ? { commit } : {}) };
+  const settings = { ...(await workerSettings(connection.name, ctx)), ...(commit ? { commit } : {}) };
   const data = new OracleAppData(link ? link(settings) : new WorkerBridge({ settings }), env.parsingSchema, {
     commit,
   });

@@ -2,11 +2,11 @@
 
 Source reference only. A page is not a standalone recipe: preserve its application dependency closure, table/API contracts, shared components, plug-ins, static assets and destination pages. No local compiler, SQL execution, import or browser verification is implied. Preserve target authentication and authorization when adapting.
 
-Source: https://github.com/oracle/apex/blob/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00101-activity.apx
+Source: https://github.com/oracle/apex/blob/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00101-activity.apx
 
 Copyright (c) Oracle and/or its affiliates. UPL-1.0; see ORACLE-LICENSE.txt.
 
-APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: a15fb1c93128c3a5e1f543fbb9b326771ba80082f3e3a9ff9ceb33a8884afe1d.
+APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: 53eb40ba6b13d9337a6fead33d4010f15ab9634dfe1e00b5f35d17d70b358c92.
 
 Application dependency inventory: oracle:26.2:public-template/strategic-planner/dependencies.
 
@@ -190,6 +190,10 @@ page 101 (
         label {
             label: End Date
             alignment: left
+        }
+        settings {
+            minDate: item
+            minItem: P101_START_DATE
         }
         layout {
             sequence: 100
@@ -864,6 +868,20 @@ page 101 (
             }
         )
 
+    )
+
+    validation end-date-must-not-precede-start-date (
+        name: End date must not precede start date
+        execution {
+            sequence: 20
+        }
+        validation {
+            plsqlExpression: to_date(:P101_END_DATE, 'FMDay DD-MON-YYYY') >= to_date(:P101_START_DATE, 'FMDay DD-MON-YYYY')
+        }
+        error {
+            errorMessage: End Date must be on or after Start Date.
+            associatedItem: @P101_END_DATE
+        }
     )
 
     validation if-private-must-be-owned-by-current-user (

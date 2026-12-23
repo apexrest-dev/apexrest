@@ -158,6 +158,9 @@ test('starter selects the lock before generation and rejects incompatible overri
   const dest = path.join(root, 'project');
   await mkdir(dest);
   const init = () => projectInit(dest, 'blank-app', 'test', { profile: '26.2' }, oracle, controller.signal);
+  await assert.rejects(projectInit(dest, 'blank-app', 'test', {}, oracle), {
+    code: 'PROFILE_COMPILER_MISMATCH',
+  });
   await assert.rejects(init(), /26.3.0.260.1620.*26.1.2.132.1334/);
   assert.equal(calls, 0);
   build = '26.3.0.260.1620';
@@ -169,7 +172,7 @@ test('starter selects the lock before generation and rejects incompatible overri
   assert.deepEqual(await readdir(root), ['project']);
   cancel = false;
   const result = await projectInit(dest, 'blank-app', 'test', {}, oracle);
-  assert.equal(result.starter?.provenance, 'installed-compiler');
+  assert.equal(result.starter?.provenance, 'latest-reviewed');
   assert.equal(result.configuration.toolchain.profile, '26.2');
   assert.equal(result.starter?.mmdVersion, mmd);
 });

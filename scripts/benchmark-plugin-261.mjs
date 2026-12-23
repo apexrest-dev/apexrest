@@ -19,7 +19,7 @@ import {
 const { values } = parseArgs({
   options: {
     catalog: { type: 'string' },
-    profile: { type: 'string' },
+    profile: { type: 'string', default: '26.1' },
     project: { type: 'string' },
     env: { type: 'string', default: 'test' },
     samples: { type: 'string', default: '20' },

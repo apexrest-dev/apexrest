@@ -8,6 +8,8 @@ import {
   harnessEnvironment,
   parityReferences,
   loadHarness,
+  privateCopy,
+  projectLockDigest,
   budgetKey,
   inspectResponse,
   regressionGate,
@@ -32,16 +34,42 @@ test('parity retains explicit tools and uses only the requested release referenc
   assert.throws(() => parityReferences('missing'));
 });
 
-test('default harness selects the existing 26.1 catalog and refuses mismatches', async () => {
+test('default harness selects the current extension, isolates legacy cases and refuses mismatches', async () => {
   const h = await loadHarness({});
-  assert.equal(h.profile, '26.1');
+  assert.equal(h.profile, '26.2');
   assert.equal(h.catalogFile, resolve(defaultCatalog));
-  assert.equal(
-    (await loadHarness({ profile: '26.2', catalog: 'tests/plugin-server/apex-26.2.extensions.json' }))
-      .profile,
-    '26.2',
-  );
-  await assert.rejects(loadHarness({ profile: '26.2' }), /mismatch/);
+  assert.equal(h.catalog.apexRelease, '26.2.x');
+  const legacy = await loadHarness({ profile: '26.1' });
+  assert.equal(legacy.catalog.apexRelease, '26.1.x');
+  assert.equal(legacy.catalogFile, resolve('tests/plugin-server', h.catalog.extends));
+  await assert.rejects(loadHarness({ catalog: legacy.catalogFile }), /mismatch/);
+  await assert.rejects(loadHarness({ profile: '26.1', catalog: defaultCatalog }), /mismatch/);
+  await assert.rejects(loadHarness({ profile: '26.3' }), /Unknown APEX profile/);
+});
+
+test('qualification copies preserve the configured nested lock and refuse a missing or escaping lock', async (t) => {
+  const { mkdir, mkdtemp, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const root = await mkdtemp(resolve(tmpdir(), 'apexrest-harness-'));
+  t.after(() => rm(root, { force: true, recursive: true }));
+  const project = resolve(root, 'project');
+  const config = {
+    application: { sourceDir: 'app' },
+    toolchain: { profile: '26.2', lockFile: 'toolchains/toolchain-26.2.lock.json' },
+  };
+  await mkdir(resolve(project, 'app'), { recursive: true });
+  await mkdir(resolve(project, 'toolchains'));
+  await writeFile(resolve(project, 'apexrest.json'), JSON.stringify(config));
+  await writeFile(resolve(project, 'app/application.apx'), 'application test');
+  await writeFile(resolve(project, config.toolchain.lockFile), await readFile(config.toolchain.lockFile));
+  const copy = await privateCopy(project, resolve(root, 'copy'));
+  assert.equal(await projectLockDigest(copy, config), await projectLockDigest(project, config));
+  config.toolchain.lockFile = 'missing.lock.json';
+  await writeFile(resolve(project, 'apexrest.json'), JSON.stringify(config));
+  await assert.rejects(privateCopy(project, resolve(root, 'missing')), { code: 'ENOENT' });
+  config.toolchain.lockFile = '../outside.lock.json';
+  await writeFile(resolve(project, 'apexrest.json'), JSON.stringify(config));
+  await assert.rejects(privateCopy(project, resolve(root, 'unsafe')), /relative project path/);
 });
 
 test('legacy qualification ENV is literal and still rejects malformed or duplicate keys', async () => {

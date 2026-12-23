@@ -35,8 +35,9 @@ test('26.2 inventory search keeps the owning declarations in the first three wit
       hits.every((hit) => hit.id.startsWith('oracle:26.2:')),
       query,
     );
+    const text = JSON.stringify(success('reference', hits));
     assert.ok(
-      Buffer.byteLength(JSON.stringify(success('docs.search', hits))) <=
+      Buffer.byteLength(JSON.stringify({ content: [{ type: 'text', text }], isError: false })) <=
         quality.responseByteBudgets.referenceSearchLimit3,
       query,
     );
@@ -75,7 +76,7 @@ test('26.2 prose ranks the named owner and recognizes authoring verbs in both la
   }
 });
 
-test('release lookup defaults to immutable 26.1 and keeps 26.2 links and snapshots isolated', async (t) => {
+test('release lookup defaults to 26.2 and keeps explicit 26.1 links and snapshots isolated', async (t) => {
   const old = process.env.APEXREST_RESOURCES;
   process.env.APEXREST_RESOURCES = resources;
   t.after(() =>
@@ -85,8 +86,14 @@ test('release lookup defaults to immutable 26.1 and keeps 26.2 links and snapsho
     hash(await readFile(path.join(resources, 'references/index.json'))),
     '958d789e5f05c273bb6b6b0cc22cf8e52bb78fa7532ef2353fdd2c8689d2fb0e',
   );
-  assert.equal((await referenceRead('oracle-form-example', 0, 100)).version, '26.1@b94ccf4');
-  assert.ok((await referenceSearch('reasoningEffort')).every((hit) => hit.version !== '26.2'));
+  assert.equal(await resolveReferenceVersion(), '26.2');
+  assert.equal(
+    (await referenceRead('oracle-form-example', 0, 100, undefined, '26.1')).version,
+    '26.1@b94ccf4',
+  );
+  assert.ok((await referenceSearch('reasoningEffort')).some((hit) => hit.version === '26.2'));
+  const defaults = await referenceSearch('interactive report', undefined, { corpus: 'components' });
+  assert.ok(defaults.length > 0 && defaults.every((hit) => hit.id.startsWith('oracle:26.2:inventory/')));
   const id = 'oracle:26.2:guide/ai-provider-effort';
   const hit = (await referenceSearch(id, '26.2'))[0]!;
   assert.equal(hit.id, id);
@@ -121,6 +128,11 @@ test('project profile supplies release only when no explicit version is selected
     else process.env.APEXREST_RESOURCES = old;
     await rm(ctx.root, { recursive: true, force: true });
   });
+  assert.equal(await resolveReferenceVersion(ctx.root), '26.2');
+  const mmd = path.join(ctx.root, ctx.config.application.sourceDir, '.apex/apexlang.json');
+  await writeJson(mmd, { mmdVersion: '26.2.0+3479' });
+  assert.equal(await resolveReferenceVersion(ctx.root), '26.2');
+  await writeJson(mmd, { mmdVersion: '26.1.0+3102' });
   assert.equal(await resolveReferenceVersion(ctx.root), '26.1');
   ctx.config.toolchain.profile = '26.2';
   await writeJson(path.join(ctx.root, 'apexrest.json'), ctx.config);
@@ -141,8 +153,9 @@ test('project profile supplies release only when no explicit version is selected
   );
   const official = 'oracle:26.2:inventory/app/page/region/plugin-variants/interactive-grid/interactive-grid';
   assert.equal((await referenceSearch(official, '26.2', { corpus: 'components' }))[0]?.id, official);
-  // A project supplies context only; its 26.1 recipe stays readable, an explicit 26.2 version does not.
-  assert.equal((await referenceRead(id, 0, 100, ctx.root)).id, id);
+  assert.deepEqual(await referenceSearch(id, undefined, { project: ctx.root, corpus: 'components' }), []);
+  await assert.rejects(referenceRead(id, 0, 100, ctx.root), { code: 'REFERENCE_NOT_FOUND' });
+  assert.equal((await referenceRead(id, 0, 100, ctx.root, '26.1')).id, id);
   await assert.rejects(referenceRead(id, 0, 100, ctx.root, '26.2'), { code: 'REFERENCE_NOT_FOUND' });
 });
 

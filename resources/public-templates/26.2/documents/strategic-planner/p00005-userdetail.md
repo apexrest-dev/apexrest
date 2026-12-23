@@ -2,11 +2,11 @@
 
 Source reference only. A page is not a standalone recipe: preserve its application dependency closure, table/API contracts, shared components, plug-ins, static assets and destination pages. No local compiler, SQL execution, import or browser verification is implied. Preserve target authentication and authorization when adapting.
 
-Source: https://github.com/oracle/apex/blob/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00005-userdetail.apx
+Source: https://github.com/oracle/apex/blob/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00005-userdetail.apx
 
 Copyright (c) Oracle and/or its affiliates. UPL-1.0; see ORACLE-LICENSE.txt.
 
-APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: 95c2fd6c083a22b02173333555de3301093fc5a5977c651854adb71d69ce1a12.
+APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: 88d71f33ab2d74e07f33891e075a5b20837e2194f622a4331ae9c2267d706682.
 
 Application dependency inventory: oracle:26.2:public-template/strategic-planner/dependencies.
 
@@ -4409,88 +4409,6 @@ page 5 (
         }
     )
 
-    process email-exceptions (
-        name: Email exceptions
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                declare
-                    l_summary      clob;
-                begin
-                
-                    l_summary := sp_contributor_summary.project_exceptions (
-                                     p_team_member_id  => :P5_ID,
-                                     p_links           => 'EMAIL'
-                                     );
-                
-                    apex_mail.send ( 
-                            p_to                 => :APP_USER,   
-                            p_from               => :APP_USER,  
-                            p_application_id     => :APP_ID,  
-                            p_template_static_id => 'EMAIL_ME',  
-                            p_placeholders       => '{' || '"APPLICATION_LINK": "' || sp_util.get_setting(p_static_id => 'APP_HOME_URL') ||'", '|| 
-                                                           '"APP_NAME": '   || apex_json.stringify( :NOMENCLATURE_STRATEGIC_PLANNER ) ||', '||
-                                                           '"SUBJECT": '    || apex_json.stringify( :NOMENCLATURE_STRATEGIC_PLANNER ||' '||:NOMENCLATURE_PROJECT ||' Exceptions') ||', '||
-                                                           '"SUMMARY": '    || apex_json.stringify( l_summary ) ||
-                                                     '}' ); 
-                
-                end;
-                ```
-        }
-        execution {
-            sequence: 40
-        }
-        successMessage {
-            successMessage: Project Exceptions email sent.
-        }
-        advanced {
-            executionMappingIdentifier: 12115772462193393405
-        }
-    )
-
-    process email-summary (
-        name: Email summary
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                declare
-                    l_summary      clob;
-                begin
-                
-                    l_summary := sp_contributor_summary.generate (
-                                     p_team_member_id    => :P5_ID,
-                                     p_show_activities   => 'Y',
-                                     p_show_projects     => 'Y',
-                                     p_links             => 'EMAIL'
-                                     );
-                
-                    apex_mail.send ( 
-                            p_to                 => :APP_USER,   
-                            p_from               => :APP_USER,  
-                            p_application_id     => :APP_ID,  
-                            p_template_static_id => 'EMAIL_ME',  
-                            p_placeholders       => '{' || '"APPLICATION_LINK": "' || sp_util.get_setting(p_static_id => 'APP_HOME_URL') ||'", '|| 
-                                                           '"APP_NAME": '   || apex_json.stringify( :NOMENCLATURE_STRATEGIC_PLANNER ) ||', '||
-                                                           '"SUBJECT": '    || apex_json.stringify( :NOMENCLATURE_STRATEGIC_PLANNER ||' Weekly Summary') ||', '||
-                                                           '"SUMMARY": '    || apex_json.stringify( l_summary ) ||
-                                                     '}' ); 
-                
-                end;
-                ```
-        }
-        execution {
-            sequence: 30
-        }
-        successMessage {
-            successMessage: Weekly Summary email sent.
-        }
-        advanced {
-            executionMappingIdentifier: 11195442678695696622
-        }
-    )
-
     process set-first-and-last-name-session-state (
         name: set first and last name session state
         type: executeCode
@@ -4539,50 +4457,6 @@ page 5 (
         }
     )
 
-    process subscribe-exceptions (
-        name: Subscribe exceptions
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                sp_util.notification_opt_in (
-                    p_team_member_id  => :APP_USER_ID,
-                    p_notification_id => sp_util.get_notification_id('PROJECT_EXCEPTIONS') );
-                ```
-        }
-        execution {
-            sequence: 90
-        }
-        successMessage {
-            successMessage: Subscribed to Project Exceptions.
-        }
-        advanced {
-            executionMappingIdentifier: 12115772580680393406
-        }
-    )
-
-    process subscribe-summary (
-        name: Subscribe summary
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                sp_util.notification_opt_in (
-                    p_team_member_id  => :APP_USER_ID,
-                    p_notification_id => sp_util.get_notification_id('WEEKLY_SUMMARY') );
-                ```
-        }
-        execution {
-            sequence: 60
-        }
-        successMessage {
-            successMessage: Subscribed to Weekly Summary.
-        }
-        advanced {
-            executionMappingIdentifier: 11501711195877050908
-        }
-    )
-
     process sync-roles (
         name: sync roles
         type: executeCode
@@ -4625,50 +4499,6 @@ page 5 (
         }
         serverSideCondition {
             whenButtonPressed: @unsubscribe-me-changes
-        }
-    )
-
-    process unsubscribe-exceptions (
-        name: Unsubscribe exceptions
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                sp_util.notification_opt_out (
-                    p_team_member_id  => :APP_USER_ID,
-                    p_notification_id => sp_util.get_notification_id('PROJECT_EXCEPTIONS') );
-                ```
-        }
-        execution {
-            sequence: 100
-        }
-        successMessage {
-            successMessage: Unsubscribed from Project Exceptions.
-        }
-        advanced {
-            executionMappingIdentifier: 12115774648471393427
-        }
-    )
-
-    process unsubscribe-summary (
-        name: Unsubscribe summary
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                sp_util.notification_opt_out (
-                    p_team_member_id  => :APP_USER_ID,
-                    p_notification_id => sp_util.get_notification_id('WEEKLY_SUMMARY') );
-                ```
-        }
-        execution {
-            sequence: 80
-        }
-        successMessage {
-            successMessage: Unsubscribed from Weekly Summary.
-        }
-        advanced {
-            executionMappingIdentifier: 12115774570186393426
         }
     )
 

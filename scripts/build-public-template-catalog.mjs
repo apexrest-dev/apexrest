@@ -8,10 +8,10 @@ import { sha256 } from './lib/release.mjs';
 const root = 'resources/public-templates/26.2';
 const prefix = 'oracle:26.2:public-template/';
 const json = (value) => JSON.stringify(value, null, 2) + '\n';
-const pin = {
+export const pin = {
   repository: 'https://github.com/oracle/apex',
-  commit: 'fbe095e4c6e783b3fa930ffae927e4826e549190',
-  archiveSha256: 'f7ec2c4f5f04755b0744e7c3b6b87e326e0f4a575c666db720cef43297472bcc',
+  commit: '4124cd1dac0405d0ff20d0279945264167ae4e7c',
+  archiveSha256: '659a837a20ba7a8d599b0b92805eecb91021d372cd5fecd06f621cbc5f09f889',
   license: 'UPL-1.0',
   apexVersion: '26.2',
   themeVersion: '26.2',
@@ -20,6 +20,9 @@ const pin = {
 const sourceUrl = (file) => `${pin.repository}/blob/${pin.commit}/${file}`;
 const titleCase = (value) => value.replaceAll('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 const aliases = {
+  'faceted-search-pattern': 'faceted search patterns фасетний пошук фільтри фасети',
+  'forms-patterns': 'form patterns шаблони форм форми введення даних',
+  'sample-directory-search': 'directory search пошук у довіднику каталог співробітників',
   'sample-calendar': 'календар події розклад перетягування',
   'team-calendar': 'командний календар події розклад',
   'sample-cards': 'картки картка плитки',
@@ -100,9 +103,9 @@ export async function checkPublicTemplateCatalog(directory = root) {
   const templates = index.filter((entry) => entry.kind === 'template');
   const appIds = new Set(lock.apps.map((app) => app.id));
   if (
-    lock.apps.length !== 33 ||
-    appIds.size !== 33 ||
-    manifest.counts.applications !== 33 ||
+    lock.apps.length !== 36 ||
+    appIds.size !== 36 ||
+    manifest.counts.applications !== 36 ||
     templates.length !== Object.keys(lock.pages).length ||
     templates.some((entry) => !Object.hasOwn(lock.pages, entry.id)) ||
     Object.keys(lock.pages).some((id) => !templates.some((entry) => entry.id === id))
@@ -180,7 +183,7 @@ export async function buildPublicTemplateCatalog(archive, directory = root) {
       return { id: match[2], path: appRoot, category: match[1], mmdVersion: mmd.mmdVersion };
     })
     .sort((a, b) => a.id.localeCompare(b.id, 'en'));
-  if (apps.length !== 33 || new Set(apps.map((app) => app.id)).size !== apps.length)
+  if (apps.length !== 36 || new Set(apps.map((app) => app.id)).size !== apps.length)
     throw new Error('Reviewed application coverage changed.');
   const documents = new Map();
   const index = [];
@@ -188,7 +191,7 @@ export async function buildPublicTemplateCatalog(archive, directory = root) {
     schemaVersion: 1,
     source: pin,
     selection:
-      'Every page with numeric ID 1 through 9998 from all 33 APEXlang applications. Page 0, page 9999, higher-numbered pages and shared objects are inventoried as dependencies. Lower-numbered login/admin examples can be included; the numeric selection is not a readiness or security classification.',
+      'Every page with numeric ID 1 through 9998 from all 36 APEXlang applications. Page 0, page 9999, higher-numbered pages and shared objects are inventoried as dependencies. Lower-numbered login/admin examples can be included; the numeric selection is not a readiness or security classification.',
     apps: [],
     pages: {},
   };
@@ -269,7 +272,7 @@ export async function buildPublicTemplateCatalog(archive, directory = root) {
       `# ${titleCase(app.id)}: application dependency inventory\n\n${scope}\n\nPinned source: ${appInfo.sourceUrl}\n\nThe list below is an inventory of the source application, not a statement that every file is required by each page. Inspect the page's SQL, item bindings, shared references, handlers and links, then retrieve the needed dependencies from the pinned source. Database setup is a separate authorized task. Do not copy the source application's deployments, authentication or authorization over an existing application.\n\n${selected.length} included page templates of ${pageFiles.length} source pages; ${appInfo.apexlangFiles} source APEXlang files.\n\n## Source files\n\n${appInfo.sourceFiles.map((file) => '- ' + file).join('\n')}\n`,
     );
   }
-  if (Object.keys(lock.pages).length !== 1350) throw new Error('Reviewed page coverage changed.');
+  if (Object.keys(lock.pages).length !== 1377) throw new Error('Reviewed page coverage changed.');
   add(
     {
       id: prefix + 'catalog',
@@ -280,7 +283,7 @@ export async function buildPublicTemplateCatalog(archive, directory = root) {
       searchText: 'public template catalog Oracle APEXlang шаблони каталог',
       related: apps.map((app) => prefix + app.id + '/dependencies'),
     },
-    `# Public Oracle APEXlang templates\n\n${scope}\n\n1,350 page sources from 33 applications, pinned to Oracle APEX 26.2 / MMD ${pin.mmdVersion}, under UPL-1.0. These are source references; use the separately compiler-checked component recipes for dependency-closed examples.\n\n${lock.apps.map((app) => `- ${app.id}: ${app.includedPages} pages; ${prefix}${app.id}/dependencies`).join('\n')}\n`,
+    `# Public Oracle APEXlang templates\n\n${scope}\n\n1,377 page sources from 36 applications, pinned to Oracle APEX 26.2 / MMD ${pin.mmdVersion}, under UPL-1.0. Use these pages as source references. For self-contained examples, see the separately compiler-checked component recipes.\n\n${lock.apps.map((app) => `- ${app.id}: ${app.includedPages} pages; ${prefix}${app.id}/dependencies`).join('\n')}\n`,
   );
   const output = new Map(documents);
   output.set('index.json', json(index.sort((a, b) => a.id.localeCompare(b.id, 'en'))));

@@ -26,6 +26,14 @@ export const fence = (language: string, value: string) =>
 export const appearance = (template: string) =>
   group('appearance', `template: @/${template}\ntemplateOptions: #DEFAULT#`);
 
+/** Interactive report metadata only. The 26.2 column-c1 enum has a single temporal
+ * type. Preserve the SQL expression, its precision and any supplied format mask. */
+export function reportDataType(release: '26.1' | '26.2', type: 'varchar2' | 'number' | 'date' | 'timestamp') {
+  if (release === '26.1')
+    return { varchar2: 'STRING', number: 'NUMBER', date: 'DATE', timestamp: 'TIMESTAMP' }[type];
+  return type === 'timestamp' ? 'date' : type;
+}
+
 /** A dynamic action step that refreshes one region and does not run on page load. */
 export const refreshAction = (key: string, region: string, sequence: number) =>
   node('action', key, [

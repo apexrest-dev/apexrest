@@ -2,6 +2,7 @@ import { assertReadable } from './source-lease.ts';
 import { readFile } from 'node:fs/promises';
 import { canonical, hash, readJson } from './fs.ts';
 import { sourceMmdVersion } from './compatibility.ts';
+import { releaseFromMmd } from './profiles.ts';
 import { COMPOSER_262_PROFILE, composerProfiles } from './composer/profiles.ts';
 import type { ProjectContext } from './config.ts';
 import { syncPath } from './sync.ts';
@@ -25,7 +26,7 @@ export async function recipeProfile(ctx: ProjectContext, strict = true) {
   assertReadable(ctx.root);
   const root = await syncPath(ctx, ctx.config.application.sourceDir);
   const mmd = await sourceMmdVersion(root);
-  const release = ctx.config.toolchain.profile ?? (mmd?.startsWith('26.2.') ? '26.2' : '26.1');
+  const release = ctx.config.toolchain.profile ?? releaseFromMmd(mmd);
   const profile = release === '26.2' ? COMPOSER_262_PROFILE : 'profile:apex261-ut261-mmd3102';
   const pin = composerProfiles[profile]!;
   const lock = await readFile(await syncPath(ctx, ctx.config.toolchain.lockFile));

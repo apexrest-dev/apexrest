@@ -45,13 +45,13 @@ assert.ok(
   target && ['test', 'qa', 'dev', 'development'].includes(target.kind),
   'Explicit non-production target required.',
 );
-const selection = await loadHarness(values);
+const selection = await loadHarness({ ...values, profile: values.profile ?? config.toolchain.profile });
 assert.equal(config.toolchain.profile, selection.profile, 'Project/profile mismatch.');
 assert.ok(!values['allow-app-writes'] || values['user-request'], 'Writes require the literal human request.');
 const { catalog, quality } = selection;
 const references = parityReferences(selection.profile);
 const extension = selection.profile === '26.2';
-const parityDefinitions = extension ? (await loadHarness({})).catalog : catalog;
+const parityDefinitions = extension ? (await loadHarness({ profile: '26.1' })).catalog : catalog;
 const output = values.output ?? 'docs/evidence/plugin-server/latest.json';
 assert.ok(
   path.resolve(output).startsWith(path.resolve('docs/evidence') + path.sep),

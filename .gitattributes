@@ -9,6 +9,7 @@
 # Preserve copied Oracle exports and third-party notices byte for byte.
 plugins/apexrest-apex/resources/** -text -whitespace
 resources/references/26.2/documents/** -text -whitespace
+resources/public-templates/26.2/documents/** -text -whitespace
 # Compiler scaffold bytes are bound to the recorded recipe validation hashes.
 resources/components/recipes/_scaffold/** -whitespace
 resources/patterns/recipes/_scaffold/** -whitespace

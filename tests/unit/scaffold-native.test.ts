@@ -4,6 +4,7 @@ import path from 'node:path';
 import { cp, readFile, rm } from 'node:fs/promises';
 import { fixture } from '../fixtures/project.ts';
 import { nativeScaffoldSpec } from '../fixtures/scaffold-native.ts';
+import { firstPassPages } from '../fixtures/first-pass-262.ts';
 import { scaffold } from '../../packages/core/src/scaffold.ts';
 import { atomicWrite, inventory, writeJson, hash } from '../../packages/core/src/fs.ts';
 import { get, parseApexLang, type ApxComponent } from '../../packages/core/src/preview/apexlang.ts';
@@ -85,13 +86,82 @@ test('26.1 normal scaffold emits linked native components, guards and processes 
   assert.deepEqual(await inventory(root), after, 'same spec remains byte-identical');
 });
 
-test('26.2 normal scaffold identifies the first linked or plain classic column as a row header', async (t) => {
+async function prepared262(t: import('node:test').TestContext) {
   const { ctx, root } = await prepared(t);
   await writeJson(path.join(root, '.apex/apexlang.json'), { mmdVersion: '26.2.0+3479' });
   await atomicWrite(
     path.join(root, 'shared-components/lists/navigation-menu.apx'),
     'list navigation-menu (\n    name: Navigation Menu\n    entry home (\n        label: Home\n        link {\n            target: {\n                page: 1\n            }\n        }\n    )\n)\n',
   );
+  return { ctx, root };
+}
+
+test('26.2 interactive report uses date metadata without changing a timestamp query or mask', async (t) => {
+  const { ctx, root } = await prepared262(t);
+  const sql = "select timestamp '2026-07-14 08:02:55.123' as arrival_at from dual";
+  const formatMask = 'YYYY-MM-DD HH24:MI:SS';
+  await writeJson(path.join(ctx.root, 'spec.json'), {
+    pages: [
+      {
+        id: 700,
+        name: 'Shipment times',
+        navigation: false,
+        regions: [
+          {
+            id: 'shipments',
+            type: 'interactiveReport',
+            name: 'Arrivals',
+            sql,
+            columns: [{ name: 'ARRIVAL_AT', heading: 'Arrival time', dataType: 'timestamp', formatMask }],
+          },
+        ],
+      },
+    ],
+  });
+  await scaffold(ctx, 'spec.json');
+  const file = 'pages/p00700-shipment-times.apx';
+  const source = await page(root, file);
+  const field = child(child(source, 'region', 'shipments'), 'column', 'ARRIVAL_AT');
+  assert.equal(get(field.props, 'source.dataType'), 'date');
+  assert.equal(get(field.props, 'appearance.formatMask'), formatMask);
+  assert.ok((await readFile(path.join(root, file), 'utf8')).includes(sql));
+});
+
+test('five independent 26.2 page requests each add one file and leave every previous file intact', async (t) => {
+  const { ctx, root } = await prepared262(t);
+  const datasets = new Set<string>();
+  for (const input of firstPassPages) {
+    const before = await inventory(root);
+    await writeJson(path.join(ctx.root, 'spec.json'), { pages: [input] });
+    const result = await scaffold(ctx, 'spec.json');
+    const file = 'pages/p' + String(input.id).padStart(5, '0') + '-' + input.alias + '.apx';
+    assert.deepEqual(result.files, [file]);
+    assert.equal(before[file], undefined);
+    const after = await inventory(root);
+    delete after[file];
+    assert.deepEqual(after, before);
+    const source = await page(root, file);
+    assert.equal(source.id, String(input.id));
+    for (const region of input.regions) {
+      const queries =
+        region.type === 'chart'
+          ? region.series.map((series) => series.sql)
+          : 'sql' in region && region.sql
+            ? [region.sql]
+            : [];
+      for (const sql of queries) {
+        assert.match(sql, /from dual\b/iu);
+        assert.ok(!datasets.has(sql));
+        datasets.add(sql);
+      }
+    }
+  }
+  assert.equal(firstPassPages.length, 5);
+  assert.equal(datasets.size, 6);
+});
+
+test('26.2 normal scaffold identifies the first linked or plain classic column as a row header', async (t) => {
+  const { ctx, root } = await prepared262(t);
   const reports = nativeScaffoldSpec.pages.find((entry) => entry.id === 10)!;
   const classic = reports.regions.find((region) => region.type === 'classicReport')!;
   assert.ok('columns' in classic);

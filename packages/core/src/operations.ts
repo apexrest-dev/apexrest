@@ -207,7 +207,7 @@ export const schemas = {
     alias: refName.optional(),
     profile: toolchainProfile
       .optional()
-      .describe('Starter APEX release. Defaults to verified env, then installed SQLcl.'),
+      .describe('Starter APEX release. Defaults to the verified env or the latest reviewed profile.'),
     env: env
       .optional()
       .describe('Read the target release from this environment of --project. Omit for offline init.'),
@@ -809,7 +809,7 @@ export const schemas = {
     alias: refName.optional(),
     profile: toolchainProfile
       .optional()
-      .describe('init: explicit release, else verified env or installed SQLcl'),
+      .describe('init: explicit release, else verified env or latest reviewed profile'),
     env: env.optional(),
     appId: z.number().int().positive().optional(),
     workingCopy: z.boolean().optional(),

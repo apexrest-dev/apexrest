@@ -21,10 +21,12 @@ import {
   CODE_LIMIT,
   SEARCH_LINKS,
   SEARCH_PAGE_BYTES,
+  searchPayloadBytes,
   type CodeBlock,
 } from './reference-index.ts';
 import { resourceRoot } from './project.ts';
 import { loadProject, managedHome } from './config.ts';
+import { latestRelease, projectRelease } from './profiles.ts';
 import { readJson, exists, writeJson, canonical, hash } from './fs.ts';
 import { composerProfiles } from './composer/profiles.ts';
 import { exactReadMetadata, Fault, sanitized, verifiedVendorReferencePage } from './result.ts';
@@ -233,7 +235,7 @@ function indexReferences(
   upstream: Reference[],
   file?: string,
   digest?: string,
-  release = '26.1',
+  release: string = latestRelease,
   searchDigest?: string,
 ) {
   const builtins = references.filter(
@@ -412,12 +414,12 @@ function indexReferences(
   };
 }
 const cached = new Map<string, { stamp: string; pending: Promise<ReturnType<typeof indexReferences>> }>();
-/** Explicit selectors win; absent project/profile keeps the established 26.1 default. */
+/** Explicit selectors win, then the project's profile or exported MMD, then the latest bundle. */
 export async function resolveReferenceVersion(project?: string, version?: string) {
   if (version) return version;
-  return project ? ((await loadProject(project)).config.toolchain.profile ?? '26.1') : '26.1';
+  return project ? projectRelease(await loadProject(project)) : latestRelease;
 }
-async function referenceIndex(version = '26.1') {
+async function referenceIndex(version: string = latestRelease) {
   const release = version.split('@')[0] === '26.2' ? '26.2' : '26.1';
   const file = path.join(resourceRoot(), 'references', ...(release === '26.2' ? ['26.2'] : []), 'index.json');
   let info;
@@ -556,13 +558,7 @@ export async function referenceSearch(query: string, version?: string, options: 
     }));
   }
   if (options.corpus === 'components') {
-    // A project supplies context, not a different corpus: the compiler-checked
-    // recipe catalog stays the default. Only an explicit 26.2 version (or an
-    // oracle:26.2 ID) selects the official inventory and public page examples.
-    const official =
-      (version ?? (query.trim().startsWith('oracle:26.2:') ? '26.2' : '')).split('@')[0] === '26.2';
-    // The recipe catalog is version-bound (26.1); a project's profile does not filter it away.
-    const componentVersion = version ?? (options.project ? undefined : selectedVersion);
+    const official = selectedVersion.split('@')[0] === '26.2';
     if (official && query.trim().startsWith('component:')) return [];
     if (official)
       if (options.kind === 'template' || query.trim().startsWith('oracle:26.2:public-template/'))
@@ -574,12 +570,11 @@ export async function referenceSearch(query: string, version?: string, options: 
         kind: 'contract',
         family: 'inventory',
       });
-    return componentSearch(query, componentVersion, options);
+    return componentSearch(query, selectedVersion, options);
   }
   if (query.trim().startsWith('oracle:26.2:public-template/'))
     return publicTemplateSearch(query, selectedVersion, options);
-  if (options.corpus === 'patterns')
-    return patternSearch(query, version ?? (options.project ? undefined : selectedVersion), options);
+  if (options.corpus === 'patterns') return patternSearch(query, selectedVersion, options);
   const terms =
     selectedVersion.split('@')[0] === '26.2' && !identifierQuery(query) && options.kind !== 'grammar'
       ? inventoryTerms(query)
@@ -754,7 +749,7 @@ export async function referenceSearch(query: string, version?: string, options: 
     }),
   );
   const budget = limit === 3 ? SEARCH_PAGE_BYTES : Math.min(16000, 2500 * limit);
-  return fitResults(results, budget, (page) => Buffer.byteLength(JSON.stringify(sanitized(page))));
+  return fitResults(results, budget, (page) => searchPayloadBytes(sanitized(page), limit));
 }
 /** Only verified bundled metadata participates in the optional Decisions shortlist. */
 export async function referenceCandidates(request: string, version: string) {
@@ -811,11 +806,8 @@ export async function referenceRead(
     (await qualifiedRecipes262()).some((recipe) => recipe.id === id)
   )
     return recipe262Read(id, offset, limit);
-  // Recipes found through a 26.2 project's context stay readable under their own 26.1 version.
-  if (id.startsWith('component:'))
-    return componentRead(id, offset, limit, version ?? (project ? undefined : selectedVersion));
-  if (id.startsWith('pattern:'))
-    return patternRead(id, offset, limit, version ?? (project ? undefined : selectedVersion));
+  if (id.startsWith('component:')) return componentRead(id, offset, limit, selectedVersion);
+  if (id.startsWith('pattern:')) return patternRead(id, offset, limit, selectedVersion);
   const index = await referenceIndex(selectedVersion);
   const item = index.byId.get(id) ?? index.byId.get(index.bySymbol.get(id.replace(/^grammar:/, '')) ?? '');
   if (!item || (version && !versionMatches(item.version, version)))

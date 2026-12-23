@@ -229,6 +229,14 @@ end;
     ['PACKAGE'],
   );
   assert.equal(db.scalar("select count(*) from user_source where name = 'P'"), 3);
+  assert.equal(
+    db.scalar("select count(*) from user_scheduler_running_jobs where job_name = 'QASK_CLOSE_OLD_SESSIONS'"),
+    0,
+  );
+  assert.equal(
+    db.scalar("select count(*) from user_objects where object_name = 'USER_SCHEDULER_RUNNING_JOBS'"),
+    0,
+  );
   assert.equal(db.scalar("select count(*) from session_privs where privilege = 'CREATE JOB'"), 1);
 });
 

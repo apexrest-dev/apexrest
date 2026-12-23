@@ -18,6 +18,7 @@ import { performance } from 'node:perf_hooks';
 import { createInterface } from 'node:readline/promises';
 import {
   connectHarness,
+  defaultProfile,
   privateCopy,
   fileInventory,
   runProcess,
@@ -31,7 +32,7 @@ import { sha256 } from './lib/release.mjs';
 const { values } = parseArgs({
   options: {
     host: { type: 'string' },
-    profile: { type: 'string', default: '26.1' },
+    profile: { type: 'string' },
     project: { type: 'string' },
     env: { type: 'string', default: 'test' },
     tasks: { type: 'string' },
@@ -44,7 +45,6 @@ const { values } = parseArgs({
   },
 });
 assert.ok(['codex', 'claude'].includes(values.host));
-assert.ok(['26.1', '26.2'].includes(values.profile));
 assert.ok(values.project && values.output);
 assert.ok(!values['allow-app-writes'] || values['user-request']);
 const project = path.resolve(values.project),
@@ -55,6 +55,8 @@ assert.ok(output.startsWith(path.resolve('docs/evidence') + path.sep));
 assert.ok(Number.isInteger(count) && count >= 3 && count <= 30);
 const config = JSON.parse(await readFile(path.join(project, 'apexrest.json'), 'utf8')),
   target = config.environments[values.env];
+values.profile ??= config.toolchain.profile ?? defaultProfile;
+assert.ok(['26.1', '26.2'].includes(values.profile));
 assert.equal(config.toolchain.profile, values.profile);
 assert.ok(['dev', 'development', 'qa', 'test'].includes(target?.kind));
 const catalog = JSON.parse(await readFile('tests/plugin-server/agent-tasks.cases.json', 'utf8')),

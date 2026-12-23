@@ -23,9 +23,13 @@ export function databaseMeetsApex262Minimum(version: string) {
 }
 
 /** Read the real vendor metadata; never rewrite or infer an MMD build. */
-export async function sourceMmdVersion(source: string): Promise<string | null> {
+export function sourceMmdVersion(source: string): Promise<string | null> {
+  return readMmdVersion(path.join(source, '.apex/apexlang.json'));
+}
+
+export async function readMmdVersion(file: string): Promise<string | null> {
   try {
-    const value: unknown = JSON.parse(await readFile(path.join(source, '.apex/apexlang.json'), 'utf8'));
+    const value: unknown = JSON.parse(await readFile(file, 'utf8'));
     const version = (value as { mmdVersion?: unknown } | null)?.mmdVersion;
     return typeof version === 'string' && /^\d+\.\d+\.\d+\+\d+$/.test(version) ? version : null;
   } catch {

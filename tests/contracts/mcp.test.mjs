@@ -88,6 +88,7 @@ test('real stdio MCP initialize/list/call, CLI parity and bounded catalog', asyn
   });
   const domain = JSON.parse(reference.content[0].text);
   assert.equal(domain.ok, true);
+  assert.ok(domain.data.length && domain.data.every((entry) => entry.version.startsWith('26.2')));
   const cli = spawnSync(
     process.execPath,
     [path.join(runtime, 'apexrest.mjs'), 'docs', 'search', 'validate', '--json'],
@@ -135,7 +136,7 @@ test('real stdio MCP initialize/list/call, CLI parity and bounded catalog', asyn
   assert.deepEqual(JSON.parse(componentCli.stdout).data, componentDomain.data);
   const componentPage = await client.callTool({
     name: 'apexrest_reference',
-    arguments: { mode: 'read', id: componentDomain.data[0].id },
+    arguments: { mode: 'read', version: '26.1', id: componentDomain.data[0].id },
   });
   const componentPageDomain = JSON.parse(componentPage.content[0].text);
   assert.equal(componentPageDomain.ok, true);
@@ -305,13 +306,23 @@ for (const profile of ['codex-compat'])
           (
             await client.callTool({
               name: 'apexrest_reference',
-              arguments: { mode: 'read', id: 'oracle-form-example', limit: 80 },
+              arguments: { mode: 'read', version: '26.1', id: 'oracle-form-example', limit: 80 },
             })
           ).content[0].text,
         );
         assert.equal(found.ok, true);
         assert.ok(found.data.source.startsWith('https://github.com/oracle/skills/'));
         assert.equal(found.data.content.length, 80);
+        const latest = JSON.parse(
+          (
+            await client.callTool({
+              name: 'apexrest_reference',
+              arguments: { mode: 'read', id: 'apexlang-lifecycle', limit: 80 },
+            })
+          ).content[0].text,
+        );
+        assert.equal(latest.ok, true);
+        assert.equal(latest.data.id, 'oracle:26.2:guide/file-import');
       } finally {
         await client.close();
       }

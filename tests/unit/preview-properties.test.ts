@@ -141,12 +141,14 @@ test('the Oracle sample applications pass the property check', () => {
       const text = fs.readFileSync(path.join(directory, file), 'utf8');
       for (const match of text.matchAll(/````apexlang\n([^]*?)\n````/gu)) {
         pages += 1;
-        for (const finding of checkComponentProperties(parseApexLang(match[1]!, file), undefined, catalog))
+        for (const finding of checkComponentProperties(parseApexLang(match[1]!, file), undefined, catalog, {
+          mmdVersion: '26.2.0+3479',
+        }))
           findings.push(`${app}/${file}: ${finding.message}`);
       }
     }
   }
-  assert.ok(pages > 1000, `sample pages parsed: ${pages}`);
+  assert.equal(pages, 1377);
   assert.deepEqual(findings, []);
 });
 
@@ -191,6 +193,25 @@ ${children}
 `;
 
 const column = (name: string, body: string) => `        column ${name} (\n${body}\n        )\n`;
+
+test('26.2 classic print output accepts known fields only when printing is enabled', () => {
+  const report = (enabled: boolean, field: string) =>
+    region(
+      'reports',
+      'classicReport',
+      `        printing {
+            enabled: ${enabled}
+        }
+        output {
+            linkText: Download
+            ${field}: pdf
+        }`,
+    );
+  assert.deepEqual(findings(report(true, 'format'), '26.2.0+3479'), []);
+  assert.match(findings(report(false, 'format'), '26.2.0+3479')[0]!, /unknown property group "output"/);
+  assert.match(findings(report(true, 'bogus'), '26.2.0+3479')[0]!, /output.bogus/);
+  assert.match(findings(report(true, 'format'), '26.1.0+3102')[0]!, /unknown property group "output"/);
+});
 
 test('pagination types are checked per report type, and showAll needs MMD 26.2', () => {
   const pagination = (type: string) => `        pagination {\n            type: ${type}\n        }`;
@@ -293,7 +314,7 @@ test('native calendar links require structured targets even when the compiler ac
   assert.deepEqual(findings(region('plain', 'staticContent', '')), []);
 });
 
-test('APEX 26.1 interactive report column datatypes use native case-sensitive codes', () => {
+test('interactive report column datatypes follow the release-specific native codes', () => {
   const report = (dataType: string, type = 'interactiveReport') =>
     region(
       'transactions',
@@ -329,6 +350,9 @@ test('APEX 26.1 interactive report column datatypes use native case-sensitive co
   );
   assert.deepEqual(findings(report('number'), '26.2'), []);
   assert.deepEqual(findings(report('varchar2'), '26.2'), []);
+  assert.match(findings(report('timestamp'), '26.2.0+3479')[0]!, /source.dataType.*date/);
+  for (const type of ['boolean', 'clob', 'date', 'number', 'other', 'varchar2'])
+    assert.deepEqual(findings(report(type), '26.2.0+3479'), []);
   assert.deepEqual(findings(report('number')), []);
 });
 

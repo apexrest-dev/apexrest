@@ -2,11 +2,11 @@
 
 Source reference only. A page is not a standalone recipe: preserve its application dependency closure, table/API contracts, shared components, plug-ins, static assets and destination pages. No local compiler, SQL execution, import or browser verification is implied. Preserve target authentication and authorization when adapting.
 
-Source: https://github.com/oracle/apex/blob/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00090-project-group.apx
+Source: https://github.com/oracle/apex/blob/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00090-project-group.apx
 
 Copyright (c) Oracle and/or its affiliates. UPL-1.0; see ORACLE-LICENSE.txt.
 
-APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: 7c1aa8e86d536ccf73b8b688d56a41841c8ea74e53b77a794961ef98ccc453da.
+APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: b134fdfb938c7ea81fa9dd9724184e71341b1f67258099b7870774a20b39224e.
 
 Application dependency inventory: oracle:26.2:public-template/strategic-planner/dependencies.
 
@@ -164,6 +164,11 @@ page 90 (
         appearance {
             template: @/optional-floating
             templateOptions: #DEFAULT#
+        }
+        source {
+            formRegion: @nomenclature-project
+            column: IS_ACTIVE_YN
+            dataType: varchar2
         }
         default {
             type: static

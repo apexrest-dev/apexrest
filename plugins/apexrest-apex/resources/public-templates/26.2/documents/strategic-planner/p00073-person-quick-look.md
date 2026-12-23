@@ -2,11 +2,11 @@
 
 Source reference only. A page is not a standalone recipe: preserve its application dependency closure, table/API contracts, shared components, plug-ins, static assets and destination pages. No local compiler, SQL execution, import or browser verification is implied. Preserve target authentication and authorization when adapting.
 
-Source: https://github.com/oracle/apex/blob/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00073-person-quick-look.apx
+Source: https://github.com/oracle/apex/blob/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/strategic-planner/apexlang/strategic-planner/pages/p00073-person-quick-look.apx
 
 Copyright (c) Oracle and/or its affiliates. UPL-1.0; see ORACLE-LICENSE.txt.
 
-APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: d757373e62851bbdfb7b2b6e91524f12c670d17a08f54e490472b9fbb96a068f.
+APEX 26.2; MMD 26.2.0+3479. Original source SHA-256: a14099f6d2ea340647dbb563e4cbc7648c1209398517a0cb7a6c1f542658803a.
 
 Application dependency inventory: oracle:26.2:public-template/strategic-planner/dependencies.
 
@@ -1715,7 +1715,7 @@ page 73 (
             type: sqlQuery
             sqlQuery:
                 ```sql
-                select t.event_type, 
+                select t.event_type || case when t.general_event_yn = 'Y' then ' *' end event_type, 
                        e.event_date, e.event_name,
                        case when s.recur_freq is not null
                             then 'Repeats '||decode(s.recur_freq, 'D', 'Daily', 'WD', 'Weekdays', 'W', 'Weekly', 
@@ -1749,6 +1749,9 @@ page 73 (
                 t-Region--noUI
                 t-Region--scrollBody
             ]
+        }
+        headerAndFooter {
+            footerText: * after Event Type indicates a general event which may (or may not) affect this &NOMENCLATURE_USER.
         }
         serverSideCondition {
             type: itemIsNotNull

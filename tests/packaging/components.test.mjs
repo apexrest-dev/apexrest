@@ -243,7 +243,7 @@ test('installed plugin reads components and legacy references offline from a pro
   ]);
   assert.ok(metric.length > 0 && metric.length <= 3);
   assert.ok(metric.some((entry) => entry.id.includes('metric-card')));
-  const page = invoke(['read', metric[0].id]);
+  const page = invoke(['read', metric[0].id, '--version', '26.1']);
   assert.equal(page.classification, 'component-reference-data');
   assert.equal(page.compatibility.apexVersion, '26.1');
   assert.ok(page.content.length);
@@ -270,6 +270,8 @@ test('installed plugin reads components and legacy references offline from a pro
         'template',
         '--family',
         family,
+        '--version',
+        '26.1',
         '--limit',
         '3',
       ]);
@@ -279,7 +281,10 @@ test('installed plugin reads components and legacy references offline from a pro
       );
     }
   }
-  const old = invoke(['search', 'validate']);
+  const current = invoke(['search', 'Forms Patterns', '--corpus', 'components', '--kind', 'template']);
+  assert.ok(current[0].id.startsWith('oracle:26.2:public-template/forms-patterns/'));
+  assert.equal(invoke(['read', current[0].id]).compatibility.mmdVersion, '26.2.0+3479');
+  const old = invoke(['search', 'validate', '--version', '26.1']);
   assert.ok(old.some((entry) => !entry.id.startsWith('component:')));
   assert.equal(invoke(['read', 'apexlang-lifecycle']).classification, 'vendor-reference-data');
   assert.deepEqual(await files(work), [], 'Reference operations must not initialize a project.');
