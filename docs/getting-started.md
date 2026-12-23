@@ -18,15 +18,15 @@ You install the plugin, let it install Java and SQLcl, configure a direct SQLcl 
 
 Two other starting points:
 
-- **Already using APEX 26.2?** Start with [partial imports: update a page and its shared components](apex-26.2.md#quick-start-from-an-updated-checkout). Use the updated checkout runtime and the reviewed 26.2 compiler. `dependencies install --project PATH` installs SQLcl 26.3 from the project's toolchain lock; without a project it installs the 26.1 baseline.
+- **Already using APEX 26.2?** Start with [partial imports](apex-26.2.md#quick-start-from-an-updated-checkout). Use `dependencies install --project PATH` to follow the project lock. Outside a project the installer uses the latest reviewed profile, currently APEX 26.2 with SQLcl 26.3.
 - **Working in a cloud task?** See [Codex Cloud](#codex-cloud).
 
 ## Which version this guide describes
 
-This guide describes the current 3.1.0 source bundle, including APEX 26.2 partial imports.
+This guide covers APEXREST 3.1.0, including APEX 26.2 partial imports.
 
-- Install from the source repository for these features.
-- Check the version and capabilities of a separately published npm package.
+- For Codex or Claude Code, register the plugin using the instructions below.
+- For the standalone CLI, run `npm install -g apexrest` and check `apexrest version`. The [3.1.0 npm package](https://www.npmjs.com/package/apexrest/v/3.1.0) defaults to the APEX 26.2 profile for APEX 26.2.1. An existing project keeps its reviewed toolchain lock.
 - See [release notes](release-notes.md) and [implementation status](implementation-status.md) for the current scope and qualification requirements.
 
 ## Prerequisites
@@ -227,7 +227,9 @@ Name a new or empty directory and a template:
 
 > Use APEXREST to create a blank application in a new `sales-app` project. Configure the identified test target, add a dashboard using real source measures, then ship it to that target and verify it in the browser.
 
-The agent calls `apexrest_project` `action:init` with `directory` and `template` (`blank-app` or `customer-crm`). For a new starter pass `profile` (`26.1` or `26.2`). CLI example — `apexrest project init crm --profile 26.2`. Without it, an explicit reference project and environment select the verified target release. Offline init defaults to the installed supported SQLcl build. The result names the selected profile, provenance, compiler and Oracle-generated MMD. A conflicting override or nonempty directory blocks publication. Existing-app adoption keeps the original metadata.
+Run `apexrest project init crm` or use `apexrest_project` with `action:init`, `directory` and `template` (`blank-app` or `customer-crm`). Offline starters and setup outside a project use the latest reviewed profile. For APEX 26.2.1 the profile is `26.2`, with SQLcl `26.3.0.260.1620` and Oracle MMD `26.2.0+3479`. A later patch in the same release line can use the same compatible tuple. The installer uses reviewed artifacts only.
+
+An explicit reference project and environment select the verified target release. Use `--profile 26.1` for a legacy starter. A conflicting target or compiler blocks generation before any project files are published. Existing applications retain their source metadata and project lock. To refresh after a cloud upgrade, follow the [26.2 toolchain guide](apex-26.2.md#select-the-262-toolchain).
 
 ### Existing application
 

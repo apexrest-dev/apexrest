@@ -2,32 +2,34 @@
 
 This page lists the public Oracle APEXlang `.apx` sources that were reviewed for the reference library: the exact revisions, licenses, counts and exclusions. It is for anyone who starts from a public Oracle sample page or needs to check where a recipe comes from.
 
-- The source inventory was checked on 2026-10-11 and refreshed on 2026-10-14 and 2026-10-15 using web discovery, GitHub repository and code search, live GitHub recursive trees, immutable source archives and license text.
+- The 2026-12-14 review compared the Oracle APEX 26.2 branch and Oracle APEXlang skills with the bundled sources using immutable archives, file hashes, release metadata and license text.
 - It covers Oracle APEXlang `.apx` sources.
 - Source counts describe files and applications, not independently verified ready components.
 
 | Source family                                                           | What it contributes                                                     |
 | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| [Official Oracle APEX applications](#official-oracle-apex-applications) | The 1,350-page public reference library and 26 compiler-checked recipes |
+| [Official Oracle APEX applications](#official-oracle-apex-applications) | The 1,377-page public reference library and 26 compiler-checked recipes |
 | [Official Oracle skills examples](#official-oracle-skills-examples)     | Example applications, a scaffold and 67 compiler-checked recipes        |
 | [Community sources reviewed](#community-sources-reviewed)               | Seventeen licensed discovery candidates                                 |
 | [Exclusions and search limits](#exclusions-and-search-limits)           | Sources that are not additional ready template content, and why         |
 
 ## Scope and verification
 
-- Oracle APEX 26.2 contributes **33 complete source applications**, **2,961 `.apx` files** and **1,506 page files** at one pinned commit. The page reference intake selects **1,350 page files** with page numbers greater than 0 and less than 9999. This numerical filter excludes global pages and high-numbered pages; it does not by itself identify every login, administration or scaffolding page.
+- Oracle APEX 26.2 contributes **36 complete source applications**, **3,046 `.apx` files** and **1,539 page files** at one pinned commit. The page reference intake selects **1,377 page files** with page numbers greater than 0 and less than 9999. This numerical filter excludes global pages and high-numbered pages; it does not by itself identify every login, administration or scaffolding page.
 - The Oracle skills repository contains **456 `.apx` files** across its 26.1 and 26.2 example applications and scaffold. Its three 26.2 example applications contain **242 `.apx` files**, including **94 page files**. Versioned copies and scaffold duplicates are not additional unique templates.
 - Seventeen licensed community candidates were inspected separately: seven on 2026-10-11 and ten more on 2026-10-14. They are discovery candidates, not automatically accepted ready recipes. Parser fixtures, intentional fault laboratories, duplicated vendor scaffolds and unlicensed sources are not treated as ready components.
 - Public source inspection confirms file identity, declared metadata and license. It does **not** confirm Oracle compilation, schema availability, an error-free server import or browser behavior. A copied page often depends on the rest of its original application.
 
 The Oracle page intake is a reference corpus. A recipe becomes ready only after its dependency closure, adaptation contract and required compiler checks are recorded in the recipe registry. Catalog inclusion must retain this distinction.
 
+The December review added 27 pages from Faceted Search Patterns (11), Forms Patterns (10) and Sample Directory Search (6). It refreshed 12 existing page bodies. SQLcl `26.3.0.260.1620` compiled the three complete new applications offline with zero warnings. These checks cover each application's source tree. Individual pages still require the dependencies listed in their application guide.
+
 ## Official Oracle APEX applications
 
-- Repository: [oracle/apex, pinned 26.2 source](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190).
-- All 33 application metadata files declare `mmdVersion: 26.2.0+3479`.
-- The application sources are licensed under [UPL-1.0](https://github.com/oracle/apex/blob/fbe095e4c6e783b3fa930ffae927e4826e549190/LICENSE.txt). Preserve the Oracle copyright and license notice when redistributing source or adapted substantial portions.
-- Review applicable [third-party notices](https://github.com/oracle/apex/blob/fbe095e4c6e783b3fa930ffae927e4826e549190/THIRD_PARTY_LICENSES.txt) before copying JavaScript libraries, images, fonts or other supporting assets.
+- Repository: [oracle/apex, pinned 26.2 source](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c).
+- All 36 application metadata files declare `mmdVersion: 26.2.0+3479`.
+- The application sources are licensed under [UPL-1.0](https://github.com/oracle/apex/blob/4124cd1dac0405d0ff20d0279945264167ae4e7c/LICENSE.txt). Preserve the Oracle copyright and license notice when redistributing source or adapted substantial portions.
+- Review applicable [third-party notices](https://github.com/oracle/apex/blob/4124cd1dac0405d0ff20d0279945264167ae4e7c/THIRD_PARTY_LICENSES.txt) before copying JavaScript libraries, images, fonts or other supporting assets.
 
 How to read the tables:
 
@@ -39,55 +41,58 @@ How to read the tables:
 
 | Application                                                                                                                                                                                  | All pages | Selected | Topics                                                                          |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------: | -------: | ------------------------------------------------------------------------------- |
-| [APEX PWA Reference](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/apex-pwa-reference/apexlang/apex-pwa-reference)                                |        16 |       15 | PWA appearance, installation, push notifications, offline behavior, geolocation |
-| [APEXToGo](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/apextogo/apexlang/apextogo)                                                              |        18 |       14 | Restaurant discovery, product cards, cart, order detail, account pages          |
-| [Brookstrut Sample App](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/brookstrut-sample-app/apexlang/brookstrut)                                  |        48 |       46 | Sales dashboards, content rows, stores, products, charts, calendars             |
-| [Image Support for Rich Text Editor](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/image-support-rte/apexlang/image-support-rte)                  |         7 |        5 | Rich text editing, uploaded images, image display                               |
-| [Sample Duality Views](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/json-duality-views/apexlang/json-duality-views)                              |        12 |       10 | JSON relational duality, document-backed forms and reports                      |
-| [JSON Sample Sources](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/json-sample-sources/apexlang/json-sample-sources)                             |        33 |       31 | JSON sources and data access examples                                           |
-| [Sample Application Search](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-application-search/apexlang/sample-application-search)           |        31 |       29 | Application search and result navigation                                        |
-| [Sample Workflow, Approvals, and Tasks](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-approvals/apexlang/sample-workflow-approvals)        |        34 |       32 | Approvals, tasks, workflows and participant actions                             |
-| [Sample Calendar](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-calendar/apexlang/sample-calendar)                                         |        37 |       37 | Calendar views, editing, drag and drop, styling and client events               |
-| [Sample Cards](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-cards/apexlang/sample-cards)                                                  |        25 |       23 | Card media, actions, template directives, faceted search and empty states       |
-| [Sample Charts](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-charts/apexlang/sample-charts)                                               |        49 |       49 | JET chart families, dashboards, axes, formatting, interactions                  |
-| [Sample Collections](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-collections/apexlang/sample-collections)                                |        14 |       14 | APEX collections and session-scoped data examples                               |
-| [Sample Data Loading](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-data-loading/apexlang/sample-data-loading)                             |        18 |       18 | Data loading definitions, upload and import flows                               |
-| [Sample Document Generator](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-document-generator/apexlang/sample-docgen)                       |         4 |        1 | Document generation and output selection                                        |
-| [Sample Dynamic Actions](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-dynamic-actions/apexlang/sample-dynamic-actions)                    |        27 |       27 | Enable/disable, show/hide, refresh, debounce, throttle and value setting        |
-| [Sample Email Authentication](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-email-authentication/apexlang/ema)                             |        16 |        4 | Email authentication and account flows                                          |
-| [Sample File Upload and Download](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-file-upload-download/apexlang/sample-file-upload-download) |        13 |       12 | Upload, download and file management                                            |
-| [Sample Interactive Grids](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-interactive-grids/apexlang/sample-interactive-grids)              |        49 |       49 | Reporting, paging, editing, validation, master-detail and customization         |
-| [Sample Maps](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-maps/apexlang/sample-maps)                                                     |        17 |       15 | Heat maps, extrusion, layers, spatial search and report coordination            |
-| [Sample Master Detail](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-master-detail/apexlang/sample-master-detail)                          |        34 |       33 | Side-by-side, stacked and drill-down compositions                               |
-| [Sample Reporting](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-reporting/apexlang/sample-reporting)                                      |        42 |       42 | Interactive and classic reports, analytics, filtering, cards and facets         |
-| [Sample REST Services](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-rest-services/apexlang/sample-rest-services)                          |        37 |       35 | REST data sources, service-backed reports and forms                             |
-| [Sample Trees](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-trees/apexlang/sample-trees)                                                  |        11 |       11 | Hierarchical navigation, project trees and task editing                         |
-| [Sample Vector Search](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-vector-search/apexlang/sample-vector-search)                          |        27 |       25 | Vector search configuration and search interfaces                               |
-| [Universal Theme 26.2 Reference](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/universal-theme-reference/apexlang/ut)                             |       122 |      120 | Universal Theme page, region, item, list and layout examples                    |
-| [Oracle APEX UX Pattern Catalog](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/ux-pattern-catalog/apexlang/ux-pattern-catalog)                    |        28 |       27 | Page compositions, activity, forms, dashboards and detail views                 |
+| [APEX PWA Reference](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/apex-pwa-reference/apexlang/apex-pwa-reference)                                |        16 |       15 | PWA appearance, installation, push notifications, offline behavior, geolocation |
+| [APEXToGo](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/apextogo/apexlang/apextogo)                                                              |        18 |       14 | Restaurant discovery, product cards, cart, order detail, account pages          |
+| [Brookstrut Sample App](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/brookstrut-sample-app/apexlang/brookstrut)                                  |        48 |       46 | Sales dashboards, content rows, stores, products, charts, calendars             |
+| [Image Support for Rich Text Editor](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/image-support-rte/apexlang/image-support-rte)                  |         7 |        5 | Rich text editing, uploaded images, image display                               |
+| [Sample Duality Views](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/json-duality-views/apexlang/json-duality-views)                              |        12 |       10 | JSON relational duality, document-backed forms and reports                      |
+| [JSON Sample Sources](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/json-sample-sources/apexlang/json-sample-sources)                             |        33 |       31 | JSON sources and data access examples                                           |
+| [Faceted Search Patterns](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/faceted-search-pattern/apexlang/oracle-apex-faceted-search-patterns)      |        13 |       11 | Cards, reports, maps, calendars, dashboards and grouped results                 |
+| [Forms Patterns](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/forms-patterns/apexlang/sample-forms)                                              |        12 |       10 | Expense forms, receipts, categories and editable grids                          |
+| [Sample Directory Search](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-directory-search/apexlang/sample-directory-search)                 |         8 |        6 | Employee directory, content rows and Oracle Text search                         |
+| [Sample Application Search](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-application-search/apexlang/sample-application-search)           |        31 |       29 | Application search and result navigation                                        |
+| [Sample Workflow, Approvals, and Tasks](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-approvals/apexlang/sample-workflow-approvals)        |        34 |       32 | Approvals, tasks, workflows and participant actions                             |
+| [Sample Calendar](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-calendar/apexlang/sample-calendar)                                         |        37 |       37 | Calendar views, editing, drag and drop, styling and client events               |
+| [Sample Cards](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-cards/apexlang/sample-cards)                                                  |        25 |       23 | Card media, actions, template directives, faceted search and empty states       |
+| [Sample Charts](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-charts/apexlang/sample-charts)                                               |        49 |       49 | JET chart families, dashboards, axes, formatting, interactions                  |
+| [Sample Collections](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-collections/apexlang/sample-collections)                                |        14 |       14 | APEX collections and session-scoped data examples                               |
+| [Sample Data Loading](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-data-loading/apexlang/sample-data-loading)                             |        18 |       18 | Data loading definitions, upload and import flows                               |
+| [Sample Document Generator](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-document-generator/apexlang/sample-docgen)                       |         4 |        1 | Document generation and output selection                                        |
+| [Sample Dynamic Actions](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-dynamic-actions/apexlang/sample-dynamic-actions)                    |        27 |       27 | Enable/disable, show/hide, refresh, debounce, throttle and value setting        |
+| [Sample Email Authentication](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-email-authentication/apexlang/ema)                             |        16 |        4 | Email authentication and account flows                                          |
+| [Sample File Upload and Download](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-file-upload-download/apexlang/sample-file-upload-download) |        13 |       12 | Upload, download and file management                                            |
+| [Sample Interactive Grids](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-interactive-grids/apexlang/sample-interactive-grids)              |        49 |       49 | Reporting, paging, editing, validation, master-detail and customization         |
+| [Sample Maps](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-maps/apexlang/sample-maps)                                                     |        17 |       15 | Heat maps, extrusion, layers, spatial search and report coordination            |
+| [Sample Master Detail](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-master-detail/apexlang/sample-master-detail)                          |        34 |       33 | Side-by-side, stacked and drill-down compositions                               |
+| [Sample Reporting](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-reporting/apexlang/sample-reporting)                                      |        42 |       42 | Interactive and classic reports, analytics, filtering, cards and facets         |
+| [Sample REST Services](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-rest-services/apexlang/sample-rest-services)                          |        37 |       35 | REST data sources, service-backed reports and forms                             |
+| [Sample Trees](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-trees/apexlang/sample-trees)                                                  |        11 |       11 | Hierarchical navigation, project trees and task editing                         |
+| [Sample Vector Search](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-vector-search/apexlang/sample-vector-search)                          |        27 |       25 | Vector search configuration and search interfaces                               |
+| [Universal Theme 26.2 Reference](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/universal-theme-reference/apexlang/ut)                             |       122 |      120 | Universal Theme page, region, item, list and layout examples                    |
+| [Oracle APEX UX Pattern Catalog](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/ux-pattern-catalog/apexlang/ux-pattern-catalog)                    |        28 |       27 | Page compositions, activity, forms, dashboards and detail views                 |
 
 ### Starter applications
 
 | Application                                                                                                                                                 | All pages | Selected | Topics                                                             |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------: | -------: | ------------------------------------------------------------------ |
-| [Customers](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/customers/apexlang/customers)                         |       127 |      125 | Customer records, contacts, activity, files and administration     |
-| [Opportunities](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/opportunities/apexlang/opportunities)             |       153 |      152 | Opportunity pipeline, account details, activity and administration |
-| [Poll](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/poll/apexlang/poll)                                        |        83 |       79 | Poll authoring, responses, results and administration              |
-| [qAsk](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/qask/apexlang/qask)                                        |        42 |       18 | Questions, answers and discussion                                  |
-| [Strategic Planner](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/strategic-planner/apexlang/strategic-planner) |       277 |      200 | Planning, strategy, initiatives and reporting                      |
-| [Team Calendar](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/starter-apps/team-calendar/apexlang/team-calendar)             |        51 |       50 | Team events, calendar views, access control and administration     |
+| [Customers](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/customers/apexlang/customers)                         |       127 |      125 | Customer records, contacts, activity, files and administration     |
+| [Opportunities](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/opportunities/apexlang/opportunities)             |       153 |      152 | Opportunity pipeline, account details, activity and administration |
+| [Poll](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/poll/apexlang/poll)                                        |        83 |       79 | Poll authoring, responses, results and administration              |
+| [qAsk](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/qask/apexlang/qask)                                        |        42 |       18 | Questions, answers and discussion                                  |
+| [Strategic Planner](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/strategic-planner/apexlang/strategic-planner) |       277 |      200 | Planning, strategy, initiatives and reporting                      |
+| [Team Calendar](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/starter-apps/team-calendar/apexlang/team-calendar)             |        51 |       50 | Team events, calendar views, access control and administration     |
 
 ### Utility applications
 
 | Application                                                                                                                                                                                         | All pages | Selected | Topics                             |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------: | -------: | ---------------------------------- |
-| [Oracle Cloud Apps REST Data Source Explorer](https://github.com/oracle/apex/tree/fbe095e4c6e783b3fa930ffae927e4826e549190/utility-apps/cloud-apps-rest-explorer/apexlang/cloud-apps-rest-explorer) |         4 |        2 | Cloud application REST exploration |
+| [Oracle Cloud Apps REST Data Source Explorer](https://github.com/oracle/apex/tree/4124cd1dac0405d0ff20d0279945264167ae4e7c/utility-apps/cloud-apps-rest-explorer/apexlang/cloud-apps-rest-explorer) |         4 |        2 | Cloud application REST exploration |
 
 Universal Theme Reference and UX Pattern Catalog overlap with the existing component and pattern source families. Their page sources provide additional reference detail; counting every page as a new ready recipe would overstate the expansion.
 
 ### Dependencies and adaptation
 
-The full application payloads total 49,883,949 uncompressed bytes.
+The 36 application directories contain 4,244 files totaling 52,357,597 uncompressed bytes, including supporting files.
 
 What the pages depend on:
 
@@ -106,22 +111,13 @@ For a reusable recipe:
 
 Import and browser evidence remain separate. Do not remove source-declared MMD requirements or silently claim 26.1 compatibility for 26.2 examples.
 
-A useful dependency-light extraction candidate is [Dynamic Actions: Debounce and Throttle](https://github.com/oracle/apex/blob/fbe095e4c6e783b3fa930ffae927e4826e549190/sample-apps/sample-dynamic-actions/apexlang/sample-dynamic-actions/pages/p00021-debounce-and-throttle.apx). Its interaction is client-side, but breadcrumb and authorization references still require adaptation. Most richer reporting, card and chart examples require their source data contract.
+A useful dependency-light extraction candidate is [Dynamic Actions: Debounce and Throttle](https://github.com/oracle/apex/blob/4124cd1dac0405d0ff20d0279945264167ae4e7c/sample-apps/sample-dynamic-actions/apexlang/sample-dynamic-actions/pages/p00021-debounce-and-throttle.apx). Its interaction is client-side, but breadcrumb and authorization references still require adaptation. Most richer reporting, card and chart examples require their source data contract.
 
-### 2026-11-01 refresh
+### Reference and recipe sources
 
-The `oracle/apex` [26.2 branch](https://github.com/oracle/apex/tree/244dd3691fa5c2897a069fc912b149b9c2853679) moved from the pinned commit to `244dd3691fa5c2897a069fc912b149b9c2853679`. It adds three UPL-1.0 sample applications (85 new `.apx` files) and changes six UX Pattern Catalog files. Page counts include global and login pages:
+The 26.2 library includes Faceted Search Patterns, Forms Patterns and Sample Directory Search. Together these add 27 selected pages. The three complete source applications passed offline Oracle validation with SQLcl `26.3.0.260.1620` and their own `26.2.0+3479` metadata. When reusing a page, inspect its dependencies and validate the adapted application independently.
 
-| Application                                                                                                                                                                             | Pages | Topics                                                                                                          |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----: | --------------------------------------------------------------------------------------------------------------- |
-| [Faceted Search Patterns](https://github.com/oracle/apex/tree/244dd3691fa5c2897a069fc912b149b9c2853679/sample-apps/faceted-search-pattern/apexlang/oracle-apex-faceted-search-patterns) |    13 | Faceted search with content row, cards, search-only report, map, calendar, timeline, dashboard and grouped rows |
-| [Forms Patterns](https://github.com/oracle/apex/tree/244dd3691fa5c2897a069fc912b149b9c2853679/sample-apps/forms-patterns/apexlang/sample-forms)                                         |    12 | Expense report forms, receipts, categories and an editable grid                                                 |
-| [Sample Directory Search](https://github.com/oracle/apex/tree/244dd3691fa5c2897a069fc912b149b9c2853679/sample-apps/sample-directory-search/apexlang/sample-directory-search)            |     8 | Employee directory, hero search, content row and Oracle Text search                                             |
-
-- The `main` branch now publishes release downloads instead of `.apx` trees, and `oracle/skills` is unchanged at `014cdb29f12dfa6a689bbe8a80ee1c5f0bf15be1`.
-- The 1,350-page public reference library stays pinned to the earlier commit; the new applications are not imported as reference pages.
-- Twenty-six compiler-checked recipes are adapted from this commit (Sample Charts, Sample Maps, Sample Dynamic Actions and the three new applications), and 67 more from the `oracle/skills` 26.1 generation templates.
-- Each recipe records its single upstream path and SHA-256.
+The compiler-checked recipe registry retains its own upstream revisions, including [the revision used for 26 adaptations](https://github.com/oracle/apex/tree/244dd3691fa5c2897a069fc912b149b9c2853679). Each recipe records its source path and SHA-256.
 
 ## Official Oracle skills examples
 

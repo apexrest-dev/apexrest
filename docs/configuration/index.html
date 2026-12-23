@@ -34,7 +34,7 @@
 </div>
 <ul>
 <li><code>toolchain.lockFile</code>: <code>setup</code> and <code>dependencies install</code> with <code>--project</code>, or run from the project root (the folder that holds <code>apexrest.json</code>; subfolders are not searched), install and record the Node.js, Java and SQLcl this lock pins. Its entries must match a lock shipped with the plugin.</li>
-<li><code>toolchain.profile</code>: existing projects without it retain 26.1 behavior; selecting a profile does not upgrade a database or rewrite Oracle source metadata. See <a href="/apexrest/apex-26.2/">APEX 26.2 support</a> for the matching compiler lock and partial-import requirements.</li>
+<li>A project&#39;s <code>toolchain.profile</code> selects authoring references. If omitted, reference selection uses the exported Oracle MMD, then the latest reviewed release. APEX 26.2.1 uses profile <code>26.2</code>. Compiler operations follow the project lock. Changing the profile leaves the database and source metadata unchanged. See <a href="/apexrest/apex-26.2/">APEX 26.2 support</a> for compiler and partial-import requirements.</li>
 <li><code>decisionApi</code>: the key comes from the process environment first, then the explicitly configured private ignored ENV file. Selection falls back locally on API/credential failures; ordinary reference search/read remain local. See <a href="/apexrest/component-catalog/#optional-openai-decisions-selection">Decisions selection</a> for configuration and CLI/MCP examples.</li>
 <li><code>peerReview</code>: see <a href="#cross-vendor-peer-review">Peer review</a>.</li>
 </ul>

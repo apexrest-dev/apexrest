@@ -31,24 +31,21 @@
 </tbody></table>
 </div>
 <p>Both commands report <code>npmReady</code>, <code>stableReady</code>, qualification status and each report&#39;s required scope. npm eligibility does not establish full Oracle/native qualification.</p>
-<h3 id="the-approved-280-npm-exception">The approved 2.8.0 npm exception</h3>
-<p>The maintainer approved npm publication of 2.8.0 using current local evidence.</p>
+<h3 id="npm-eligibility-for-310">npm eligibility for 3.1.0</h3>
+<p>The maintainer authorized npm publication of 3.1.0. The <code>npmReadiness</code> setting in <code>publisher.config.json</code> binds local qualification to that exact version.</p>
 <ul>
 <li>Both publisher opt-ins, <code>enabled</code> and <code>npmEnabled</code>, are required.</li>
-<li>The <code>npmReadiness</code> exception applies only to version <code>2.8.0</code>.</li>
 <li>The three current local reports (<code>composer-local.json</code>, <code>local-checks.json</code>, <code>oracle-local.json</code>) block npm when missing, failed or stale.</li>
-<li>The six external Composer runtime/new-chat, native macOS/Linux/Windows and connected Oracle reports are advisory for this npm version. Their actual missing, blocked and stale states remain visible; they still block full qualification.</li>
+<li>The six external Composer runtime/new-chat, native macOS/Linux/Windows and connected Oracle reports are advisory for this npm version. Missing, blocked and stale reports still block full qualification.</li>
 <li>A different package version does not inherit this exception.</li>
 </ul>
 <h3 id="checks-to-keep-for-any-publication">Checks to keep for any publication</h3>
-<p>Keep:</p>
-<ul>
-<li>Local checks.</li>
-<li>Successful CI on the final source. The approved 2.8.0 npm exception uses the local CI run, with hosted CI still pending.</li>
-<li>Package inventory and integrity.</li>
-<li>Verified registry ownership.</li>
-<li>fresh registry installation with CLI/MCP/reference checks.</li>
-</ul>
+<ol>
+<li>Run CI on the final source. The 3.1.0 npm gate uses local CI. Hosted CI runs separately on pushes to <code>main</code>.</li>
+<li>Verify registry ownership, write access, package inventory and archive integrity.</li>
+<li>Check the public version and the <code>latest</code> tag after publication. Compare the public archive with the validated tarball. During a propagation delay, check the registry again before considering a retry.</li>
+<li>Install <code>apexrest</code> without a version into an empty prefix with a fresh cache. Check the CLI and MCP versions, reference results and offline compilation of new projects.</li>
+</ol>
 <h3 id="full-qualification-and-signed-releases">Full qualification and signed releases</h3>
 <p>Full qualification and signed releases require:</p>
 <ul>

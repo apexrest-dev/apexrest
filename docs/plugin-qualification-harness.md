@@ -8,7 +8,7 @@ The repository qualification tools exercise the plugin itself. They do not add a
 
 - Reusable definitions live in [the test catalogs](../tests/plugin-server/README.md).
 - Measurements, prepared applications, exports and reports belong in Git-ignored `docs/evidence/`.
-- APEX 26.1 is the default baseline. APEX 26.2 uses a separate catalog, explicit compiler profile and separate reports.
+- The default is the latest reviewed profile, currently APEX 26.2. Connected runners use the project's pinned profile. Keep the 26.1 and 26.2 catalogs, compiler identities and reports separate.
 - Build the current runtime before running the tools.
 - Prepare a private project with its existing source, lock, environment and saved connection.
 - Connection identity and release checks must succeed before connected measurements qualify.
@@ -31,8 +31,8 @@ The repository qualification tools exercise the plugin itself. They do not add a
 
 ```sh
 npm run build
-node scripts/test-plugin-server.mjs --project <private-project> --env test --samples 3
-node scripts/test-plugin-quality.mjs --project <private-project> --env test --samples 20 --output docs/evidence/qp-harness/quality-26.1.json
+node scripts/test-plugin-server.mjs --profile 26.1 --project <private-project> --env test --samples 3
+node scripts/test-plugin-quality.mjs --profile 26.1 --project <private-project> --env test --samples 20 --output docs/evidence/qp-harness/quality-26.1.json
 node scripts/benchmark-plugin-261.mjs --project <private-project> --env test --samples 20
 node scripts/sqlcl-cost-probe.mjs --project <private-project> --env test --samples 20 --output docs/evidence/qp-harness/cost-26.1.json
 ```

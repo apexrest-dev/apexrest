@@ -25,25 +25,21 @@ Each gate has its own command:
 
 Both commands report `npmReady`, `stableReady`, qualification status and each report's required scope. npm eligibility does not establish full Oracle/native qualification.
 
-### The approved 2.8.0 npm exception
+### npm eligibility for 3.1.0
 
-The maintainer approved npm publication of 2.8.0 using current local evidence.
+The maintainer authorized npm publication of 3.1.0. The `npmReadiness` setting in `publisher.config.json` binds local qualification to that exact version.
 
 - Both publisher opt-ins, `enabled` and `npmEnabled`, are required.
-- The `npmReadiness` exception applies only to version `2.8.0`.
 - The three current local reports (`composer-local.json`, `local-checks.json`, `oracle-local.json`) block npm when missing, failed or stale.
-- The six external Composer runtime/new-chat, native macOS/Linux/Windows and connected Oracle reports are advisory for this npm version. Their actual missing, blocked and stale states remain visible; they still block full qualification.
+- The six external Composer runtime/new-chat, native macOS/Linux/Windows and connected Oracle reports are advisory for this npm version. Missing, blocked and stale reports still block full qualification.
 - A different package version does not inherit this exception.
 
 ### Checks to keep for any publication
 
-Keep:
-
-- Local checks.
-- Successful CI on the final source. The approved 2.8.0 npm exception uses the local CI run, with hosted CI still pending.
-- Package inventory and integrity.
-- Verified registry ownership.
-- fresh registry installation with CLI/MCP/reference checks.
+1. Run CI on the final source. The 3.1.0 npm gate uses local CI. Hosted CI runs separately on pushes to `main`.
+2. Verify registry ownership, write access, package inventory and archive integrity.
+3. Check the public version and the `latest` tag after publication. Compare the public archive with the validated tarball. During a propagation delay, check the registry again before considering a retry.
+4. Install `apexrest` without a version into an empty prefix with a fresh cache. Check the CLI and MCP versions, reference results and offline compilation of new projects.
 
 ### Full qualification and signed releases
 

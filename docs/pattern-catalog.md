@@ -30,7 +30,7 @@ The equivalent MCP call is `apexrest_reference` with `mode: "search"`:
 }
 ```
 
-Read a returned `pattern:` ID with `apexrest_reference` `mode: "read"` or `apexrest docs read --id ID --json`. Follow `nextOffset` for the needed continuation and `nextResultOffset` for more matches.
+Keep `version: "26.1"` when reading a returned `pattern:` ID with `apexrest_reference` and `mode: "read"`, or use `apexrest docs read --version 26.1 --id ID --json`. Follow `nextOffset` for the needed continuation and `nextResultOffset` for more matches. For the default 26.2 profile, use the [Oracle page templates](component-catalog.md#public-page-templates-and-ready-recipes).
 
 ### How search behaves
 

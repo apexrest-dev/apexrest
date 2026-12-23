@@ -80,7 +80,10 @@ APEX 26.2 requires SQLcl and ORDS 26.3 or later. APEXREST's partial-import gate 
 
 ### Select the 26.2 toolchain
 
-- Install the matching compiler with `node "$APEXREST_CLI" dependencies install --project "$APEXREST_PROJECT" --json` (or `setup --project`). The first run previews the plan; add `--yes --accept-oracle-license` to install. Both use the project's toolchain lock, also when run from the project root (the folder that holds `apexrest.json`; subfolders are not searched). Without a project the managed installer keeps the 26.1 baseline. `APEXREST_SQLCL` still selects an external compiler.
+APEX 26.2.1 is a server patch in the 26.2 release line. The official export still declares MMD `26.2.0+3479`. Keep that value as exported by Oracle. The default advances with supported profiles in the bundled compatibility registry. Each project keeps its lock until explicitly upgraded.
+
+
+- Install the matching compiler with `node "$APEXREST_CLI" dependencies install --project "$APEXREST_PROJECT" --json` (or `setup --project`). The first run previews the plan; add `--yes --accept-oracle-license` to install. Both use the project's toolchain lock, also when run from the project root (the folder that holds `apexrest.json`; subfolders are not searched). Without a project the installer and offline starters use the newest reviewed profile (26.2). `APEXREST_SQLCL` still selects an external compiler.
 - Set `toolchain.profile` to `26.2` for authoring references and use the reviewed `toolchains/toolchain-26.2.lock.json` as the project's toolchain lock.
 - Changing the reference profile alone does not install a compiler or upgrade source metadata.
 - Existing project/toolchain changes require explicit refresh or re-establishment of the sync baseline.
@@ -211,8 +214,9 @@ A plan records `importSelection.observation.pageProof` when available. `native-a
 
 - After page imports, the planned strategy runs again. The selected APEXlang files must pass the final equivalence check even when a paired comparison verifies the wider context.
 - Shared-component imports use a full APEXlang observation and compare only selected files; the observation scope is recorded separately.
-- Qualified Oracle 26.2 default elision covers native select-list/region start-new-row, checksum page protection and bar-chart type; uniquely identified regions with explicit unique layout sequences and native chart axes/series may be reordered.
-- Scalar strings, fenced code, nondefault security values and ambiguous identities stay strict.
+- Oracle 26.2 can omit default select-list or region start-new-row, checksum page protection, bar-chart type and a chart security group containing only `escapeSpecialChars: true`. Uniquely identified regions with explicit unique layout sequences and native chart axes or series may be reordered.
+- APEX 26.2.1 can export a checkbox group before a search facet even when the search field displays first. A page-level `facetedSearch` region may reorder its direct `search` and `checkboxGroup` facets if every child has a unique uppercase identifier and a distinct, explicit positive integer `layout.sequence`. Each identifier must retain its sequence, type, source and all other properties. Mixed child families retain strict order.
+- A single-line `componentAdvanced.initJavaScriptFunction` may return as a JSON string. Readback compares the decoded JavaScript with the exact single-line function body. Changes to code, SQL, nondefault security values or ambiguous identities still fail verification.
 - Unknown forms fail closed.
 - Both hashes and rules are retained in `readback-verification.json`, alongside selected scope and an explicit indication that unselected server content was not checked.
 

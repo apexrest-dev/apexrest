@@ -1,5 +1,11 @@
 # Next actions and verification limits
 
+## APEXlang 26.2.1
+
+- Repeat the [five offline additions](testing.md#five-first-pass-compiler-checks) for each reviewed compiler update. Keep the starter, lock, inventory and installation profile consistent when adding a newer supported release.
+- On the next authorized TEST import with the facet comparison fix, verify that a search facet followed by a checkbox group with an alphabetically earlier key completes within the original command. The previous MCP series verified the chart and calendar immediately. The faceted page was confirmed through read-only reconciliation. Keep the single-import limit and independent full-export comparison.
+- Broaden the [public Oracle sample](internet-template-sources.md) checks with required page parameters and example data. Track local preview limitations separately from Oracle compiler results and requested browser checks.
+
 ## Source bundle 3.1.0
 
 - Extend [paired page measurements](implementation-status.md#paired-page-changes-with-310) to other application sizes, grid layouts and network paths. On each target compare the first sync, first apply and repeated use. Include a missing or expired pairing, caption edits, and changes that require fresh APEXlang. Keep validation receipt reuse off and verify each timed comparison with a separate APEXlang export.
@@ -86,7 +92,7 @@
     - cascading LOVs;
     - dragging in the visual editor (V05);
     - an asset-only live update in a real browser (V10).
-  - Make the managed toolchain select SQLcl 26.3 for 26.2 projects. `project init` generated the `customer-crm` template with the managed SQLcl 26.1.2 and a 26.1 lock, so the local run needed `APEXREST_SQLCL`.
+  - Recheck managed and PATH compiler selection on Linux and Windows with both profile builds installed.
 
 ## Production qualification
 
@@ -122,7 +128,7 @@
 
 Repeat connected `preview check` for Stock Control given an applicable test scope for its page code. Connected preview already rendered both pages of the dedicated ATP test application through direct SQLcl.
 
-The goal is that a page renders and behaves locally as it would on APEX with the application's database. Measure each step with `npm run preview:corpus` (33 public Oracle 26.2 applications); the 2026-11-15 scorecard is in [implementation status](implementation-status.md). Remaining work, in order of how much of the corpus it affects:
+Compare local page behavior with APEX on the application's database. Measure each step with `npm run preview:corpus` using the pinned archive of 36 public Oracle 26.2 applications. See [the December check](implementation-status.md#first-pass-generation-on-apex-2621) for the current scope. Priorities follow the number of affected pages.
 
 - **SQL failures (299).** Remaining causes include Oracle syntax inside larger expressions, `references` and other SQLite keywords used as column names, tables the install scripts create with JSON or duality syntax, and columns that live only in Oracle dictionary views. Group the scorecard samples and translate the next largest cause.
 - **Seed script failures (213).** AFTER and statement-level triggers, DML and loops inside BEFORE triggers (history tables, tag synchronization), JSON relational duality views and JSON collection tables.
@@ -246,12 +252,12 @@ A261-058 unknown-connection now records `CONNECTION_REQUIRED` / 3 with a next ac
 ## APEX 26.2
 
 - Use the [Oracle synchronization skill](../plugins/apexrest-apex/skills/apexrest-oracle-sync/SKILL.md) for source updates. Review new release directories, imported catalog/examples, licensing and compiler MMD separately; preserve 26.1 evidence and routing. Full inventory retrieval does not close runtime/provider/import/browser qualification.
-- The 2026-11-01 check found three new 26.2 sample applications on the `oracle/apex` 26.2 branch (`244dd3691fa5c2897a069fc912b149b9c2853679`); recipes were adapted from them, but the 1,350-page public reference library was not re-imported. Decide whether to refresh its archive pin. The 2026-10-30 upstream comparison found no bundled 26.1/26.2 source changes or newer release directory. Oracle's latest APEXlang commit remains `03ee10d02273bc4002fd527089e7fbb5884f94c4` (6 October); the official generation skill is listed only for 26.1. Keep the reviewed pins and repeat the comparison for a future refresh.
-- Keep the recipe gap explicit: the local component/pattern catalogs remain bound to 26.1, while 1,350 public 26.2 pages are source references. A 26.2 recipe expansion needs its own dependencies, MMD and compiler evidence. Fifteen pattern recipes remain unresolved, including master-detail concepts without implementations; do not promote them based on inventory coverage. The one unresolved component is the internal theme Button helper without a supported standalone host; use the ready native button recipes.
+- Review further 26.2 changes against the [pinned 36-application inventory](internet-template-sources.md). Rebuild the public library only after checking the archive digest, MMD versions, changed pages and licensing.
+- Keep the recipe gap explicit: the local component/pattern catalogs remain bound to 26.1, while 1,377 public 26.2 pages are source references. A 26.2 recipe expansion needs its own dependencies, MMD and compiler evidence. Fifteen pattern recipes remain unresolved, including master-detail concepts without implementations; do not promote them based on inventory coverage. The one unresolved component is the internal theme Button helper without a supported standalone host; use the ready native button recipes.
 
-- Keep the managed installer default at 26.1 until broader qualification is complete. A 26.2 project needs its explicit profile, compiler and lock.
+- For each new supported profile, verify the projectless setup plan and offline starter lock on every supported platform. Retain the target, compiler and source compatibility checks.
 - ORDS and SQLcl MCP-mode selected-file imports require a separate transport implementation; explicit file mode must continue refusing unsupported transports.
-- Keep component-order normalization restricted to classic-report columns and page, process and dynamic-action children with unique keys and explicit sequences; other region types and child families need their own Oracle results and negative tests. Add further export defaults only with a reference default and an observed native export; the latest classic-report readback is session-reported, not independently repeated in the follow-up review. Selected-scope checks do not establish unselected server freshness; full audits remain separate.
+- Keep order rules scoped to qualified child families. The faceted search rule covers direct search and checkbox facets with unique keys and distinct explicit sequences. Grouped facets and other region types need their own Oracle evidence and negative tests. Require a reference default and an observed native export for each additional export omission. Check unselected server content through an independent full export.
 - Qualify provider calls, DDS, OCI IAM/network prerequisites and workflow migration independently of offline recipes and metadata visibility.
 
 ## Runtime and Composer
@@ -264,9 +270,9 @@ A261-058 unknown-connection now records `CONNECTION_REQUIRED` / 3 with a next ac
 
 ## Release and repository policy
 
-Hosted CI runs only on `main`. Repository release and integration workflows remain disabled. The npm exception applied only to 2.8.0. Full qualification requires all nine source-bound reports.
+Hosted CI runs only on `main`. Repository release and integration workflows remain disabled. The [local npm qualification](publishing.md#npm-eligibility-for-310) applies only to 3.1.0. Full qualification requires all nine source-bound reports.
 
-- Verify all four hosted CI jobs and the documentation deployment against the same `main` commit after each push. Any 3.1.0 registry publication requires its own approval and current qualification reports.
+- Verify all four hosted CI jobs and the documentation deployment against the same `main` commit after each push. For the next npm version, obtain separate approval, check the applicable evidence and repeat the clean install from the public registry.
 - Use the current production qualification records for Composer runtime and new chat, native macOS, Linux and Windows, and Oracle integration. Keep original 26.1 records separate from the newer block compiler proofs.
 - Preserve the passing Windows cleanup regression, `.github/workflows/ci.yml`, all three local npm gates and the default full-qualification gate. Hosted CI is separate from native model-host qualification.
 - Future native qualification needs supported config profiles with the exact current plugin and accessible dedicated Linux x64 and Windows x64 hosts. Do not copy authentication tokens or treat the existing ARM64 Podman VM as Linux x64 qualification.

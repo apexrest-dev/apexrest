@@ -205,7 +205,9 @@
 <h3 id="readback-and-conflicts">Readback and conflicts</h3>
 <ul>
 <li>Readback checks selected files using the qualified formatting/default equivalence rules.</li>
-<li>Scalar values, fenced code, nondefault security and ambiguous identities remain strict.</li>
+<li>A chart-only <code>security</code> group containing solely <code>escapeSpecialChars: true</code> may be omitted on export. Explicit false and additional security properties remain significant.</li>
+<li>For a one-line <code>componentAdvanced.initJavaScriptFunction</code>, decode Oracle&#39;s JSON quoting and compare the function body exactly. Code changes, other scalar differences and ambiguous identities remain significant.</li>
+<li>A page-level faceted search may export direct search and checkbox facets in key order. Only uniquely named facets with distinct explicit display sequences qualify. A changed sequence, mapping or filter definition still fails verification.</li>
 <li>Both hashes, normalization rules and observation scope are retained.</li>
 <li>Unselected server freshness is not established by a selected comparison.</li>
 <li>A real mismatch remains a verification failure and enters reconciliation; successful command output does not mask a different result.</li>

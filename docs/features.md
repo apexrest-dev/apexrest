@@ -21,7 +21,7 @@ A single Metric Card page is 69 lines of nested APEXlang, and every guessed prop
 
 - **Oracle definitions.** The complete [26.2 Oracle inventory](oracle-apexlang-coverage.md): 389 definitions and 32,187 contextual property occurrences.
 - **Compiler-checked recipes.** The [component catalog](component-catalog.md) has 118 component families with 269 ready recipes. The [pattern catalog](pattern-catalog.md) has 58 UX patterns with 84 recipes, 69 of them compiler-checked.
-- **Reference pages.** 1,350 public Oracle pages.
+- **Reference pages.** 1,377 public Oracle APEX 26.2 pages from 36 applications.
 - **Retrieval.** `apexrest_reference` searches plain English or Ukrainian terms, ranks ready recipes first and returns the top hit's code. A change uses at most three lookups.
 - **Recipes as contracts.** Each recipe carries a data shape, adaptation rules, working APEXlang, and compiler evidence bound to file checksums.
 

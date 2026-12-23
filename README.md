@@ -34,6 +34,8 @@ The [local preview](https://apexrest-dev.github.io/apexrest/local-preview/) simu
 
 Starting from scratch? Follow the [project setup guide](https://apexrest-dev.github.io/apexrest/getting-started/#create-or-adopt-a-project).
 
+New projects use the latest reviewed APEXlang profile by default. **APEX 26.2.1** uses the **26.2** profile, SQLcl `26.3.0.260.1620` and Oracle MMD `26.2.0+3479`. Existing projects keep their compiler lock. See [toolchain selection](docs/apex-26.2.md#select-the-262-toolchain).
+
 ## Deploy to Oracle
 
 APEXREST deploys only to **DEV, QA and TEST**. Asking the agent to change a specific app in one of these environments [authorizes the import](https://apexrest-dev.github.io/apexrest/deployment/). The plugin uses Java 21 and SQLcl to validate the source, checks for conflicts and backs up the app before import.

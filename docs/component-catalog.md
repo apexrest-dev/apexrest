@@ -22,10 +22,10 @@ This path checks the registered entry and document without semantic selection or
 
 Version rules:
 
-- For an explicit `version:26.2`, `corpus:components` resolves the complete [official Oracle inventory](oracle-apexlang-coverage.md) by default, including native/plugin variants and all properties.
-- With `kind:template`, it searches **1,350 original APEXlang page examples from 33 public Oracle applications**.
+- For APEX 26.2, `corpus:components` resolves the complete [official Oracle inventory](oracle-apexlang-coverage.md) by default, including native/plugin variants and all properties.
+- With `kind:template`, it searches **1,377 original APEXlang page examples from 36 public Oracle applications**.
 - The local compiler-checked recipe catalog remains independently bound to 26.1.
-- Passing `project` only supplies context. Without `version`, `corpus:components` and `corpus:patterns` still return the recipe and pattern catalogs, labelled with their own 26.1 version, even when the project's `toolchain.profile` is `26.2`.
+- Search, selection and reads use the explicit version first, then the project profile, then the Oracle source MMD. The default is the latest reviewed profile (26.2). Request `version:26.1` explicitly to work with legacy component or pattern IDs outside a 26.1 project.
 
 ## Search and read
 
@@ -33,7 +33,7 @@ Search from the CLI, then read the catalog or a returned ID:
 
 ```sh
 apexrest docs search --corpus components --query "metric card" --kind template --version 26.1 --limit 3 --json
-apexrest docs read --id component:catalog --json
+apexrest docs read --version 26.1 --id component:catalog --json
 ```
 
 The equivalent MCP call is `apexrest_reference` with `mode: "search"`:
@@ -49,7 +49,7 @@ The equivalent MCP call is `apexrest_reference` with `mode: "search"`:
 }
 ```
 
-Read the returned ID with `apexrest_reference` `mode: "read"` (`id`). Follow `nextOffset` for the rest of a document and `nextResultOffset` for more search matches. The CLI alias `apexrest reference search|read` maps to the same `docs` commands.
+Read the returned ID with `apexrest_reference`, `mode: "read"`, `id` and the same `version: "26.1"`. Follow `nextOffset` for the rest of a document and `nextResultOffset` for more search matches. The CLI alias `apexrest reference search|read` maps to the same `docs` commands.
 
 ### How search behaves
 
@@ -83,10 +83,10 @@ The catalog offers two kinds of starting point: public Oracle pages for referenc
 
 The [internet source inventory](internet-template-sources.md) records the reviewed repositories, exact revisions, licenses and exclusions.
 
-- The public page library includes Cards, Charts, Calendar, Interactive Grids, Maps, Master Detail, Reporting, Dynamic Actions, Approvals, Search, Customers, Opportunities, Poll, QAsk, Strategic Planner and Team Calendar.
+- The public page library includes Cards, Charts, Calendar, Interactive Grids, Maps, Master Detail, Reporting, Dynamic Actions, Approvals, Faceted Search Patterns, Forms Patterns, Directory Search, Customers, Opportunities, Poll, QAsk, Strategic Planner and Team Calendar.
 - Every page retains its original source bytes, source URL, SHA-256, UPL notice and required application dependency guide.
 - Page-number filtering is not a security or runtime readiness classification.
-- The 1,350 page records contain 1,349 distinct source hashes: Customers and Opportunities share the same help-dialog source. Both records retain their own application dependency context.
+- The 1,377 page records contain 1,376 distinct source hashes: Customers and Opportunities share the same help-dialog source. Both records retain their own application dependency context.
 
 ```sh
 apexrest docs search --corpus components --version 26.2 --kind template --query "calendar drag drop" --limit 3 --json

@@ -9,6 +9,12 @@ APEXREST develops and deploys Oracle APEX applications. Keep these boundaries in
 - Oracle compiler validation and read-only metadata checks remain development/deployment checks.
 - Browser observations are separate from compiler and import outcomes.
 
+## Five first-pass compiler checks
+
+For repository development, set `APEXREST_TEST_SQLCL_263` to the reviewed SQLcl executable and `APEXREST_TEST_JAVA_HOME` to a Java 21 home. Run `npm run build` then `npm run test:unit`. Without both settings the live compiler cases are skipped.
+
+The offline regression in `tests/unit/sqlcl263-generation.test.ts` creates an empty 26.2 starter and adds the five specifications from `tests/fixtures/first-pass-262.ts` in order. Each addition must leave every previous file intact, compile once without diagnostics and perform zero connected operations. This test needs no database login. An authorized server import and independent readback are [separate observations](implementation-status.md#first-pass-generation-on-apex-2621).
+
 ## Multi-page delivery measurements
 
 Compare the same predeclared edits to the same application revision. Bind each file to the expected bytes before timing. Use the same SQLcl installation and database target, alternate the order of methods and record failures. Time from a structured change request through confirmed server readback. Separate first use, forward changes and reversals. Keep model work, setup and any additional independent audit visible as separate costs.
@@ -110,7 +116,7 @@ What these checks do and do not cover:
 
 ### Preview corpus
 
-`preview:corpus` renders every page of the 33 public Oracle APEX 26.2 applications in the [local preview](local-preview.md) and counts what it could not run by kind (placeholders, application calls, seed and SQL failures). Pass the pinned `oracle/apex` source archive that the public template catalog uses; the script checks its SHA-256 and writes the scorecard to `docs/evidence/preview-corpus/`. It measures the preview, not Oracle behavior.
+`preview:corpus` renders every page of the 36 public Oracle APEX 26.2 applications in the [local preview](local-preview.md) and counts what it could not run by kind (placeholders, application calls, seed and SQL failures). Pass the pinned `oracle/apex` source archive that the public template catalog uses; the script checks its SHA-256 and writes the scorecard to `docs/evidence/preview-corpus/`. It measures the preview, not Oracle behavior.
 
 ### Fast-development clocks
 

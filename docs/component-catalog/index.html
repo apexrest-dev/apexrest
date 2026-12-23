@@ -33,15 +33,15 @@
 </div>
 <p>Version rules:</p>
 <ul>
-<li>For an explicit <code>version:26.2</code>, <code>corpus:components</code> resolves the complete <a href="/apexrest/oracle-apexlang-coverage/">official Oracle inventory</a> by default, including native/plugin variants and all properties.</li>
-<li>With <code>kind:template</code>, it searches <strong>1,350 original APEXlang page examples from 33 public Oracle applications</strong>.</li>
+<li>For APEX 26.2, <code>corpus:components</code> resolves the complete <a href="/apexrest/oracle-apexlang-coverage/">official Oracle inventory</a> by default, including native/plugin variants and all properties.</li>
+<li>With <code>kind:template</code>, it searches <strong>1,377 original APEXlang page examples from 36 public Oracle applications</strong>.</li>
 <li>The local compiler-checked recipe catalog remains independently bound to 26.1.</li>
-<li>Passing <code>project</code> only supplies context. Without <code>version</code>, <code>corpus:components</code> and <code>corpus:patterns</code> still return the recipe and pattern catalogs, labelled with their own 26.1 version, even when the project&#39;s <code>toolchain.profile</code> is <code>26.2</code>.</li>
+<li>Search, selection and reads use the explicit version first, then the project profile, then the Oracle source MMD. The default is the latest reviewed profile (26.2). Request <code>version:26.1</code> explicitly to work with legacy component or pattern IDs outside a 26.1 project.</li>
 </ul>
 <h2 id="search-and-read">Search and read</h2>
 <p>Search from the CLI, then read the catalog or a returned ID:</p>
 <pre><code class="language-sh">apexrest docs search --corpus components --query &quot;metric card&quot; --kind template --version 26.1 --limit 3 --json
-apexrest docs read --id component:catalog --json
+apexrest docs read --version 26.1 --id component:catalog --json
 </code></pre>
 <p>The equivalent MCP call is <code>apexrest_reference</code> with <code>mode: &quot;search&quot;</code>:</p>
 <pre><code class="language-json">{
@@ -53,7 +53,7 @@ apexrest docs read --id component:catalog --json
   &quot;limit&quot;: 3
 }
 </code></pre>
-<p>Read the returned ID with <code>apexrest_reference</code> <code>mode: &quot;read&quot;</code> (<code>id</code>). Follow <code>nextOffset</code> for the rest of a document and <code>nextResultOffset</code> for more search matches. The CLI alias <code>apexrest reference search|read</code> maps to the same <code>docs</code> commands.</p>
+<p>Read the returned ID with <code>apexrest_reference</code>, <code>mode: &quot;read&quot;</code>, <code>id</code> and the same <code>version: &quot;26.1&quot;</code>. Follow <code>nextOffset</code> for the rest of a document and <code>nextResultOffset</code> for more search matches. The CLI alias <code>apexrest reference search|read</code> maps to the same <code>docs</code> commands.</p>
 <h3 id="how-search-behaves">How search behaves</h3>
 <ul>
 <li>Parameter and recipe documents are separate, so a request does not load an entire component family.</li>
@@ -101,10 +101,10 @@ apexrest docs read --id component:catalog --json
 <h3 id="public-oracle-pages-262-reference-only">Public Oracle pages (26.2, reference only)</h3>
 <p>The <a href="/apexrest/internet-template-sources/">internet source inventory</a> records the reviewed repositories, exact revisions, licenses and exclusions.</p>
 <ul>
-<li>The public page library includes Cards, Charts, Calendar, Interactive Grids, Maps, Master Detail, Reporting, Dynamic Actions, Approvals, Search, Customers, Opportunities, Poll, QAsk, Strategic Planner and Team Calendar.</li>
+<li>The public page library includes Cards, Charts, Calendar, Interactive Grids, Maps, Master Detail, Reporting, Dynamic Actions, Approvals, Faceted Search Patterns, Forms Patterns, Directory Search, Customers, Opportunities, Poll, QAsk, Strategic Planner and Team Calendar.</li>
 <li>Every page retains its original source bytes, source URL, SHA-256, UPL notice and required application dependency guide.</li>
 <li>Page-number filtering is not a security or runtime readiness classification.</li>
-<li>The 1,350 page records contain 1,349 distinct source hashes: Customers and Opportunities share the same help-dialog source. Both records retain their own application dependency context.</li>
+<li>The 1,377 page records contain 1,376 distinct source hashes: Customers and Opportunities share the same help-dialog source. Both records retain their own application dependency context.</li>
 </ul>
 <pre><code class="language-sh">apexrest docs search --corpus components --version 26.2 --kind template --query &quot;calendar drag drop&quot; --limit 3 --json
 apexrest docs read --id oracle:26.2:public-template/catalog --json

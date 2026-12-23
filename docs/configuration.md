@@ -17,7 +17,7 @@ This page describes the project file `apexrest.json`, environments, connection r
 | `peerReview`        | Enables cross-vendor review of saved ship plans                                                   | `mode` (`off` default, `advisory`, `required`), `vendor` (`auto` default, `codex`, `claude`), optional `model` passed to the peer CLI, and `timeoutSeconds` (default 600, range 60–1800) |
 
 - `toolchain.lockFile`: `setup` and `dependencies install` with `--project`, or run from the project root (the folder that holds `apexrest.json`; subfolders are not searched), install and record the Node.js, Java and SQLcl this lock pins. Its entries must match a lock shipped with the plugin.
-- `toolchain.profile`: existing projects without it retain 26.1 behavior; selecting a profile does not upgrade a database or rewrite Oracle source metadata. See [APEX 26.2 support](apex-26.2.md) for the matching compiler lock and partial-import requirements.
+- A project's `toolchain.profile` selects authoring references. If omitted, reference selection uses the exported Oracle MMD, then the latest reviewed release. APEX 26.2.1 uses profile `26.2`. Compiler operations follow the project lock. Changing the profile leaves the database and source metadata unchanged. See [APEX 26.2 support](apex-26.2.md) for compiler and partial-import requirements.
 - `decisionApi`: the key comes from the process environment first, then the explicitly configured private ignored ENV file. Selection falls back locally on API/credential failures; ordinary reference search/read remain local. See [Decisions selection](component-catalog.md#optional-openai-decisions-selection) for configuration and CLI/MCP examples.
 - `peerReview`: see [Peer review](#cross-vendor-peer-review).
 

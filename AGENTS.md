@@ -8,6 +8,10 @@ Use https://github.com/apexrest-dev/apexrest as the canonical repository and Git
 
 Track planning and work items in the Linear workspace https://linear.app/apexrest, team APE (https://linear.app/apexrest/team/APE/overview; issue keys `APE-<n>`), available to agents through the `linear` MCP server in .mcp.json. Public bug reports stay in GitHub issues.
 
+## APEXlang version selection
+
+Use the latest reviewed profile in `toolchains/compatibility.json` for new offline work. APEX 26.2.1 uses profile `26.2`, SQLcl `26.3.0.260.1620` and Oracle MMD `26.2.0+3479`. Check the project lock and verify a connected target's actual release. Keep explicit legacy projects pinned. Use this checkout's built runtime when a cached host plugin predates the project support. Never downgrade a new starter to match an older installed compiler or rewrite Oracle MMD values.
+
 # Engineering rules
 
 Use the current acceptance matrix in docs/acceptance.json. Run relevant checks and update docs/implementation-status.md and docs/next-actions.md. Never claim fixtures as Oracle or native-host evidence. Keep implementation, verification and blockers separate.

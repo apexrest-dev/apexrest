@@ -2,7 +2,7 @@
 <p>APEXREST includes every official APEX 26.2 inventory definition, with byte-exact paginated retrieval. This page records which Oracle sources are pinned, what was measured and what the inventory does not prove. It is for maintainers and for anyone who needs to judge a coverage claim.</p>
 <ul>
 <li>This establishes source-library completeness against an explicit upstream directory, not universal Oracle APEX platform support or deployed application qualification.</li>
-<li>Checked on 22 November 2026 against the official sources below.</li>
+<li>Rechecked on 14 December 2026. All 655 files in the 26.2 skills, router and shared APEX tooling at <a href="https://github.com/oracle/skills/tree/ee12fa7d60f6cfd4ec67dc60656a85bde451096a/apex">Oracle skills <code>ee12fa7d60f6</code></a> matched the bundled source pin, including all 389 inventory documents.</li>
 <li>To look up a definition, go to <a href="#read-the-inventory">Read the inventory</a>.</li>
 </ul>
 <h2 id="source-and-version-matrix">Source and version matrix</h2>
@@ -16,12 +16,12 @@
 </thead>
 <tbody><tr>
 <td>Oracle skills repository HEAD</td>
-<td><code>a1b574010841e9141dfeaa210d97c0f2cad5bf8d</code>, 18 November 2026 13:14:12 UTC</td>
-<td>Latest inspected commit (“APEXlang skill Nov 2026”, PR #141); flat skill layout; this is the reviewed 26.2 pin</td>
+<td><code>ee12fa7d60f6cfd4ec67dc60656a85bde451096a</code>, 10 December 2026 16:19:38 UTC</td>
+<td>The latest change to the reviewed APEX skills was <code>a1b574010841e9141dfeaa210d97c0f2cad5bf8d</code> on 18 November 2026 (PR #141).</td>
 </tr>
 <tr>
 <td>Bundled Oracle 26.2 inventory</td>
-<td>Same <code>a1b5740…</code>; ZIP SHA-256 <code>c8f869c5f0c30136fc7a998a6de7beeea81ec86dd2827f45c3115a247ca73de3</code></td>
+<td><code>a1b5740…</code>, ZIP SHA-256 <code>c8f869c5f0c30136fc7a998a6de7beeea81ec86dd2827f45c3115a247ca73de3</code></td>
 <td>389/389 definition documents, 130 distinct declaration keywords, 32,187 document/group/property occurrences</td>
 </tr>
 <tr>
@@ -144,7 +144,7 @@
 </ul>
 <p>Version rules:</p>
 <ul>
-<li>The default/project-absent profile remains 26.1.</li>
+<li>With no explicit version, use the project profile, then the release in the exported MMD, then the latest reviewed profile (26.2). APEX 26.2.1 uses Oracle&#39;s 26.2 inventory and MMD <code>26.2.0+3479</code>.</li>
 <li>Local <code>component:</code> recipes and <code>pattern:</code> compositions remain bound to their independently verified 26.1 source. They do not silently become 26.2 contracts.</li>
 <li>An empty search is not proof that a platform feature is absent.</li>
 </ul>

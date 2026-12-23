@@ -100,8 +100,9 @@ apexrest project patch --project /abs/project --page 10 --operations &#39;[{&quo
 </div>
 <p>APEX 26.2 requires SQLcl and ORDS 26.3 or later. APEXREST&#39;s partial-import gate deliberately accepts the exact reviewed compiler/MMD tuple and 26.2 target stream. Target releases are checked; a future version is not automatically qualified.</p>
 <h3 id="select-the-262-toolchain">Select the 26.2 toolchain</h3>
+<p>APEX 26.2.1 is a server patch in the 26.2 release line. The official export still declares MMD <code>26.2.0+3479</code>. Keep that value as exported by Oracle. The default advances with supported profiles in the bundled compatibility registry. Each project keeps its lock until explicitly upgraded.</p>
 <ul>
-<li>Install the matching compiler with <code>node &quot;$APEXREST_CLI&quot; dependencies install --project &quot;$APEXREST_PROJECT&quot; --json</code> (or <code>setup --project</code>). The first run previews the plan; add <code>--yes --accept-oracle-license</code> to install. Both use the project&#39;s toolchain lock, also when run from the project root (the folder that holds <code>apexrest.json</code>; subfolders are not searched). Without a project the managed installer keeps the 26.1 baseline. <code>APEXREST_SQLCL</code> still selects an external compiler.</li>
+<li>Install the matching compiler with <code>node &quot;$APEXREST_CLI&quot; dependencies install --project &quot;$APEXREST_PROJECT&quot; --json</code> (or <code>setup --project</code>). The first run previews the plan; add <code>--yes --accept-oracle-license</code> to install. Both use the project&#39;s toolchain lock, also when run from the project root (the folder that holds <code>apexrest.json</code>; subfolders are not searched). Without a project the installer and offline starters use the newest reviewed profile (26.2). <code>APEXREST_SQLCL</code> still selects an external compiler.</li>
 <li>Set <code>toolchain.profile</code> to <code>26.2</code> for authoring references and use the reviewed <code>toolchains/toolchain-26.2.lock.json</code> as the project&#39;s toolchain lock.</li>
 <li>Changing the reference profile alone does not install a compiler or upgrade source metadata.</li>
 <li>Existing project/toolchain changes require explicit refresh or re-establishment of the sync baseline.</li>
@@ -207,8 +208,9 @@ node &quot;$APEXREST_CLI&quot; apex sync --project &quot;$APEXREST_PROJECT&quot;
 <ul>
 <li>After page imports, the planned strategy runs again. The selected APEXlang files must pass the final equivalence check even when a paired comparison verifies the wider context.</li>
 <li>Shared-component imports use a full APEXlang observation and compare only selected files; the observation scope is recorded separately.</li>
-<li>Qualified Oracle 26.2 default elision covers native select-list/region start-new-row, checksum page protection and bar-chart type; uniquely identified regions with explicit unique layout sequences and native chart axes/series may be reordered.</li>
-<li>Scalar strings, fenced code, nondefault security values and ambiguous identities stay strict.</li>
+<li>Oracle 26.2 can omit default select-list or region start-new-row, checksum page protection, bar-chart type and a chart security group containing only <code>escapeSpecialChars: true</code>. Uniquely identified regions with explicit unique layout sequences and native chart axes or series may be reordered.</li>
+<li>APEX 26.2.1 can export a checkbox group before a search facet even when the search field displays first. A page-level <code>facetedSearch</code> region may reorder its direct <code>search</code> and <code>checkboxGroup</code> facets if every child has a unique uppercase identifier and a distinct, explicit positive integer <code>layout.sequence</code>. Each identifier must retain its sequence, type, source and all other properties. Mixed child families retain strict order.</li>
+<li>A single-line <code>componentAdvanced.initJavaScriptFunction</code> may return as a JSON string. Readback compares the decoded JavaScript with the exact single-line function body. Changes to code, SQL, nondefault security values or ambiguous identities still fail verification.</li>
 <li>Unknown forms fail closed.</li>
 <li>Both hashes and rules are retained in <code>readback-verification.json</code>, alongside selected scope and an explicit indication that unselected server content was not checked.</li>
 </ul>

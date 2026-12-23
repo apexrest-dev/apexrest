@@ -5,7 +5,7 @@
 <ul>
 <li>Reusable definitions live in <a href="https://github.com/apexrest-dev/apexrest/blob/main/tests/plugin-server/README.md">the test catalogs</a>.</li>
 <li>Measurements, prepared applications, exports and reports belong in Git-ignored <code>docs/evidence/</code>.</li>
-<li>APEX 26.1 is the default baseline. APEX 26.2 uses a separate catalog, explicit compiler profile and separate reports.</li>
+<li>The default is the latest reviewed profile, currently APEX 26.2. Connected runners use the project&#39;s pinned profile. Keep the 26.1 and 26.2 catalogs, compiler identities and reports separate.</li>
 <li>Build the current runtime before running the tools.</li>
 <li>Prepare a private project with its existing source, lock, environment and saved connection.</li>
 <li>Connection identity and release checks must succeed before connected measurements qualify.</li>
@@ -43,8 +43,8 @@
 </ul>
 <h3 id="apex-261-baseline">APEX 26.1 baseline</h3>
 <pre><code class="language-sh">npm run build
-node scripts/test-plugin-server.mjs --project &lt;private-project&gt; --env test --samples 3
-node scripts/test-plugin-quality.mjs --project &lt;private-project&gt; --env test --samples 20 --output docs/evidence/qp-harness/quality-26.1.json
+node scripts/test-plugin-server.mjs --profile 26.1 --project &lt;private-project&gt; --env test --samples 3
+node scripts/test-plugin-quality.mjs --profile 26.1 --project &lt;private-project&gt; --env test --samples 20 --output docs/evidence/qp-harness/quality-26.1.json
 node scripts/benchmark-plugin-261.mjs --project &lt;private-project&gt; --env test --samples 20
 node scripts/sqlcl-cost-probe.mjs --project &lt;private-project&gt; --env test --samples 20 --output docs/evidence/qp-harness/cost-26.1.json
 </code></pre>

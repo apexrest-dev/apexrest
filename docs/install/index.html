@@ -39,7 +39,7 @@ node plugins/apexrest-apex/runtime/apexrest.mjs dependencies install --yes --acc
 <ul>
 <li>Read the preview, including the <a href="https://www.oracle.com/downloads/licenses/oracle-free-license.html">Oracle terms</a>, before the second command; <code>--accept-oracle-license</code> records that separate consent.</li>
 <li>Tools install under <code>~/.apexrest</code> (or <code>APEXREST_HOME</code>).</li>
-<li>Without a project the managed SQLcl is the 26.1 baseline. Add <code>--project PATH</code> (or run from the project root, the folder that holds <code>apexrest.json</code>) to install what the project&#39;s toolchain lock pins, such as SQLcl 26.3 for <a href="/apexrest/apex-26.2/#requirements">26.2 projects</a>.</li>
+<li>Outside a project the installer uses the latest reviewed profile. <a href="/apexrest/apex-26.2/#select-the-262-toolchain">APEX 26.2.1</a> uses profile <code>26.2</code> and SQLcl <code>26.3.0.260.1620</code>. Use <code>--project PATH</code> or run from the directory containing <code>apexrest.json</code> to follow an existing project&#39;s compiler lock.</li>
 <li>Application verification uses the host in-app browser.</li>
 </ul>
 <h2 id="3-optional-the-apexrest-command">3. Optional: the <code>apexrest</code> command</h2>

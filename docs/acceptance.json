@@ -316,7 +316,7 @@
         "scripts/lib/release-evidence.mjs",
         "tests/contracts/documentation-inventory.test.mjs"
       ],
-      "blocker": "The approved npm exception applies only to 2.8.0 and requires three current local reports. Full qualification requires all nine current source-bound reports. External claims require actual platform and scenario provenance, native-session evidence where applicable and contained content-addressed proofs. Package integrity, registry verification and applicable authorization remain separate requirements.",
+      "blocker": "Local npm qualification applies only to the exact version configured in publisher.config.json and requires three current local reports. Full qualification requires all nine current source-bound reports. External claims require actual platform and scenario provenance, native-session evidence where applicable and contained content-addressed proofs. Package integrity, registry verification and applicable authorization remain separate requirements.",
       "regeneratedEvidence": ["dist/releases/release-readiness.json"]
     },
     {
@@ -842,13 +842,20 @@
     },
     {
       "id": "APEX262-01",
-      "criterion": "Release-specific 26.1 and 26.2 toolchains, references, starter templates and read-only capability diagnostics",
+      "criterion": "Newest reviewed default for offline setup, starter templates and references, with project pins and read-only target diagnostics",
       "implementation": "implemented",
       "verification": "partial",
       "evidence": [
         "toolchains/compatibility.json",
         "toolchains/toolchain-26.2.lock.json",
+        "packages/core/src/profiles.ts",
+        "packages/core/src/project-compiler.ts",
+        "docs/evidence/first-pass-262-20261214/report.json",
+        "docs/evidence/global-mcp-310-20261214/report.json",
         "tests/unit/reference-releases.test.ts",
+        "tests/unit/project-init.test.ts",
+        "tests/unit/setup-project-toolchain.test.ts",
+        "tests/unit/reference-project-scope.test.ts",
         "tests/unit/target-observation.test.ts",
         "tests/unit/partial-import.test.ts",
         "scripts/test-plugin-262.mjs",
@@ -865,6 +872,9 @@
         "tests/unit/partial-import.test.ts",
         "tests/unit/partial-export.test.ts",
         "tests/unit/apexlang-equivalence.test.ts",
+        "docs/evidence/first-pass-262-20261214/report.json",
+        "docs/evidence/global-mcp-310-20261214/report.json",
+        "docs/evidence/global-mcp-310-20261214/9107-corrected-comparison.json",
         "docs/evidence/fast-apexlang-scope/latest.json"
       ],
       "blocker": "Authorized local 26.2 page creation/replacement, shared LOV creation/replacement, selected-page APEXlang restore and authenticated dashboard/LOV rendering passed. Native LOV/list selected export is unavailable on the tested target; component imports disclose full APEXlang observation. Broader component families, independent-machine coordination, ORDS and SQLcl MCP-mode imports remain unqualified or unsupported."
@@ -902,6 +912,11 @@
         "resources/scaffold/observations.sql",
         "tests/unit/scaffold.test.ts",
         "tests/unit/scaffold-native.test.ts",
+        "tests/fixtures/first-pass-262.ts",
+        "tests/unit/sqlcl263-generation.test.ts",
+        "docs/evidence/first-pass-262-20261214/report.json",
+        "docs/evidence/global-mcp-310-20261214/report.json",
+        "tests/unit/source-edit-columns.test.ts",
         "tests/plugin-server/apex-26.2.extensions.json",
         "plugins/apexrest-apex/skills/apexrest-work/references/scaffold.md",
         "docs/evidence/box-optimization-20261115/mechanical-audit.txt",

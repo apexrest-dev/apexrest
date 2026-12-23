@@ -2,13 +2,15 @@
 
 ## Source bundle 3.1.0
 
+New projects default to the APEX 26.2 profile for APEX 26.2.1 with SQLcl 26.3. Existing projects keep their reviewed toolchain locks. The reference library now covers 1,377 public sample pages. [Readback verification](apex-26.2.md#readback-verification) recognizes Oracle's equivalent chart, calendar and search facet exports.
+
 Codex and Claude Code share six skills and thirteen MCP tools. The experimental [Composer workflow](composer.md#local-crm-walkthrough) adds one tool. Versioned draft, module, change-set, repair and worker requests share the existing project tool.
 
 [Multi-page edits](apex-26.2.md#change-several-pages-together) can render up to four independent pages locally by default. Review the combined diff and pass the author plan to ship. The default allows two concurrent SQLcl imports for independent groups under one target lock. Linked pages travel together. Reconcile interrupted groups against the current server source before applying a residual plan.
 
 For supported caption edits, [paired page comparison](apex-26.2.md#paired-page-comparison) checks live Oracle SQL exports against a verified APEXlang baseline. Changes outside that scope can require a fresh APEXlang export. See [first use, repeated requests and independent audit times](implementation-status.md#paired-page-changes-with-310) on APEX 26.2.1.
 
-Refresh a clean working copy before using this version. See [implementation status](implementation-status.md) for the scope of the checks. Registry availability and native host qualification are tracked separately.
+Install or update the standalone CLI with `npm install -g apexrest`. The [3.1.0 package](https://www.npmjs.com/package/apexrest/v/3.1.0) was published under the `latest` tag. Register the [host plugin](getting-started.md) separately. Refresh a clean working copy before using this version.
 
 ## Source bundle 2.9.0
 
@@ -40,6 +42,6 @@ Working copies bind their runtime/toolchain version. Reconcile local edits and u
 
 ## Distribution and verification
 
-The approved npm exception applied only to 2.8.0. Publishing 3.1.0 requires its own approval and current reports. Hosted CI runs on pushes to `main`. Repository release and Oracle integration workflows remain disabled.
+Version 3.1.0 passed the three [local npm checks](implementation-status.md#npm-package-310). Full qualification still requires six external reports. Hosted CI runs on pushes to `main`. Repository release and Oracle integration workflows remain disabled.
 
 See [acceptance](acceptance.json), [open checks](next-actions.md) and [publishing](publishing.md). Repository fixtures remain separate from connected Oracle and native-host evidence.

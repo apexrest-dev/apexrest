@@ -3,15 +3,15 @@
 APEXREST includes every official APEX 26.2 inventory definition, with byte-exact paginated retrieval. This page records which Oracle sources are pinned, what was measured and what the inventory does not prove. It is for maintainers and for anyone who needs to judge a coverage claim.
 
 - This establishes source-library completeness against an explicit upstream directory, not universal Oracle APEX platform support or deployed application qualification.
-- Checked on 22 November 2026 against the official sources below.
+- Rechecked on 14 December 2026. All 655 files in the 26.2 skills, router and shared APEX tooling at [Oracle skills `ee12fa7d60f6`](https://github.com/oracle/skills/tree/ee12fa7d60f6cfd4ec67dc60656a85bde451096a/apex) matched the bundled source pin, including all 389 inventory documents.
 - To look up a definition, go to [Read the inventory](#read-the-inventory).
 
 ## Source and version matrix
 
 | Layer                                | Exact source/version                                                                            | Current coverage and meaning                                                                                                                                         |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Oracle skills repository HEAD        | `a1b574010841e9141dfeaa210d97c0f2cad5bf8d`, 18 November 2026 13:14:12 UTC                       | Latest inspected commit (“APEXlang skill Nov 2026”, PR #141); flat skill layout; this is the reviewed 26.2 pin                                                       |
-| Bundled Oracle 26.2 inventory        | Same `a1b5740…`; ZIP SHA-256 `c8f869c5f0c30136fc7a998a6de7beeea81ec86dd2827f45c3115a247ca73de3` | 389/389 definition documents, 130 distinct declaration keywords, 32,187 document/group/property occurrences                                                          |
+| Oracle skills repository HEAD        | `ee12fa7d60f6cfd4ec67dc60656a85bde451096a`, 10 December 2026 16:19:38 UTC                       | The latest change to the reviewed APEX skills was `a1b574010841e9141dfeaa210d97c0f2cad5bf8d` on 18 November 2026 (PR #141). |
+| Bundled Oracle 26.2 inventory        | `a1b5740…`, ZIP SHA-256 `c8f869c5f0c30136fc7a998a6de7beeea81ec86dd2827f45c3115a247ca73de3` | 389/389 definition documents, 130 distinct declaration keywords, 32,187 document/group/property occurrences                                                          |
 | Bundled Oracle 26.1 grammar/examples | `b94ccf4dec34b27859c2378fa71ba2bad884f2fe`, 22 September 2026 00:21:44 UTC                      | Pinned; Oracle no longer publishes the 26.1 generation skill (removed in November 2026); 5,530 reference records: 658 complete documents and 4,872 grammar fragments |
 | Local component UX catalog           | `26.1@4a1e7d0265bb`, Universal Theme 26.1 Reference/APEX 26.1.4                                 | 617 records; 270 recipes, 269 compiler-ready; independent 26.1 evidence                                                                                              |
 | Local pattern UX catalog             | `26.1@d92b2cf4623f`                                                                             | 406 records; 58 patterns and 84 recipes, 69 compiler-ready; 15 unresolved recipes and nine unresolved patterns                                                       |
@@ -110,7 +110,7 @@ Redaction:
 
 Version rules:
 
-- The default/project-absent profile remains 26.1.
+- With no explicit version, use the project profile, then the release in the exported MMD, then the latest reviewed profile (26.2). APEX 26.2.1 uses Oracle's 26.2 inventory and MMD `26.2.0+3479`.
 - Local `component:` recipes and `pattern:` compositions remain bound to their independently verified 26.1 source. They do not silently become 26.2 contracts.
 - An empty search is not proof that a platform feature is absent.
 
