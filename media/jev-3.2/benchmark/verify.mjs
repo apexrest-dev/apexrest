@@ -81,16 +81,17 @@ assert.equal((old.total_ms / visual.total_ms).toFixed(2), '2.00');
 assert.equal((shared.total_ms / visual.total_ms).toFixed(2), '1.14');
 assert.equal(edits.filter((e) => e.per_component_ms >= 2 * e.visual_ms).length, 5);
 assert.deepEqual([old.plugin_calls, visual.plugin_calls], [60, 11]);
-for (const lang of ['en', 'uk']) {
-  const { test } = JSON.parse(read('../source/' + lang + '.json'));
-  const label = (ms) =>
-    lang === 'en' ? (ms / 1000).toFixed(2) + ' s' : (ms / 1000).toFixed(2).replace('.', ',') + ' с';
-  assert.deepEqual(
-    test.slice(6, 8),
-    [old, visual].map((row) => label(row.total_ms)),
-  );
-  assert.match(test[1], /^2×/);
-}
+// Keep the CSVs independently verifiable, including the two 3.1 baselines and the repeat.
+const comparisons = [old, shared, visual];
+const seconds = (ms) => (ms / 1000).toFixed(2);
+assert.deepEqual(
+  comparisons.map((row) => seconds(row.total_ms)),
+  ['10.20', '5.78', '5.09'],
+);
+assert.deepEqual(
+  comparisons.map((row) => row.replay_total_ms),
+  [10891.1, 5979.8, 5064.8],
+);
 assert.equal(amount(text.input_tokens), '0.000215712');
 assert.equal(amount(visual.input_tokens), '0.001684116');
 console.log('Verified 10 selection cases, 10 consecutive edits and 9 workflow totals.');

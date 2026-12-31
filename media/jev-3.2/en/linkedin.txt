@@ -1,0 +1,19 @@
+We added Jev to APEXREST 3.2. In our test of ten consecutive Oracle APEX edits, the plugin ran twice as fast.
+
+10.20 seconds → 5.09 seconds
+60 plugin calls → 11
+
+“Add one more column of cards.”
+
+TypeSafe’s Jev 1.16.0 classifies both text and images. It can match that request to the Cards component and check the current layout in a screenshot. APEXREST reads the saved settings, turns three columns into four and refreshes the local preview.
+
+Jev can choose settings for up to ten components in one request. In our test, we made ten edits to charts and date pickers in a single draft, then saved once.
+
+The 2× speedup is relative to APEXREST 3.1 with one search per component. With one search per edit, 3.1 took 5.78 seconds. All times include the final save and exclude agent reasoning and screen capture.
+
+See the measurements
+https://github.com/apexrest-dev/apexrest/tree/main/media/jev-3.2/benchmark
+
+https://apex.rest/
+
+#OracleAPEX #APEXREST #Jev

@@ -47,6 +47,6 @@ The test used $0.021 per million input tokens. These estimates cover the listed 
 - [Consecutive edits](edits.csv) gives elapsed milliseconds, plugin calls, Jev latency, input tokens and counts of correct decisions. The `text_` and `visual_` fields refer to the draft workflows. Jev latency is already included in elapsed time.
 - [Workflows](workflows.csv) includes the separate initial build, the final save and a second run using the reviewed images. `total_ms` includes `save_ms` and excludes `initial_ms`. A zero extra save means the edits were already written. `replay_total_ms` belongs to the repeat.
 
-From this directory, run `node verify.mjs` with Node 24. The script checks the CSVs and both films' localized timing labels without any network access. The tables contain reviewed measurements only. Private run logs, credentials, source projects and browser images stay out of this kit.
+From this directory, run `node verify.mjs` with Node 24. The script checks the CSVs offline, including the two 3.1 baselines, the 3.2 visual draft result and the repeat. It also checks the selection counts and estimated input costs.
 
 See [implementation status](https://github.com/apexrest-dev/apexrest/blob/main/docs/implementation-status.md#ten-consecutive-edits-with-drafts) for the controls and limitations, and [Jev setup and development measurements](https://github.com/apexrest-dev/apexrest/blob/main/docs/jev.md#reproduce-the-development-measurement) for related experiments.

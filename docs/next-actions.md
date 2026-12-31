@@ -2,8 +2,7 @@
 
 ## Source bundle 3.2.0
 
-- Compare the next visual editing run with the [nine measured workflows](https://github.com/apexrest-dev/apexrest/blob/main/media/jev-3.2/benchmark/workflows.csv). Separate per-component and per-edit lookups, include the final save and record the time to capture each image separately.
-
+- Compare the next visual editing run with both the original and repeat timings for the [nine measured workflows](https://github.com/apexrest-dev/apexrest/blob/main/media/jev-3.2/benchmark/workflows.csv). Keep the 3.1 and 3.2 measurements intact. Report per-component and per-edit lookups separately, include the final save and record image capture time separately.
 - Repeat [Jev decisions and generation timings](implementation-status.md#jev-ui-decisions-on-apex-262) on larger apps, new briefs and reviewed images from other locales. Include ambiguous relative changes, maps, calendars and hidden controls. Track cold connections, timeouts, [first draft, saved output](implementation-status.md#time-to-a-draft-and-time-to-save) and browser capture separately. Keep the 3.1 reuse and 3.2 catalog controls. The first-preview gain does not establish a twofold reduction for the entire edit and save cycle.
 - Run the Windows symlink cases in a profile allowed to create file and directory symlinks. Keep the Windows permission failures separate from the successful Linux container run.
 - Verify primary import comparison on a fresh TEST application for the report and calendar defaults. Page 31 covered the cards layout, date picker and button on the existing local TEST application. Keep full read-only export and recovery evidence separate. Expand browser coverage across other themes and viewport sizes.

@@ -147,7 +147,7 @@ The pre-draft bundle repeated the ten edits with the same reviewed images, check
 
 ### Ten consecutive edits with drafts
 
-The [3.2 demo and supporting data](https://github.com/apexrest-dev/apexrest/tree/main/media/jev-3.2) include both film layouts and the [per-edit measurements](https://github.com/apexrest-dev/apexrest/blob/main/media/jev-3.2/benchmark/edits.csv). The offline checker recalculates both comparisons, input estimates and the figures shown in the film. The animated card example illustrates a separate relative edit.
+The [English 3.2 demo](https://github.com/apexrest-dev/apexrest/tree/main/media/jev-3.2) shows the comparison with a search per component. The [benchmark](https://github.com/apexrest-dev/apexrest/tree/main/media/jev-3.2/benchmark) preserves the per-edit timings, the shared-search baseline and the repeat. Its offline checker uses the three CSV files. The animated card example illustrates a separate relative edit.
 
 The host repeated the two-chart and two-date sequence with nine workflows, this time inspecting a new browser capture of the draft at each step. The initial state and ten revisions matched across all nine workflows. In the eighth revision Jev changed one of two donut charts to a pie and switched which date field had a time picker. It retained the second donut. The browser showed all eleven states. Both the text and visual draft workflows chose 30/30 requested values. The visual workflow recognized 30/30 prior types and 30/30 prior values.
 
