@@ -241,7 +241,12 @@ export async function setupAssets(options: SetupOptions = {}): Promise<ApexAsset
   return { dir, imagesDir, manifest, theme };
 }
 
-export function loadAssets(assetsDir = defaultAssetsDir()): ApexAssets {
+/** Only shared within a check and its immediate start. Always reread both
+ * files, including edits that preserve their sizes and timestamps. */
+export type AssetCache = {
+  installed?: { manifest: string; theme: string; assets: ApexAssets };
+};
+export function loadAssets(assetsDir = defaultAssetsDir(), cache?: AssetCache): ApexAssets {
   const dir = path.resolve(assetsDir);
   const manifestFile = path.join(dir, 'manifest.json');
   if (!fs.existsSync(manifestFile)) {
@@ -249,10 +254,16 @@ export function loadAssets(assetsDir = defaultAssetsDir()): ApexAssets {
       `APEX ${APEX_VERSION} assets are not installed in ${dir}. Run: apexrest preview setup (or apexrest_preview action:setup).`,
     );
   }
-  return {
+  const manifest = fs.readFileSync(manifestFile, 'utf8');
+  const theme = fs.readFileSync(path.join(dir, 'theme.json'), 'utf8');
+  const prior = cache?.installed;
+  if (prior?.assets.dir === dir && prior.manifest === manifest && prior.theme === theme) return prior.assets;
+  const assets = {
     dir,
     imagesDir: path.join(dir, 'images'),
-    manifest: JSON.parse(fs.readFileSync(manifestFile, 'utf8')) as AssetsManifest,
-    theme: JSON.parse(fs.readFileSync(path.join(dir, 'theme.json'), 'utf8')) as ThemeCall[],
+    manifest: JSON.parse(manifest) as AssetsManifest,
+    theme: JSON.parse(theme) as ThemeCall[],
   };
+  if (cache) cache.installed = { manifest, theme, assets };
+  return assets;
 }

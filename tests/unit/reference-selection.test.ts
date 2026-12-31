@@ -7,8 +7,8 @@ import { fixture } from '../fixtures/project.ts';
 import { projectSchema, parse, loadProject } from '../../packages/core/src/config.ts';
 import { hash, writeJson } from '../../packages/core/src/fs.ts';
 import { referenceSelect } from '../../packages/core/src/reference-selection.ts';
-import { referenceCandidates } from '../../packages/core/src/references.ts';
-import { rankSelection } from '../../packages/core/src/selection-index.ts';
+import { referenceCandidates, referenceSearch } from '../../packages/core/src/references.ts';
+import { rankSelection, selectionTerms } from '../../packages/core/src/selection-index.ts';
 import { fitResults } from '../../packages/core/src/reference-index.ts';
 import { schemas } from '../../packages/core/src/operations.ts';
 import { dispatch } from '../../packages/core/src/service.ts';
@@ -103,6 +103,46 @@ test('long prose uses OR aliases, retains later needs and excludes unresolved or
   assert.deepEqual(
     ranked.map((r) => r.id),
     ['grid'],
+  );
+});
+
+test('precomputed catalog words retain fresh request scores without exposing the index', () => {
+  const entries = [
+    { id: 'template:chart', title: 'Bar chart', text: 'chart using regions and numeric values' },
+    { id: 'template:grid', title: 'Interactive grid', text: 'editable columns' },
+    { id: 'template:line', title: 'Line chart', text: 'ordered dates and numeric values' },
+  ].map((e) => ({ ...e, version: '26.2@pin', kind: 'template', family: 'region', readiness: 'ready' }));
+  const indexed = entries.map((e) => ({ ...e, indexed: selectionTerms(e.id, e.title, e.text) }));
+  for (const request of ['bar chart', 'редагування через ig', 'ordered dates', 'line chart', 'bar chart']) {
+    const raw = rankSelection(entries, request, '26.2');
+    assert(raw.length);
+    assert.deepEqual(rankSelection(indexed, request, '26.2'), raw);
+    assert(raw.every((hit) => !('indexed' in hit) && !('text' in hit)));
+  }
+  assert.deepEqual(rankSelection(indexed, 'bar chart', '26.2@other'), []);
+});
+
+test('hydration uses one exact document without contaminating subsequent query rankings', async (t) => {
+  await setup(t, false);
+  const contract = 'oracle:26.2:inventory/app/page/region/plugin-variants/chart/chart';
+  const sample = 'oracle:26.2:public-template/sample-charts/p00004-pie';
+  const options = { corpus: 'components', include: 'code', limit: 1 } as const;
+  for (const id of [contract, sample]) {
+    const selected = await referenceSearch(id, '26.2', { ...options, selectedOnly: true });
+    assert.equal(selected.length, 1);
+    assert.equal(selected[0]!.id, id);
+    assert.equal(selected[0]!.totalMatches, 1);
+    const ranked = await referenceSearch(id, '26.2', options);
+    assert.equal(ranked[0]?.id, id);
+    assert(ranked[0]!.totalMatches > 1);
+    assert.deepEqual(await referenceSearch(id, '26.2', { ...options, selectedOnly: true }), selected);
+    assert.deepEqual(await referenceSearch(id + '-missing', '26.2', { ...options, selectedOnly: true }), []);
+    assert.deepEqual(await referenceSearch(id, '26.2@other', { ...options, selectedOnly: true }), []);
+    assert.deepEqual(await referenceSearch(id, '26.2', options), ranked);
+  }
+  assert.deepEqual(
+    await referenceSearch(contract, '26.2', { corpus: 'apexlang', family: 'other', selectedOnly: true }),
+    [],
   );
 });
 

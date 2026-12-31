@@ -119,6 +119,11 @@ export async function shutdownOracle() {
 
 function routeProject(parsed: Record<string, unknown>) {
   const action = parsed.action as string;
+  if (
+    action !== 'scaffold' &&
+    (parsed.preview !== undefined || parsed.designFile !== undefined || parsed.design !== undefined)
+  )
+    throw new Fault('INVALID_INPUT', 'preview, design and designFile apply only to scaffold.', 2);
   const pick = (...keys: string[]) =>
     Object.fromEntries(keys.filter((k) => parsed[k] !== undefined).map((k) => [k, parsed[k]]));
   switch (action) {
@@ -165,7 +170,10 @@ function routeProject(parsed: Record<string, unknown>) {
         input: pick('project', 'page', 'operations', 'expectedDigest', 'context'),
       };
     case 'scaffold':
-      return { operation: 'project.scaffold', input: pick('project', 'specFile', 'env') };
+      return {
+        operation: 'project.scaffold',
+        input: pick('project', 'specFile', 'designFile', 'design', 'preview', 'env'),
+      };
     case 'connection_add':
       return {
         operation: 'connection.add',
@@ -198,11 +206,15 @@ function routeReference(parsed: Record<string, unknown>) {
         project: rest.project,
         request,
         version: rest.version,
+        component: rest.component,
+        screenshot: rest.screenshot,
         ...(limit !== undefined ? { limit } : {}),
       },
     };
   }
   if (request !== undefined) throw new Fault('INVALID_INPUT', 'request: supported only for mode select', 2);
+  if (rest.component !== undefined || rest.screenshot !== undefined)
+    throw new Fault('INVALID_INPUT', 'component and screenshot require mode select.', 2);
   if (mode === 'read') {
     if (typeof id !== 'string') throw new Fault('INVALID_INPUT', 'id: required for mode read', 2);
     return {
@@ -445,8 +457,33 @@ async function dispatchObserved(
         );
         break;
       case 'project.scaffold': {
-        const { scaffold } = await import('./scaffold.ts');
-        data = await scaffold(await loadProject(root), text('specFile'), text('env'));
+        const { scaffold, scaffoldDraft } = await import('./scaffold.ts');
+        const ctx = await loadProject(root);
+        const mode = parsed.preview as 'check' | 'start' | 'review' | 'draft' | 'draft-review' | undefined;
+        const design = parsed.design as import('./jev/schema.ts').Design | undefined;
+        if (mode === 'draft' || mode === 'draft-review') {
+          data = await scaffoldDraft(
+            ctx,
+            text('specFile'),
+            mode === 'draft-review',
+            design ?? text('designFile'),
+            signal,
+          );
+          break;
+        }
+        const workflow = mode ? await import('./preview/scaffold.ts') : undefined;
+        if (mode === 'review')
+          await (
+            await import('./jev/inbox.ts')
+          ).captureProject(ctx.root, path.resolve(ctx.root, ctx.config.application.sourceDir));
+        const written = await scaffold(
+          ctx,
+          text('specFile'),
+          text('env'),
+          design ?? text('designFile'),
+          signal,
+        );
+        data = mode && workflow ? await workflow.previewScaffold(ctx.root, written, mode, signal) : written;
         break;
       }
       case 'connection.add':

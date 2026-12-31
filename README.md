@@ -40,6 +40,10 @@ New projects use the latest reviewed APEXlang profile by default. **APEX 26.2.1*
 
 APEXREST deploys only to **DEV, QA and TEST**. Asking the agent to change a specific app in one of these environments [authorizes the import](https://apexrest-dev.github.io/apexrest/deployment/). The plugin uses Java 21 and SQLcl to validate the source, checks for conflicts and backs up the app before import.
 
+On APEX 26.2, [TypeSafe Jev](docs/jev.md) can choose native components, tune display settings on each edit and compare the result with a cropped screenshot. Group up to ten targets in one scaffold request. Jev and image sharing each require project opt-in.
+
+Watch the [APEXREST 3.2 demo](https://github.com/apexrest-dev/apexrest/tree/main/media/jev-3.2) or inspect the [ten-edit benchmark](https://github.com/apexrest-dev/apexrest/tree/main/media/jev-3.2/benchmark). With Jev and one final save, the plugin took 5.09 seconds for ten visual edits. Version 3.1 took 10.20 seconds with a search per component and 5.78 seconds with a shared search per edit.
+
 For several existing pages in one 26.2 app, describe the changes together. APEXREST prepares independent pages in parallel and imports eligible groups through separate SQLcl sessions under one deployment. Each group can commit independently. Ask for one batch if the changes must stay together. See [parallel page changes](docs/apex-26.2.md#change-several-pages-together), [verification of repeated caption edits](docs/apex-26.2.md#paired-page-comparison) and [3.1.0 timings on one TEST application](docs/implementation-status.md#paired-page-changes-with-310).
 
 ---

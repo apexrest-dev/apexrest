@@ -1,4 +1,5 @@
 import { scaffoldMapping } from './authoring-identities.ts';
+import { calendarTimeLabel } from './calendar-options.ts';
 import { sharedLovLines } from './edit/bind-lov.ts';
 import { scalarText } from './edit/apexlang-edit.ts';
 import { Fault } from './result.ts';
@@ -223,7 +224,7 @@ export function renderRegion(
   }
   if (region.type === 'map') {
     if (release !== '26.2') invalid('Map generation requires APEX 26.2.');
-    parts.push(g('map', 'height: 420'));
+    parts.push(g('map', 'height: ' + (region.mapHeight ?? 420)));
     for (const [i, layer] of region.layers.entries()) {
       const geo = layer.geometry;
       const mapping =
@@ -257,11 +258,18 @@ export function renderRegion(
     }
   }
   if (region.type === 'calendar') {
-    if (region.initialDate)
+    const showTime = release === '26.2' && region.showTime;
+    const options = [
+      region.initialDate ? `options.initialDate = ${q(region.initialDate)};` : '',
+      showTime ? calendarTimeLabel : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    if (options)
       parts.push(
         g(
           'componentAdvanced',
-          `initJavaScriptFunction:${fence('javascript-browser', `function(options) { options.initialDate = ${q(region.initialDate)}; return options; }`)}`,
+          `initJavaScriptFunction:${fence('javascript-browser', `function(options) { ${options} return options; }`)}`,
         ),
       );
     parts.push(
@@ -273,6 +281,9 @@ export function renderRegion(
           region.endDateColumn ? `endDateColumn: ${region.endDateColumn}` : '',
           region.keyColumn ? `pkColumn: ${region.keyColumn}` : '',
           `showTime: ${region.showTime ?? false}`,
+          showTime
+            ? 'timeFormat: 24Hour\ncalendarViewsAndNavigation: [\n    month\n    week\n    day\n    list\n    navigation\n]'
+            : '',
           region.link ? target(region.link).replace(/^target:/, 'viewEditLink:') : '',
         ]
           .filter(Boolean)
@@ -281,6 +292,8 @@ export function renderRegion(
     );
   }
   if (region.type === 'cards') {
+    if (region.gridColumns !== undefined)
+      parts.push(g('componentAppearance', 'layout: grid\ngridColumns: ' + region.gridColumns));
     parts.push(g('title', `column: ${region.titleColumn}`), g('body', `column: ${region.bodyColumn}`));
     if (region.keyColumn) parts.push(g('card', `primaryKeyColumn1: ${region.keyColumn}`));
     if (region.link)
@@ -315,6 +328,8 @@ export function renderRegion(
     );
   }
   if (region.type === 'interactiveReport' || region.type === 'classicReport') {
+    if (region.type === 'classicReport' && region.rowsPerPage !== undefined)
+      parts.push(g('reportLayout', 'numberOfRowsType: staticValue\nnumberOfRows: ' + region.rowsPerPage));
     if (region.type === 'classicReport')
       parts.push(g('componentAppearance', 'template: @/standard\ntemplateOptions: #DEFAULT#'));
     else
@@ -353,7 +368,7 @@ export function renderRegion(
       parts.push(
         n('savedReport', '1001', [
           'visibility: primaryDefault',
-          g('view', 'rowsPerPage: 25'),
+          g('view', 'rowsPerPage: ' + (region.rowsPerPage ?? 25)),
           ...region.columns.map((c, i) => n('displayColumn', c.name, [`sequence: ${i + 1}`])),
         ]),
       );
@@ -453,7 +468,16 @@ export function renderPageBody(
         ? ''
         : g(
             'appearance',
-            `template: @/${item.required ? 'required-floating' : 'optional-floating'}\ntemplateOptions: #DEFAULT#${item.formatMask ? '\nformatMask: ' + q(item.formatMask) : ''}`,
+            [
+              // Universal Theme's floating labels stretch the control to fill the row.
+              // The native above-label template respects an explicit character width.
+              `template: @/${item.required ? 'required' : 'optional'}-${item.width === undefined ? 'floating' : 'above'}\ntemplateOptions: #DEFAULT#`,
+              item.formatMask ? 'formatMask: ' + q(item.formatMask) : '',
+              item.height === undefined ? '' : 'height: ' + item.height,
+              item.width === undefined ? '' : 'width: ' + item.width,
+            ]
+              .filter(Boolean)
+              .join('\n'),
           ),
       hidden || item.type === 'displayOnly'
         ? ''
@@ -511,7 +535,11 @@ export function renderPageBody(
             'layout',
             `sequence: ${(i + 1) * 10}\nregion: ${ref(button.region)}\nslot: ${release === '26.1' ? 'next' : 'NEXT'}`,
           ),
-          g('appearance', 'buttonTemplate: @/text\ntemplateOptions: #DEFAULT#'),
+          g(
+            'appearance',
+            'buttonTemplate: @/text\ntemplateOptions: #DEFAULT#' +
+              (button.hot === undefined ? '' : '\nhot: ' + button.hot),
+          ),
           g(
             'behavior',
             (button.target ? 'action: redirectThisApp\n' + target(button.target) : 'action: submitPage') +
@@ -793,6 +821,11 @@ export function validateSpec(spec: ScaffoldSpec) {
     'Application process IDs',
   );
   for (const page of spec.pages) {
+    for (const item of page.items ?? []) {
+      if (item.height !== undefined && item.type !== 'textarea') invalid('Height requires a textarea.');
+      if (item.width !== undefined && !['textField', 'numberField', 'textarea'].includes(item.type))
+        invalid('Width requires a text field, number field or textarea.');
+    }
     const regions = page.regions.map((region, i) => region.id ?? `r${i + 1}`),
       items = page.items?.map((item) => item.name) ?? [],
       buttons = page.buttons?.map((button) => button.id) ?? [];

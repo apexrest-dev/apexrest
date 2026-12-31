@@ -46,7 +46,7 @@ const tokensSchema = z.discriminatedUnion('available', [
   z.strictObject({ available: z.literal(false), reason: z.literal('host-counters-unavailable') }),
   countersSchema.safeExtend({
     available: z.literal(true),
-    source: z.enum(['openai-decisions', 'codex-cli', 'claude-cli']),
+    source: z.enum(['openai-decisions', 'typesafe-jev', 'codex-cli', 'claude-cli']),
     model: modelName.optional(),
     models: z.array(modelName).min(1).max(16).optional(),
   }),
@@ -237,9 +237,10 @@ export async function observeUsage(operation: string, execute: () => Promise<Res
       const tokens = usage
         ? tokensSchema.safeParse({
             available: true,
-            source: 'openai-decisions',
+            source: selection?.provider === 'typesafe' ? 'typesafe-jev' : 'openai-decisions',
             inputTokens: usage.input_tokens,
-            cachedInputTokens: usage.input_tokens_details?.cached_tokens,
+            cachedInputTokens:
+              selection?.provider === 'typesafe' ? 0 : usage.input_tokens_details?.cached_tokens,
             cacheWriteInputTokens: usage.input_tokens_details?.cache_write_tokens,
             outputTokens: usage.output_tokens,
             reasoningOutputTokens: usage.output_tokens_details?.reasoning_tokens,

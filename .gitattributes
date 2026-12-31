@@ -4,6 +4,9 @@
 *.jpeg binary
 *.zip binary
 *.mp4 binary
+*.wav binary
+*.mp3 binary
+*.woff2 binary
 *.srt text
 *.gz binary
 # Preserve copied Oracle exports and third-party notices byte for byte.

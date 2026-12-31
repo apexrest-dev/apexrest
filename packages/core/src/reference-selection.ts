@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { responseJson } from './decision-response.ts';
+import { jevSelect } from './jev/select.ts';
 import { hydrate261Recipes } from './reference-recipes261.ts';
 import { recipeFor262 } from './reference-recipes262.ts';
 import { componentNote, contractSkeleton, exampleValues } from './contract-hints.ts';
@@ -11,7 +13,7 @@ import {
 } from './component-examples.ts';
 import { loadProject } from './config.ts';
 import { projectRelease } from './profiles.ts';
-import { contained } from './fs.ts';
+import { contained, parallelFiles } from './fs.ts';
 import { readLocalEnv } from './local-env.ts';
 import { Fault, sanitized } from './result.ts';
 import { fitResults, type CodeBlock } from './reference-index.ts';
@@ -46,7 +48,7 @@ const responseSchema = z.object({
 });
 type Usage = z.infer<typeof usageSchema>;
 type Scored = SelectionCandidate & { probability?: number };
-type SelectionHit = {
+export type SelectionHit = {
   id: string;
   title: string;
   kind: string;
@@ -71,6 +73,8 @@ type Fallback =
 export type SelectInput = {
   project?: string | undefined;
   request: string;
+  component?: string | undefined;
+  screenshot?: string | undefined;
   version?: string | undefined;
   limit: number;
 };
@@ -79,46 +83,47 @@ function cancelled(signal?: AbortSignal) {
   if (signal?.aborted) throw new Fault('CANCELLED', 'Component selection cancelled.', 6, 'cancelled');
 }
 
-/** Bound remote output before parsing; never include remote errors, prompts or headers in results. */
-async function responseJson(response: Response) {
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error('Invalid response');
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      size += chunk.value.byteLength;
-      if (size > 65536) throw new Error('Invalid response');
-      chunks.push(chunk.value);
-    }
-    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
-  } finally {
-    await reader.cancel().catch(() => undefined);
-    reader.releaseLock();
-  }
-}
-
 /** Selection never writes sources or invokes a generator model. The host composes the final page. */
-export async function referenceSelect(
-  input: SelectInput,
-  signal?: AbortSignal,
-  fetcher: typeof fetch = fetch,
-) {
+export async function referenceSelect(input: SelectInput, signal?: AbortSignal, fetcher?: typeof fetch) {
   const started = performance.now();
   cancelled(signal);
   const ctx = await loadProject(input.project ?? process.cwd());
-  const version = input.version ?? (await projectRelease(ctx));
+  const profile = await projectRelease(ctx);
+  const version = input.version ?? profile;
+  const { settings, source: settingsSource } = await effectiveDecisionApi(ctx);
+  const jev = settings && 'provider' in settings && settings.provider === 'typesafe' ? settings : undefined;
+  const compatible = profile === '26.2' && version.split('@')[0] === '26.2';
+  if ((input.component !== undefined || input.screenshot !== undefined) && (!jev?.enabled || !compatible))
+    throw new Fault(
+      'INVALID_INPUT',
+      'Component tuning and screenshot review require an enabled 26.2 TypeSafe project.',
+      2,
+    );
+  const routed =
+    jev?.enabled && compatible ? await jevSelect(ctx, jev, input, version, signal, fetcher) : undefined;
+  // A text index cannot inspect pixels or tune one specific control. Do not mask an abstention
+  // or failed review with unrelated search results.
+  if (routed && (routed.results || input.component !== undefined || input.screenshot !== undefined)) {
+    const hit: { results: SelectionHit[]; pageExamples?: PageExample[] } = { results: routed.results ?? [] };
+    return {
+      selection: {
+        ...routed.selection,
+        method: 'typesafe-jev' as const,
+        durationMs: Math.round(performance.now() - started),
+      },
+      ...hit,
+      ...(routed.review ? { review: routed.review } : {}),
+    };
+  }
   const candidates = await referenceCandidates(input.request, version);
   cancelled(signal);
-  const { settings, source: settingsSource } = await effectiveDecisionApi(ctx);
   let selected: Scored[] = candidates;
   let method: 'local' | 'openai-decisions' = 'local';
   let fallbackReason: Fallback | undefined;
   let usage: Usage | undefined;
   let apiDurationMs: number | undefined;
   if (!settings?.enabled) fallbackReason = 'disabled';
+  else if (jev) fallbackReason = routed?.selection.fallbackReason;
   else if (!candidates.length) fallbackReason = 'no_candidates';
   else {
     let key = process.env[settings.apiKeyEnv]?.trim();
@@ -140,7 +145,7 @@ export async function referenceSelect(
       let phase: 'network_error' | 'invalid_response' = 'network_error';
       try {
         // Only public routing metadata and the caller's deliberately prepared request leave the host.
-        const response = await fetcher(endpoint, {
+        const response = await (fetcher ?? fetch)(endpoint, {
           method: 'POST',
           headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
           redirect: 'error',
@@ -207,39 +212,44 @@ export async function referenceSelect(
     }
   }
   cancelled(signal);
-  const results: SelectionHit[] = [];
-  for (const [i, candidate] of selected.slice(0, input.limit).entries()) {
-    cancelled(signal);
-    // A malformed catalog/document must fail closed, including on the local fallback path.
-    await referenceRead(candidate.id, 0, 1, ctx.root, version);
-    const hit = (
-      await referenceSearch(candidate.id, version, {
-        corpus: candidate.id.startsWith('pattern:') ? 'patterns' : 'components',
-        include: i === 0 ? 'code' : 'metadata',
-        limit: 1,
-      })
-    )[0];
-    if (!hit || hit.id !== candidate.id)
-      throw new Fault('REFERENCE_CATALOG_INVALID', 'Selected reference no longer resolves.', 3);
-    results.push({
-      id: hit.id,
-      title: hit.title,
-      kind: hit.kind,
-      family: hit.family,
-      version: hit.version,
-      source: hit.source,
-      ...('readiness' in hit ? { readiness: hit.readiness } : {}),
-      ...('compatibility' in hit ? { compatibility: hit.compatibility } : {}),
-      ...('classification' in hit ? { classification: hit.classification } : {}),
-      ...('requiresReferences' in hit ? { requiresReferences: hit.requiresReferences } : {}),
-      ...('requiresCount' in hit ? { requiresCount: hit.requiresCount } : {}),
-      ...('relatedReferences' in hit ? { relatedReferences: hit.relatedReferences } : {}),
-      ...('relatedCount' in hit ? { relatedCount: hit.relatedCount } : {}),
-      ...('code' in hit && hit.code ? { code: hit.code } : {}),
-      text: candidate.summary,
-      ...(candidate.probability !== undefined ? { probability: candidate.probability } : {}),
-    });
-  }
+  // Resolve independent documents concurrently. The selected order still controls
+  // the top example, the output budget and which entries the host sees.
+  const results: SelectionHit[] = await parallelFiles(
+    [...selected.slice(0, input.limit).entries()],
+    async ([i, candidate]) => {
+      cancelled(signal);
+      // A malformed catalog/document must fail closed, including on the local fallback path.
+      await referenceRead(candidate.id, 0, 1, ctx.root, version);
+      const hit = (
+        await referenceSearch(candidate.id, version, {
+          corpus: candidate.id.startsWith('pattern:') ? 'patterns' : 'components',
+          selectedOnly: true,
+          include: i === 0 ? 'code' : 'metadata',
+          limit: 1,
+        })
+      )[0];
+      if (!hit || hit.id !== candidate.id)
+        throw new Fault('REFERENCE_CATALOG_INVALID', 'Selected reference no longer resolves.', 3);
+      return {
+        id: hit.id,
+        title: hit.title,
+        kind: hit.kind,
+        family: hit.family,
+        version: hit.version,
+        source: hit.source,
+        ...('readiness' in hit ? { readiness: hit.readiness } : {}),
+        ...('compatibility' in hit ? { compatibility: hit.compatibility } : {}),
+        ...('classification' in hit ? { classification: hit.classification } : {}),
+        ...('requiresReferences' in hit ? { requiresReferences: hit.requiresReferences } : {}),
+        ...('requiresCount' in hit ? { requiresCount: hit.requiresCount } : {}),
+        ...('relatedReferences' in hit ? { relatedReferences: hit.relatedReferences } : {}),
+        ...('relatedCount' in hit ? { relatedCount: hit.relatedCount } : {}),
+        ...('code' in hit && hit.code ? { code: hit.code } : {}),
+        text: candidate.summary,
+        ...(candidate.probability !== undefined ? { probability: candidate.probability } : {}),
+      };
+    },
+  );
   const selection = {
     method,
     version,
@@ -248,6 +258,8 @@ export async function referenceSelect(
     ...(settings?.enabled && apiDurationMs !== undefined ? { model, apiDurationMs } : {}),
     ...(fallbackReason ? { fallbackReason } : {}),
     ...(usage ? { usage } : {}),
+    ...(routed ? routed.selection : {}),
+    ...(jev?.enabled && !compatible ? { fallbackReason: 'unsupported_profile' as const } : {}),
     durationMs: Math.round(performance.now() - started),
   };
   // An example shows one value per property; `values` lists the others. All lists share one small
@@ -364,13 +376,25 @@ export async function referenceSelect(
     for (const lists of kinds.values()) wanting.push({ target: page, kind: 'page', lists, nested: true });
   }
   const budget = results.some((result) => 'example' in result) || pages.length ? 30000 : 7000;
-  const size = (page: typeof results) =>
-    Buffer.byteLength(
-      JSON.stringify(
-        sanitized({ selection, results: page, ...(pages.length ? { pageExamples: pages } : {}) }),
-      ),
-      'utf8',
-    );
+  // Fitting usually shortens just one hit at a time. Reuse the sanitized UTF-8 length
+  // of unchanged hits within this call, including exact JSON escaping and array commas.
+  const measured = new WeakMap<SelectionHit, { json: string; bytes: number }>();
+  const envelope = Buffer.byteLength(
+    JSON.stringify(sanitized({ selection, results: [], ...(pages.length ? { pageExamples: pages } : {}) })),
+  );
+  const size = (page: typeof results) => {
+    let total = envelope + Math.max(0, page.length - 1);
+    for (const hit of page) {
+      const json = JSON.stringify(hit);
+      let prior = measured.get(hit);
+      if (!prior || prior.json !== json) {
+        prior = { json, bytes: Buffer.byteLength(JSON.stringify(sanitized(hit))) };
+        measured.set(hit, prior);
+      }
+      total += prior.bytes;
+    }
+    return total;
+  };
   fitResults(results, budget, size);
   while (results.length && size(results) > budget) results.pop();
   // The components are fitted first, as without value lists; the lists then add at most
@@ -378,5 +402,10 @@ export async function referenceSelect(
   await hydrate261Recipes(results, input.request, version, size, signal);
   shareValues(new Set<object>([...results, ...pages]));
   cancelled(signal);
-  return { selection, results, ...(pages.length ? { pageExamples: pages } : {}) };
+  return {
+    selection,
+    results,
+    ...(pages.length ? { pageExamples: pages } : {}),
+    ...(routed?.review ? { review: routed.review } : {}),
+  };
 }

@@ -30,6 +30,7 @@ test('packaged select has thirteen-tool MCP/CLI parity, bounded output and expli
   t.after(() => client.close());
   const env = { ...process.env, APEXREST_HOME: root };
   delete env.APEXREST_MISSING_DECISION_CONTRACT_KEY;
+  delete env.TYPESAFE_API_KEY;
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
@@ -126,4 +127,60 @@ test('packaged select has thirteen-tool MCP/CLI parity, bounded output and expli
   const help = cli('docs', 'select', '--help');
   assert.equal(help.status, 0);
   assert.match(help.stdout, /--request/);
+  assert.match(help.stdout, /--component/);
+  assert.match(help.stdout, /--screenshot/);
+  await writeFile(
+    path.join(root, 'apexrest.json'),
+    JSON.stringify({
+      ...project,
+      toolchain: { ...project.toolchain, profile: '26.2' },
+      decisionApi: { provider: 'typesafe', enabled: true },
+    }),
+  );
+  const tuning = { mode: 'select', project: root, component: 'textarea', request: 'Use 7 lines', limit: 16 };
+  const fixed = await client.callTool({ name: 'apexrest_reference', arguments: tuning });
+  assert.notEqual(fixed.isError, true, JSON.stringify(fixed.content));
+  assert.ok(Buffer.byteLength(JSON.stringify(fixed)) <= 8192);
+  const cliTuning = cli('docs', 'select', '--component', 'textarea', '--request', tuning.request, '--json');
+  assert.equal(cliTuning.status, 0, cliTuning.stdout);
+  for (const item of [JSON.parse(fixed.content[0].text), JSON.parse(cliTuning.stdout)]) {
+    assert.equal(item.data.selection.method, 'typesafe-jev');
+    assert.equal(item.data.selection.fallbackReason, 'missing_key');
+    assert.deepEqual(item.data.results, []);
+  }
+  const denied = await client.callTool({
+    name: 'apexrest_reference',
+    arguments: { ...tuning, screenshot: 'crop.jpg' },
+  });
+  assert.equal(denied.isError, true);
+  assert.match(denied.content[0].text, /JEV_SCREENSHOT_DISABLED/);
+  const design = { version: 1, targets: [{ page: 1, target: 'region:orders', request: 'Use bars' }] };
+  const scaffold = { project: root, action: 'scaffold', specFile: 'a.json', design };
+  assert.ok(catalog.tools.find((t) => t.name === 'apexrest_project').inputSchema.properties.design);
+  for (const extra of [
+    { designFile: 'b.json' },
+    { design: 'b.json' },
+    { design: { ...design, sql: 'invalid' } },
+    { action: 'inspect' },
+  ]) {
+    const invalid = await client.callTool({ name: 'apexrest_project', arguments: { ...scaffold, ...extra } });
+    assert.equal(invalid.isError, true);
+    assert.match(invalid.content[0].text, /INVALID_INPUT/);
+  }
+  const ambiguous = cli(
+    'project',
+    'scaffold',
+    '--spec-file',
+    'a.json',
+    '--design-file',
+    'b.json',
+    '--design',
+    JSON.stringify(design),
+    '--json',
+  );
+  assert.equal(ambiguous.status, 2, ambiguous.stdout);
+  assert.match(ambiguous.stdout, /INVALID_INPUT/);
+  const malformed = cli('project', 'scaffold', '--spec-file', 'a.json', '--design', '{', '--json');
+  assert.equal(malformed.status, 2, malformed.stdout);
+  assert.match(malformed.stdout, /Design must be a JSON object/);
 });

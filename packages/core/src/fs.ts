@@ -93,13 +93,14 @@ export async function exists(file: string) {
   }
 }
 export async function contained(root: string, candidate: string): Promise<string> {
-  return containedPath(root, candidate, false);
+  return (await containedPath(root, candidate)).target;
 }
 /** Like contained(), but the candidate must be a strict descendant: the root itself is rejected. */
 export async function containedChild(root: string, candidate: string): Promise<string> {
-  return containedPath(root, candidate, true);
+  return (await containedPath(root, candidate, true)).target;
 }
-async function containedPath(root: string, candidate: string, child: boolean): Promise<string> {
+/** Return the same physical base used to check the target. A second root lookup can race a rename. */
+export async function containedPath(root: string, candidate: string, child = false) {
   const base = await realpath(root),
     target = path.resolve(base, candidate);
   const rel = path.relative(base, target);
@@ -115,7 +116,7 @@ async function containedPath(root: string, candidate: string, child: boolean): P
     throw new Fault('SYMLINK_ESCAPE', 'Symlink escapes the permitted root.', 2);
   if (child && probe === target && physicalRel === '')
     throw new Fault('PATH_ESCAPE', 'Path must be inside, not equal to, the permitted root.', 2);
-  return target;
+  return { base, target };
 }
 /**
  * Local preview state (seed SQL, REST mocks and the live preview.sqlite) under
@@ -129,40 +130,86 @@ export const withoutPreviewState = (root: string) => (source: string) => {
   const rel = path.relative(root, source);
   return rel !== PREVIEW_STATE_DIR && !rel.startsWith(PREVIEW_STATE_DIR + path.sep);
 };
-export async function inventory(root: string): Promise<Record<string, string>> {
-  const out: Record<string, string> = {};
-  const files: string[] = [];
-  async function walk(dir: string) {
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      const file = path.join(dir, entry.name);
-      if (entry.isSymbolicLink())
-        throw new Fault('SYMLINK_NOT_ALLOWED', 'Source and bundle inventories reject symlinks.', 2);
-      if (dir === root && entry.name === PREVIEW_STATE_DIR && entry.isDirectory()) continue;
-      if (entry.isDirectory()) await walk(file);
-      else if (entry.isFile()) files.push(file);
-      else throw new Fault('SPECIAL_FILE_NOT_ALLOWED', 'Source inventories accept regular files only.', 2);
-    }
-  }
-  await walk(root);
-  // Bound open files and streaming buffers across the entire tree. Always read fresh bytes:
-  // these digests guard plans/backups, so an mtime-based cache would hide source changes.
+/** Bound independent filesystem work and join every worker before returning control to a writer.
+ * The output order is the input order, regardless of filesystem scheduling. */
+export async function parallelFiles<T, R>(
+  inputs: readonly T[],
+  processFile: (input: T) => Promise<R>,
+): Promise<R[]> {
+  const output = new Array<R>(inputs.length);
   let next = 0;
-  const results = await Promise.allSettled(
-    Array.from({ length: Math.min(8, files.length) }, async () => {
-      while (next < files.length) {
-        const file = files[next++]!;
-        const info = await lstat(file);
-        if (info.isSymbolicLink())
-          throw new Fault('SYMLINK_NOT_ALLOWED', 'Source and bundle inventories reject symlinks.', 2);
-        if (!info.isFile())
-          throw new Fault('SPECIAL_FILE_NOT_ALLOWED', 'Source inventories accept regular files only.', 2);
-        out[path.relative(root, file).split(path.sep).join('/')] =
-          info.size <= 1024 * 1024 ? hash(await readFile(file)) : await hashFile(file);
+  const workers = await Promise.allSettled(
+    Array.from({ length: Math.min(8, inputs.length) }, async () => {
+      while (next < inputs.length) {
+        const i = next++;
+        output[i] = await processFile(inputs[i]!);
       }
     }),
   );
-  // Join all readers even on failure; callers may remove the tree as soon as we return.
-  for (const result of results) if (result.status === 'rejected') throw result.reason;
+  for (const worker of workers) if (worker.status === 'rejected') throw worker.reason;
+  return output;
+}
+export async function inventory(root: string): Promise<Record<string, string>> {
+  return scanInventory(root);
+}
+/** Retain a small, operation-local set of the exact APEXlang bytes used for hashing.
+ * The regular manifest path never allocates a source cache. Never trust a timestamp. */
+export async function apexSnapshot(root: string) {
+  let remaining = 8 * 1024 * 1024;
+  const text = new Map<string, string>();
+  const hashes = await scanInventory(root, (file, bytes) => {
+    if (file.endsWith('.apx') && remaining >= bytes.length && text.size < 2048) {
+      remaining -= bytes.length;
+      text.set(file, bytes.toString('utf8'));
+    }
+  });
+  return {
+    root,
+    hashes,
+    async read(file: string) {
+      const saved = text.get(file);
+      if (saved !== undefined) return saved;
+      const fresh = await readFile(await contained(root, file));
+      if (hash(fresh) !== hashes[file])
+        throw new Fault('SOURCE_DRIFT', 'Source changed during local preparation.', 5);
+      return fresh.toString('utf8');
+    },
+  };
+}
+async function scanInventory(root: string, onFile?: (file: string, bytes: Buffer) => void) {
+  const out: Record<string, string> = {};
+  const files: string[] = [];
+  let dirs = [root];
+  while (dirs.length) {
+    const level = dirs;
+    dirs = [];
+    await parallelFiles(level, async (dir) => {
+      for (const entry of await readdir(dir, { withFileTypes: true })) {
+        const file = path.join(dir, entry.name);
+        if (entry.isSymbolicLink())
+          throw new Fault('SYMLINK_NOT_ALLOWED', 'Source and bundle inventories reject symlinks.', 2);
+        if (dir === root && entry.name === PREVIEW_STATE_DIR && entry.isDirectory()) continue;
+        if (entry.isDirectory()) dirs.push(file);
+        else if (entry.isFile()) files.push(file);
+        else throw new Fault('SPECIAL_FILE_NOT_ALLOWED', 'Source inventories accept regular files only.', 2);
+      }
+    });
+  }
+  // Bound open files and streaming buffers across the entire tree. Always read fresh bytes:
+  // these digests guard plans/backups, so an mtime-based cache would hide source changes.
+  await parallelFiles(files, async (file) => {
+    const info = await lstat(file);
+    if (info.isSymbolicLink())
+      throw new Fault('SYMLINK_NOT_ALLOWED', 'Source and bundle inventories reject symlinks.', 2);
+    if (!info.isFile())
+      throw new Fault('SPECIAL_FILE_NOT_ALLOWED', 'Source inventories accept regular files only.', 2);
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    if (info.size <= 1024 * 1024) {
+      const bytes = await readFile(file);
+      out[relative] = hash(bytes);
+      onFile?.(relative, bytes);
+    } else out[relative] = await hashFile(file);
+  });
   return Object.fromEntries(Object.entries(out).sort());
 }
 /** Publish a content-addressed file without replacing a competing writer's bytes.

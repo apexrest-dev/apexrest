@@ -2,6 +2,7 @@ import { ArtifactService } from '../../core/src/artifacts.ts';
 import { loadProject } from '../../core/src/config.ts';
 import { sanitized, type Result } from '../../core/src/result.ts';
 import { hash } from '../../core/src/fs.ts';
+import type { scaffold, scaffoldDraft } from '../../core/src/scaffold.ts';
 
 const inlineLimit = 8192;
 const readerLimit = 32768;
@@ -321,6 +322,155 @@ function pageLineReview(full: Result) {
   };
 }
 
+// The inbox URL is a short-lived write capability for the local browser.
+// Return it to the caller but never put it in a result archive.
+function archivalResult(full: Result): Result {
+  if (!['preview', 'preview.start', 'project', 'project.scaffold'].includes(full.operation)) return full;
+  const data = full.data as Record<string, unknown> | undefined;
+  if (!data) return full;
+  const nested = data.preview as Record<string, unknown> | undefined;
+  if (nested?.screenshotInbox) {
+    const { screenshotInbox: _, ...rest } = nested;
+    return { ...full, data: { ...data, preview: rest } };
+  }
+  if (data.screenshotInbox) {
+    const { screenshotInbox: _, ...rest } = data;
+    return { ...full, data: rest };
+  }
+  return full;
+}
+
+function fitsMcp(result: Result) {
+  return (
+    Buffer.byteLength(
+      JSON.stringify({ isError: !result.ok, content: [{ type: 'text', text: JSON.stringify(result) }] }),
+    ) <= inlineLimit
+  );
+}
+function withPreview(full: Result, compact: Result): Result {
+  if (!full.ok || !['preview', 'preview.start', 'project', 'project.scaffold'].includes(full.operation))
+    return compact;
+  const data = full.data as Record<string, unknown> | undefined;
+  const nested = full.operation.startsWith('project');
+  const info = (nested && data?.specDigest ? data.preview : nested ? undefined : data) as
+    Record<string, unknown> | undefined;
+  if (!info || typeof info !== 'object' || (!nested && !info.screenshotInbox)) return compact;
+  const {
+    status,
+    code,
+    scope,
+    counts,
+    applicationRevision,
+    url,
+    port,
+    reused,
+    mode,
+    durationMs,
+    screenshotInbox,
+  } = info;
+  const base = {
+    status,
+    code,
+    scope,
+    counts,
+    applicationRevision,
+    url,
+    port,
+    reused,
+    mode,
+    durationMs,
+    screenshotInbox,
+  };
+  const pages = Array.isArray(info.pages) ? info.pages : undefined;
+  for (const entry of [pages && pages.length <= 10 ? { ...base, pages } : base, base]) {
+    const candidate = {
+      ...compact,
+      data: { ...(compact.data as object), ...(nested ? { preview: entry } : entry) },
+    };
+    if (fitsMcp(candidate)) return candidate;
+  }
+  return compact;
+}
+
+// Keep the next edit to one tool call even when the file lists and reviews
+// require an archive. Only project.scaffold produces this shape.
+function withDesign(full: Result, compact: Result): Result {
+  if (!full.ok || (full.operation !== 'project' && full.operation !== 'project.scaffold')) return compact;
+  const source = full.data as
+    | (Partial<Awaited<ReturnType<typeof scaffold>>> & Partial<Awaited<ReturnType<typeof scaffoldDraft>>>)
+    | undefined;
+  if (
+    (!source?.appliedSpec && !source?.draftSpec) ||
+    source.selection?.method !== 'typesafe-jev' ||
+    !Array.isArray(source.choices)
+  )
+    return compact;
+  const { appliedSpec, choices, selection, sourceDigest, specDigest, journalId } = source;
+  const { method, model, usage, estimatedCostUsd, questionCount } = selection;
+  const basic = {
+    ...(compact.data as object),
+    appliedSpec,
+    sourceDigest,
+    specDigest,
+    journalId,
+    selection: { method, model, usage, estimatedCostUsd, questionCount },
+  };
+  const summary = choices.map(
+    ({ page, target, component, componentSource, settings, adjustments, review }) => ({
+      page,
+      target,
+      component,
+      componentSource,
+      settings,
+      ...(adjustments ? { adjustments } : {}),
+      ...(review
+        ? {
+            review: {
+              issue: review.issue,
+              checks: review.checks,
+              sameComponent: review.sameComponent,
+              observed: review.observed
+                ? { component: review.observed.component, settings: review.observed.settings }
+                : null,
+            },
+          }
+        : {}),
+    }),
+  );
+  // Measure the escaped MCP envelope too. Keep each choice list whole or
+  // explicitly give its count so no partial list looks like a complete edit.
+  for (const data of [
+    { ...basic, choices: summary },
+    { ...basic, choicesCount: choices.length },
+  ]) {
+    const result = { ...compact, data };
+    if (fitsMcp(result)) return result;
+  }
+  return compact;
+}
+
+// Do not lose the non-writing outcome or the exact spec on a large result.
+function withDraft(full: Result, compact: Result): Result {
+  if (!full.ok || (full.operation !== 'project' && full.operation !== 'project.scaffold')) return compact;
+  const source = full.data as Partial<Awaited<ReturnType<typeof scaffoldDraft>>> | undefined;
+  if (source?.status !== 'draft' || !source.draftSpec) return compact;
+  const { status, sourceChanged, draftSpec, baseRevision, draftRevision, specDigest, nextAction } = source;
+  const candidate = {
+    ...compact,
+    data: {
+      ...(compact.data as object),
+      status,
+      sourceChanged,
+      draftSpec,
+      baseRevision,
+      draftRevision,
+      specDigest,
+      nextAction,
+    },
+  };
+  return fitsMcp(candidate) ? candidate : compact;
+}
+
 // Keep operation outcome separate from transport size. A large successful
 // operation must never become a failure that invites replaying a write.
 export async function toolOutput(original: Result, project?: string) {
@@ -331,14 +481,19 @@ export async function toolOutput(original: Result, project?: string) {
   // Compiler diagnostics are the repair list itself: a typical first validation of new pages
   // (30-50 entries with hints) travels inline instead of costing an artifact read.
   const limit = reader || full.diagnostics.length > 5 ? readerLimit : inlineLimit;
-  if (serialized.length > limit) {
+  const auxiliary = full.data as { preview?: unknown; screenshotInbox?: unknown } | undefined;
+  if (
+    serialized.length > limit ||
+    (limit === inlineLimit && (auxiliary?.preview || auxiliary?.screenshotInbox) && !fitsMcp(full))
+  ) {
     let artifactId: string | undefined;
     let capturedRunId: string | undefined;
     try {
       if (!project) throw new Error('No project is available for a local result artifact.');
       const service = new ArtifactService(await loadProject(project));
       await pruneArchives(service, project);
-      const key = hash(project + JSON.stringify({ ...full, runId: '' }));
+      const archive = archivalResult(full);
+      const key = hash(project + JSON.stringify({ ...archive, runId: '' }));
       const cached = archives.get(key);
       if (
         cached &&
@@ -349,7 +504,7 @@ export async function toolOutput(original: Result, project?: string) {
       ) {
         ({ artifactId, capturedRunId } = cached);
       } else {
-        artifactId = await service.saveJson(full, 'mcp-result');
+        artifactId = await service.saveJson(archive, 'mcp-result');
         capturedRunId = full.runId;
         archives.set(key, { artifactId, capturedRunId });
         if (archives.size > 32) archives.delete(archives.keys().next().value!);
@@ -459,6 +614,7 @@ export async function toolOutput(original: Result, project?: string) {
           ]),
         );
     }
+    result = withDesign(full, withPreview(full, withDraft(full, result)));
     if (artifactId) {
       const review = pageLineReview(full);
       const data = result.data as Record<string, unknown>;

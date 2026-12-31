@@ -4,9 +4,19 @@ import { processMappings } from './authoring-identities.ts';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { atomicWrite, canonical, contained, exists, hash, inventory, readJson } from './fs.ts';
+import {
+  apexSnapshot,
+  atomicWrite,
+  canonical,
+  contained,
+  exists,
+  hash,
+  inventory,
+  readJson,
+  parallelFiles,
+} from './fs.ts';
 import { environment, parse, type ProjectContext } from './config.ts';
-import { Fault } from './result.ts';
+import { Fault, type FaultDetails } from './result.ts';
 import { planWrites, freezeWrites, commitWrites } from './source-journal.ts';
 import { currentHash } from './composer/journal-writes.ts';
 import { safePath } from './composer/formats.ts';
@@ -14,6 +24,8 @@ import { sourceRelease } from './partial-import.ts';
 import { get, ref, parseApexLang } from './preview/apexlang.ts';
 import { scaffoldObservationsSql } from './scaffold-observations.ts';
 import { scaffoldSchema, type ScaffoldSpec } from './scaffold-spec.ts';
+import type { Design } from './jev/schema.ts';
+import type { DraftInput } from './preview/draft.ts';
 import {
   renderRegion,
   renderPageBody,
@@ -84,8 +96,75 @@ export function standalonePage(page: ScaffoldSpec['pages'][number], name: string
 }
 
 /** Local source generation only. Oracle compiler, plan and import remain the ship workflow. */
-export async function scaffold(ctx: ProjectContext, specFile: string, name?: string) {
+export async function scaffold(
+  ctx: ProjectContext,
+  specFile: string,
+  name?: string,
+  designInput?: string | Design,
+  signal?: AbortSignal,
+  fetcher?: typeof fetch,
+) {
+  const report = await withSpec(ctx, specFile, designInput, signal, fetcher, async (input) => {
+    const written = await scaffoldSpec(
+      ctx,
+      input.spec,
+      input.raw,
+      name,
+      input.check,
+      input.dependencies,
+      input.snapshot,
+    );
+    if (input.prior) await input.prior.retire();
+    return written;
+  });
+  return {
+    ...report,
+    ...(designInput !== undefined || report.usedDraft
+      ? {
+          appliedSpec: path.join(report.stage, 'spec.json'),
+          nextAction: 'apexrest_preview action:check with expectedRevision set to sourceDigest',
+        }
+      : {}),
+  };
+}
+
+export async function scaffoldDraft(
+  ctx: ProjectContext,
+  specFile: string,
+  review: boolean,
+  designInput?: string | Design,
+  signal?: AbortSignal,
+  fetcher?: typeof fetch,
+) {
+  const { checkDraftProject, renderDraft } = await import('./preview/draft.ts');
+  const assets = await checkDraftProject(ctx, review);
+  return withSpec(ctx, specFile, designInput, signal, fetcher, async (input) => {
+    const plan = await prepareScaffold(ctx, input.spec, undefined, input.snapshot);
+    await input.check(plan);
+    return renderDraft(ctx, plan, input, review, assets, signal);
+  });
+}
+
+type PreparedScaffold = Awaited<ReturnType<typeof prepareScaffold>>;
+
+/** Both preview drafts and durable edits use the same decisions and input guards. */
+async function withSpec<T extends object>(
+  ctx: ProjectContext,
+  specFile: string,
+  designInput: string | Design | undefined,
+  signal: AbortSignal | undefined,
+  fetcher: typeof fetch | undefined,
+  apply: (
+    input: DraftInput & {
+      dependencies: Record<string, string>;
+      snapshot: Awaited<ReturnType<typeof apexSnapshot>> | undefined;
+    },
+  ) => Promise<T>,
+) {
   const file = await contained(ctx.root, specFile);
+  const relative = (location: string) => path.relative(ctx.root, location).split(path.sep).join('/');
+  const isDraft = /^\.apexrest\/drafts\//iu.test(relative(file));
+  if (isDraft) await safePath(ctx.root, relative(file));
   const raw = await readFile(file, 'utf8');
   if (Buffer.byteLength(raw) > 256 * 1024)
     throw new Fault('INVALID_INPUT', 'Scaffold specification exceeds 256 KiB.', 2);
@@ -96,24 +175,97 @@ export async function scaffold(ctx: ProjectContext, specFile: string, name?: str
     throw new Fault('INVALID_INPUT', 'specFile must contain valid JSON.', 2);
   }
   const specDigest = hash(raw);
-  return scaffoldSpec(
-    ctx,
-    parse(scaffoldSchema, input),
-    raw,
-    name,
-    async () => {
-      if (hash(await readFile(file, 'utf8')) !== specDigest)
-        throw new Fault(
-          'SOURCE_DRIFT',
-          'The scaffold specification changed before writing; the staged exact input is retained.',
-          5,
+  const parsed = parse(scaffoldSchema, input);
+  // Check the previous local snapshot against its content address before any paid call.
+  const prior = isDraft
+    ? await (
+        await import('./preview/draft.ts')
+      ).openDraft(ctx, relative(file), specDigest, await prepareScaffold(ctx, parsed))
+    : undefined;
+  let facts: FaultDetails | undefined;
+  try {
+    let prepared: Awaited<ReturnType<typeof apexSnapshot>> | undefined;
+    const design =
+      designInput === undefined
+        ? undefined
+        : await (async () => {
+            assertReadable(ctx.root);
+            const { designScaffold } = await import('./jev/design.ts');
+            const source = await safePath(ctx.root, ctx.config.application.sourceDir);
+            if (source === ctx.root)
+              throw new Fault('INVALID_INPUT', 'Jev needs a dedicated application source directory.', 2);
+            // Let the catalog and network run beside a read-only scan. Never hold the write lease
+            // while waiting for the provider. Both jobs settle before returning or starting a write.
+            const baseline = apexSnapshot(source);
+            const [outcome, snapshot] = await Promise.allSettled([
+              designScaffold(
+                ctx,
+                parsed,
+                designInput,
+                baseline,
+                (details) => {
+                  facts = details;
+                },
+                signal,
+                fetcher,
+              ),
+              baseline,
+            ]);
+            if (outcome.status === 'rejected') throw outcome.reason;
+            if (snapshot.status === 'rejected') throw snapshot.reason;
+            prepared = snapshot.value;
+            return outcome.value;
+          })();
+    const exact = design ? JSON.stringify(design.spec) : raw;
+    if (Buffer.byteLength(exact) > 256 * 1024)
+      throw new Fault('INVALID_INPUT', 'Resulting scaffold exceeds 256 KiB.', 2);
+    const designInputs = Object.fromEntries(
+      (design?.dependencies ?? []).map(({ location, digest }) => [relative(location), digest]),
+    );
+    const report = await apply({
+      spec: design?.spec ?? parsed,
+      raw: exact,
+      prior,
+      check: async (plan: PreparedScaffold) => {
+        if (signal?.aborted) throw new Fault('CANCELLED', 'Scaffold cancelled.', 6, 'cancelled');
+        await design?.checkInputs();
+        await prior?.verify(plan, !design);
+        const observed = await parallelFiles(
+          Object.entries(designInputs),
+          async ([path, digest]) => hash(await readFile(await safePath(ctx.root, path), 'utf8')) === digest,
         );
-    },
-    { [path.relative(ctx.root, file).split(path.sep).join('/')]: specDigest },
-  );
+        if (hash(await readFile(file, 'utf8')) !== specDigest || observed.includes(false))
+          throw new Fault(
+            'SOURCE_DRIFT',
+            'The scaffold specification changed. Check the inputs and try again.',
+            5,
+          );
+      },
+      dependencies: { [relative(file)]: specDigest, ...designInputs },
+      snapshot: prepared,
+    });
+    return {
+      ...report,
+      ...(prior ? { usedDraft: true as const } : {}),
+      ...(design
+        ? {
+            selection: design.selection,
+            choices: design.choices,
+          }
+        : {}),
+    };
+  } catch (error) {
+    if (facts && error instanceof Fault) error.details = { ...error.details, ...facts };
+    throw error;
+  }
 }
 
-export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec, moduleOwner?: string) {
+export async function prepareScaffold(
+  ctx: ProjectContext,
+  spec: ScaffoldSpec,
+  moduleOwner?: string,
+  prepared?: Awaited<ReturnType<typeof apexSnapshot>>,
+) {
   assertReadable(ctx.root);
   const resolved = await resolveScaffoldLovs(ctx, spec);
   spec = resolved.spec;
@@ -139,7 +291,14 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec, m
         navigation: {} as Record<string, string>,
       };
   const ownedNavigation = (state.navigation ??= {});
-  const before = await inventory(root),
+  const snapshot = prepared ?? (await apexSnapshot(root));
+  if (prepared && (prepared.root !== root || canonical(await inventory(root)) !== canonical(prepared.hashes)))
+    throw new Fault(
+      'SOURCE_DRIFT',
+      'Application source changed while Jev was choosing settings. No source changed by this operation.',
+      5,
+    );
+  const before = snapshot.hashes,
     writes: Record<string, string> = {};
   const conflict = (name: string) =>
     new Fault(
@@ -150,21 +309,22 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec, m
     );
   const navFile =
     release === '26.1' ? 'shared-components/lists.apx' : 'shared-components/lists/navigation-menu.apx';
-  const navigation = await readFile(await contained(root, navFile), 'utf8');
+  const navigation = await snapshot.read(navFile);
   const nav = parseApexLang(navigation, navFile);
   const menus = nav.filter((node) => node.type === 'list' && node.id === 'navigation-menu');
   if (menus.length !== 1) throw conflict(navFile);
   const menu = menus[0]!;
   let navText = navigation;
   const aliases = new Map<string, number>();
-  for (const file of Object.keys(before).filter(
-    (name) => name.startsWith('pages/') && name.endsWith('.apx'),
-  )) {
-    for (const node of parseApexLang(await readFile(await contained(root, file), 'utf8'), file)) {
-      if (node.type === 'page' && typeof node.props.alias === 'string')
-        aliases.set(node.props.alias.toUpperCase(), Number(node.id));
-    }
-  }
+  const pageFiles = Object.keys(before).filter((name) => name.startsWith('pages/') && name.endsWith('.apx'));
+  const names = await parallelFiles(pageFiles, async (file) =>
+    parseApexLang(await snapshot.read(file), file).flatMap((node) =>
+      node.type === 'page' && typeof node.props.alias === 'string'
+        ? [[node.props.alias.toUpperCase(), Number(node.id)] as const]
+        : [],
+    ),
+  );
+  for (const rows of names) for (const [alias, id] of rows) aliases.set(alias, id);
   for (const page of spec.pages) {
     const files = Object.keys(before).filter(
       (f) =>
@@ -220,9 +380,7 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec, m
       throw conflict('Different owner for ' + name);
     if (moduleOwner) (state.modules ??= {})[name] = moduleOwner;
     const mappings =
-      files[0] && state.files[name]
-        ? processMappings(await readFile(await contained(root, name), 'utf8'))
-        : new Map<string, string>();
+      files[0] && state.files[name] ? processMappings(await snapshot.read(name)) : new Map<string, string>();
     const body = renderPageBody(page, release, { mappings });
     if (
       (state.shells[name] || (page.id === 1 && files[0] && !state.files[name])) &&
@@ -230,7 +388,7 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec, m
     )
       throw conflict('Preserve the existing Home page security; place guards on its regions and processes.');
     if (files[0] && !state.files[name]) {
-      const old = await readFile(await contained(root, name), 'utf8');
+      const old = await snapshot.read(name);
       const [home, ...extra] = parseApexLang(old, name);
       // The sole special case: append to Oracle's blank Home, retaining all its properties.
       if (
@@ -381,10 +539,10 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec, m
   if (spec.applicationProcesses !== undefined) {
     const file = 'shared-components/app-processes.apx';
     if (state.files[file] && state.files[file] !== before[file]) throw conflict(file);
-    const old = before[file] ? await readFile(await contained(root, file), 'utf8') : '';
+    const old = before[file] ? await snapshot.read(file) : '';
     const shell = state.shells[file] ?? old;
     for (const source of Object.keys(before).filter((name) => name.endsWith('.apx'))) {
-      const text = source === file ? shell : await readFile(await contained(root, source), 'utf8');
+      const text = source === file ? shell : await snapshot.read(source);
       if (!/\bappProcess\s/.test(text)) continue;
       const nodes = parseApexLang(text, source);
       const found = (list: typeof nodes): boolean =>
@@ -406,7 +564,7 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec, m
   }
   if (spec.applicationName) {
     const name = 'application.apx';
-    const original = await readFile(await contained(root, name), 'utf8');
+    const original = await snapshot.read(name);
     if (!/^    name: .+$/m.test(original)) throw conflict(name);
     writes[name] = original.replace(/^    name: .+$/m, () => '    name: ' + q(spec.applicationName!));
   }
@@ -415,7 +573,7 @@ export async function prepareScaffold(ctx: ProjectContext, spec: ScaffoldSpec, m
   const executionIds = new Map<string, string>();
   for (const source of new Set([...Object.keys(before), ...Object.keys(writes)])) {
     if (!source.endsWith('.apx')) continue;
-    const text = writes[source] ?? (await readFile(await contained(root, source), 'utf8'));
+    const text = writes[source] ?? (await snapshot.read(source));
     if (!text.includes('executionMappingIdentifier')) continue;
     const nodes = parseApexLang(text, source);
     const check = (list: typeof nodes) => {
@@ -467,16 +625,15 @@ export async function scaffoldSpec(
   spec: ScaffoldSpec,
   raw: string,
   name: string | undefined,
-  recheck: () => Promise<void>,
+  recheck: (prepared: PreparedScaffold) => Promise<void>,
   dependencies: Record<string, string> = {},
+  prepared?: Awaited<ReturnType<typeof apexSnapshot>>,
 ) {
   const target = name ? environment(ctx, name) : undefined;
   const specDigest = hash(raw);
   return withSourceWriter(ctx, async () => {
-    const { root, before, writes, planned, release, resolved, readSet, inputs } = await prepareScaffold(
-      ctx,
-      spec,
-    );
+    const planInputs = await prepareScaffold(ctx, spec, undefined, prepared);
+    const { root, before, writes, planned, release, resolved, readSet, inputs } = planInputs;
     const stage = await contained(ctx.root, `.apexrest/scaffolds/${randomUUID()}`);
     await atomicWrite(path.join(stage, 'spec.json'), raw);
     const observationsFile = path.join(stage, 'observations.sql');
@@ -488,14 +645,16 @@ export async function scaffoldSpec(
           spec.pages.map((p) => p.id),
         ),
       );
-    for (const [name, value] of Object.entries(writes)) {
+    // Only the operation's private, uniquely named staging directory can be written in parallel.
+    // The journal still replaces one application file at a time with fresh preconditions.
+    await parallelFiles(Object.entries(writes), async ([name, value]) => {
       if (before[name])
         await atomicWrite(path.join(stage, 'before', name), await readFile(await contained(root, name)));
       await atomicWrite(path.join(stage, 'after', name), value);
-    }
+    });
     if (canonical(await inventory(root)) !== canonical(before))
       throw new Fault('SOURCE_DRIFT', 'Source changed during scaffolding; staged outputs retained.', 5);
-    await recheck();
+    await recheck(planInputs);
     await checkReadSet(ctx, readSet);
     const plan = await planWrites(ctx, {
       kind: 'scaffold',

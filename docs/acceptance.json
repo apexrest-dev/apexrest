@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "asOf": "2026-12-14",
-  "release": "3.1.0",
+  "asOf": "2026-12-31",
+  "release": "3.2.0",
   "overall": "partial-local",
   "statusSemantics": {
     "implemented": "Executable code exists; does not imply live verification.",
@@ -10,6 +10,30 @@
     "blocked": "External target/access or unimplemented dependent fixture prevents verification."
   },
   "criteria": [
+    {
+      "id": "JEV-01",
+      "criterion": "Opt-in TypeSafe Jev selects APEX 26.2 components and bounded display settings, assigns shared requests and relative edits to local bindings, reviews explicitly supplied screenshots and checks drafts and saved revisions in local preview",
+      "implementation": "implemented",
+      "verification": "partial",
+      "evidence": [
+        "docs/jev.md",
+        "docs/implementation-status.md",
+        "scripts/bench/jev.ts",
+        "scripts/bench/jev-host.ts",
+        "scripts/bench/jev-summary.ts",
+        "tests/unit/jev.test.ts",
+        "tests/unit/jev-design.test.ts",
+        "tests/unit/jev-draft.test.ts",
+        "tests/unit/jev-inbox.test.ts",
+        "tests/unit/jev-transport.test.ts",
+        "tests/unit/reference-selection.test.ts",
+        "tests/unit/preview-database.test.ts",
+        "tests/unit/preview-source-index.test.ts",
+        "tests/contracts/mcp-output.test.mjs",
+        "tests/contracts/reference-selection.test.mjs"
+      ],
+      "blocker": "Ten synthetic tasks on a local Oracle TEST deployment do not qualify other applications, providers, networks, fresh native hosts or every visual property. A twofold latency reduction is workload dependent."
+    },
     {
       "id": "A01",
       "criterion": "Native Codex and Claude Code packages declare their manifests, skill/MCP paths and product routing",
@@ -53,7 +77,7 @@
         "packages/installer/src/registration.ts",
         "scripts/verify-setup-registration.mjs"
       ],
-      "blocker": "macOS client path exercised; Linux/Windows/WSL2 not executed. Project-only Codex scope is blocked."
+      "blocker": "Managed setup exercised locally on macOS and Windows x64. Linux and WSL2 setup and full native-host qualification remain open. Project-only Codex scope is blocked."
     },
     {
       "id": "A05",

@@ -53,6 +53,7 @@ const booleans = new Set([
   'saved',
   'workingCopy',
   'includeUnresolved',
+  'screenshotInbox',
   'reset',
   'all',
 ]);
@@ -197,11 +198,22 @@ function help() {
       'Read a result ID, grammar:production-name, component: ID or pattern: ID.',
       'Follow nextOffset using --offset; catalog navigationOffset recovers all dependency links.',
     );
+  if (key === 'project.scaffold')
+    lines.push(
+      '',
+      'Use --design-file or --design JSON for up to ten public Jev requests. Keep SQL and identifiers in --spec-file.',
+      'Reuse the returned appliedSpec as --spec-file for later display edits. No deployment is performed.',
+      '--preview check checks the saved revision. start serves it locally. review also opens a local screenshot inbox.',
+      '--preview draft or draft-review serves an isolated copy without writing project source. Omit --env.',
+      'Reuse draftSpec in draft mode to iterate. Omit draft mode and design to save it without another model call.',
+      'Preview findings are separate from a successful write. Retry only the preview if it fails.',
+    );
   if (key === 'docs.select')
     lines.push(
       '',
       'Select components from concise page needs. Uses project decisionApi settings, otherwise local retrieval.',
-      'Only the supplied request and public catalog descriptions are sent to OpenAI. Final APEXlang is built by the host.',
+      'OpenAI receives the request and public descriptions. TypeSafe Jev (26.2) selects components and display settings.',
+      'Jev --component tunes an existing type. --screenshot sends one reviewed local PNG/JPEG only with allowScreenshots.',
     );
   if (key === 'panel.status')
     lines.push(
@@ -393,6 +405,7 @@ try {
             name === 'operations' ||
             name === 'statements' ||
             name === 'components' ||
+            name === 'design' ||
             name === 'entries' ||
             (name === 'request' &&
               ['project.recipe', 'project.author', 'project.context'].includes(selectedOp.op)) ||
@@ -401,6 +414,7 @@ try {
             try {
               input[name] = JSON.parse(value);
             } catch {
+              if (name === 'design') throw new Fault('INVALID_INPUT', 'Design must be a JSON object.', 2);
               throw new Fault(
                 'INVALID_INPUT',
                 name === 'requests'
@@ -422,7 +436,10 @@ try {
       }
     }
     // This process exists only to serve the preview, so other processes may stop it (preview stop).
-    const servesPreview = ['preview.start', 'compose.workflow', 'compose.resume'].includes(selectedOp.op);
+    const servesPreview =
+      ['preview.start', 'compose.workflow', 'compose.resume'].includes(selectedOp.op) ||
+      (selectedOp.op === 'project.scaffold' &&
+        ['start', 'review', 'draft', 'draft-review'].includes(String(input.preview)));
     if (servesPreview) setPreviewOwner('cli');
     // A one-shot ship apply goes to a running development broker (resident compiler) when there
     // is one; otherwise this process prepares and applies it ("cold CLI").
@@ -446,7 +463,10 @@ try {
     if (
       result.ok &&
       servesPreview &&
-      (selectedOp.op === 'preview.start' || (result.data as { preview?: unknown })?.preview)
+      (selectedOp.op === 'preview.start' ||
+        (selectedOp.op === 'project.scaffold'
+          ? (result.data as { preview?: { url?: string } })?.preview?.url
+          : (result.data as { preview?: unknown })?.preview))
     )
       process.stderr.write('Preview running. Press Ctrl+C to stop.\n');
   }

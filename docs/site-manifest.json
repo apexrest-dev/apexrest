@@ -44,6 +44,10 @@
       "route": "/apexrest/component-catalog/"
     },
     {
+      "source": "docs/jev.md",
+      "route": "/apexrest/jev/"
+    },
+    {
       "source": "docs/pattern-catalog.md",
       "route": "/apexrest/pattern-catalog/"
     },
@@ -191,6 +195,8 @@
     "install/index.html",
     "internet-template-sources/index.html",
     "internet-template-sources.html",
+    "jev/index.html",
+    "jev.html",
     "llms.txt",
     "local-preview/index.html",
     "local-preview.html",

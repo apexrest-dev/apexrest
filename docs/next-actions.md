@@ -1,5 +1,14 @@
 # Next actions and verification limits
 
+## Source bundle 3.2.0
+
+- Compare the next visual editing run with the [nine measured workflows](https://github.com/apexrest-dev/apexrest/blob/main/media/jev-3.2/benchmark/workflows.csv). Separate per-component and per-edit lookups, include the final save and record the time to capture each image separately.
+
+- Repeat [Jev decisions and generation timings](implementation-status.md#jev-ui-decisions-on-apex-262) on larger apps, new briefs and reviewed images from other locales. Include ambiguous relative changes, maps, calendars and hidden controls. Track cold connections, timeouts, [first draft, saved output](implementation-status.md#time-to-a-draft-and-time-to-save) and browser capture separately. Keep the 3.1 reuse and 3.2 catalog controls. The first-preview gain does not establish a twofold reduction for the entire edit and save cycle.
+- Run the Windows symlink cases in a profile allowed to create file and directory symlinks. Keep the Windows permission failures separate from the successful Linux container run.
+- Verify primary import comparison on a fresh TEST application for the report and calendar defaults. Page 31 covered the cards layout, date picker and button on the existing local TEST application. Keep full read-only export and recovery evidence separate. Expand browser coverage across other themes and viewport sizes.
+- Verify end-to-end usage of the 3.2.0 bundle in fresh Codex and Claude Code chats. An isolated Codex app server has confirmed discovery of this bundle, six skills and 13 MCP tools. Keep credentials and captured screenshots out of release artifacts.
+
 ## APEXlang 26.2.1
 
 - Repeat the [five offline additions](testing.md#five-first-pass-compiler-checks) for each reviewed compiler update. Keep the starter, lock, inventory and installation profile consistent when adding a newer supported release.
@@ -26,7 +35,11 @@
 
 - Exercise supported 26.1 full imports on a matching target, and check a 26.2 mismatch in the opposite direction. Keep the two release reports separate. Have another author review expected inventory IDs, especially the distinction between an email template and the processes using it. Keep independent evaluation queries separate from tuning examples.
 
-- Exercise a native agent session on Windows under a temporary path with a short directory name. The hosted runner passed the preview and journal tests, including the alias cases.
+- Follow the [Windows installation check](implementation-status.md#managed-installation-on-windows-x64) with a fresh Codex conversation. Exercise the installed skills and MCP tools under a short temporary path and keep connected Oracle and browser checks separate.
+
+- On the next authorized Windows TEST application task, verify an APEXREST import and readback against the [local 26.2.0 server](implementation-status.md#managed-installation-on-windows-x64). Keep that evidence separate from 26.2.1 patch qualification and any requested browser check.
+
+- Check how SQLcl 26.3 on Windows formats CodeScan results with and without findings. The blank starter returned a zero-warning text summary for `-format json`. Preserve the distinction between an unavailable report and a parsed report with no findings.
 
 - The two-title CLI exchange cost more than serial execution. Measure larger tasks and account for retries before considering a different default. Keep the exchange opt-in until an approved multi-host workload and authenticated transport justify testing it across machines. Retain one coordinator and verify lost-owner rejection and the final committed inventory.
 

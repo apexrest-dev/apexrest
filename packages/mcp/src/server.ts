@@ -45,7 +45,7 @@ const absoluteProject = z
       (process.platform !== 'win32' || /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+)/.test(value)),
     'Provide the absolute project directory containing apexrest.json; the plugin runs from its installation directory.',
   )
-  .describe('Absolute project root outside plugin cache.');
+  .describe('Absolute project outside plugin cache.');
 
 // Tools that work without a project: references are offline, status/doctor and
 // project init/connections operate on the managed home.

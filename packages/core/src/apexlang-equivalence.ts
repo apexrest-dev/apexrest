@@ -31,6 +31,11 @@ const reportLinkDefaultRule = 'region.interactiveReport.link.linkColumn:exclude-
 const reportPrintDefaultRule = 'region.interactiveReport.page.borderWidth:0.5,borderColor:#666666-default';
 const autocompleteDefaultRule = 'page.security.formAutoComplete:false-default';
 const paginationDefaultRule = 'region.classicReport.pagination.type:nextAndPreviousLinks-default';
+const cardsLayoutDefaultRule = 'region.cards.componentAppearance.layout:grid-default';
+const rowCountDefaultRule = 'region.classicReport.reportLayout.numberOfRowsType:staticValue-default';
+const calendarTimeDefaultRule = 'region.calendar.settings.showTime:false-default';
+const pickerTimeDefaultRule = 'pageItem.datePicker.settings.showTime:false-default';
+const hotDefaultRule = 'button.appearance.hot:false-default';
 const orderRule = 'explicit-unique-region-and-chart-component-order';
 const columnOrderRule = 'explicit-unique-report-column-order';
 const facetOrderRule = 'explicit-unique-faceted-search-facet-order';
@@ -387,6 +392,46 @@ function normalizeExport(
       if (node.name === 'error')
         omit('displayLocation', 'inlineWithFieldAndInNotification', validationDisplayRule);
     }
+    // Oracle 26.2.0 native readback omits GRID, STATIC and false in these specific groups.
+    // The exported grid count and row count must remain explicit. APEX metadata reports
+    // show_time=N on both native controls and BUTTON_IS_HOT=No on the plain action.
+    if (node.kind === 'group' && parent?.kind === 'component') {
+      const types = parent.children.filter((c) => c.kind === 'property' && c.name === 'type');
+      const type = types.length === 1 && types[0]!.kind === 'property' ? types[0]!.value : undefined;
+      const single = (key: string, pattern: RegExp) => {
+        const values = property(key);
+        return values.length === 1 && values[0]!.kind === 'property' && pattern.test(values[0]!.value);
+      };
+      if (
+        parent.name === 'region' &&
+        type === 'cards' &&
+        node.name === 'componentAppearance' &&
+        single('gridColumns', /^[2-5]$/u)
+      )
+        omit('layout', 'grid', cardsLayoutDefaultRule);
+      if (
+        parent.name === 'region' &&
+        type === 'classicReport' &&
+        node.name === 'reportLayout' &&
+        single('numberOfRows', /^[1-9]\d*$/u) &&
+        !property('item').length
+      )
+        omit('numberOfRowsType', 'staticValue', rowCountDefaultRule);
+      if (
+        parent.name === 'region' &&
+        type === 'calendar' &&
+        node.name === 'settings' &&
+        single('startDateColumn', /^[A-Za-z][A-Za-z0-9_$#]*$/u) &&
+        !property('timeFormat').length
+      )
+        omit('showTime', 'false', calendarTimeDefaultRule);
+      if (
+        parent.name === 'button' &&
+        node.name === 'appearance' &&
+        single('buttonTemplate', /^@\/[A-Za-z0-9_-]+$/u)
+      )
+        omit('hot', 'false', hotDefaultRule);
+    }
     // Duplicate fields/keys are not an equivalence proof, even for an omitted default.
     const identities = node.children
       .filter((entry) => entry.kind !== 'literal')
@@ -395,6 +440,19 @@ function normalizeExport(
           entry.kind + ':' + ('name' in entry ? entry.name : '') + ':' + ('key' in entry ? entry.key : ''),
       );
     if (new Set(identities).size !== identities.length) throw new Error('Duplicate structural identity.');
+    if (
+      node.kind === 'component' &&
+      node.name === 'pageItem' &&
+      property('type').some((c) => c.kind === 'property' && c.value === 'datePicker')
+    ) {
+      children = children.filter((group) => {
+        if (group.kind !== 'group' || group.name !== 'settings' || group.children.length !== 1) return true;
+        const only = group.children[0]!;
+        if (only.kind !== 'property' || only.name !== 'showTime' || only.value !== 'false') return true;
+        rules.add(pickerTimeDefaultRule);
+        return false;
+      });
+    }
     // Oracle 26.2 chart.md declares escapeSpecialChars=Y. The 26.2.1 export
     // omits the entire group when this is its only property, while the
     // dictionary reports ESCAPE_ON_HTTP_OUTPUT=Yes. Keep every other guard.

@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "bindingsFile": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "expectedRevision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "targets": {
+          "minItems": 1,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9998
+              },
+              "target": {
+                "type": "string",
+                "pattern": "^(?:region|button|item|facet):[A-Za-z][A-Za-z0-9_-]{0,127}$"
+              },
+              "request": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "screenshot": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "visualHint": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "dimension": {
+                "type": "string",
+                "enum": [
+                  "height",
+                  "width"
+                ]
+              },
+              "allow": {
+                "minItems": 2,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "chart",
+                    "cards",
+                    "classicReport",
+                    "interactiveReport"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "page",
+              "target",
+              "request"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "version",
+        "targets"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "bindingsFile": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "expectedRevision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "request": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "targets": {
+          "minItems": 1,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9998
+              },
+              "target": {
+                "type": "string",
+                "pattern": "^(?:region|button|item|facet):[A-Za-z][A-Za-z0-9_-]{0,127}$"
+              },
+              "screenshot": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "visualHint": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "dimension": {
+                "type": "string",
+                "enum": [
+                  "height",
+                  "width"
+                ]
+              },
+              "allow": {
+                "minItems": 2,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "chart",
+                    "cards",
+                    "classicReport",
+                    "interactiveReport"
+                  ]
+                }
+              },
+              "subject": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            },
+            "required": [
+              "page",
+              "target",
+              "subject"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "version",
+        "request",
+        "targets"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

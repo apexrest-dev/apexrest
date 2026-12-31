@@ -490,6 +490,30 @@
         "separate inference evidence when running native host trials"
       ],
       "budgetMs": null
+    },
+    {
+      "id": "A262-022",
+      "title": "Select components, apply display settings and review the rendered result",
+      "category": "speed+quality",
+      "acceptance": ["JEV-01"],
+      "execution": "manual",
+      "surface": "mcp",
+      "authorization": "An isolated 26.2 project and explicit permission for paid Jev calls on synthetic requests and separately approved screenshot crops",
+      "steps": [
+        "Freeze ten public requirements, target bindings and expected settings. Compare independent and merged local selection with one Jev batch on the same host. Include a single-page control and failed decisions.",
+        "Check the generated revision in preview. Inspect the pages in the host browser, review each crop for sensitive data, then measure blind recognition without revealing the expected settings. Open controls whose state is hidden.",
+        "Supply a follow-up for each known target using the applied spec and an approved crop. Compare the new source, the visible prior settings and actual behavior separately. Exercise missing credentials, a denied image and an uncertain decision offline.",
+        "Run compiler validation separately. Only with authorization for a named TEST application, run its normal import and separately requested browser verification."
+      ],
+      "expected": [
+        "One provider call per batch. Only compatible display decisions change. Ambiguous required settings leave sources unchanged. The next edit can use the returned spec. An abstention or a supplied component is never credited as recognized."
+      ],
+      "evidence": [
+        "frozen inputs, component and property scores, abstentions, token counts, per-call prices and failures",
+        "paired local timings with scope, individual controls, source digests and preview observations",
+        "independent compiler, authorized server and actual browser evidence where available"
+      ],
+      "budgetMs": null
     }
   ]
 }

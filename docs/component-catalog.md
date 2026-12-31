@@ -150,6 +150,10 @@ Synthetic example data documents the required shape; it is not a connection to y
 - An unsupported example remains discoverable with an explicit reason.
 - A template option present in the reference application does not alone establish that an arbitrary APEXlang composition compiles.
 
+## TypeSafe Jev for component settings
+
+On APEX 26.2, [Jev UI decisions](jev.md) can select a component, set its display options, and compare the result with an approved screenshot. Use the same component ID for a later edit. Several requests can share one scaffold operation. A project can enable one decision provider at a time.
+
 ## Optional OpenAI Decisions selection
 
 Before composing a page, the host can select several useful references in one operation. The [features page](features.md#decisions-api-choose-components-before-generating) gives the measured effect and its limits.
@@ -164,7 +168,7 @@ The equivalent MCP call is `apexrest_reference` with `mode:"select"`, an absolut
 | --------- | ----------------------------------------------------------------------------------- |
 | `request` | A nonempty concise description of UI needs, at most 4,000 characters.               |
 | `version` | Optional. Overrides the project profile.                                            |
-| `limit`   | Defaults to six and accepts 1–8.                                                    |
+| `limit`   | Defaults to 16 and accepts 1–16.                                                    |
 | `project` | Absolute for the MCP call. CLI selection defaults to the current project directory. |
 
 The final APEXlang is composed by the current Codex or Claude Code model.

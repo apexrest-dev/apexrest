@@ -3,7 +3,25 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { mkdtemp, mkdir, rm, symlink, utimes, writeFile, stat } from 'node:fs/promises';
-import { canonical, hash, inventory } from '../../packages/core/src/fs.ts';
+import { apexSnapshot, canonical, hash, inventory } from '../../packages/core/src/fs.ts';
+
+test('scaffold reads match one inventory, streamed files detect later edits and snapshots never cross requests', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'apexrest-inventory-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const page = path.join(root, 'page.apx'),
+    big = path.join(root, 'big.apx');
+  await writeFile(page, 'original');
+  await writeFile(big, 'x'.repeat(1024 * 1024 + 1));
+  const snapshot = await apexSnapshot(root);
+  assert.deepEqual(snapshot.hashes, await inventory(root));
+  assert.equal((await snapshot.read('big.apx')).length, 1024 * 1024 + 1);
+  await writeFile(page, 'modified');
+  await writeFile(big, 'y'.repeat(1024 * 1024 + 1));
+  assert.equal(await snapshot.read('page.apx'), 'original');
+  assert.equal(await (await apexSnapshot(root)).read('page.apx'), 'modified');
+  await assert.rejects(snapshot.read('big.apx'), { code: 'SOURCE_DRIFT' });
+  await assert.rejects(snapshot.read('../outside.apx'), { code: 'PATH_ESCAPE' });
+});
 
 test('inventory keeps deterministic digests across nested files and streams large assets', async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), 'apexrest-inventory-'));

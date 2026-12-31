@@ -20,20 +20,28 @@ export type Inventory = Record<string, string>;
 // Keep source-only readers independent of the deployment and SQLcl modules.
 // Local edit workers share these modules with the single-page editor.
 export async function sourceInventory(ctx: ProjectContext) {
+  return (await sourceInventories(ctx)).files;
+}
+/** Return both digest inputs from the same observation. No cross-request caching. */
+export async function sourceInventories(ctx: ProjectContext) {
   const files: Record<string, string> = {};
+  let application: Inventory | undefined;
   for (const relative of [
     ctx.config.application.sourceDir,
     ctx.config.database.migrationsDir,
     ctx.config.database.packagesDir,
   ]) {
     const dir = await contained(ctx.root, relative);
-    if (await exists(dir))
-      for (const [file, sha] of Object.entries(await inventory(dir))) files[relative + '/' + file] = sha;
+    if (await exists(dir)) {
+      const current = await inventory(dir);
+      if (relative === ctx.config.application.sourceDir) application = current;
+      for (const [file, sha] of Object.entries(current)) files[relative + '/' + file] = sha;
+    }
   }
   for (const relative of ['package.json', 'package-lock.json'])
     if (await exists(path.join(ctx.root, relative)))
       files[relative] = hash(await readFile(await contained(ctx.root, relative)));
-  return Object.fromEntries(Object.entries(files).sort());
+  return { files: Object.fromEntries(Object.entries(files).sort()), application };
 }
 
 export async function sourceRelease(root: string): Promise<string | null> {

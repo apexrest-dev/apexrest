@@ -63,6 +63,36 @@ test('nested dispatch logs one outcome with measured backend time and unavailabl
   assert.ok(!(await readFile(file, 'utf8')).includes('interactive grid'));
 });
 
+test('Jev scaffold usage stores provider counters without settings, screenshot paths or image content', async (t) => {
+  const { file } = await setup(t);
+  const result = success('project.scaffold', {
+    selection: {
+      model: 'jev-1.16.0',
+      provider: 'typesafe',
+      usage: { input_tokens: 520, output_tokens: 113, total_tokens: 633 },
+      image: { width: 320, height: 280, bytes: 7024 },
+      private: 'never-store-this',
+    },
+    choices: [{ screenshot: 'private-name.png', request: 'private design' }],
+  });
+  await observeUsage(
+    'project.scaffold',
+    async () => result,
+    () => 0,
+  );
+  const entry = (await usageStatus()).entries[0]!;
+  assert.deepEqual(entry.tokens, {
+    available: true,
+    source: 'typesafe-jev',
+    model: 'jev-1.16.0',
+    inputTokens: 520,
+    cachedInputTokens: 0,
+    outputTokens: 113,
+    totalTokens: 633,
+  });
+  assert.doesNotMatch(await readFile(file, 'utf8'), /never-store-this|private-name|private design|7024/);
+});
+
 test('Decisions usage stores measured counters with provenance and no payload, prompt or credential data', async (t) => {
   const { file } = await setup(t);
   const result = success('docs.select', {

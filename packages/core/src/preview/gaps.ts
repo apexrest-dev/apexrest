@@ -1,4 +1,5 @@
 import { isObject, str, type ApxApplication, type ApxComponent, type ApxObject } from './apexlang.ts';
+import { withCalendarTime } from '../calendar-options.ts';
 
 /**
  * Source features that the preview reads but never runs, found statically so that `start`,
@@ -46,7 +47,13 @@ function properties(props: ApxObject, prefix = ''): string[] {
 function collect(pageId: string, component: ApxComponent, into: LocalGap[]): void {
   const kind = component.type === 'region' ? str(component.props, 'type') : component.type;
   const effect = EFFECTS[kind] ?? 'formats, axes, tooltips and widget options';
-  for (const property of properties(component.props))
+  for (const property of properties(component.props)) {
+    if (
+      kind === 'calendar' &&
+      property === 'componentAdvanced.initJavaScriptFunction' &&
+      str(component.props, property).trim() === withCalendarTime
+    )
+      continue;
     into.push({
       pageId,
       component: `${component.type} ${component.id}`,
@@ -55,6 +62,7 @@ function collect(pageId: string, component: ApxComponent, into: LocalGap[]): voi
       line: component.line,
       message: `Page ${pageId}, ${component.type} ${component.id}: ${property} does not run in the local preview; check its effect (${effect}) on the imported application.`,
     });
+  }
   for (const child of component.children) collect(pageId, child, into);
 }
 

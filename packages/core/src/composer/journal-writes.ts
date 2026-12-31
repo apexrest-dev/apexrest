@@ -2,7 +2,7 @@ import path from 'node:path';
 import { readFile, mkdir, rm } from 'node:fs/promises';
 import { z } from 'zod';
 import { relativePath, type ProjectContext } from '../config.ts';
-import { hash, exists, atomicWrite, syncDirectory } from '../fs.ts';
+import { hash, atomicWrite, syncDirectory } from '../fs.ts';
 import { assertSourceLease } from '../source-lease.ts';
 import { safePath } from './formats.ts';
 import { Fault } from '../result.ts';
@@ -21,7 +21,12 @@ export type Boundary = {
 };
 export async function bytes(ctx: ProjectContext, relative: string) {
   const file = await safePath(ctx.root, relative);
-  return (await exists(file)) ? await readFile(file) : null;
+  try {
+    return await readFile(file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
 }
 export async function currentHash(ctx: ProjectContext, file: string) {
   const current = await bytes(ctx, file);

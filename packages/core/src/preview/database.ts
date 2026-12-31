@@ -800,7 +800,7 @@ export function registerTableFunction(
   tableFunctions.set(key.replaceAll('.', '__'), { columns: upper });
 }
 
-/** Schema the preview runtime needs in every database (APEX views and tables); run on open. */
+/** Preview views and tables. Setup callbacks share a transaction and must leave it open. */
 const databaseSetups: ((db: LocalDatabase) => void)[] = [];
 export function registerDatabaseSetup(setup: (db: LocalDatabase) => void): void {
   databaseSetups.push(setup);
@@ -1709,8 +1709,24 @@ export class LocalDatabase implements AppData {
     this.#parsingSchema = parsingSchema?.toUpperCase();
     if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
-    this.#registerOracleFunctions();
-    for (const setup of databaseSetups) setup(this);
+    try {
+      this.#registerOracleFunctions();
+      // Rebuilding the dictionary used to flush each DROP/CREATE separately.
+      // Commit only the local runtime schema here. Seeds and requests run later.
+      if (databaseSetups.length) {
+        this.db.exec('begin immediate');
+        for (const setup of databaseSetups) setup(this);
+        this.db.exec('commit');
+      }
+    } catch (error) {
+      // A failed constructor cannot hand its handle back to the caller.
+      try {
+        if (this.db.isTransaction) this.db.exec('rollback');
+      } finally {
+        this.db.close();
+      }
+      throw error;
+    }
   }
 
   /**

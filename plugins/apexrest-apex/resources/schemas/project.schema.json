@@ -173,30 +173,71 @@
       "additionalProperties": false
     },
     "decisionApi": {
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "default": false,
-          "type": "boolean"
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "type": "boolean"
+            },
+            "apiKeyEnv": {
+              "default": "OPENAI_API_KEY",
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+            },
+            "envFile": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "timeoutMs": {
+              "default": 3000,
+              "type": "integer",
+              "minimum": 250,
+              "maximum": 10000
+            }
+          },
+          "additionalProperties": false
         },
-        "apiKeyEnv": {
-          "default": "OPENAI_API_KEY",
-          "type": "string",
-          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
-        },
-        "envFile": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 1024
-        },
-        "timeoutMs": {
-          "default": 3000,
-          "type": "integer",
-          "minimum": 250,
-          "maximum": 10000
+        {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "const": "typesafe"
+            },
+            "enabled": {
+              "default": false,
+              "type": "boolean"
+            },
+            "apiKeyEnv": {
+              "default": "TYPESAFE_API_KEY",
+              "type": "string",
+              "const": "TYPESAFE_API_KEY"
+            },
+            "envFile": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "timeoutMs": {
+              "default": 3000,
+              "type": "integer",
+              "minimum": 250,
+              "maximum": 10000
+            },
+            "allowScreenshots": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "provider"
+          ],
+          "additionalProperties": false
         }
-      },
-      "additionalProperties": false
+      ]
     },
     "peerReview": {
       "type": "object",

@@ -44,6 +44,143 @@ test('large source results retain their outcome and can be reconstructed through
   assert.deepEqual(JSON.parse(text), original);
 });
 
+test('one compressed MCP result carries ten Jev edits and the exact spec for reuse', async (t) => {
+  const { ctx } = await isolated(t);
+  const choices = Array.from({ length: 10 }, (_, i) => ({
+    page: 11 + i,
+    target: 'item:P' + (11 + i) + '_NOTES',
+    component: 'textarea',
+    componentSource: 'binding',
+    settings: { height: 10 },
+    probabilities: { height: 0.98 },
+    review: {
+      observed: { component: 'textarea', settings: { height: 6 }, probability: 0.96 },
+      checks: [{ property: 'height', desired: 10, observed: 6, status: 'different' }],
+      sameComponent: true,
+      issue: 'keep',
+      advice: 'Compare before editing.',
+    },
+  }));
+  const source = {
+    appliedSpec: '.apexrest/scaffolds/a/spec.json',
+    sourceDigest: hash('app'),
+    specDigest: hash('spec'),
+    choices,
+    selection: {
+      method: 'typesafe-jev',
+      model: 'jev-1.16.0',
+      usage: { input_tokens: 123 },
+      estimatedCostUsd: 0.000002583,
+    },
+    files: Array(200).fill('a'.repeat(60)),
+  };
+  const result = await toolOutput(success('project', source), ctx.root);
+  assert.ok(Buffer.byteLength(JSON.stringify(result)) <= 8192);
+  const { data } = JSON.parse(result.content[0]!.text);
+  assert.ok(data.output.artifactId);
+  assert.equal(data.sourceDigest, source.sourceDigest);
+  assert.equal(data.specDigest, source.specDigest);
+  assert.equal(data.appliedSpec, source.appliedSpec);
+  assert.deepEqual(data.selection, source.selection);
+  assert.equal(data.choices.length, 10);
+  assert.deepEqual(data.choices[9].settings, choices[9]!.settings);
+  assert.deepEqual(data.choices[9].review.checks, choices[9]!.review.checks);
+  assert.equal(data.choices[9].review.observed.settings.height, 6);
+  assert.equal(data.choices[9].componentSource, 'binding');
+  const oversized = choices.map((c) => ({ ...c, target: 'я'.repeat(350) }));
+  const smaller = await toolOutput(success('project.scaffold', { ...source, choices: oversized }), ctx.root);
+  assert.ok(Buffer.byteLength(JSON.stringify(smaller)) <= 8192);
+  const compact = JSON.parse(smaller.content[0]!.text).data;
+  assert.equal(compact.choicesCount, 10);
+  assert.equal(compact.choices, undefined);
+  assert.equal(compact.appliedSpec, source.appliedSpec);
+  assert.ok(compact.output.artifactId);
+});
+
+test('one-use screenshot capabilities stay in the immediate response and out of result archives', async (t) => {
+  const { ctx } = await isolated(t);
+  const inbox = { url: 'http://127.0.0.1:10242/review/' + randomUUID(), expiresAt: new Date().toISOString() };
+  const preview = {
+    url: 'http://127.0.0.1:10241',
+    status: 'checked',
+    counts: { error: 0 },
+    screenshotInbox: inbox,
+    pages: [{ id: '12', url: 'http://127.0.0.1:10241/orders' }],
+    diagnostics: Array(64).fill('large'.repeat(90)),
+  };
+  for (const name of ['preview', 'project']) {
+    const data =
+      name === 'preview'
+        ? preview
+        : {
+            preview,
+            sourceDigest: 'a'.repeat(64),
+            specDigest: 'b'.repeat(64),
+            appliedSpec: '.apexrest/preview-fixture/spec.json',
+            choices: [],
+            selection: { method: 'typesafe-jev' },
+          };
+    const out = await toolOutput(success(name, data), ctx.root);
+    assert.ok(Buffer.byteLength(JSON.stringify(out)) <= 8192);
+    const result = JSON.parse(out.content[0]!.text);
+    const shown = name === 'preview' ? result.data : result.data.preview;
+    assert.equal(shown.screenshotInbox.url, inbox.url);
+    assert.deepEqual(shown.pages, preview.pages);
+    assert.equal(shown.url, preview.url);
+    if (name === 'project') assert.equal(result.data.appliedSpec, '.apexrest/preview-fixture/spec.json');
+    const reader = new ArtifactService(ctx);
+    let text = '',
+      offset: number | null = 0;
+    while (offset !== null) {
+      const page = await reader.read(result.data.output.artifactId, offset, 8192);
+      text += page.content;
+      offset = page.nextOffset;
+    }
+    assert(!text.includes(inbox.url));
+    assert(text.includes(preview.url));
+  }
+});
+
+test('a compact draft response keeps the exact continuation, both revisions and the temporary inbox', async (t) => {
+  const { ctx } = await isolated(t);
+  const inbox = { url: 'http://127.0.0.1:10242/review/' + randomUUID(), expiresAt: new Date().toISOString() };
+  const draftSpec = '.apexrest/drafts/' + randomUUID() + '/spec-' + hash('binding') + '.json';
+  const data = {
+    status: 'draft',
+    sourceChanged: false,
+    draftSpec,
+    baseRevision: hash('source'),
+    specDigest: hash('input'),
+    draftRevision: hash('draft'),
+    preview: {
+      status: 'checked',
+      port: 10241,
+      url: 'http://127.0.0.1:10241',
+      applicationRevision: hash('draft'),
+      screenshotInbox: inbox,
+      diagnostics: Array(64).fill('large'.repeat(90)),
+    },
+    choices: [{ page: 11, component: 'chart', settings: { chartType: 'bar' } }],
+    selection: { method: 'typesafe-jev', usage: { input_tokens: 125 } },
+  };
+  const out = await toolOutput(success('project', data), ctx.root);
+  assert.ok(Buffer.byteLength(JSON.stringify(out)) <= 8192);
+  const shown = JSON.parse(out.content[0]!.text).data;
+  assert.equal(shown.status, 'draft');
+  assert.equal(shown.sourceChanged, false);
+  assert.equal(shown.draftSpec, draftSpec);
+  assert.equal(shown.preview.port, 10241);
+  assert.equal(shown.preview.screenshotInbox.url, inbox.url);
+  assert.equal(shown.baseRevision, data.baseRevision);
+  assert.equal(shown.draftRevision, data.draftRevision);
+  assert.equal(shown.preview.applicationRevision, data.draftRevision);
+  assert.deepEqual(shown.choices[0].settings, data.choices[0]!.settings);
+  assert(!('sourceDigest' in shown || 'appliedSpec' in shown || 'journalId' in shown));
+  const reader = new ArtifactService(ctx);
+  const part = await reader.read(shown.output.artifactId, 0, 8192);
+  assert(!part.content.includes(inbox.url));
+});
+
 test('large failed and unknown operations retain failures even when output archival is unavailable', async () => {
   for (const status of ['failed', 'outcome_unknown']) {
     const original = failure('deploy.apply', new Fault('FIXTURE', 'detail '.repeat(6000), 6, status));

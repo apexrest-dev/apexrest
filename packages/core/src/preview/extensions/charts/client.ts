@@ -151,7 +151,7 @@ export const CHARTS_JS = String.raw`
       scrollTime: pad(config.firstHour || 8) + ":00:00",
       eventTimeFormat: timeFormat,
       slotLabelFormat: timeFormat,
-      displayEventTime: false,
+      displayEventTime: !!config.displayEventTime,
       nowIndicator: true,
       views: {
         listMonth: { displayEventTime: true, displayEventEnd: true }

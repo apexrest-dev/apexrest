@@ -1,0 +1,70 @@
+{
+  "name": "APEXREST 3.2 for Oracle APEX · Jev 1.16.0",
+  "duration": 28.5,
+  "slate": "JEV 1.16.0   /   EN   /   28.5 s",
+  "shots": [
+    "Introducing Jev",
+    "Text and images",
+    "Before the edit",
+    "After the edit",
+    "Choosing settings",
+    "Plugin calls",
+    "Speed test",
+    "Closing frame"
+  ],
+  "cuts": [0, 4.55, 9.25, 13.4, 17.3, 21.1, 25.9],
+  "labels": [
+    "VERSION 3.2",
+    "TYPESAFE  /  JEV 1.16.0",
+    "A VISUAL EDIT",
+    "SETTINGS",
+    "DRAFTS",
+    "SPEED TEST",
+    "VERSION 3.2"
+  ],
+  "hook": ["We added Jev.", "Our Oracle APEX plugin", "ran twice as fast.", "10 consecutive edits"],
+  "input": [
+    "The new Jev model",
+    "classifies text",
+    "and images.",
+    "Jev matches your request",
+    "to components in Oracle APEX."
+  ],
+  "example": [
+    "“Add one more",
+    "column of cards.”",
+    "Jev sees three columns in the image.",
+    "The plugin adds a fourth."
+  ],
+  "parallel": ["One request.", "Up to 10 components.", "Jev picks each component’s", "settings in parallel."],
+  "calls": ["Fewer calls", "to the plugin.", "10 edits in a draft.", "One final save."],
+  "test": [
+    "10 consecutive edits",
+    "2× faster.",
+    "3.1",
+    "A separate search\nfor each component",
+    "3.2",
+    "Jev and drafts",
+    "10.20 s",
+    "5.09 s",
+    "Plugin time includes the final save.",
+    "Excludes agent time and screen capture."
+  ],
+  "outro": ["A plugin for Oracle APEX", "Now with Jev 1.16.0", "apex.rest"],
+  "measure": ["3 columns", "4 columns"],
+  "banner": ["NEW", "APEXREST 3.2 for Oracle APEX", "With Jev, the plugin made 10 edits in half the time."],
+  "marks": {
+    "model": "Jev",
+    "factor": "twice",
+    "platform": "Oracle APEX.",
+    "request": "One request.",
+    "text": "text",
+    "image": "images.",
+    "cards": "cards.”",
+    "setting": "settings",
+    "fourth": "fourth.",
+    "finish": "final save.",
+    "times": "2×",
+    "speed": "faster."
+  }
+}

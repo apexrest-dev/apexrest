@@ -5,7 +5,6 @@ import { hash } from './fs.ts';
 import { resourceRoot } from './project.ts';
 import { artifactPage, Fault, redact, sanitized } from './result.ts';
 import {
-  referenceStems,
   referenceTerms,
   referenceQueryTerms,
   queryPhrase,
@@ -25,7 +24,7 @@ import {
   type CodeBlock,
 } from './reference-index.ts';
 import type { ReferenceLink, SearchOptions } from './references.ts';
-import { rankSelection } from './selection-index.ts';
+import { rankSelection, selectionTerms } from './selection-index.ts';
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const ascii = (max: number) =>
@@ -123,12 +122,9 @@ export function createReferenceCatalog<
           invalid(`${definition.label} document checksum is missing or disagrees with its manifest.`);
         if (byId.has(entry.id)) invalid(`${definition.label} catalog contains duplicate reference IDs.`);
         byId.set(entry.id, entry);
-        const titleStems = referenceStems(entry.title);
         return {
           entry,
-          stems: new Set(referenceStems(`${entry.id} ${entry.title} ${entry.searchText}`)),
-          titleText: ' ' + titleStems.join(' ') + ' ',
-          titleStems: new Set(titleStems),
+          ...selectionTerms(entry.id, entry.title, entry.searchText),
           bodyText: undefined as string | undefined,
           code: undefined as CodeBlock | null | undefined,
         };
@@ -237,6 +233,7 @@ export function createReferenceCatalog<
     const ranked = index.searchable
       .filter(
         ({ entry }) =>
+          (!options.selectedOnly || entry.id === exactId) &&
           (!version ||
             entry.version === version ||
             (!version.includes('@') && entry.version.split('@')[0] === version)) &&
@@ -445,7 +442,7 @@ export function createReferenceCatalog<
   async function candidates(request: string, version: string) {
     const index = await catalogIndex();
     return rankSelection(
-      index.searchable.map(({ entry }) => ({ ...entry, text: entry.searchText })),
+      index.searchable.map((row) => ({ ...row.entry, text: row.entry.searchText, indexed: row })),
       request,
       version,
     );

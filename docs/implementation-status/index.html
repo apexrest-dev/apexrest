@@ -1,5 +1,452 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'"><meta name="description" content="APEXREST for Codex and Claude Code: Oracle APEX development, APEX 26.2 partial imports, and source-backed verification."><title>Implementation status · APEXREST</title><link rel="canonical" href="https://apexrest-dev.github.io/apexrest/implementation-status/"><link rel="alternate" hreflang="en" href="https://apexrest-dev.github.io/apexrest/implementation-status/"><link rel="icon" href="/apexrest/assets/apexrest-logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/apexrest/assets/styles.css"><script src="/apexrest/assets/search.js" defer></script></head><body data-base="/apexrest/" data-search-empty="No matching documentation." data-search-error="Search index unavailable. Use the navigation links."><a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="/apexrest/"><img src="/apexrest/assets/apexrest-logo.svg" width="40" height="40" alt=""><span>APEXREST<span class="brand-subtitle">Documentation</span></span></a><div class="top-links"><a href="https://github.com/apexrest-dev/apexrest">GitHub</a><span class="badge">3.1.0</span></div></header><div class="layout"><aside class="sidebar"><div class="search"><label class="search-label" for="search">Search documentation</label><input id="search" type="search" placeholder="Try “partial import”" autocomplete="off" aria-controls="search-results"><ul class="search-results" id="search-results" aria-live="polite"></ul></div><details open><summary>Documentation</summary><nav aria-label="Documentation"><ul><li class="nav-group"><span>Start here</span><ul><li><a href="/apexrest/">Overview</a></li><li><a href="/apexrest/features/">Features</a></li><li><a href="/apexrest/install/">Install</a></li><li><a href="/apexrest/getting-started/">Getting started</a></li><li><a href="/apexrest/docs/">Documentation</a></li><li><a href="/apexrest/apex-design-race/">Field report: with and without the plugin</a></li></ul></li><li class="nav-group"><span>Build applications</span><ul><li><a href="/apexrest/chat-workflow/">Work in a conversation</a></li><li><a href="/apexrest/existing-app/">Existing applications</a></li><li><a href="/apexrest/local-preview/">Local preview</a></li><li><a href="/apexrest/component-catalog/">Component catalog</a></li><li><a href="/apexrest/pattern-catalog/">Pattern catalog</a></li><li><a href="/apexrest/internet-template-sources/">Public APEXlang templates</a></li><li><a href="/apexrest/testing/">Testing</a></li><li><a href="/apexrest/troubleshooting/">Troubleshooting</a></li></ul></li><li class="nav-group"><span>Run and deploy</span><ul><li><a href="/apexrest/apex-26.2/">APEX 26.2 partial imports</a></li><li><a href="/apexrest/deployment/">Deployment safety</a></li><li><a href="/apexrest/clean-apex-deployment/">Clean APEX deployment</a></li><li><a href="/apexrest/configuration/">Configuration</a></li><li><a href="/apexrest/ords/">SQL through ORDS</a></li><li><a href="/apexrest/codex-cloud/">Codex Cloud</a></li><li><a href="/apexrest/status/">Development status</a></li></ul></li><li class="nav-group"><span>Reference</span><ul><li><a href="/apexrest/versions/">Supported versions</a></li><li><a href="/apexrest/architecture/">Architecture</a></li><li><a href="/apexrest/oracle-apexlang-coverage/">Oracle APEXlang coverage</a></li><li><a href="/apexrest/composer/">Composer (experimental)</a></li><li><a href="/apexrest/codex-integration/">Host integration</a></li><li><a href="/apexrest/codex-automation/">Programmatic automation</a></li><li><a href="/apexrest/plugin-qualification-harness/">Plugin qualification harness</a></li></ul></li><li class="nav-group"><span>Project</span><ul><li><a href="/apexrest/releases/">Releases</a></li><li><a href="/apexrest/security/">Security and privacy</a></li><li><a href="/apexrest/contributing/">Contributing</a></li><li><a href="/apexrest/implementation-status/" aria-current="page">Implementation status</a></li><li><a href="/apexrest/next-actions/">Next actions</a></li><li><a href="/apexrest/publishing/">Publishing policy</a></li><li><a href="/apexrest/release-notes/">Current release notes</a></li><li><a href="/apexrest/changelog/">Changelog</a></li></ul></li></ul></nav></details></aside><main id="main" tabindex="-1"><div class="eyebrow">Project / Implementation status</div><h1 id="implementation-status">Implementation status</h1><details class="on-this-page"><summary>On this page</summary><ul><li><a href="#npm-package-310">npm package 3.1.0</a></li><li><a href="#first-pass-generation-on-apex-2621">First-pass generation on APEX 26.2.1</a></li><li><a href="#paired-page-changes-with-310">Paired page changes with 3.1.0</a></li><li><a href="#preview-of-an-existing-multi-page-export">Preview of an existing multi-page export</a></li><li><a href="#parallel-editing-and-delivery-of-existing-pages">Parallel editing and delivery of existing pages</a></li><li><a href="#release-boundary-and-reference-search">Release boundary and reference search</a></li><li><a href="#preview-and-local-recovery">Preview and local recovery</a></li><li><a href="#connected-qualification-of-the-authoring-path">Connected qualification of the authoring path</a></li><li><a href="#isolated-authoring-and-handoff-fast-027028-046">Isolated authoring and handoff (FAST-027–028, 046)</a></li><li><a href="#mixed-deployment-preconditions">Mixed deployment preconditions</a></li><li><a href="#selected-plan-timing-and-native-import">Selected plan timing and native import</a></li><li><a href="#exact-offline-validation-fast-029030-047">Exact offline validation (FAST-029–030, 047)</a></li><li><a href="#behavior-context-and-incremental-parsing-fast-021022-026-043">Behavior context and incremental parsing (FAST-021–022, 026, 043)</a></li><li><a href="#compiler-repairs-fast-018020">Compiler repairs (FAST-018–020)</a></li><li><a href="#native-maps-and-queue-actions-fast-013014-044045">Native maps and queue actions (FAST-013–014, 044–045)</a></li><li><a href="#native-business-pages-and-modules-fast-009012-015-041">Native business pages and modules (FAST-009–012, 015, 041)</a></li><li><a href="#local-journals-and-change-sets-fast-024025">Local journals and change sets (FAST-024–025)</a></li><li><a href="#metadata-drafts-fast-006-042">Metadata drafts (FAST-006, 042)</a></li><li><a href="#entity-contracts-and-generation-fast-005-007008">Entity contracts and generation (FAST-005, 007–008)</a></li><li><a href="#exact-references-and-export-estimates-fast-023-035036-048">Exact references and export estimates (FAST-023, 035–036, 048)</a></li><li><a href="#local-generation-and-preview-fast-001004-016017-037040">Local generation and preview (FAST-001–004, 016–017, 037–040)</a></li><li><a href="#experiment-1-fixes-package-compile-failures-and-validation-defaults-2026-11-28-local">Experiment 1 fixes: package compile failures and validation defaults (2026-11-28, local)</a></li><li><a href="#working-copy-after-reviewed-reconciliation-2026-11-28-local">Working copy after reviewed reconciliation (2026-11-28, local)</a></li><li><a href="#bounded-deployment-and-recovery-fast-031034-049">Bounded deployment and recovery (FAST-031–034, 049)</a></li><li><a href="#omarchy-bar-widget-2026-11-26-local">Omarchy bar widget (2026-11-26, local)</a></li><li><a href="#fast-development-follow-up-backlog-2026-11-25-local">Fast-development follow-up backlog (2026-11-25, local)</a></li><li><a href="#linear-issues-as-task-briefs-2026-11-25-local">Linear issues as task briefs (2026-11-25, local)</a></li><li><a href="#oracle-skills-refresh-2026-11-22">Oracle skills refresh (2026-11-22)</a></li><li><a href="#fast-development-verification-and-handoff-2026-11-22-local">Fast-development verification and handoff (2026-11-22, local)</a></li><li><a href="#visual-editing-in-the-developer-preview-slice-h-2026-11-22-local">Visual editing in the developer preview, Slice H (2026-11-22, local)</a></li><li><a href="#measured-oracle-optimizations-slice-g-2026-11-22-local">Measured Oracle optimizations, Slice G (2026-11-22, local)</a></li><li><a href="#compound-edits-and-recipes-slice-f-2026-11-22-local">Compound edits and recipes, Slice F (2026-11-22, local)</a></li><li><a href="#warm-state-and-session-qualification-slice-e-2026-11-22-local">Warm state and session qualification, Slice E (2026-11-22, local)</a></li><li><a href="#reviewed-database-reconciliation-2026-11-22-local">Reviewed database reconciliation (2026-11-22, local)</a></li><li><a href="#development-broker-slice-d-2026-11-22-local">Development broker, Slice D (2026-11-22, local)</a></li><li><a href="#incremental-preview-slice-c-2026-11-22-local">Incremental preview, Slice C (2026-11-22, local)</a></li><li><a href="#semantic-page-edits-slice-b-2026-11-22-local">Semantic page edits, Slice B (2026-11-22, local)</a></li><li><a href="#fast-development-slice-a-2026-11-22-local">Fast-development Slice A (2026-11-22, local)</a></li><li><a href="#preview-review-comments-and-fast-development-slice-2026-11-22-local">Preview review comments and fast-development slice (2026-11-22, local)</a></li><li><a href="#npm-280-qualification-2026-11-18">npm 2.8.0 qualification (2026-11-18)</a></li><li><a href="#codex-waits-and-offline-references-2026-11-18">Codex waits and offline references (2026-11-18)</a></li><li><a href="#production-qualification-2026-11-18">Production qualification (2026-11-18)</a></li><li><a href="#local-verification-2026-11-17">Local verification (2026-11-17)</a></li><li><a href="#release-review-remediation-2026-11-17">Release review remediation (2026-11-17)</a></li><li><a href="#home-finance-qualification-2026-11-17">Home Finance qualification (2026-11-17)</a></li><li><a href="#implemented">Implemented</a></li><li><a href="#verification">Verification</a></li><li><a href="#repository-automation">Repository automation</a></li><li><a href="#documentation-website">Documentation website</a></li></ul></details>
-<p>The current source and bundled plugin version is <strong>3.1.0</strong>. The current contract is described in <a href="/apexrest/architecture/">architecture</a>, <a href="/apexrest/testing/">testing</a> and the <a href="/apexrest/acceptance.json">acceptance matrix</a>.</p>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'"><meta name="description" content="APEXREST for Codex and Claude Code: Oracle APEX development, APEX 26.2 partial imports, and source-backed verification."><title>Implementation status · APEXREST</title><link rel="canonical" href="https://apexrest-dev.github.io/apexrest/implementation-status/"><link rel="alternate" hreflang="en" href="https://apexrest-dev.github.io/apexrest/implementation-status/"><link rel="icon" href="/apexrest/assets/apexrest-logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/apexrest/assets/styles.css"><script src="/apexrest/assets/search.js" defer></script></head><body data-base="/apexrest/" data-search-empty="No matching documentation." data-search-error="Search index unavailable. Use the navigation links."><a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="/apexrest/"><img src="/apexrest/assets/apexrest-logo.svg" width="40" height="40" alt=""><span>APEXREST<span class="brand-subtitle">Documentation</span></span></a><div class="top-links"><a href="https://github.com/apexrest-dev/apexrest">GitHub</a><span class="badge">3.2.0</span></div></header><div class="layout"><aside class="sidebar"><div class="search"><label class="search-label" for="search">Search documentation</label><input id="search" type="search" placeholder="Try “partial import”" autocomplete="off" aria-controls="search-results"><ul class="search-results" id="search-results" aria-live="polite"></ul></div><details open><summary>Documentation</summary><nav aria-label="Documentation"><ul><li class="nav-group"><span>Start here</span><ul><li><a href="/apexrest/">Overview</a></li><li><a href="/apexrest/features/">Features</a></li><li><a href="/apexrest/install/">Install</a></li><li><a href="/apexrest/getting-started/">Getting started</a></li><li><a href="/apexrest/docs/">Documentation</a></li><li><a href="/apexrest/apex-design-race/">Field report: with and without the plugin</a></li></ul></li><li class="nav-group"><span>Build applications</span><ul><li><a href="/apexrest/chat-workflow/">Work in a conversation</a></li><li><a href="/apexrest/existing-app/">Existing applications</a></li><li><a href="/apexrest/local-preview/">Local preview</a></li><li><a href="/apexrest/component-catalog/">Component catalog</a></li><li><a href="/apexrest/jev/">Jev UI decisions</a></li><li><a href="/apexrest/pattern-catalog/">Pattern catalog</a></li><li><a href="/apexrest/internet-template-sources/">Public APEXlang templates</a></li><li><a href="/apexrest/testing/">Testing</a></li><li><a href="/apexrest/troubleshooting/">Troubleshooting</a></li></ul></li><li class="nav-group"><span>Run and deploy</span><ul><li><a href="/apexrest/apex-26.2/">APEX 26.2 partial imports</a></li><li><a href="/apexrest/deployment/">Deployment safety</a></li><li><a href="/apexrest/clean-apex-deployment/">Clean APEX deployment</a></li><li><a href="/apexrest/configuration/">Configuration</a></li><li><a href="/apexrest/ords/">SQL through ORDS</a></li><li><a href="/apexrest/codex-cloud/">Codex Cloud</a></li><li><a href="/apexrest/status/">Development status</a></li></ul></li><li class="nav-group"><span>Reference</span><ul><li><a href="/apexrest/versions/">Supported versions</a></li><li><a href="/apexrest/architecture/">Architecture</a></li><li><a href="/apexrest/oracle-apexlang-coverage/">Oracle APEXlang coverage</a></li><li><a href="/apexrest/composer/">Composer (experimental)</a></li><li><a href="/apexrest/codex-integration/">Host integration</a></li><li><a href="/apexrest/codex-automation/">Programmatic automation</a></li><li><a href="/apexrest/plugin-qualification-harness/">Plugin qualification harness</a></li></ul></li><li class="nav-group"><span>Project</span><ul><li><a href="/apexrest/releases/">Releases</a></li><li><a href="/apexrest/security/">Security and privacy</a></li><li><a href="/apexrest/contributing/">Contributing</a></li><li><a href="/apexrest/implementation-status/" aria-current="page">Implementation status</a></li><li><a href="/apexrest/next-actions/">Next actions</a></li><li><a href="/apexrest/publishing/">Publishing policy</a></li><li><a href="/apexrest/release-notes/">Current release notes</a></li><li><a href="/apexrest/changelog/">Changelog</a></li></ul></li></ul></nav></details></aside><main id="main" tabindex="-1"><div class="eyebrow">Project / Implementation status</div><h1 id="implementation-status">Implementation status</h1><details class="on-this-page"><summary>On this page</summary><ul><li><a href="#jev-ui-decisions-on-apex-262">Jev UI decisions on APEX 26.2</a></li><li><a href="#managed-installation-on-windows-x64">Managed installation on Windows x64</a></li><li><a href="#npm-package-310">npm package 3.1.0</a></li><li><a href="#first-pass-generation-on-apex-2621">First-pass generation on APEX 26.2.1</a></li><li><a href="#paired-page-changes-with-310">Paired page changes with 3.1.0</a></li><li><a href="#preview-of-an-existing-multi-page-export">Preview of an existing multi-page export</a></li><li><a href="#parallel-editing-and-delivery-of-existing-pages">Parallel editing and delivery of existing pages</a></li><li><a href="#release-boundary-and-reference-search">Release boundary and reference search</a></li><li><a href="#preview-and-local-recovery">Preview and local recovery</a></li><li><a href="#connected-qualification-of-the-authoring-path">Connected qualification of the authoring path</a></li><li><a href="#isolated-authoring-and-handoff-fast-027028-046">Isolated authoring and handoff (FAST-027–028, 046)</a></li><li><a href="#mixed-deployment-preconditions">Mixed deployment preconditions</a></li><li><a href="#selected-plan-timing-and-native-import">Selected plan timing and native import</a></li><li><a href="#exact-offline-validation-fast-029030-047">Exact offline validation (FAST-029–030, 047)</a></li><li><a href="#behavior-context-and-incremental-parsing-fast-021022-026-043">Behavior context and incremental parsing (FAST-021–022, 026, 043)</a></li><li><a href="#compiler-repairs-fast-018020">Compiler repairs (FAST-018–020)</a></li><li><a href="#native-maps-and-queue-actions-fast-013014-044045">Native maps and queue actions (FAST-013–014, 044–045)</a></li><li><a href="#native-business-pages-and-modules-fast-009012-015-041">Native business pages and modules (FAST-009–012, 015, 041)</a></li><li><a href="#local-journals-and-change-sets-fast-024025">Local journals and change sets (FAST-024–025)</a></li><li><a href="#metadata-drafts-fast-006-042">Metadata drafts (FAST-006, 042)</a></li><li><a href="#entity-contracts-and-generation-fast-005-007008">Entity contracts and generation (FAST-005, 007–008)</a></li><li><a href="#exact-references-and-export-estimates-fast-023-035036-048">Exact references and export estimates (FAST-023, 035–036, 048)</a></li><li><a href="#local-generation-and-preview-fast-001004-016017-037040">Local generation and preview (FAST-001–004, 016–017, 037–040)</a></li><li><a href="#experiment-1-fixes-package-compile-failures-and-validation-defaults-2026-11-28-local">Experiment 1 fixes: package compile failures and validation defaults (2026-11-28, local)</a></li><li><a href="#working-copy-after-reviewed-reconciliation-2026-11-28-local">Working copy after reviewed reconciliation (2026-11-28, local)</a></li><li><a href="#bounded-deployment-and-recovery-fast-031034-049">Bounded deployment and recovery (FAST-031–034, 049)</a></li><li><a href="#omarchy-bar-widget-2026-11-26-local">Omarchy bar widget (2026-11-26, local)</a></li><li><a href="#fast-development-follow-up-backlog-2026-11-25-local">Fast-development follow-up backlog (2026-11-25, local)</a></li><li><a href="#linear-issues-as-task-briefs-2026-11-25-local">Linear issues as task briefs (2026-11-25, local)</a></li><li><a href="#oracle-skills-refresh-2026-11-22">Oracle skills refresh (2026-11-22)</a></li><li><a href="#fast-development-verification-and-handoff-2026-11-22-local">Fast-development verification and handoff (2026-11-22, local)</a></li><li><a href="#visual-editing-in-the-developer-preview-slice-h-2026-11-22-local">Visual editing in the developer preview, Slice H (2026-11-22, local)</a></li><li><a href="#measured-oracle-optimizations-slice-g-2026-11-22-local">Measured Oracle optimizations, Slice G (2026-11-22, local)</a></li><li><a href="#compound-edits-and-recipes-slice-f-2026-11-22-local">Compound edits and recipes, Slice F (2026-11-22, local)</a></li><li><a href="#warm-state-and-session-qualification-slice-e-2026-11-22-local">Warm state and session qualification, Slice E (2026-11-22, local)</a></li><li><a href="#reviewed-database-reconciliation-2026-11-22-local">Reviewed database reconciliation (2026-11-22, local)</a></li><li><a href="#development-broker-slice-d-2026-11-22-local">Development broker, Slice D (2026-11-22, local)</a></li><li><a href="#incremental-preview-slice-c-2026-11-22-local">Incremental preview, Slice C (2026-11-22, local)</a></li><li><a href="#semantic-page-edits-slice-b-2026-11-22-local">Semantic page edits, Slice B (2026-11-22, local)</a></li><li><a href="#fast-development-slice-a-2026-11-22-local">Fast-development Slice A (2026-11-22, local)</a></li><li><a href="#preview-review-comments-and-fast-development-slice-2026-11-22-local">Preview review comments and fast-development slice (2026-11-22, local)</a></li><li><a href="#npm-280-qualification-2026-11-18">npm 2.8.0 qualification (2026-11-18)</a></li><li><a href="#codex-waits-and-offline-references-2026-11-18">Codex waits and offline references (2026-11-18)</a></li><li><a href="#production-qualification-2026-11-18">Production qualification (2026-11-18)</a></li><li><a href="#local-verification-2026-11-17">Local verification (2026-11-17)</a></li><li><a href="#release-review-remediation-2026-11-17">Release review remediation (2026-11-17)</a></li><li><a href="#home-finance-qualification-2026-11-17">Home Finance qualification (2026-11-17)</a></li><li><a href="#implemented">Implemented</a></li><li><a href="#verification">Verification</a></li><li><a href="#repository-automation">Repository automation</a></li><li><a href="#documentation-website">Documentation website</a></li></ul></details>
+<p>The current source and bundled plugin version is <strong>3.2.0</strong>. The current contract is described in <a href="/apexrest/architecture/">architecture</a>, <a href="/apexrest/testing/">testing</a> and the <a href="/apexrest/acceptance.json">acceptance matrix</a>.</p>
+<h2 id="jev-ui-decisions-on-apex-262">Jev UI decisions on APEX 26.2</h2>
+<p>The <a href="/apexrest/jev/">optional TypeSafe route</a> offers 21 native component choices, with bounded settings on 12 of them. One request can tune ten scaffold targets. A separate image opt-in permits review of individual project-local screenshots. A failed required decision stops the design before any source write.</p>
+<p>On ten synthetic English and Ukrainian tasks, Jev 1.16.0 selected the intended component and requested display settings on 10/10 independent text calls. It returned the requested change on 10/10 follow-ups with the component supplied. Twenty additional parameter checks covered 13 requested settings and seven cases that had to stay unchanged. All twenty matched. These are small development cases.</p>
+<p>The first blind pass recognized 9/10 components from local preview and 9/10 from Oracle. On the initial Oracle screenshots it returned six expected settings, correctly identified a calendar whose requested times were missing, and left three cases unclear. A more precise description of sortable classic reports improved component recognition on the same images to 10/10. The screenshot batch for edits used a corrected calendar and an open date control. It identified nine prior settings and proposed 10/10 intended changes. A screenshot could not establish the exact text area row count. The first repeated visual trial stopped on one uncertain decision. Restricting explicit row counts to the numbers in the request improved that case. These repeat measurements reuse the original inputs.</p>
+<p>A second English and Ukrainian set described goals such as following weekly trends and booking a courier for 14:30. The ten new requests reused these screens with the settings from the previous edits. Both unbound text selection and unbound selection with the current screen gave the intended type and settings on all ten requests. The visual pass recognized ten existing types and nine existing values. A single additional call for all ten bound targets reproduced the expected application digest. Its preview and offline SQLcl validation passed. All 21 calls together used 120,532 input tokens (about $0.002531). These are new prompts on known screens.</p>
+<h3 id="compound-requests-and-follow-up-edits">Compound requests and follow-up edits</h3>
+<p>For general selection without predefined bindings, ten development prompts requested 22 component types in total. The tuned selector found all 22 with 21 exact bundles of settings. A second set of ten unfamiliar prompts initially returned 19 of 21 requested types. With revised wording the latter set still scored 19/21, missing a map and an event calendar. Neither set produced extra types. Overall, 17/20 requests matched in full. An ambiguous count of recent orders was left unresolved.</p>
+<p>After refining the criteria, repeating the same 20 prompts gave 43/43 types, 42/43 exact setting bundles and 19/20 complete responses. Another 20 previously unused English and Ukrainian prompts returned all 39 intended types and setting bundles with no extra types on the first attempt. The repeated set reflects tuning on known examples. Neither sample estimates general accuracy.</p>
+<p>In a separate test the host supplied public subjects for known bindings. Ten shared English and Ukrainian requests gave the expected settings on 24/24 targets. The same ten requests with reviewed screenshots also matched on 24/24 targets. The ten materializations passed local SQLite preview checks with zero errors and warnings. Together these twenty calls used 81,206 input tokens. These results test assignment of settings to subjects. They do not measure unrestricted component discovery.</p>
+<p>Ten relative edits matched the expected local values, including three fields sharing one screenshot. In one case Jev chose to double the height and add four characters to the width. The local renderer changed a 37-character, nine-line text area to 41 characters and 18 lines. The batch also passed an offline SQLcl compiler check and local preview. The combined scaffold command can check the saved revision, start a local preview and open a one-use screenshot inbox. Later page-only checks use the committed change manifest.</p>
+<p>In a separate visual editing test Jev switched six reports, charts and card galleries using approved Oracle screenshots. Four new screenshots from local preview guided a second change on the same pages. All ten prior component types and requested replacements matched. Both generated revisions passed SQLcl and local preview, and the host browser showed all ten replacements. The original SQL remained unchanged. These additional revisions stayed local.</p>
+<h3 id="two-pass-generation-time">Two-pass generation time</h3>
+<p>Each pass covered ten independent tasks, one local source operation and one page-scoped preview check. The second Jev pass included ten reviewed Oracle screenshots. The offline controls received the intended spec in advance. The older renderer lacks several of the new settings. The 3.2 offline control produced the same application digests as the Jev arm on both passes.</p>
+<p>The 3.1 search returned the exact Oracle inventory contract ID in its first 16 results for four initial requests and three edits. The merged lookup covered three initial targets and six edit targets. Recipes and example pages can also provide the component, so these counts only measure exact ID retrieval. In the generation benchmark six bindings permitted a choice among compatible views. The other four fixed the control type. All ten required display decisions. The separate unbound selection tests above cover choice of type.</p>
+<div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Workflow</th>
+<th align="right">First pass</th>
+<th align="right">Changes</th>
+<th align="right">Paired total</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>3.1, ten local searches per pass</td>
+<td align="right">4.470 s</td>
+<td align="right">4.515 s</td>
+<td align="right">9.029 s</td>
+</tr>
+<tr>
+<td>3.2, ten local searches per pass</td>
+<td align="right">1.177 s</td>
+<td align="right">1.125 s</td>
+<td align="right">2.302 s</td>
+</tr>
+<tr>
+<td>3.2, one Jev request per pass</td>
+<td align="right">1.008 s</td>
+<td align="right">1.325 s</td>
+<td align="right">2.254 s</td>
+</tr>
+<tr>
+<td>3.1, one merged search per pass</td>
+<td align="right">1.312 s</td>
+<td align="right">1.052 s</td>
+<td align="right">2.401 s</td>
+</tr>
+</tbody></table>
+</div>
+<p>These are medians of ten runs in two blocks with reversed order. Each total uses the sum of corresponding runs before taking the median. All 200 Jev target decisions matched the expected settings. All 60 variable view choices were correct. Visual review recognized 95/100 component types and 85/100 previous settings on repeated images. The two-pass median was 4.01× faster than ten separate 3.1 searches. All ten pairs exceeded 2×. Against a single merged 3.1 lookup or ten optimized 3.2 lookups with preselected specs, the ratios were 1.07× and 1.02×. Neither offline control interpreted the screenshots. The twenty Jev requests used 341,863 input tokens, an estimated $0.007179 at the December 2026 price. A separate batch of ten text-only edits with known components took 970 ms at the median.</p>
+<p>An earlier series measured 6.237 s in 3.1 with separate searches, 1.734 s with a merged search and 1.802 s with Jev. The small gap against merged search changed direction across runs. Network and host variation matter at this scale.</p>
+<p>For individual page generation across 50 samples per arm, the medians were 606 ms in 3.1 and 461 ms with Jev (1.31×). A separate initial trial started a new process per task. The sums for ten tasks were 24.470 s and 7.251 s, with six tasks exceeding 2×. See the <a href="/apexrest/jev/#reproduce-the-development-measurement">benchmark protocol</a>. Timing excludes host reasoning, browser capture, project copying, SQLcl and deployment.</p>
+<h3 id="packaged-plugin-over-mcp">Packaged plugin over MCP</h3>
+<p>The Windows stdio comparison used the repository 3.1.0 bundle and the 3.2.0 build, Node 24.21.0, installed preview assets and ten synthetic tasks. The ten independent searches represent ten separate tasks. The 3.1 work skill recommends a maximum of three lookups per change. For a single brief covering all ten pages, the merged and grouped controls better reflect that guidance. Each arm ran ten two-pass trials in alternating order. The first call sequence wrote ten pages, checked the full application and started SQLite preview. The second wrote changes, checked the affected pages and reused the same server. Only Jev processed screenshots. The comparison used the same saved Oracle crops across trials. Connection startup, project copies, host reasoning, browser capture, compiler and deployment time were excluded.</p>
+<div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Searches per pass</th>
+<th align="right">MCP calls for both passes</th>
+<th align="right">Median total</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>3.1, ten independent searches</td>
+<td align="right">26</td>
+<td align="right">9.519 s</td>
+</tr>
+<tr>
+<td>3.1, three grouped searches</td>
+<td align="right">12</td>
+<td align="right">3.969 s</td>
+</tr>
+<tr>
+<td>3.1, one merged search</td>
+<td align="right">8</td>
+<td align="right">2.804 s</td>
+</tr>
+<tr>
+<td>3.1, preselected input with no search</td>
+<td align="right">6</td>
+<td align="right">2.133 s</td>
+</tr>
+<tr>
+<td>3.2, ten independent searches</td>
+<td align="right">22</td>
+<td align="right">2.701 s</td>
+</tr>
+<tr>
+<td>3.2, one Jev batch per pass</td>
+<td align="right">2</td>
+<td align="right">2.421 s</td>
+</tr>
+</tbody></table>
+</div>
+<p>The inline design and screenshot workflow took 1.135 s and 1.296 s per pass (medians). The median of paired totals was 3.93× faster than 3.1 with separate searches, 1.64× faster than 3.1 with three grouped searches and 1.16× faster than a merged lookup. All ten pairs against 3.1 with separate searches exceeded 2×. Applying a prepared spec without a lookup was faster. The two 3.2 workflows produced matching source digests throughout. All 200 requested setting bundles matched. From the repeated screenshots Jev recognized 98/100 prior components and 88/100 prior settings. The 20 provider calls used 341,855 input tokens, an estimated $0.007179.</p>
+<p>The 3.2 offline path also became faster. The catalog reuses normalized words within one verified index, reads independent documents concurrently and resolves already selected IDs directly. The median for two passes over 26 local requests fell from 372 ms to 44 ms per search. All 52 sets of results and example pages matched by digest. In the packaged comparison, Jev with batching was 1.12× faster than the optimized 3.2 workflow with separate lookups. The 3.93× gain over 3.1 includes improvements to the catalog, writing, preview and number of tool calls.</p>
+<p>The measured gap varied across runs. Earlier inline comparisons with ten separate 3.1 lookups and one Jev batch per pass gave 6.898 s and 2.365 s (2.92×), then 9.557 s and 2.403 s (3.98×). Before the catalog improvement the latter series took 8.879 s on 3.2 with ten separate lookups. Separate interrupted runs included a visual timeout and a low-confidence choice for the second chart. No failed request was automatically retried. The ten-pair results are from completed runs.</p>
+<h3 id="one-page-per-project">One page per project</h3>
+<p>The <a href="/apexrest/jev/#compare-one-page-at-a-time">individual MCP comparison</a> ran each of the ten cases in a separate project for each workflow. It measured creation with full preview startup, then one edit with a page check and server reuse. The Jev workflow used one text call and one call with a saved Oracle screenshot per project. Offline workflows received the expected input spec. The order alternated by case.</p>
+<div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Workflow</th>
+<th align="right">MCP calls per project</th>
+<th align="right">Median two-pass time</th>
+<th align="right">Sum over ten projects</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>3.1, search on both passes</td>
+<td align="right">8</td>
+<td align="right">2.077 s</td>
+<td align="right">23.982 s</td>
+</tr>
+<tr>
+<td>3.1, search only on creation</td>
+<td align="right">7</td>
+<td align="right">1.590 s</td>
+<td align="right">20.189 s</td>
+</tr>
+<tr>
+<td>3.1, preselected input</td>
+<td align="right">6</td>
+<td align="right">1.169 s</td>
+<td align="right">12.056 s</td>
+</tr>
+<tr>
+<td>3.2, search on both passes</td>
+<td align="right">4</td>
+<td align="right">0.914 s</td>
+<td align="right">11.461 s</td>
+</tr>
+<tr>
+<td>3.2, preselected input</td>
+<td align="right">2</td>
+<td align="right">0.768 s</td>
+<td align="right">7.937 s</td>
+</tr>
+<tr>
+<td>3.2, Jev text then image</td>
+<td align="right">2</td>
+<td align="right">1.221 s</td>
+<td align="right">12.802 s</td>
+</tr>
+</tbody></table>
+</div>
+<p>With one search per pass in 3.1 the median improvement was 1.70×. Reusing the initial lookup for the edit in 3.1 reduced that advantage to 1.30×. Only one of ten pairs reached 2× against either search workflow. Local 3.2 with preselected input was faster than Jev. All three 3.2 workflows produced the same sources on both passes of every case. The 60 trials had zero preview errors and warnings. Jev selected all 20 requested settings and recognized ten prior types and nine prior values. Its 20 calls used 38,824 input tokens, an estimated $0.000815. In an earlier comparison both versions had a first edit lookup above 25 s without Jev, and one Jev edit took 5.35 s. The corresponding medians for the reuse and Jev workflows were 1.601 s and 1.217 s.</p>
+<h3 id="time-to-a-draft-and-time-to-save">Time to a draft and time to save</h3>
+<p>The <a href="/apexrest/jev/#measure-time-to-a-draft-and-time-to-save">draft comparison</a> used 80 two-pass trials over the ten-page set and 70 in separate one-page projects. Each workflow ran ten paired trials in alternating order. Totals are medians of paired sums. A draft generates the application in a private directory, checks it and returns a running SQLite preview. The configured source remains unchanged until a normal journaled write. Each saved 3.2 application matched its corresponding preview by digest. These are elapsed times through the MCP responses, excluding host reasoning, browser capture, SQLcl and import.</p>
+<div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Workflow</th>
+<th align="right">First preview, ten pages</th>
+<th align="right">Both previews</th>
+<th align="right">Through save</th>
+<th align="right">First preview, one page</th>
+<th align="right">Both previews</th>
+<th align="right">Through save</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>3.1, one search on each pass</td>
+<td align="right">1.256 s</td>
+<td align="right">2.079 s</td>
+<td align="right">2.079 s</td>
+<td align="right">0.849 s</td>
+<td align="right">1.452 s</td>
+<td align="right">1.452 s</td>
+</tr>
+<tr>
+<td>3.1, reuse first search</td>
+<td align="right">1.220 s</td>
+<td align="right">1.829 s</td>
+<td align="right">1.829 s</td>
+<td align="right">0.849 s</td>
+<td align="right">1.126 s</td>
+<td align="right">1.126 s</td>
+</tr>
+<tr>
+<td>3.2, local search and prepared spec</td>
+<td align="right">0.677 s</td>
+<td align="right">1.303 s</td>
+<td align="right">1.303 s</td>
+<td align="right">0.332 s</td>
+<td align="right">0.607 s</td>
+<td align="right">0.607 s</td>
+</tr>
+<tr>
+<td>3.2, prepared drafts</td>
+<td align="right">0.193 s</td>
+<td align="right">0.373 s</td>
+<td align="right">0.989 s</td>
+<td align="right">0.140 s</td>
+<td align="right">0.268 s</td>
+<td align="right">0.547 s</td>
+</tr>
+<tr>
+<td>Jev, save both versions</td>
+<td align="right">0.929 s</td>
+<td align="right">1.926 s</td>
+<td align="right">1.926 s</td>
+<td align="right">0.553 s</td>
+<td align="right">1.090 s</td>
+<td align="right">1.090 s</td>
+</tr>
+<tr>
+<td>Jev, draft then save the edit</td>
+<td align="right">0.425 s</td>
+<td align="right">1.546 s</td>
+<td align="right">1.546 s</td>
+<td align="right">0.401 s</td>
+<td align="right">0.951 s</td>
+<td align="right">0.951 s</td>
+</tr>
+<tr>
+<td>Jev, two drafts and a separate save</td>
+<td align="right">0.451 s</td>
+<td align="right">1.097 s</td>
+<td align="right">1.732 s</td>
+<td align="right">0.354 s</td>
+<td align="right">0.838 s</td>
+<td align="right">1.130 s</td>
+</tr>
+</tbody></table>
+</div>
+<p>Using Jev on both drafts improved the median time to the first checked preview by 2.78× and 2.40× for ten pages and one page respectively against a 3.1 search on each pass. At this stage 9/10 batch pairs and 8/10 single-page pairs reached 2×. Version 3.1 had already saved the first version. Across both previews the ratios were 1.89× and 1.73×. With a direct save on the second pass the total gains were 1.34× and 1.53× against a search on each pass, or 1.18× and 1.18× against a reused search. These results do not establish a general doubling of end-to-end speed.</p>
+<p>In the completed trials, each Jev route matched all 200 requested setting bundles on the ten-page set and all 20 on the single-page set. The two-draft route recognized 100/100 types and 90/100 values on the repeated Oracle screenshots and 10/10 types and 9/10 values on individual pages. Twenty calls for this route consumed 341,870 input tokens in batches and 38,821 on individual pages. At the test rate these cost about $0.007179 and $0.000815. Saving a checked draft added no provider call.</p>
+<p>The following means use the <a href="https://docs.typesafe.ai/models">December 2026 input rate</a>. The ten-page workflow shared a request across ten targets. The one-page workflow used a separate request per page. Estimates cover provider usage only. At the scheduled January 2027 rate they double.</p>
+<div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Draft workload</th>
+<th align="right">Mean creation cost</th>
+<th align="right">Mean screenshot edit cost</th>
+<th align="right">Mean cost for both</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>One project with ten pages</td>
+<td align="right">$0.00011573</td>
+<td align="right">$0.00060220</td>
+<td align="right">$0.00071793</td>
+</tr>
+<tr>
+<td>One project with one page</td>
+<td align="right">$0.00001645</td>
+<td align="right">$0.00006508</td>
+<td align="right">$0.00008152</td>
+</tr>
+</tbody></table>
+</div>
+<p>The first attempt at the single-page comparison stopped after 33 complete trials. During the visual edit of page 15, Jev did not provide a confident report row count. The plugin blocked the change. The full comparison restarted with the same requests, thresholds and code. Its medians exclude the interrupted run. The total usage estimate includes all 28 requests from that attempt.</p>
+<p>An earlier series measured 2.57× and 2.38× to the first preview, and 1.25× and 1.43× through a direct save on the second pass. In a separate comparison without Jev, reusing verified asset and source parsing within one operation reduced draft latency from 138.25 to 125.1 ms for one page and from 188.4 to 164.05 ms for ten pages. Each size used one warm-up pair and ten timed pairs with alternating order. All 20 improved and produced the same source digests.</p>
+<h3 id="individual-edits-in-a-running-preview">Individual edits in a running preview</h3>
+<p>Ten sequential changes alternated between three charts and a date picker. The benchmark started a separate local MCP session for each workflow and kept the preview running. Each change came from the last state. Every workflow produced the same application digest after each of the ten changes. Each offline control received a prepared spec. The Jev arms received the previous spec, the previous source revision and the change in an inline design. Initial creation and screen capture are outside this measurement.</p>
+<div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Workflow</th>
+<th align="right">Median per change</th>
+<th align="right">Ten changes</th>
+<th align="right">MCP calls</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>3.1, one search</td>
+<td align="right">660 ms</td>
+<td align="right">9.657 s</td>
+<td align="right">40</td>
+</tr>
+<tr>
+<td>3.1, known settings</td>
+<td align="right">374 ms</td>
+<td align="right">3.831 s</td>
+<td align="right">30</td>
+</tr>
+<tr>
+<td>3.2, one local search</td>
+<td align="right">542 ms</td>
+<td align="right">8.105 s</td>
+<td align="right">20</td>
+</tr>
+<tr>
+<td>3.2, known settings</td>
+<td align="right">268 ms</td>
+<td align="right">2.633 s</td>
+<td align="right">10</td>
+</tr>
+<tr>
+<td>3.2, Jev text</td>
+<td align="right">521 ms</td>
+<td align="right">6.983 s</td>
+<td align="right">10</td>
+</tr>
+<tr>
+<td>3.2, Jev with a previous screenshot</td>
+<td align="right">1,657 ms</td>
+<td align="right">22.104 s</td>
+<td align="right">10</td>
+</tr>
+</tbody></table>
+</div>
+<p>Both Jev arms chose the intended settings on all ten changes. Jev also recognized all ten previous controls and nine previous settings. Median API time was 230 ms for text and 1,339 ms with an image. The earlier series with the default connection handling took 738 ms and 683 ms per change respectively. These runs happened at different times. Network variation can outweigh the effect of local changes.</p>
+<p>A separate transport comparison alternated request order and included five pauses longer than five seconds. The median for ten small text requests fell from 421 ms with default fetch to 187 ms with a reusable connection. In ten image pairs the medians were 263 ms and 213 ms. Connection reuse was faster in seven image pairs. These are API times only. The client does not replay a failed request automatically. An individual edit has no demonstrated twofold gain.</p>
+<p>The SQLite preview now initializes its internal tables and views in a single transaction. A ten-pair comparison on 40 objects measured median initial setup at 169.0 ms before and 8.1 ms after the change. On reopen it measured 273.7 ms and 8.1 ms. The comparison checked the schema and database integrity. A repository test injected a failure to verify rollback. These figures cover only SQLite initialization.</p>
+<h3 id="ten-consecutive-edits-with-fresh-screenshots">Ten consecutive edits with fresh screenshots</h3>
+<p>One local preview page contained two charts and two date pickers. Each of ten English or Ukrainian instructions changed two to four settings. In the visual workflow the host captured and inspected the current page before each request and inspected the last render as well. Each screenshot went to Jev once for the controls in that request. The host supplied stable bindings and public subjects. Both Jev workflows chose 30/30 settings, and the image workflow recognized 30/30 prior types and 30/30 prior settings. The seven workflows produced identical application sources after every step. The preview checks reported no errors or warnings.</p>
+<div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Workflow</th>
+<th align="right">MCP calls</th>
+<th align="right">Median per edit</th>
+<th align="right">Total time for ten edits</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>3.1, one search per control</td>
+<td align="right">60</td>
+<td align="right">1,675 ms</td>
+<td align="right">15.934 s</td>
+</tr>
+<tr>
+<td>3.1, one search per edit</td>
+<td align="right">40</td>
+<td align="right">885 ms</td>
+<td align="right">8.674 s</td>
+</tr>
+<tr>
+<td>3.1, known settings</td>
+<td align="right">30</td>
+<td align="right">469 ms</td>
+<td align="right">4.708 s</td>
+</tr>
+<tr>
+<td>3.2, one search per control</td>
+<td align="right">40</td>
+<td align="right">1,460 ms</td>
+<td align="right">13.893 s</td>
+</tr>
+<tr>
+<td>3.2, known settings</td>
+<td align="right">10</td>
+<td align="right">324 ms</td>
+<td align="right">3.342 s</td>
+</tr>
+<tr>
+<td>3.2, Jev text</td>
+<td align="right">10</td>
+<td align="right">576 ms</td>
+<td align="right">5.813 s</td>
+</tr>
+<tr>
+<td>3.2, Jev with the current screen</td>
+<td align="right">10</td>
+<td align="right">603 ms</td>
+<td align="right">6.496 s</td>
+</tr>
+</tbody></table>
+</div>
+<p>Compared with a 3.1 lookup per control, total plugin time improved by 2.74× for text and 2.45× with screenshots. Ten text edits and eight visual edits individually reached 2×. Against a single 3.1 lookup per edit the total gains were 1.49× and 1.34×. Applying an already prepared spec was faster. The ten text requests used 10,272 input tokens (about $0.000216), and the ten with images used 80,189 (about $0.001684). These measurements include selection, writing and running or reusing the checked preview. They exclude initial creation, host reasoning, browser capture, manual inspection, compilation and import.</p>
+<p>Two preliminary runs stopped before a write on uncertain chart and date choices respectively. The selector now distinguishes the desired chart from the existing one and asks separately which date control should include time. A diagnostic with 53 date choices matched all 53 with and without images. The completed sequence reused the original tasks.</p>
+<p>The pre-draft bundle repeated the ten edits with the same reviewed images, checking every previous source digest before using a screenshot. All seven workflows reproduced the files of the fresh-capture sequence. Each Jev workflow selected 30/30 values and the visual pass recognized all 30 previous types and settings. The visual pass took 6.694 s for all ten edits. This was 2.32× faster than 3.1 with separate searches (15.520 s) and 1.26× faster than 3.1 with one search per edit (8.429 s). The text-only Jev pass took 5.660 s. The optimized local 3.2 search with prepared settings took 5.415 s. Replaying a verified image is separate from making a new browser observation.</p>
+<h3 id="ten-consecutive-edits-with-drafts">Ten consecutive edits with drafts</h3>
+<p>The <a href="https://github.com/apexrest-dev/apexrest/tree/main/media/jev-3.2">3.2 demo and supporting data</a> include both film layouts and the <a href="https://github.com/apexrest-dev/apexrest/blob/main/media/jev-3.2/benchmark/edits.csv">per-edit measurements</a>. The offline checker recalculates both comparisons, input estimates and the figures shown in the film. The animated card example illustrates a separate relative edit.</p>
+<p>The host repeated the two-chart and two-date sequence with nine workflows, this time inspecting a new browser capture of the draft at each step. The initial state and ten revisions matched across all nine workflows. In the eighth revision Jev changed one of two donut charts to a pie and switched which date field had a time picker. It retained the second donut. The browser showed all eleven states. Both the text and visual draft workflows chose 30/30 requested values. The visual workflow recognized 30/30 prior types and 30/30 prior values.</p>
+<div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Workflow</th>
+<th align="right">Median per edit</th>
+<th align="right">Ten edits</th>
+<th align="right">Separate save</th>
+<th align="right">Total after initial creation</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>3.1, search per component</td>
+<td align="right">1,048 ms</td>
+<td align="right">10.198 s</td>
+<td align="right">Included</td>
+<td align="right">10.198 s</td>
+</tr>
+<tr>
+<td>3.1, search per edit</td>
+<td align="right">571 ms</td>
+<td align="right">5.776 s</td>
+<td align="right">Included</td>
+<td align="right">5.776 s</td>
+</tr>
+<tr>
+<td>3.1, prepared settings</td>
+<td align="right">311 ms</td>
+<td align="right">3.183 s</td>
+<td align="right">Included</td>
+<td align="right">3.183 s</td>
+</tr>
+<tr>
+<td>3.2, prepared settings</td>
+<td align="right">235 ms</td>
+<td align="right">2.344 s</td>
+<td align="right">Included</td>
+<td align="right">2.344 s</td>
+</tr>
+<tr>
+<td>Jev, save each visual edit</td>
+<td align="right">560 ms</td>
+<td align="right">5.727 s</td>
+<td align="right">Included</td>
+<td align="right">5.727 s</td>
+</tr>
+<tr>
+<td>Jev, text drafts</td>
+<td align="right">400 ms</td>
+<td align="right">3.965 s</td>
+<td align="right">0.315 s</td>
+<td align="right">4.280 s</td>
+</tr>
+<tr>
+<td>Jev, visual drafts</td>
+<td align="right">452 ms</td>
+<td align="right">4.788 s</td>
+<td align="right">0.300 s</td>
+<td align="right">5.088 s</td>
+</tr>
+</tbody></table>
+</div>
+<p>With one final write, the visual drafts were 2.00× faster than one 3.1 search per component and 1.14× faster than a shared search per edit. Before that write five of ten individual visual edits reached 2× against the per-component workflow. With initial creation included, the visual drafts took 5.828 s, and the same two 3.1 workflows took 14.191 s and 8.910 s. Each had only one initial creation. These results exclude browser interaction and human review. Ten visual edits used 80,196 input tokens and ten text edits used 10,272. Both final writes matched the last draft. SQLcl validated the saved visual project with zero warnings. This sequence ran locally without import.</p>
+<p>A separate repeat with the optimized bundle reused the reviewed images after verifying every source digest. Visual drafts plus a final save took 5.065 s compared with 10.891 s for separate 3.1 searches and 5.980 s for one search per edit. Text drafts and a final save took 3.870 s. The visual draft workflow selected 30/30 settings and recognized 30/30 prior types and 30/30 prior values. This repeat made no new browser observations.</p>
+<h3 id="oracle-and-browser-observations">Oracle and browser observations</h3>
+<p>The Windows Podman TEST application used Oracle APEX 26.2.0, MMD <code>26.2.0+3479</code> and SQLcl <code>26.3.0.260.1620</code>. The initial compiler and full import succeeded. The browser confirmed that time labels were missing from timed month events. A page-only correction restored those labels. The ten-page follow-up import completed on the server. Its first comparison reported drift on five omitted defaults. After checking the exported source, normal recovery verified the ten pages from a live export without replay. See <a href="/apexrest/apex-26.2/">comparison rules</a>.</p>
+<p>The host browser showed the edited charts, two cards per row, changed report page sizes, all-day calendar entries, ten text area rows, a date popup without time controls and a secondary button. The button opened the revenue page. Pagination advanced and returned to the first results. These observations cover one local deployment. The preview, repository tests and live provider results are separate evidence.</p>
+<p>On the ten edited Oracle screenshots, a neutral request initially yielded ten correct types and seven settings. Refining the criteria for secondary buttons and date picker icons raised the result to ten types and nine settings on those same images. Local preview screenshots after editing also gave ten types and nine settings. The remaining text area needed a browser check of its row count.</p>
+<h3 id="one-screen-with-five-changes">One screen with five changes</h3>
+<p>The packaged plugin selected a chart, cards, a date picker, a text area and a button from one Ukrainian request. A follow-up asked for twice as many lines while retaining the field width. The first local preview trial doubled both dimensions. Asking which dimension to change before using the corresponding decisions raised the score from 11/20 to 20/20 in two repeats of the dimension checks.</p>
+<p>The isolated Oracle TEST application then received the original and revised versions of page 31 through two backed-up file imports. Both passed the primary comparison. The browser showed a line chart becoming bars, three cards per row becoming two, the time controls disappearing, four rows becoming eight with width held at 45, and a primary button becoming secondary. Jev identified the five visible types without extra controls on a final neutral screenshot review. All five initial settings and all five requested changes matched. Selection, initial generation, screenshot-assisted revision and final review took 355, 752, 937 and 412 ms respectively. The four calls used 38,386 input tokens, an estimated $0.000806 at the test rate. This single example excludes host reasoning, browser work, SQLcl and imports.</p>
+<h3 id="package-and-local-discovery">Package and local discovery</h3>
+<p>An unsigned local archive of the 3.2.0 plugin matched all 3,682 files in the built compatibility distribution. From an extracted copy, both CLI and MCP reproduced the ten initial settings and the ten edits. Each preview check completed with zero errors and warnings. Both states of a separate 12-page demo also passed SQLcl validation and local preview checks.</p>
+<p>On Windows x64, native-only setup installed the extracted candidate in an isolated Codex profile. A fresh Codex app server (<code>0.180.0-alpha.5.1</code>) reported the enabled local version 3.2.0, six skills and 13 MCP tools. The advertised tool schemas included <code>design</code>, <code>designFile</code>, <code>preview</code> with <code>draft</code> and <code>draft-review</code>, <code>component</code> and <code>screenshot</code>. This check covered discovery only. No model turn or installation into the user&#39;s active profile was involved.</p>
+<p>An offline Linux container with Node 24.24.0 passed 1,503 repository tests across contracts, packaging, installers and units. Nine tests were skipped. Windows x64 with Node 24.21.0 passed 1,439 tests and skipped 58. The other 15 failed with <code>EPERM</code> when the tests tried to create symbolic links. Two earlier Windows runs exceeded the ten-second CLI test limit for the doctor command during concurrent validation. The separate CLI suite and the repeat of the full contract suite both passed this case with the original timeout. The repository plugin smoke check passed on both platforms. These development checks are separate from Oracle and browser observations.</p>
+<h2 id="managed-installation-on-windows-x64">Managed installation on Windows x64</h2>
+<p>On Windows x64, <code>apexrest setup</code> installed the 3.1.0 checkout bundle, Node.js 24.21.0, Temurin 21.0.12.1 and SQLcl <code>26.3.0.260.1620</code>. A fresh Codex app server (<code>0.180.0-alpha.5.1</code>) listed the enabled plugin, six skills and 13 MCP tools.</p>
+<p>The installed CLI and stdio MCP server both matched the blank starter&#39;s 26.2 lock, compiled it offline without warnings and checked the Home and Login pages with the local preview runtime. The ORDS helper also compiled the starter offline with a separately installed Temurin 21 JDK and Oracle MMD <code>26.2.0+3479</code>. Standalone CodeScan reported zero warnings across 16 files but returned text instead of JSON, so APEXREST marked the advisory scan unavailable.</p>
+<p>These checks covered local installation and discovery. Fresh native-host qualification and browser behavior remain open.</p>
+<p>The local Windows test host runs Podman Desktop 1.31.0 with client 6.2.0 and server 6.2.1 on WSL 2. Oracle AI Database 26ai Free reported 23.26.4.0.0 in <code>FREEPDB1</code>. The APEX registry reported 26.2.0 with status <code>VALID</code> and APEXlang <code>26.2.0+3479</code>. ORDS reported 26.3.2.r3291616. Both host ports were bound to IPv4 loopback.</p>
+<p>SQLcl connected as the test schema. A separate JDBC check confirmed the workspace administrator&#39;s credentials through the APEX API. The APEX sign-in form and static version file both returned HTTP 200. This check covered the local services. It did not import an application, sign in through a browser or qualify the 26.2.1 patch.</p>
 <h2 id="npm-package-310">npm package 3.1.0</h2>
 <p>On 14 December 2026 the public registry published <a href="https://www.npmjs.com/package/apexrest/v/3.1.0">apexrest@3.1.0</a> under the <a href="https://registry.npmjs.org/apexrest/latest">latest tag</a>. The downloaded archive matched the reviewed tarball byte for byte. Its npm registry signature verified against the registry&#39;s public key.</p>
 <p>The <a href="/apexrest/publishing/#npm-eligibility-for-310">npm checks</a> passed for source digest <code>80ab476d8f9f04f77b41bc8ee51f7c280e52c81cb50f20933042fc96487c2a14</code>. Local CI on macOS arm64 passed 1,220 unit, 150 contract, 58 installer and 30 packaging tests. One Windows-only test was skipped. The local Composer and Oracle compiler reports cover the same source. The six external reports remain open for full qualification.</p>
@@ -1625,4 +2072,4 @@
 <h2 id="documentation-website">Documentation website</h2>
 <p>The <a href="/apexrest/">README</a> and Pages overview share the Codex and Claude Code install commands and a local preview example for an existing APEXlang project. The documentation checks cover links, anchors and generated pages. Native host installation and Oracle imports require separate verification.</p>
 <p>The Markdown pipeline generates tracked GitHub Pages output under <code>docs/</code>, with <code>/apexrest/</code> routes, responsive grouped navigation, search, section links and previous flat <code>.html</code> guide URLs. <code>site:check</code> verifies generated freshness. The safety source is integrated before generation; The local browser verified current safety rules and the coverage route, navigation/search/anchors and a 390-pixel layout with contained table scrolling. The final generated site and packaging checks passed separately from these browser observations. This local work does not publish or verify revised live Pages output.</p>
-<p class="source-link"><a href="https://github.com/apexrest-dev/apexrest/blob/main/docs/implementation-status.md">View this page source</a></p></main></div><footer>APEXREST · Apache-2.0 · Source build 3.1.0 · Not an official Oracle or OpenAI product</footer></body></html>
+<p class="source-link"><a href="https://github.com/apexrest-dev/apexrest/blob/main/docs/implementation-status.md">View this page source</a></p></main></div><footer>APEXREST · Apache-2.0 · Source build 3.2.0 · Not an official Oracle or OpenAI product</footer></body></html>

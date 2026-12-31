@@ -2,6 +2,42 @@
 
 Use `apexrest_project action:scaffold` with `project` and a project-relative JSON `specFile` for supported Oracle APEX 26.1 and 26.2 pages. The host supplies verified SQL, PL/SQL, labels and behavior. The emitter generates native component syntax, navigation and distinct numeric process identifiers. Follow the project's pinned release.
 
+## Optional TypeSafe Jev workflow
+
+Use this route only when `decisionApi.provider` is `typesafe` and `enabled` is true on profile 26.2. Keep SQL, business values, credentials, session URLs and private text out of requests and pictures. Each invocation can incur API costs.
+
+1. When types are unclear, use `apexrest_reference mode:select` with `project` and a public `request`. Set `limit:1` for one component, or increase the limit to identify several types together. For an edit, reuse the ID in `component` and ask only about changed settings. Check for empty results or fallback. Do not count a supplied component as a prediction.
+2. With bindings ready, go straight to `apexrest_project action:scaffold` with `specFile` plus inline `design` or a project-relative `designFile`. Use one of these inputs per call. Batch up to ten targets. Each request can choose settings and an allowed view in one call. Do not call select again for decisions covered by the design. On a follow-up, set `design.expectedRevision` to the last `sourceDigest` from the rendered spec. A stale revision requires a fresh inspection.
+3. Reuse the exact returned `appliedSpec` for the next edit. Choose `region:id`, `item:NAME`, `button:id` or `facet:ITEM`. Omit `allow` to keep a component fixed. Never omit required bindings. A plain two-column classic report without links, paging overrides or formatting can switch between two or more of `chart`, `cards`, `classicReport` and `interactiveReport`. Charts require a numeric second column.
+   To switch a generated chart, gallery or report after a screenshot, keep the latest `appliedSpec` as `specFile` and add the original plain `bindingsFile` at the top of the design document. Set `allow` only on intended switches. APEXREST verifies that the bindings reproduce the existing region exactly. Preserve any extra behavior by editing locally if this check fails.
+4. With assets installed, add `preview:check` to scaffold, `preview:start` to serve the checked pages, or `preview:review` to include the screenshot inbox. Compare `preview.applicationRevision` with `sourceDigest`, inspect status and counts and use `preview.pages`. A failed preview after a successful write calls for preview alone. Never repeat a committed scaffold to get the preview.
+   When screenshot review is requested and `allowScreenshots` is true, open the rendered page, crop the component and inspect for private data. Save a reviewed project-relative PNG or JPEG with each side 280–1568 pixels. For a browser without file access open `preview.screenshotInbox.url`, or request a new inbox via `apexrest_preview action:start screenshotInbox:true`. Choose files or fill **Browser host input** with a JSON array of base64 screenshots, check thumbnails and save locally. The one-use link expires after ten minutes. Keep it private.
+5. On each change, submit the new public request and optional `screenshot` path for the target. For other source use read-only select with the same fields, then edit locally. Compare `review.observed`, `checks` and proposed `settings`. Verify unclear properties in source or open the control. Check the changed pages again. A visual inference cannot confirm an Oracle import or authorize deployment.
+
+When the user wants to inspect several layouts before writing, use `preview:draft` on profile 26.2. With image sharing enabled, `preview:draft-review` also opens the local inbox. Both modes use a new isolated SQLite server. Omit `env`. Check `status:draft`, `sourceChanged:false`, `preview.status:checked` and `preview.applicationRevision` equal to `draftRevision`. Inspect the new page URLs. Do not validate, sync or deploy the temporary folder.
+
+- Use `draftSpec` as `specFile` for each subsequent draft. Set `design.expectedRevision` to `baseRevision`. A stale draft requires fresh inspection. Keep drafts and all application data private.
+- To write the last checked version, use its `draftSpec` with `preview:start` and omit both design inputs. This requires no additional Jev call. Confirm `sourceDigest` equals the last `draftRevision`. If a final visual edit is still needed, pass its `design` on this write and check the new revision instead.
+- Each draft uses fresh seed data. No interactive form edits carry over. A successful successor retires its previous draft in the same MCP session. To stop a specific draft use `apexrest_preview action:stop` with its `port`. Only a journaled project write can feed the normal delivery workflow.
+
+Use `limit:1` for a single recommended component. For an entire screen omit `component` and use a larger limit to distinguish `review.visible` from the desired `results`. Reuse an approved screenshot path with distinct public `visualHint` descriptions to tune several controls from one image. `selection.estimatedCostUsd` uses the model's list price for the reported input usage.
+
+Use `{"version":1,"targets":[{"page":7,"target":"item:P7_NOTES","request":"Add two visible lines."}]}` with the prior `appliedSpec` as `specFile`. The renderer applies `adjustments` to known local values only. If a value is missing, ambiguous or out of range, supply an explicit in-range value. For several changes in one sentence, use a shared `request` with distinct public `subject` values. For example, `{"version":1,"request":"Show 8 shipments and 27 subscriptions per page.","targets":[{"page":15,"target":"region:shipping","subject":"shipments"},{"page":16,"target":"region:plans","subject":"subscriptions"}]}`. Keep local IDs out of the public subjects.
+
+Example design file for a bound chart and an existing text area:
+
+```json
+{
+  "version": 1,
+  "targets": [
+    {"page": 11, "target": "region:totals", "request": "Use a donut chart"},
+    {"page": 12, "target": "item:P12_NOTES", "request": "Show 7 rows and keep the width"}
+  ]
+}
+```
+
+Tunable settings include chart type, card columns, report page size, map height, time visibility, field dimensions, primary button style and categorical facet type. On a textarea target set `dimension:"height"` to change only the visible lines or `dimension:"width"` to change only the character width. Omit it for a compound resize. Jev selects relative operations. APEXREST uses saved values for the arithmetic. A failed required decision stops the batch. Resolve the specific ambiguity before trying again.
+
 For APEX 26.2.1, use profile `26.2` and the exported `26.2.0+3479` MMD. Match each SQL alias to the region's mapping, set `itemsToSubmit` on each filtered query, and confirm the page number and alias are free. Use `navigation:false` when only a page may be added. In the JSON spec, keep the actual `timestamp` type. The writer emits the 26.2 interactive report's `date` code and preserves the SQL and format mask. A classic report has no column `source.dataType`.
 
 For first-pass measurements, keep each untouched generated page and its digest, disable validation reuse and prewarming, and plan the exact files once. Inspect the selected scope, backup and compiler result before apply. Count a repaired or retried page separately. Verify server readback and the absence of changes to unselected pages.

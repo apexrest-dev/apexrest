@@ -3,7 +3,7 @@ import { scaffoldSchema, type ScaffoldSpec } from './scaffold-spec.ts';
 import { z } from 'zod';
 import { relativePath, type ProjectContext } from './config.ts';
 import { Fault } from './result.ts';
-import { hash, canonical, inventory, publishOnce } from './fs.ts';
+import { hash, canonical, inventory, publishOnce, parallelFiles } from './fs.ts';
 import { safePath } from './composer/formats.ts';
 import {
   bytes,
@@ -102,7 +102,7 @@ export async function planWrites(
   assertReadable(ctx.root);
   const { kind, profile, source, details } = options;
   const readSet: Record<string, string | null> = { ...options.readSet };
-  const records: WriteEntry[] = [];
+  const changes: Omit<WriteEntry, 'preimage'>[] = [];
   for (const file of Object.keys(options.writes).sort(
     (a, b) => Number(a.startsWith('.apexrest/')) - Number(b.startsWith('.apexrest/')) || a.localeCompare(b),
   )) {
@@ -114,8 +114,9 @@ export async function planWrites(
     if (before === undefined || (Object.hasOwn(readSet, file) && before !== readSet[file]))
       throw new Fault('SOURCE_DRIFT', 'Missing or inconsistent preimage for ' + file, 5);
     readSet[file] = before;
-    if (before !== after) records.push(await prepareEntry(ctx, { path: file, before, after, content }));
+    if (before !== after) changes.push({ path: file, before, after, content });
   }
+  const records = await parallelFiles(changes, (entry) => prepareEntry(ctx, entry));
   const plan = shape.parse(
     JSON.parse(
       JSON.stringify({
@@ -207,14 +208,17 @@ export async function inspect(ctx: ProjectContext, plan: AuthorPlan, expect: 'be
   const expected = { ...plan.source },
     observed: Record<string, string | null> = {},
     entries = new Map(plan.records.map((e) => [e.path, e]));
-  for (const [file, before] of Object.entries(plan.readSet)) {
-    const entry = entries.get(file);
+  const inputs = await parallelFiles(Object.entries(plan.readSet), async ([file, before]) => {
     // The full inventory above just read every application file through
     // the symlink-rejecting walker. Resolve each existing path from this
     // same observation. Missing and external inputs still need a path check.
     const relative = file.startsWith(pathFor(ctx, '')) ? file.slice(pathFor(ctx, '').length) : '';
     const actual =
       relative && Object.hasOwn(current, relative) ? current[relative]! : await currentHash(ctx, file);
+    return { file, before, actual };
+  });
+  for (const { file, before, actual } of inputs) {
+    const entry = entries.get(file);
     if (
       !entry
         ? actual !== before
@@ -359,16 +363,21 @@ async function execute(ctx: ProjectContext, plan: AuthorPlan, record: Log, optio
     await options.boundary?.('prepared', active);
     record.phase = 'writing';
     let checkpoint = await writeLog(ctx, record);
-    const verify = async () => {
+    const verify = async (final = false) => {
       await assertSourceLease(ctx);
       // Compare fresh bytes with exactly what this writer durably published.
       // Fresh/recovery callers still parse and validate the entire journal.
       const persisted = await bytes(ctx, active);
       if (!persisted || hash(persisted) !== checkpoint)
         throw new Fault('LEASE_LOST', 'Active journal changed.', 5);
-      const { observed } = await inspect(ctx, plan, 'either');
+      const { observed, revision } = await inspect(
+        ctx,
+        plan,
+        final ? (restore ? 'before' : 'after') : 'either',
+      );
       if (digest(observed) !== digest(record.observed))
         throw new Fault('RECOVERY_CONFLICT', 'Source changed after its previous checkpoint.', 5);
+      if (final) record.revision = revision;
     };
     for (const entry of restore ? [...record.records].reverse() : record.records) {
       // writeEntry runs the full check immediately before a replacement.
@@ -381,8 +390,8 @@ async function execute(ctx: ProjectContext, plan: AuthorPlan, record: Log, optio
       await options.boundary?.('checkpoint', entry.path);
     }
     await options.boundary?.('before-complete', active);
-    await verify();
-    record.revision = (await inspect(ctx, plan, restore ? 'before' : 'after')).revision;
+    // The final observation verifies both the durable checkpoint and the exact projected state.
+    await verify(true);
     record.phase = 'completed';
     await writeLog(ctx, record);
   } catch (error) {

@@ -1649,6 +1649,202 @@
         "minLength": 1,
         "maxLength": 1024
       },
+      "designFile": {
+        "description": "Jev 26.2 public UI requests for local scaffold targets",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      },
+      "design": {
+        "description": "Inline Jev UI design instead of a design file",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "number",
+                "const": 1
+              },
+              "bindingsFile": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "expectedRevision": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "targets": {
+                "minItems": 1,
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9998
+                    },
+                    "target": {
+                      "type": "string",
+                      "pattern": "^(?:region|button|item|facet):[A-Za-z][A-Za-z0-9_-]{0,127}$"
+                    },
+                    "request": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "screenshot": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1024
+                    },
+                    "visualHint": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "dimension": {
+                      "type": "string",
+                      "enum": [
+                        "height",
+                        "width"
+                      ]
+                    },
+                    "allow": {
+                      "minItems": 2,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "chart",
+                          "cards",
+                          "classicReport",
+                          "interactiveReport"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "page",
+                    "target",
+                    "request"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "version",
+              "targets"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "number",
+                "const": 1
+              },
+              "bindingsFile": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "expectedRevision": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "request": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "targets": {
+                "minItems": 1,
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9998
+                    },
+                    "target": {
+                      "type": "string",
+                      "pattern": "^(?:region|button|item|facet):[A-Za-z][A-Za-z0-9_-]{0,127}$"
+                    },
+                    "screenshot": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1024
+                    },
+                    "visualHint": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "dimension": {
+                      "type": "string",
+                      "enum": [
+                        "height",
+                        "width"
+                      ]
+                    },
+                    "allow": {
+                      "minItems": 2,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "chart",
+                          "cards",
+                          "classicReport",
+                          "interactiveReport"
+                        ]
+                      }
+                    },
+                    "subject": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    }
+                  },
+                  "required": [
+                    "page",
+                    "target",
+                    "subject"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "version",
+              "request",
+              "targets"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "preview": {
+        "description": "Check or serve written files. draft and draft-review preview an isolated copy without writing project source.",
+        "type": "string",
+        "enum": [
+          "check",
+          "start",
+          "review",
+          "draft",
+          "draft-review"
+        ]
+      },
       "env": {
         "type": "string",
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$"
@@ -1993,7 +2189,7 @@
         ]
       },
       "include": {
-        "description": "search: code on all hits or none",
+        "description": "search: include code or omit",
         "type": "string",
         "enum": [
           "code",
@@ -2039,6 +2235,16 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 4000
+      },
+      "component": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "screenshot": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
       },
       "version": {
         "type": "string",
@@ -2802,7 +3008,7 @@
         "maxLength": 4096
       },
       "sourceDir": {
-        "description": "APEXlang folder with application.apx; defaults to apexrest.json application.sourceDir",
+        "description": "APEXlang folder, default application.sourceDir",
         "type": "string",
         "minLength": 1,
         "maxLength": 4096
@@ -2822,6 +3028,10 @@
         "type": "integer",
         "minimum": 0,
         "maximum": 200
+      },
+      "screenshotInbox": {
+        "description": "Open a one-time local page to save reviewed screenshots",
+        "type": "boolean"
       },
       "commit": {
         "default": false,
@@ -2858,7 +3068,7 @@
         "maxLength": 4096
       },
       "sourceDir": {
-        "description": "APEXlang folder with application.apx; defaults to apexrest.json application.sourceDir",
+        "description": "APEXlang folder, default application.sourceDir",
         "type": "string",
         "minLength": 1,
         "maxLength": 4096
@@ -2906,7 +3116,7 @@
         "maxLength": 4096
       },
       "sourceDir": {
-        "description": "APEXlang folder with application.apx; defaults to apexrest.json application.sourceDir",
+        "description": "APEXlang folder, default application.sourceDir",
         "type": "string",
         "minLength": 1,
         "maxLength": 4096
@@ -2997,7 +3207,7 @@
         "maxLength": 4096
       },
       "sourceDir": {
-        "description": "APEXlang folder with application.apx; defaults to apexrest.json application.sourceDir",
+        "description": "APEXlang folder, default application.sourceDir",
         "type": "string",
         "minLength": 1,
         "maxLength": 4096
@@ -3051,10 +3261,29 @@
         "type": "boolean"
       },
       "specFile": {
-        "description": "scaffold: JSON spec; see work skill scaffold guide",
+        "description": "scaffold JSON",
         "type": "string",
         "minLength": 1,
         "maxLength": 1024
+      },
+      "designFile": {
+        "description": "Jev 26.2 JSON",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      },
+      "design": {
+        "description": "Jev JSON or designFile"
+      },
+      "preview": {
+        "type": "string",
+        "enum": [
+          "check",
+          "start",
+          "review",
+          "draft",
+          "draft-review"
+        ]
       },
       "page": {
         "type": "string"
@@ -3085,7 +3314,7 @@
       "entries": {},
       "query": {},
       "directory": {
-        "description": "init: new or empty directory for the project",
+        "description": "init: new or empty directory",
         "type": "string",
         "minLength": 1
       },
@@ -3102,7 +3331,7 @@
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$"
       },
       "profile": {
-        "description": "init: explicit release, else verified env or latest reviewed profile",
+        "description": "init: profile override",
         "type": "string",
         "enum": [
           "26.1",
@@ -3130,7 +3359,7 @@
         ]
       },
       "name": {
-        "description": "connection reference name",
+        "description": "connection name",
         "type": "string",
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$"
       },
@@ -3300,6 +3529,18 @@
         "minLength": 1,
         "maxLength": 4000
       },
+      "component": {
+        "description": "select: tune with Jev",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "screenshot": {
+        "description": "select: send reviewed image to Jev",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      },
       "query": {
         "type": "string",
         "minLength": 1,
@@ -3313,7 +3554,7 @@
       },
       "corpus": {
         "default": "apexlang",
-        "description": "Search default. Read infers from ID unless pinned.",
+        "description": "Read infers from ID unless pinned.",
         "type": "string",
         "enum": [
           "apexlang",
@@ -3362,7 +3603,7 @@
         ]
       },
       "include": {
-        "description": "search: code on all hits or none",
+        "description": "search: include code or omit",
         "type": "string",
         "enum": [
           "code",
@@ -3384,7 +3625,7 @@
         "maximum": 10000000
       },
       "limit": {
-        "description": "search/select: 1-8; read: capped to 8192 chars, follow nextOffset",
+        "description": "search 1-8, select 1-16, read 1-8192 chars then nextOffset",
         "type": "integer",
         "minimum": 1,
         "maximum": 32768
@@ -3729,6 +3970,9 @@
           "comments",
           "resolve"
         ]
+      },
+      "screenshotInbox": {
+        "type": "boolean"
       },
       "sourceDir": {
         "type": "string",

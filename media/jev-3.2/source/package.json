@@ -1,0 +1,16 @@
+{
+  "name": "apexrest-jev-motion",
+  "private": true,
+  "scripts": {
+    "render": "node --expose-gc render.cjs && node assets.cjs && node storyboard.cjs",
+    "render:uk": "node --expose-gc render.cjs --uk && node assets.cjs --uk && node storyboard.cjs --uk",
+    "check": "node check.cjs && node check.cjs --uk && node ../benchmark/verify.mjs"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/win32-x64": "4.1.0",
+    "@ffprobe-installer/win32-x64": "5.1.0",
+    "@napi-rs/canvas": "0.1.80",
+    "fontkit": "2.0.4",
+    "wawoff2": "2.0.1"
+  }
+}

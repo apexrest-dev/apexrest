@@ -1,0 +1,11 @@
+test,component,property,previous,requested,text_type,text_setting,visual_type,visual_setting,seen_type,seen_setting,text_tokens,visual_tokens
+1,chart,chartType,pie,bar,chart,bar,chart,bar,chart,pie,2380,7485
+2,chart,chartType,bar,line,chart,line,chart,line,chart,bar,2293,6615
+3,chart,chartType,bar,donut,chart,donut,chart,donut,chart,bar,2368,7361
+4,cards,gridColumns,2,3,cards,3,cards,3,cards,2,2143,6476
+5,classicReport,rowsPerPage,10,5,classicReport,5,classicReport,5,classicReport,10,2219,7108
+6,interactiveReport,rowsPerPage,5,10,interactiveReport,10,interactiveReport,10,interactiveReport,5,2187,6525
+7,calendar,showTime,false,true,calendar,true,calendar,true,calendar,false,2350,7184
+8,textarea,height,10,6,textarea,6,textarea,6,textarea,unclear,2202,6558
+9,datePicker,showTime,false,true,datePicker,true,datePicker,true,datePicker,false,2261,7033
+10,button,hot,false,true,button,true,button,true,button,false,2285,6529

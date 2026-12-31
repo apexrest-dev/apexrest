@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import '../../packages/core/src/preview/oracle-dictionary.ts';
 import '../../packages/core/src/preview/extensions/index.ts';
 import {
   LocalDatabase,
+  registerDatabaseSetup,
   splitScriptUnits,
   translateOracleSql,
 } from '../../packages/core/src/preview/database.ts';
@@ -15,6 +17,47 @@ import { cleanTableDdl, describeUnit, oracleSeedStatements } from '../../package
 import { rewriteOuterJoins } from '../../packages/core/src/preview/sql-outer-join.ts';
 import { relaxNotNull } from '../../packages/core/src/preview/triggers.ts';
 import { buildLibrary, pickOverload } from '../../packages/core/src/preview/extensions/server/packages.ts';
+
+test('SQLite preview opens its runtime schema atomically and leaves later work outside the transaction', async (t) => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'apexrest-preview-ddl-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const file = path.join(folder, 'preview.sqlite');
+  const first = new LocalDatabase(file);
+  try {
+    assert(!first.db.isTransaction);
+    assert.equal(first.db.prepare('select dummy from dual').get()?.dummy, 'X');
+    first.db.exec("create table retained(value text); insert into retained values ('original')");
+  } finally {
+    first.close();
+  }
+  let simulateFailure = true;
+  registerDatabaseSetup((db) => {
+    if (db.file !== file || !simulateFailure) return;
+    assert(db.db.isTransaction);
+    db.db.exec("create table pending(id integer); update retained set value = 'partial'");
+    throw new Error('injected preview setup failure');
+  });
+  assert.throws(() => new LocalDatabase(file), /injected preview setup failure/);
+  simulateFailure = false;
+  const check = new DatabaseSync(file);
+  try {
+    check.exec('begin exclusive');
+    assert.equal(check.prepare('select value from retained').get()?.value, 'original');
+    assert.equal(check.prepare("select name from sqlite_master where name = 'pending'").get(), undefined);
+    assert.equal(check.prepare('select count(*) as n from dual').get()?.n, 1);
+    check.exec('rollback');
+  } finally {
+    check.close();
+  }
+  const next = new LocalDatabase(file);
+  try {
+    assert(!next.db.isTransaction);
+    assert.equal(next.db.prepare('select value from retained').get()?.value, 'original');
+    assert.equal(next.db.prepare('select count(*) as n from dual').get()?.n, 1);
+  } finally {
+    next.close();
+  }
+});
 
 test('seed scripts keep PL/SQL units, drop SQL*Plus commands and Oracle-only statements', () => {
   const units = splitScriptUnits(`set define off

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import path from 'node:path';
 import { homedir } from 'node:os';
 import { mkdir, realpath } from 'node:fs/promises';
-import { canonical, contained, exists, hash, readJson, withLock, writeJson } from './fs.ts';
+import { canonical, contained, exists, hash, readJson, withLock, writeJson, parallelFiles } from './fs.ts';
 import { Fault } from './result.ts';
 export const identifier = z.string().regex(/^[A-Za-z][A-Za-z0-9_$#]{0,127}$/);
 // APEX workspace names are not SQL identifiers (for example APEX-APP).
@@ -29,6 +29,22 @@ export const environmentSchema = z.strictObject({
   expectedMarker: z.string().min(1).optional(),
 });
 export const toolchainProfile = z.enum(['26.1', '26.2']);
+// Environment variable names are case insensitive on Windows.
+export const openAiKeyEnv = z
+  .string()
+  .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
+  .refine((name) => name.toUpperCase() !== 'TYPESAFE_API_KEY', 'Use provider typesafe with TYPESAFE_API_KEY.')
+  .default('OPENAI_API_KEY');
+// Only this provider may send an explicitly supplied screenshot. Never reuse another provider's key.
+export const jevSettings = z.strictObject({
+  provider: z.literal('typesafe'),
+  enabled: z.boolean().default(false),
+  apiKeyEnv: z.literal('TYPESAFE_API_KEY').default('TYPESAFE_API_KEY'),
+  envFile: relativePath.optional(),
+  timeoutMs: z.number().int().min(250).max(10000).default(3000),
+  allowScreenshots: z.boolean().default(false),
+});
+export type JevSettings = z.infer<typeof jevSettings>;
 export const projectSchema = z.strictObject({
   schemaVersion: z.literal(1),
   projectId: refName,
@@ -45,13 +61,11 @@ export const projectSchema = z.strictObject({
   decisionApi: z
     .strictObject({
       enabled: z.boolean().default(false),
-      apiKeyEnv: z
-        .string()
-        .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
-        .default('OPENAI_API_KEY'),
+      apiKeyEnv: openAiKeyEnv,
       envFile: relativePath.optional(),
       timeoutMs: z.number().int().min(250).max(10000).default(3000),
     })
+    .or(jevSettings)
     .optional(),
   // Cross-vendor review of saved ship plans by the other agent CLI (codex or claude).
   peerReview: z
@@ -103,13 +117,15 @@ export async function loadProject(root: string): Promise<ProjectContext> {
     current.database = database;
   }
   const config = parse(projectSchema, current);
-  for (const p of [
-    config.application.sourceDir,
-    ...Object.values(config.database),
-    config.toolchain.lockFile,
-    config.artifacts.directory,
-  ])
-    await contained(physical, p);
+  await parallelFiles(
+    [
+      config.application.sourceDir,
+      ...Object.values(config.database),
+      config.toolchain.lockFile,
+      config.artifacts.directory,
+    ],
+    (p) => contained(physical, p),
+  );
   return { root: physical, config };
 }
 export function environment(ctx: ProjectContext, name?: string): Environment {

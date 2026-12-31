@@ -35,7 +35,7 @@ import { catalogSearch, catalogRead } from './composer/catalog.ts';
 import { componentSearch, componentRead, componentCandidates } from './components.ts';
 import { patternSearch, patternRead, patternCandidates } from './patterns.ts';
 import { publicTemplateSearch, publicTemplateRead, publicTemplateCandidates } from './public-templates.ts';
-import { rankSelection } from './selection-index.ts';
+import { rankSelection, selectionTerms } from './selection-index.ts';
 
 type Kind = 'grammar' | 'template' | 'contract' | 'guide';
 export type Reference = {
@@ -258,6 +258,7 @@ function indexReferences(
       title,
       // Title stems, routing/canonical flags and normalized bodies are derived on first use.
       declaration: undefined as ReturnType<typeof inventoryNames>,
+      selection: undefined as ReturnType<typeof selectionTerms> | undefined,
       titleText: undefined as string | undefined,
       titleStems: undefined as Set<string> | undefined,
       routing: undefined as boolean | undefined,
@@ -511,6 +512,8 @@ export type SearchOptions = {
   include?: 'code' | 'metadata' | undefined;
   /** Component/pattern corpora hide `unresolved` records unless this is set. */
   includeUnresolved?: boolean | undefined;
+  /** Internal hydration of one preselected, verified catalog ID. No fuzzy matches or search pagination. */
+  selectedOnly?: boolean;
 };
 function snippet(text: string, lower: string, query: string, terms: string[]) {
   let matchOffset = lower.indexOf(query.trim().toLowerCase());
@@ -582,7 +585,21 @@ export async function referenceSearch(query: string, version?: string, options: 
   if (!terms.length) return [];
   const index = await referenceIndex(selectedVersion);
   const key = JSON.stringify([query.trim(), filterVersion, options.kind, options.family]);
-  let ranked = index.queries.get(key);
+  let ranked: number[] | undefined;
+  if (options.selectedOnly) {
+    // Keep this out of the ordinary query cache. Ranking the ID as prose would rescan
+    // the whole catalog for each of the up to sixteen documents in a selection.
+    const position = index.positionById.get(query.trim());
+    if (position === undefined) return [];
+    const entry = index.searchable[position]!.reference;
+    if (
+      !versionMatches(entry.version, filterVersion) ||
+      (options.kind && entry.kind !== options.kind) ||
+      (options.family && entry.family !== options.family && !entry.family?.startsWith(options.family + '/'))
+    )
+      return [];
+    ranked = [position];
+  } else ranked = index.queries.get(key);
   if (!ranked) {
     // Per-term membership from postings alone: an alternative with several stems is an
     // intersection, a term is the union of its alternatives, and a candidate must satisfy at
@@ -758,15 +775,19 @@ export async function referenceCandidates(request: string, version: string) {
     const contracts = rankSelection(
       index.searchable
         .filter(({ reference: r }) => r.kind === 'contract' && r.family?.startsWith('inventory/'))
-        .map(({ reference: r, title }) => ({
-          id: r.id,
-          title,
-          version: r.version,
-          kind: 'contract',
-          family: r.family!,
-          readiness: 'reference',
-          text: r.text,
-        })),
+        .map((row) => {
+          const { reference: r, title } = row;
+          return {
+            id: r.id,
+            title,
+            version: r.version,
+            kind: 'contract',
+            family: r.family!,
+            readiness: 'reference',
+            text: r.text,
+            indexed: (row.selection ??= selectionTerms(r.id, title, r.text)),
+          };
+        }),
       request,
       version,
     );

@@ -84,6 +84,7 @@ const regions = z.discriminatedUnion('type', [
     ...region,
     ...query,
     type: z.enum(['interactiveReport', 'classicReport']),
+    rowsPerPage: z.number().int().min(1).max(100).optional(),
     columns: z.array(reportColumn).min(1).max(100),
     emptyMessage: text.optional(),
     link: scaffoldTarget.optional(),
@@ -93,6 +94,7 @@ const regions = z.discriminatedUnion('type', [
     ...region,
     ...query,
     type: z.literal('cards'),
+    gridColumns: z.number().int().min(2).max(5).optional(),
     titleColumn: column,
     bodyColumn: column,
     keyColumn: column.optional(),
@@ -181,6 +183,7 @@ const regions = z.discriminatedUnion('type', [
   z.strictObject({
     ...region,
     type: z.literal('map'),
+    mapHeight: z.number().int().min(200).max(900).optional(),
     selectionItem: item,
     layers: z
       .array(
@@ -256,6 +259,8 @@ export const scaffoldSchema = z.strictObject({
               region: id,
               label: text.optional(),
               showTime: z.boolean().optional(),
+              height: z.number().int().min(2).max(20).optional(),
+              width: z.number().int().min(5).max(120).optional(),
               maxLength: z.number().int().positive().max(32767).optional(),
               required: z.boolean().optional(),
               defaultValue: literal.optional(),
@@ -294,6 +299,7 @@ export const scaffoldSchema = z.strictObject({
               id,
               label: text,
               region: id,
+              hot: z.boolean().optional(),
               action: z.enum(['submitPage', 'redirectToPage']).optional(),
               target: scaffoldTarget.optional(),
               confirmation: z

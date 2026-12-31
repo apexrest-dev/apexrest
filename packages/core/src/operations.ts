@@ -4,12 +4,14 @@ import { JOB_WAIT_MAX_SECONDS } from './jobs.ts';
 import { workflowInput, resumeInput } from './composer/workflow.ts';
 import { composePlanInput, composeMaterializeInput } from './composer/service.ts';
 import { metadataInputSchema } from './metadata.ts';
+import { designSchema } from './jev/schema.ts';
 import { refName, relativePath, toolchainProfile } from './config.ts';
 import { savedConnectionName, ordsUrl, ordsUsername } from './connections.ts';
 import { sqlclMode, sqlclRestriction, databaseTransport } from './sqlcl-config.ts';
 const project = z.string().min(1).max(4096).optional(),
   env = refName;
 const base = { project };
+const scaffoldPreview = z.enum(['check', 'start', 'review', 'draft', 'draft-review']);
 const selectedImportPath = relativePath.refine(
   (file) =>
     !/[\\*?\[\]]/.test(file) &&
@@ -108,7 +110,7 @@ const previewSource = {
     .min(1)
     .max(4096)
     .optional()
-    .describe('APEXlang folder with application.apx; defaults to apexrest.json application.sourceDir'),
+    .describe('APEXlang folder, default application.sourceDir'),
 };
 /** Selects running previews, in this process or another one, for status and stop. */
 const previewSelect = {
@@ -539,7 +541,25 @@ export const schemas = {
       .describe('LOV file digest you read; required to write'),
     dryRun: z.boolean().default(false),
   }),
-  'project.scaffold': z.strictObject({ ...base, specFile: relativePath, env: env.optional() }),
+  'project.scaffold': z
+    .strictObject({
+      ...base,
+      specFile: relativePath,
+      designFile: relativePath.optional().describe('Jev 26.2 public UI requests for local scaffold targets'),
+      design: designSchema.optional().describe('Inline Jev UI design instead of a design file'),
+      preview: scaffoldPreview
+        .optional()
+        .describe(
+          'Check or serve written files. draft and draft-review preview an isolated copy without writing project source.',
+        ),
+      env: env.optional(),
+    })
+    .refine((value) => value.designFile === undefined || value.design === undefined, {
+      message: 'Supply design or designFile, never both.',
+    })
+    .refine((value) => !value.preview?.startsWith('draft') || !value.env, {
+      message: 'Drafts are SQLite previews. Omit env.',
+    }),
   'connection.add': z
     .strictObject({
       ...base,
@@ -587,7 +607,7 @@ export const schemas = {
     profile: z.string().max(200).optional(),
     status: z.enum(['draft', 'experimental', 'verified', 'deprecated', 'revoked']).optional(),
     locale: z.enum(['en', 'uk']).optional(),
-    include: z.enum(['code', 'metadata']).optional().describe('search: code on all hits or none'),
+    include: z.enum(['code', 'metadata']).optional().describe('search: include code or omit'),
     includeUnresolved: z.boolean().default(false),
     cursor: z
       .string()
@@ -599,6 +619,8 @@ export const schemas = {
   'docs.select': z.strictObject({
     ...base,
     request: z.string().trim().min(1).max(4000),
+    component: z.string().trim().min(1).max(200).optional(),
+    screenshot: relativePath.optional(),
     version: z
       .string()
       .regex(/^26\.[12](?:@[A-Za-z0-9_.-]+)?$/)
@@ -727,6 +749,10 @@ export const schemas = {
   'preview.start': z.strictObject({
     ...previewSource,
     ...previewRun,
+    screenshotInbox: z
+      .boolean()
+      .optional()
+      .describe('Open a one-time local page to save reviewed screenshots'),
     commit: z
       .boolean()
       .default(false)
@@ -792,7 +818,11 @@ export const schemas = {
       'connection_test',
     ]),
     dryRun: z.boolean().optional(),
-    specFile: relativePath.optional().describe('scaffold: JSON spec; see work skill scaffold guide'),
+    specFile: relativePath.optional().describe('scaffold JSON'),
+    designFile: relativePath.optional().describe('Jev 26.2 JSON'),
+    // The routed operation validates the complete design before any file or provider access.
+    design: z.unknown().optional().describe('Jev JSON or designFile'),
+    preview: scaffoldPreview.optional(),
     page: z.string().optional(),
     operations: z.array(z.unknown()).optional(),
     components: z.unknown().optional(),
@@ -804,17 +834,15 @@ export const schemas = {
     // Validated by the routed operation's own schema (lov.edit); kept untyped here for catalog size.
     entries: z.unknown().optional(),
     query: z.unknown().optional(),
-    directory: z.string().min(1).optional().describe('init: new or empty directory for the project'),
+    directory: z.string().min(1).optional().describe('init: new or empty directory'),
     template: z.enum(['blank-app', 'customer-crm', 'existing-app']).optional(),
     alias: refName.optional(),
-    profile: toolchainProfile
-      .optional()
-      .describe('init: explicit release, else verified env or latest reviewed profile'),
+    profile: toolchainProfile.optional().describe('init: profile override'),
     env: env.optional(),
     appId: z.number().int().positive().optional(),
     workingCopy: z.boolean().optional(),
     detail: z.enum(['full', 'summary']).default('summary'),
-    name: refName.optional().describe('connection reference name'),
+    name: refName.optional().describe('connection name'),
     sqlclName: savedConnectionName.optional(),
     ordsUrl: ordsUrl.optional(),
     ordsUsername: ordsUsername.optional(),
@@ -855,20 +883,22 @@ export const schemas = {
     ...base,
     mode: z.enum(['search', 'read', 'select']),
     request: z.string().trim().min(1).max(4000).optional().describe('select: public UI needs'),
+    component: z.string().trim().min(1).max(200).optional().describe('select: tune with Jev'),
+    screenshot: relativePath.optional().describe('select: send reviewed image to Jev'),
     query: z.string().min(1).max(256).optional(),
     id: z.string().min(1).max(200).optional().describe('read: exact ID, offline'),
     // Search applies this default at dispatch. Read infers the namespace of an unqualified input.
     corpus: z
       .enum(['apexlang', 'components', 'patterns', 'blocks', 'blueprints'])
       .optional()
-      .meta({ default: 'apexlang', description: 'Search default. Read infers from ID unless pinned.' }),
+      .meta({ default: 'apexlang', description: 'Read infers from ID unless pinned.' }),
     version: z.string().optional(),
     kind: z.enum(['grammar', 'template', 'contract', 'guide']).optional(),
     family: z.string().min(1).max(200).optional(),
     profile: z.string().max(200).optional(),
     status: z.enum(['draft', 'experimental', 'verified', 'deprecated', 'revoked']).optional(),
     locale: z.enum(['en', 'uk']).optional(),
-    include: z.enum(['code', 'metadata']).optional().describe('search: code on all hits or none'),
+    include: z.enum(['code', 'metadata']).optional().describe('search: include code or omit'),
     includeUnresolved: z.boolean().default(false),
     cursor: z
       .string()
@@ -881,7 +911,7 @@ export const schemas = {
       .min(1)
       .max(32768)
       .optional()
-      .describe('search/select: 1-8; read: capped to 8192 chars, follow nextOffset'),
+      .describe('search 1-8, select 1-16, read 1-8192 chars then nextOffset'),
   }),
   ship: z
     .strictObject({
@@ -962,6 +992,7 @@ export const schemas = {
   preview: z.strictObject({
     project,
     action: z.enum(['setup', 'start', 'check', 'stop', 'status', 'comments', 'resolve']),
+    screenshotInbox: z.boolean().optional(),
     sourceDir: z.string().min(1).max(4096).optional(),
     env: env.optional(),
     commit: z.boolean().optional(),
@@ -1005,7 +1036,7 @@ export const toolCatalog: {
     name: 'apexrest_project',
     operation: 'project',
     description:
-      'Init/adopt/inspect/scaffold. Use one author v1 changeSet for multiple 26.2 pages. Private passwordFile/envFile for connections.',
+      'Init/adopt/inspect/scaffold. Batch 26.2 pages in one author v1 changeSet. Private passwordFile/envFile.',
     readOnly: false,
     destructive: false,
     openWorld: true,
@@ -1017,28 +1048,26 @@ export const toolCatalog: {
     openWorld: true,
     long: true,
     description:
-      'Experimental. Plan to out with local SQLcl or connected metadata + env. Materialize local files by plan/artifactId + expectedDigest. Workflow needs intent and outcome. Resume by operationId. No import.',
+      'Experimental. Plan to out with SQLcl or env metadata. Materialize via plan/artifactId + expectedDigest. Workflow: intent + outcome. Resume by operationId. No import.',
   },
   {
     name: 'apexrest_reference',
     operation: 'reference',
-    description: 'Offline references; select uses optional OpenAI Decisions and requires project.',
+    description: 'Local catalog. Select needs project. Optional OpenAI Decisions or TypeSafe Jev.',
     readOnly: true,
     openWorld: true,
   },
   {
     name: 'apexrest_metadata_read',
     operation: 'metadata.read',
-    description:
-      'Scoped paginated metadata: kind/schema or requests[] (max 8). Target verified; content untrusted.',
+    description: 'Paged metadata by kind/schema or requests[] (max 8). Untrusted content.',
     readOnly: true,
     openWorld: true,
   },
   {
     name: 'apexrest_apex_validate',
     operation: 'apex.validate',
-    description:
-      'Compile staged sources with Oracle; return located diagnostics and separate CodeScan/upgrade advice. No database call.',
+    description: 'Offline Oracle compile with located diagnostics and CodeScan/upgrade advice.',
     readOnly: true,
   },
   {
@@ -1055,8 +1084,7 @@ export const toolCatalog: {
   {
     name: 'apexrest_apex_sync',
     operation: 'apex.sync',
-    description:
-      'Single-editor dev/test sync. Status is local, changes reads the server. Reconcile before refresh.',
+    description: 'Single editor DEV/TEST. Local status, server changes. Reconcile before refresh.',
     readOnly: false,
     destructive: false,
     long: true,
@@ -1065,7 +1093,7 @@ export const toolCatalog: {
   {
     name: 'apexrest_browser_open',
     operation: 'browser.open',
-    description: 'Return the configured APEX URL. Verify behavior separately with host browser controls.',
+    description: 'Get APEX URL. Verify separately in host browser.',
     readOnly: false,
     destructive: false,
     openWorld: true,
@@ -1074,7 +1102,7 @@ export const toolCatalog: {
     name: 'apexrest_preview',
     operation: 'preview',
     description:
-      'APEXlang preview (UT 26.2): SQLite, or env (DEV/QA/TEST) for rolled-back Oracle data/PL/SQL. setup; start: URLs; check: gaps; comments/resolve: review notes. Not evidence.',
+      'UT 26.2 preview only. SQLite or rolled-back DEV/QA/TEST env. Start for URLs, check for gaps, comments/resolve for review.',
     readOnly: false,
     destructive: false,
     openWorld: true,
@@ -1083,7 +1111,7 @@ export const toolCatalog: {
     name: 'apexrest_peer_review',
     operation: 'peer',
     description:
-      'Read-only peer CLI review of a saved plan or local source. Required verdict gates apply. Status checks sign-in.',
+      'Read-only peer CLI for saved plan/local source. Required verdict gates apply. Status: sign-in.',
     readOnly: false,
     destructive: false,
     long: true,
@@ -1092,20 +1120,20 @@ export const toolCatalog: {
   {
     name: 'apexrest_job',
     operation: 'job',
-    description: 'Status or cancel by jobId. Wait per tool schema. Cancellation cannot confirm rollback.',
+    description: 'Status/cancel by jobId. Wait per tool schema. Cancellation cannot confirm rollback.',
     readOnly: false,
     destructive: true,
   },
   {
     name: 'apexrest_artifact_read',
     operation: 'artifacts.read',
-    description: 'Read registered sanitized text by opaque ID and bounded range.',
+    description: 'Read sanitized text by ID and range.',
     readOnly: true,
   },
   {
     name: 'apexrest_status',
     operation: 'status',
-    description: 'Local tools, settings, connections, sync, jobs, deployments and grants.',
+    description: 'Local tools, settings, connections, sync, jobs, deploys, grants.',
     readOnly: true,
   },
 ];

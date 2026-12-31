@@ -1,0 +1,233 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'"><meta name="description" content="APEXREST for Codex and Claude Code: Oracle APEX development, APEX 26.2 partial imports, and source-backed verification."><title>Jev UI decisions · APEXREST</title><link rel="canonical" href="https://apexrest-dev.github.io/apexrest/jev/"><link rel="alternate" hreflang="en" href="https://apexrest-dev.github.io/apexrest/jev/"><link rel="icon" href="/apexrest/assets/apexrest-logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/apexrest/assets/styles.css"><script src="/apexrest/assets/search.js" defer></script></head><body data-base="/apexrest/" data-search-empty="No matching documentation." data-search-error="Search index unavailable. Use the navigation links."><a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="/apexrest/"><img src="/apexrest/assets/apexrest-logo.svg" width="40" height="40" alt=""><span>APEXREST<span class="brand-subtitle">Documentation</span></span></a><div class="top-links"><a href="https://github.com/apexrest-dev/apexrest">GitHub</a><span class="badge">3.2.0</span></div></header><div class="layout"><aside class="sidebar"><div class="search"><label class="search-label" for="search">Search documentation</label><input id="search" type="search" placeholder="Try “partial import”" autocomplete="off" aria-controls="search-results"><ul class="search-results" id="search-results" aria-live="polite"></ul></div><details open><summary>Documentation</summary><nav aria-label="Documentation"><ul><li class="nav-group"><span>Start here</span><ul><li><a href="/apexrest/">Overview</a></li><li><a href="/apexrest/features/">Features</a></li><li><a href="/apexrest/install/">Install</a></li><li><a href="/apexrest/getting-started/">Getting started</a></li><li><a href="/apexrest/docs/">Documentation</a></li><li><a href="/apexrest/apex-design-race/">Field report: with and without the plugin</a></li></ul></li><li class="nav-group"><span>Build applications</span><ul><li><a href="/apexrest/chat-workflow/">Work in a conversation</a></li><li><a href="/apexrest/existing-app/">Existing applications</a></li><li><a href="/apexrest/local-preview/">Local preview</a></li><li><a href="/apexrest/component-catalog/">Component catalog</a></li><li><a href="/apexrest/jev/" aria-current="page">Jev UI decisions</a></li><li><a href="/apexrest/pattern-catalog/">Pattern catalog</a></li><li><a href="/apexrest/internet-template-sources/">Public APEXlang templates</a></li><li><a href="/apexrest/testing/">Testing</a></li><li><a href="/apexrest/troubleshooting/">Troubleshooting</a></li></ul></li><li class="nav-group"><span>Run and deploy</span><ul><li><a href="/apexrest/apex-26.2/">APEX 26.2 partial imports</a></li><li><a href="/apexrest/deployment/">Deployment safety</a></li><li><a href="/apexrest/clean-apex-deployment/">Clean APEX deployment</a></li><li><a href="/apexrest/configuration/">Configuration</a></li><li><a href="/apexrest/ords/">SQL through ORDS</a></li><li><a href="/apexrest/codex-cloud/">Codex Cloud</a></li><li><a href="/apexrest/status/">Development status</a></li></ul></li><li class="nav-group"><span>Reference</span><ul><li><a href="/apexrest/versions/">Supported versions</a></li><li><a href="/apexrest/architecture/">Architecture</a></li><li><a href="/apexrest/oracle-apexlang-coverage/">Oracle APEXlang coverage</a></li><li><a href="/apexrest/composer/">Composer (experimental)</a></li><li><a href="/apexrest/codex-integration/">Host integration</a></li><li><a href="/apexrest/codex-automation/">Programmatic automation</a></li><li><a href="/apexrest/plugin-qualification-harness/">Plugin qualification harness</a></li></ul></li><li class="nav-group"><span>Project</span><ul><li><a href="/apexrest/releases/">Releases</a></li><li><a href="/apexrest/security/">Security and privacy</a></li><li><a href="/apexrest/contributing/">Contributing</a></li><li><a href="/apexrest/implementation-status/">Implementation status</a></li><li><a href="/apexrest/next-actions/">Next actions</a></li><li><a href="/apexrest/publishing/">Publishing policy</a></li><li><a href="/apexrest/release-notes/">Current release notes</a></li><li><a href="/apexrest/changelog/">Changelog</a></li></ul></li></ul></nav></details></aside><main id="main" tabindex="-1"><div class="eyebrow">Build applications / Jev UI decisions</div><h1 id="choose-and-tune-apex-components-with-jev">Choose and tune APEX components with Jev</h1><details class="on-this-page"><summary>On this page</summary><ul><li><a href="#enable-one-project">Enable one project</a></li><li><a href="#choose-a-component-or-change-its-settings">Choose a component or change its settings</a></li><li><a href="#render-several-targets-in-one-call">Render several targets in one call</a></li><li><a href="#compare-the-ui-and-refine-it">Compare the UI and refine it</a></li><li><a href="#interpret-the-result">Interpret the result</a></li><li><a href="#reproduce-the-development-measurement">Reproduce the development measurement</a></li></ul></details>
+<p>APEXREST 3.2 can use TypeSafe Jev to choose native Oracle APEX 26.2 components, set their display properties and compare a rendered screen with a requested change. The host still supplies the data bindings and behavior. Jev selects from a list of supported choices. The local renderer writes APEXlang, and the normal compiler and deployment checks still apply.</p>
+<h2 id="enable-one-project">Enable one project</h2>
+<p>In <code>apexrest.json</code>, add the following field. Omit <code>envFile</code> if the plugin process already receives <code>TYPESAFE_API_KEY</code>. The project file must never contain a key value.</p>
+<pre><code class="language-json">{
+  &quot;decisionApi&quot;: {
+    &quot;provider&quot;: &quot;typesafe&quot;,
+    &quot;enabled&quot;: true,
+    &quot;envFile&quot;: &quot;.env.typesafe.local&quot;,
+    &quot;timeoutMs&quot;: 3000,
+    &quot;allowScreenshots&quot;: false
+  }
+}
+</code></pre>
+<p>Keep the optional ENV file inside this project, private, Git-ignored and untracked. Its only required entry is <code>TYPESAFE_API_KEY</code>. The process environment takes precedence. Selection and image sharing are separate opt-ins. The machine-wide Decisions setting continues to use its original provider. A TypeSafe project pins <a href="https://docs.typesafe.ai/models">Jev 1.16.0</a> and the <a href="https://docs.typesafe.ai/api/system-one">System One endpoint</a>. There is no cross-provider fallback.</p>
+<p>Only send public UI requirements and reviewed, cropped screenshots. Keep SQL, business values, URLs with session identifiers, private page text, keys, passwords and customer information out of those inputs. The provider receives the supplied request text, closed questions and any approved images. Local binding names, application files, connection details, local paths and screenshot filenames stay local. The image parser drops common metadata, but cannot redact visible text or detect hidden information in pixel data. TypeSafe describes its <a href="https://docs.typesafe.ai/images">image and Box API</a> as experimental.</p>
+<h2 id="choose-a-component-or-change-its-settings">Choose a component or change its settings</h2>
+<pre><code class="language-sh">apexrest docs select --project /abs/app --request &quot;Plot monthly revenue as a connected line&quot; --limit 1 --json
+apexrest docs select --project /abs/app --component textarea --request &quot;Use 7 lines and a width of 37 characters&quot; --json
+</code></pre>
+<p>In MCP use <code>apexrest_reference</code> with <code>mode: &quot;select&quot;</code>, absolute <code>project</code>, <code>request</code> and optional <code>limit</code>, <code>component</code> or <code>screenshot</code>. Selection is read-only. With <code>limit: 1</code> the tool asks for a main component and applicable display settings. Larger limits also ask which additional components the user explicitly requested. For a known control pass its name or returned contract ID on every edit. This skips broad selection and asks only the relevant property questions. Results identify a supplied or model-selected type separately. A supplied type contributes no classification evidence.</p>
+<p>The catalog checks each selected ID against the local 26.2 Oracle inventory. These controls have configurable display settings.</p>
+<div class="table-scroll" role="region" aria-label="Documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Settings</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>chart</code></td>
+<td><code>chartType</code> for bar, line, pie or donut</td>
+</tr>
+<tr>
+<td><code>cards</code></td>
+<td><code>gridColumns</code> from 2 to 5</td>
+</tr>
+<tr>
+<td><code>classicReport</code>, <code>interactiveReport</code></td>
+<td><code>rowsPerPage</code> from 1 to 100</td>
+</tr>
+<tr>
+<td><code>calendar</code>, <code>datePicker</code></td>
+<td><code>showTime</code></td>
+</tr>
+<tr>
+<td><code>textarea</code></td>
+<td><code>height</code> from 2 to 20 lines and <code>width</code> from 5 to 120 characters</td>
+</tr>
+<tr>
+<td><code>textField</code>, <code>numberField</code></td>
+<td><code>width</code> from 5 to 120 characters</td>
+</tr>
+<tr>
+<td><code>button</code></td>
+<td><code>hot</code> for primary or secondary styling</td>
+</tr>
+<tr>
+<td><code>map</code></td>
+<td><code>mapHeight</code> from 200 to 900 pixels</td>
+</tr>
+<tr>
+<td><code>facetedSearch</code></td>
+<td><code>facetType</code> for checkbox or radio groups on a categorical facet</td>
+</tr>
+</tbody></table>
+</div>
+<p>The other selectable types are <code>interactiveGrid</code>, <code>form</code>, <code>staticContent</code>, <code>tree</code>, <code>selectList</code>, <code>displayOnly</code>, <code>switch</code>, <code>checkboxGroup</code> and <code>radioGroup</code>. Read their local contracts and set behavior explicitly. Numeric questions use presets and a bounded list of integers present in the request. An unspecified control can stay unchanged. These limits apply to Jev-assisted settings, not all Oracle options.</p>
+<p>For fields with an explicit character width, the 26.2 renderer uses the native above-label template. Floating labels normally stretch to fill the row. A character count is a sizing hint. The final pixel width also depends on the active theme and viewport.</p>
+<p>For an edit such as “Double the visible lines and add four characters to the width”, Jev identifies the operations. Read-only selection returns <code>adjustments</code> for relative changes and <code>settings</code> for explicit values. During generation APEXREST computes relative values from the supplied local spec. A text area with 9 lines and a width of 37 becomes 18 lines by 41 characters. A screenshot cannot supply the starting value. Missing values, fractional results and values outside the supported range block the batch. Keep requests short. The numeric choices can include up to eight distinct integers, with up to four amounts for addition or subtraction. Relative edits also support doubling, halving and small number words in English and Ukrainian.</p>
+<h2 id="render-several-targets-in-one-call">Render several targets in one call</h2>
+<p>Use <a href="https://github.com/apexrest-dev/apexrest/blob/main/schemas/scaffold.schema.json">scaffold JSON</a> for the actual bindings. For example, save this as <code>bindings.json</code> in an offline 26.2 blank starter with page 11 free.</p>
+<pre><code class="language-json">{
+  &quot;pages&quot;: [{
+    &quot;id&quot;: 11,
+    &quot;name&quot;: &quot;Orders&quot;,
+    &quot;regions&quot;: [{
+      &quot;id&quot;: &quot;volume&quot;,
+      &quot;name&quot;: &quot;Orders by month&quot;,
+      &quot;type&quot;: &quot;classicReport&quot;,
+      &quot;sql&quot;: &quot;select &#39;Jan&#39; label, 10 amount from dual union all select &#39;Feb&#39;, 16 from dual&quot;,
+      &quot;columns&quot;: [
+        {&quot;name&quot;: &quot;LABEL&quot;, &quot;heading&quot;: &quot;Month&quot;, &quot;dataType&quot;: &quot;varchar2&quot;},
+        {&quot;name&quot;: &quot;AMOUNT&quot;, &quot;heading&quot;: &quot;Orders&quot;, &quot;dataType&quot;: &quot;number&quot;}
+      ]
+    }]
+  }]
+}
+</code></pre>
+<p>Put the UI requests in a separate <a href="https://github.com/apexrest-dev/apexrest/blob/main/schemas/jev-design.schema.json">design file</a>, for example <code>design.json</code>. A single batch can address up to ten targets across pages. Use a separate target for each control, even when two controls share a type.</p>
+<pre><code class="language-json">{
+  &quot;version&quot;: 1,
+  &quot;targets&quot;: [{
+    &quot;page&quot;: 11,
+    &quot;target&quot;: &quot;region:volume&quot;,
+    &quot;request&quot;: &quot;Connect the monthly order counts with a single line.&quot;,
+    &quot;allow&quot;: [&quot;chart&quot;, &quot;cards&quot;, &quot;classicReport&quot;, &quot;interactiveReport&quot;]
+  }]
+}
+</code></pre>
+<pre><code class="language-sh">apexrest project scaffold --project /abs/app --spec-file bindings.json --design-file design.json --json
+</code></pre>
+<p>The MCP equivalent is <code>apexrest_project</code> with <code>action: &quot;scaffold&quot;</code>, <code>project</code>, <code>specFile</code> and <code>designFile</code>. The target must identify exactly one <code>region:id</code>, <code>item:NAME</code>, <code>button:id</code> or <code>facet:ITEM</code> in the supplied spec. Existing types are fixed by default. Only an explicit <code>allow</code> list of two to four compatible views can switch an unformatted two-column classic report without links, paging overrides or dialog refresh behavior. The first column is the label. Charts require a numeric second column. Switching never supplies or changes SQL. Preserve authentication, authorization, conditions, IDs and related behaviors in the approved spec.</p>
+<p>The <a href="https://docs.typesafe.ai/patterns/fan-out">parallel question pattern</a> puts view and setting decisions in one POST. The local code uses only settings for the chosen type. It validates the complete result before writing through the existing source journal. The result includes <code>choices</code>, <code>selection</code>, <code>sourceDigest</code> and <code>appliedSpec</code>, a project-relative path to the exact staged specification. Retain the staged spec for the next edit. Regenerating a page requires scaffold ownership and unchanged local sources. For other pages, use the read-only selection followed by the normal scoped editing workflow.</p>
+<p>In a compact MCP response, use <code>appliedSpec</code> and <code>sourceDigest</code> directly. The summary includes the applied settings, observations and comparison checks when they fit. If only <code>choicesCount</code> is present or you need the full probabilities and advice, use <code>apexrest_artifact_read</code> with <code>output.artifactId</code>. Never repeat a completed generation to retrieve details.</p>
+<h3 id="send-a-change-directly">Send a change directly</h3>
+<p>For a quick edit, pass the same object as <code>design</code> in <code>apexrest_project</code> or as JSON in <code>--design</code>. This avoids creating a new file for each instruction. Use just one of <code>design</code> and <code>designFile</code>. Both accept up to ten targets and 32 KiB. Only use inline input for public prompts when the command or tool history may be retained.</p>
+<p>For example, after generating the line chart above, send the following MCP arguments. Replace the three placeholders with the absolute project directory, the last <code>appliedSpec</code> and the last <code>sourceDigest</code>. The optional <code>expectedRevision</code> belongs inside the design. Supply it when editing a known render. A stale revision stops the call before Jev receives any input. The digest stays local.</p>
+<pre><code class="language-json">{
+  &quot;action&quot;: &quot;scaffold&quot;,
+  &quot;project&quot;: &quot;/absolute/project&quot;,
+  &quot;specFile&quot;: &quot;&lt;appliedSpec&gt;&quot;,
+  &quot;design&quot;: {
+    &quot;version&quot;: 1,
+    &quot;expectedRevision&quot;: &quot;&lt;sourceDigest&gt;&quot;,
+    &quot;targets&quot;: [
+      { &quot;page&quot;: 11, &quot;target&quot;: &quot;region:volume&quot;, &quot;request&quot;: &quot;Use vertical bars.&quot; }
+    ]
+  },
+  &quot;preview&quot;: &quot;start&quot;
+}
+</code></pre>
+<p>If a previous change has already been applied, inspect the latest spec and render before issuing a new request. An explicit revision check also works inside a design file.</p>
+<h3 id="one-request-for-several-controls">One request for several controls</h3>
+<p>When a user describes several changes together, put one <code>request</code> at the top level and supply a distinct public <code>subject</code> for each target. The subject identifies the relevant part of a sentence. A <code>visualHint</code> can separately identify a control in an image. Use only subjects and hints that can be shared with TypeSafe. Keep the actual IDs inside <code>target</code>. Each target must be present in the spec. The example assumes two existing reports.</p>
+<pre><code class="language-json">{
+  &quot;version&quot;: 1,
+  &quot;request&quot;: &quot;Show 8 rows per page for shipments and 27 for subscriptions.&quot;,
+  &quot;targets&quot;: [
+    { &quot;page&quot;: 15, &quot;target&quot;: &quot;region:shipments&quot;, &quot;subject&quot;: &quot;shipments&quot; },
+    { &quot;page&quot;: 16, &quot;target&quot;: &quot;region:subscriptions&quot;, &quot;subject&quot;: &quot;subscriptions&quot; }
+  ]
+}
+</code></pre>
+<p>Use either one shared request with subjects or an individual request per target. Include only controls that should change. For an edit, carry the previous <code>appliedSpec</code> forward as <code>specFile</code>. The next call can address a subset of its components. A weak decision on one dimension of a relative resize stops the whole write.</p>
+<p>When a request concerns a single textarea dimension, set <code>dimension</code> on the target to <code>height</code> (visible lines) or <code>width</code> (characters). This sends just one setting question and locks the other dimension locally. Omit <code>dimension</code> for a combined resize. For relative changes to a multiline input without this constraint, a separate question in the same API call identifies which dimensions to change. The plugin applies only the operations in that scope. It requires a confident operation or total for every selected dimension.</p>
+<pre><code class="language-json">{
+  &quot;version&quot;: 1,
+  &quot;targets&quot;: [
+    { &quot;page&quot;: 18, &quot;target&quot;: &quot;item:P18_NOTES&quot;, &quot;dimension&quot;: &quot;height&quot;, &quot;request&quot;: &quot;Double the visible lines. Keep the width.&quot; }
+  ]
+}
+</code></pre>
+<h3 id="switch-an-existing-chart-gallery-or-report">Switch an existing chart, gallery or report</h3>
+<p>Keep the original plain two-column <code>bindings.json</code> alongside the latest <code>appliedSpec</code>. To reconsider a generated view after inspecting its screenshot, set <code>specFile</code> to the latest <code>appliedSpec</code> and add <code>bindingsFile</code> to the new design document. List only acceptable alternatives in <code>allow</code>. The following example changes the view in the Orders example.</p>
+<pre><code class="language-json">{
+  &quot;version&quot;: 1,
+  &quot;bindingsFile&quot;: &quot;bindings.json&quot;,
+  &quot;targets&quot;: [{
+    &quot;page&quot;: 11,
+    &quot;target&quot;: &quot;region:volume&quot;,
+    &quot;request&quot;: &quot;Use a gallery with three cards per row.&quot;,
+    &quot;allow&quot;: [&quot;chart&quot;, &quot;cards&quot;],
+    &quot;screenshot&quot;: &quot;shots/orders.jpg&quot;
+  }]
+}
+</code></pre>
+<p>APEXREST first reconstructs the existing view from the original bindings and its current display values. This must reproduce the complete region in the supplied spec, including its query, submitted items, access rules, columns and any series. Extra behavior, changed bindings or a manually edited page block the switch. The renderer reuses the approved query and keeps changes to unrelated controls. The original bindings and the latest spec stay local. Keep <code>allow</code> and <code>bindingsFile</code> out of fixed-component edits.</p>
+<h3 id="start-a-preview-in-the-same-call">Start a preview in the same call</h3>
+<p>When local preview assets are already installed, add <code>preview: &quot;check&quot;</code> to the scaffold call for a SQLite preview check. Use <code>&quot;start&quot;</code> to serve the checked UI on loopback or <code>&quot;review&quot;</code> to open a one-use screenshot inbox as well. Review requires both opt-ins. This step uses installed assets only and cannot switch a connected Oracle preview into SQLite mode.</p>
+<pre><code class="language-sh">apexrest project scaffold --project /abs/app --spec-file bindings.json --design-file design.json --preview review --json
+</code></pre>
+<p>The CLI stays in the foreground while serving. Use a second terminal for <code>apexrest preview stop --project /abs/app --json</code>. In MCP the same server can remain open across edits. Inspect <code>preview.status</code>, <code>counts</code> and <code>applicationRevision</code>. The revision must match <code>sourceDigest</code>. The check covers all pages when the scope is uncertain, including changes to shared navigation. An exact page-only manifest narrows it to the changed pages. On a successful start, <code>preview.pages</code> lists relevant page URLs, <code>preview.reused</code> indicates server reuse and <code>preview.screenshotInbox.url</code> is available in review mode. Keep this temporary capability private. It is omitted from archived responses.</p>
+<p>When <code>preview: &quot;review&quot;</code> starts a fresh server, the local developer toolbar is hidden so that it cannot obscure fields in the screenshot. Reusing an existing server preserves its toolbar setting. Collapse the toolbar before capturing the screen if it covers the controls.</p>
+<p>The preview runs <strong>after</strong> the source commit. If the check reports findings, missing assets or a stale revision, retain the written files. Correct the issue and repeat only the preview on the current revision. Browser inspection, SQLcl validation and Oracle import each require separate evidence.</p>
+<h3 id="try-several-layouts-before-writing">Try several layouts before writing</h3>
+<p>On a 26.2 project with local preview assets, use <code>preview: &quot;draft&quot;</code> to see a generated screen without changing the configured application. Use <code>&quot;draft-review&quot;</code> for the same preview with the one-use local screenshot inbox. The latter requires the two TypeSafe opt-ins. The draft itself works offline when you omit both design inputs. A draft cannot take an <code>env</code>.</p>
+<pre><code class="language-sh">apexrest project scaffold --project /abs/app --spec-file bindings.json --design-file design.json --preview draft-review --json
+</code></pre>
+<p>The result has <code>status: &quot;draft&quot;</code> and <code>sourceChanged: false</code>. Check <code>preview.status</code> and <code>preview.counts</code>. Verify that <code>preview.applicationRevision</code> equals <code>draftRevision</code> before opening a page. Each draft gets a new loopback URL and a fresh in-memory SQLite database. The application source, scaffold ownership file and deployment revision remain unchanged.</p>
+<ol>
+<li>Reuse the returned <code>draftSpec</code> as <code>specFile</code>. Keep <code>preview: &quot;draft&quot;</code> or <code>&quot;draft-review&quot;</code> while iterating. Pass the new public instructions and reviewed images in <code>design</code>. If using <code>design.expectedRevision</code>, set it to <code>baseRevision</code>. This is the application&#39;s revision on disk. The spec filename separately binds the displayed draft and its inputs.</li>
+<li>To write the last checked draft, pass its <code>draftSpec</code> as <code>specFile</code> in a normal scaffold call with <code>preview: &quot;start&quot;</code>. Omit <code>design</code> and <code>designFile</code>. This makes no further provider call. The plugin regenerates the spec through the regular source journal. Compare the returned <code>sourceDigest</code> with the last <code>draftRevision</code>. The usual compiler and deployment workflow is still required.</li>
+<li>If the next change is already the final one, use the same <code>draftSpec</code> with the new <code>design</code> and <code>preview: &quot;start&quot;</code>. This writes the revised version directly and checks the saved files. Use the resulting <code>appliedSpec</code> and <code>sourceDigest</code> for subsequent changes.</li>
+</ol>
+<p>Drafts retain private local files in <code>.apexrest/drafts</code>. Keep this directory out of version control. Avoid editing or renaming a saved draft. Changed inputs, a modified preview tree or changed project sources can invalidate it. If that happens, inspect the current sources and make a fresh draft. A successful successor in the same MCP session retires its previous draft server. To close a specific CLI preview use <code>apexrest preview stop --project /abs/app --port 12345 --json</code> with the returned <code>preview.port</code>. Stopping a server preserves the draft files.</p>
+<p>The copy contains the application tree, excluding local preview state. Use standard scaffolding for applications above 2,048 files or 32 MiB. Keep credentials and unrelated files outside the application source. Drafts reject symbolic links, private paths and hard-linked inputs. In-memory previews use local seed data. Changes to forms and database state inside a preview do not carry over to another draft.</p>
+<h2 id="compare-the-ui-and-refine-it">Compare the UI and refine it</h2>
+<ol>
+<li>If the combined call already checked the current revision, inspect its diagnostics. Otherwise run <code>apexrest_preview action:check</code> with the changed page IDs and <code>expectedRevision</code> set to <code>sourceDigest</code>. Check all pages for a new app or uncertain scope.</li>
+<li>Start the local preview if needed. Open the returned page URL in the host browser. When the task permits image sharing, set <code>allowScreenshots</code> to <code>true</code> in this project. Crop to the component, inspect the pixels and save a PNG or JPEG under the project. Open a hidden control first when its state matters.</li>
+<li>For an optional browser-to-project transfer, use <code>apexrest preview start --project /abs/app --screenshot-inbox --json</code> or <code>apexrest_preview action:start screenshotInbox:true</code>. Open <code>screenshotInbox.url</code> in a separate browser tab. Choose reviewed images or fill <strong>Browser host input</strong> with a JSON array of base64 screenshots. Verify the thumbnails before saving. The page returns relative paths under <code>.apexrest/preview/screenshots</code>. It uses a separate loopback origin, closes after one save or ten minutes, and makes no provider request. Stop the preview when finished. Local screenshots persist until removed.</li>
+<li>For advice only, run the command below. For an edit, reuse the previous <code>appliedSpec</code> as <code>specFile</code> with a new design file. Remove <code>allow</code> when keeping the component. Use the actual screenshot path in place of <code>shots/orders.jpg</code>.
+For several controls on one screen, reuse the same <code>screenshot</code> path. Optionally add a short public <code>visualHint</code> such as <code>&quot;Bottom field labelled Notes&quot;</code> to each target. Each hint locates one control. Unique page IDs, application labels, or filenames are never inferred from the image. Keep the requested change in <code>request</code>.</li>
+<li>Check the resulting revision and capture the changed view again. Confirm uncertain properties in the rendered control, APEXlang or server metadata. The preview simulates rendering. Use the ordinary <a href="/apexrest/deployment/">deployment workflow</a> for an authorized target and verify its browser separately when requested.</li>
+</ol>
+<pre><code class="language-sh">apexrest docs select --project /abs/app --component chart --request &quot;Use vertical bars&quot; --screenshot shots/orders.jpg --json
+</code></pre>
+<pre><code class="language-json">{
+  &quot;version&quot;: 1,
+  &quot;targets&quot;: [{
+    &quot;page&quot;: 11,
+    &quot;target&quot;: &quot;region:volume&quot;,
+    &quot;request&quot;: &quot;Replace the line with vertical bars.&quot;,
+    &quot;screenshot&quot;: &quot;shots/orders.jpg&quot;
+  }]
+}
+</code></pre>
+<p>The image must be an ordinary project-local PNG or JPEG up to 4 MiB. Both dimensions must be 280–1568 pixels. The batch limit is 12 MiB and 8 megapixels. The client sends binary multipart data, refers to each distinct screenshot path once per design and rejects missing, stale or unsafe image inputs. The host controls the browser. The plugin neither installs a browser nor captures a desktop automatically.</p>
+<h2 id="interpret-the-result">Interpret the result</h2>
+<p>In a persistent host process, a direct Jev connection can remain idle for up to 60 seconds between edits. The provider can close the connection sooner. The first call can take longer. Proxy environments keep the existing fetch transport. A failed POST is never retried automatically.</p>
+<p>On a rejected scaffold decision, inspect the diagnostic code and the available <code>jevReason</code>, <code>jevStatus</code> and <code>jevApiDurationMs</code> fields. If the provider returned valid counters, <code>jevInputTokens</code> and <code>jevOutputTokens</code> remain available even when uncertainty or a late source change prevented the write. Use <code>estimatedCostUsd</code> only when present. A timeout without counters does not establish zero cost.</p>
+<p>When a single decision caused an uncertain result, <code>jevParameter</code> identifies the question and <code>jevProbability</code> and <code>jevConfidence</code> report its scores. These scores describe a model response. They are separate from measured accuracy. For a known chart with a screenshot, specify the intended replacement in text. The model assesses the old shape in a separate question in the same request.</p>
+<ul>
+<li><code>selection</code> records the provider, model, number of questions, request time, usage when available and any fallback. <code>inputUsdPerMillion</code> and <code>estimatedCostUsd</code> use the published <a href="https://docs.typesafe.ai/models">Jev 1.16.0 prices</a> at request start. The implementation uses $0.021 per million input tokens through December 31, 2026 UTC and $0.042 from January 1, 2027 UTC. Output tokens are free. Image tokens are included. This is a list-price estimate, excluding host, database and browser costs. Check provider billing for actual charges.</li>
+<li><code>review.observed</code> records visible properties separately from desired <code>settings</code>. <code>checks</code> compares them with <code>match</code>, <code>different</code> or <code>verify</code>. <code>issue</code> and <code>advice</code> give a local next step. A <code>focus</code> box in a reference response suggests a crop. It cannot prove a property, and never authorizes a click or deployment.</li>
+<li>On a whole-screen request without <code>component</code> and with <code>limit</code> above one, <code>review.visible</code> lists additional pixel-based detections. These can differ from the requested components in <code>results</code>. Each list has a separate limit. For faster single-target review, pass <code>limit: 1</code> or an explicit component.</li>
+<li>A main choice needs probability at least 0.65 and reported confidence at least 0.50. In a compound request, each additional type needs a probability of at least 0.95 for inclusion and confidence of at least 0.50. A strong individual match can still appear when the primary type is ambiguous. Additional visual detections need a Noul probability of at least 0.95. These are selection thresholds. Measure actual accuracy against independently written expectations.</li>
+<li>General text selection can fall back to local search. Fixed-component and visual requests can return empty results with a reason. A failed or inconclusive required decision stops the design before writing any page. Narrow the request, use a closer crop or supply an explicit local spec. Never lower a safety check to complete a visual edit.</li>
+</ul>
+<h2 id="reproduce-the-development-measurement">Reproduce the development measurement</h2>
+<p>Run from the repository root with preview assets installed. Start with a new, empty destination. These commands create synthetic local files and do not call Oracle. Only <code>--live</code> sends the included UI requests to TypeSafe and incurs usage charges. The benchmark reads <code>TYPESAFE_API_KEY</code> or the ignored <code>.env.typesafe.local</code> at the repository root.</p>
+<pre><code class="language-sh">apexrest project init .apexrest/bench/jev-seed --template blank-app --alias JEV32LAB --profile 26.2 --json
+node scripts/bench/run.mjs scripts/bench/jev.ts --batch --repeat=5 --tag=example
+node scripts/bench/run.mjs scripts/bench/jev.ts --live --batch --repeat=5 --tag=example
+node scripts/bench/run.mjs scripts/bench/jev-summary.ts --tag=example
+</code></pre>
+<p>Use <code>--edit</code> for a second pass, <code>--images=REVIEWED_DIR</code> with <code>--live --edit</code> to send approved synthetic JPEG files named <code>11.jpg</code> through <code>20.jpg</code>, and <code>--combined</code> on the offline batch for one unstructured lookup. Omit <code>--batch</code> for separate pages. Set <code>--tag=NAME</code> for a distinct run. Logs go to ignored <code>docs/evidence/jev32</code>. Compare medians on the same host and inspect every failure, exact setting, source digest and preview result.</p>
+<p>The summary groups matching task and run numbers. Use <code>--offset=5</code> for a second block of five repetitions. Start a fresh tag for different tasks or after a failure. The analyzer rejects duplicate trials, failures, different fixture or seed digests, and mismatched 3.2 outputs. For a version comparison, run the same benchmark and case files in a separate clean checkout of the control version, point the benchmark at the same empty starter and collect its versioned JSONL records under the same tag. Keep the same installed preview assets, resources, Node version and hardware. Use an isolated copy of the projects. The control never needs a credential.</p>
+<p>The offline arm receives the expected spec in advance. Independent requests use one selection per task and one shared materialization. A merged search makes one selection for the entire batch. The live arm issues one design request before the same guarded materialization and preview check. Times exclude project copying, host reasoning, browser capture, SQLcl and deployment. Treat the results as measurements of these operations only. See <a href="/apexrest/implementation-status/">verification status</a> for the observed scope.</p>
+<h3 id="compare-packaged-mcp-servers">Compare packaged MCP servers</h3>
+<p>Use the same empty starter as above, the checked repository plugin and a trusted copy of <code>plugins/apexrest-apex</code> from version 3.1.0. The comparison runs both local plugin executables. The assets directory must already contain the extracted 26.2 preview assets. Supply only individually reviewed synthetic JPEG files named <code>11.jpg</code> through <code>20.jpg</code>. Omit both <code>--live</code> and <code>--images</code> for offline controls only.</p>
+<pre><code class="language-sh">node scripts/bench/run.mjs scripts/bench/jev-host.ts --control=/abs/3.1/plugins/apexrest-apex --assets=/abs/preview/26.2 --live --images=/abs/reviewed --repeat=10 --tag=local
+</code></pre>
+<p>Each arm has a persistent stdio session with prewarming and usage reporting disabled. A fresh copy of the starter is prepared for each trial. The order reverses after each repetition. The timer includes MCP calls through the checked local preview URL, then the edit through the reused URL. It excludes session setup and shutdown. Offline controls use ten separate lookups, three groups, one merged lookup or prepared input alone. The 3.2 arm with Jev uses two provider calls per trial. Only this arm receives the key. The script compares revision digests between 3.2 arms, checks requested types and values, and records the result in <code>docs/evidence/jev32/host-local.json</code>. Use a fresh tag for each run. A failed trial stops the series.</p>
+<p>Add <code>--inline</code> to the live comparison to pass the Jev design directly and bind the second pass to the first revision. The standard file-based comparison prepares both design files outside the timer. Neither version measures how long the host spends constructing a brief or capturing screenshots.</p>
+<h3 id="compare-one-page-at-a-time">Compare one page at a time</h3>
+<p>Replace <code>--repeat=10</code> with <code>--individual</code> to run the same ten cases as ten separate projects per workflow. Each project starts with a single request and a full preview check. Its follow-up edits one component in the running preview. The Continue button points to Home because the separate project does not include page 11. Only the screenshot for the current task is supplied in the visual pass.</p>
+<p>The individual controls include one lookup per pass, one lookup for creation with reuse on edit (<code>31-reuse</code>) and preselected inputs without lookups. Each offline control receives the expected spec in advance. The live option makes 20 model calls for this comparison. Compare the sum of ten two-pass times as well as their median and the results for each page. The individual measurements include starting the preview and reusing it for the edit. The earlier single-page scaffold benchmark measures creation with a page check alone.</p>
+<h3 id="measure-time-to-a-draft-and-time-to-save">Measure time to a draft and time to save</h3>
+<p>Add <code>--drafts --inline</code> to a live packaged comparison with a new tag. It compares a merged search, reuse of the initial search, three groups for the ten-page case, a prepared draft and three Jev workflows. The Jev arms save both states, save only the second state, or preview both states and then save the last one. Ten repetitions or <code>--individual</code> make 60 provider calls in a successful series. Omit <code>--live</code>, <code>--inline</code> and <code>--images</code> for the offline controls.</p>
+<p>The script checks that the configured source still matches the starter after every draft. It compares the digest of each draft against the corresponding saved 3.2 application. The two preview times end at the checked URL. For drafts, <code>promotion.ms</code> separately measures the subsequent journaled write, full preview check and startup without a new model call. <code>throughSave</code> is the median including that operation. Keep these measurements separate when comparing with a workflow that writes on both passes.</p>
+<p class="source-link"><a href="https://github.com/apexrest-dev/apexrest/blob/main/docs/jev.md">View this page source</a></p></main></div><footer>APEXREST · Apache-2.0 · Source build 3.2.0 · Not an official Oracle or OpenAI product</footer></body></html>

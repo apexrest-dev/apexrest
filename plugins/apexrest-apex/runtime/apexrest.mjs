@@ -2,57 +2,65 @@
 import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);
 import {
   dispatch
-} from "./chunk-U7P345MC.mjs";
-import "./chunk-WC6WXKGS.mjs";
-import "./chunk-F7IDOMUX.mjs";
-import "./chunk-SDJAGWTG.mjs";
-import "./chunk-QGGOSBGM.mjs";
-import "./chunk-27OXIAJT.mjs";
+} from "./chunk-J47SJP27.mjs";
+import "./chunk-B57MZ5XJ.mjs";
+import "./chunk-KRFQJX4U.mjs";
+import "./chunk-VPGGBAH2.mjs";
+import "./chunk-VSKTYMG6.mjs";
+import "./chunk-2UXFIIN4.mjs";
 import {
   internalOperations,
   schemas,
   toolCatalog
-} from "./chunk-QNBFPR5E.mjs";
-import "./chunk-FVMKNTGJ.mjs";
+} from "./chunk-4BJCHHOL.mjs";
+import "./chunk-IONRYNQR.mjs";
+import {
+  prewarmCompiler
+} from "./chunk-F7VXTPFS.mjs";
 import {
   executeJob,
   failQueuedJob
-} from "./chunk-OKXXW5AP.mjs";
-import {
-  prewarmCompiler
-} from "./chunk-ONMGK7ZX.mjs";
-import "./chunk-3IFMVVR6.mjs";
-import "./chunk-DTVNRPQI.mjs";
+} from "./chunk-VZ7C6MXG.mjs";
+import "./chunk-WCJHXDFL.mjs";
+import "./chunk-2WSBDMUP.mjs";
+import "./chunk-D5GKZIIB.mjs";
+import "./chunk-KDEB7BHF.mjs";
+import "./chunk-H4XXGVXT.mjs";
+import "./chunk-Z2EGVJK3.mjs";
+import "./chunk-5YHFIZP6.mjs";
 import {
   setPreviewOwner
-} from "./chunk-3WR3RAM7.mjs";
+} from "./chunk-QUCMI5LL.mjs";
 import "./chunk-PHTDK5HR.mjs";
-import "./chunk-UVZMCQPX.mjs";
-import "./chunk-L57NMNRN.mjs";
-import "./chunk-PSE636YS.mjs";
-import "./chunk-BFGXVQ3U.mjs";
-import "./chunk-BPTW4JJ7.mjs";
-import "./chunk-KJO24LR7.mjs";
-import "./chunk-NLVDIKDR.mjs";
-import "./chunk-OXFVBWRJ.mjs";
-import "./chunk-C5O6GZQJ.mjs";
-import "./chunk-CPNZOC6X.mjs";
-import "./chunk-4MXBFZ4T.mjs";
-import "./chunk-IKYSRIAX.mjs";
-import "./chunk-4YVRZHAN.mjs";
-import "./chunk-MT47VMY7.mjs";
+import "./chunk-PHS35Y35.mjs";
+import "./chunk-BBN7UREP.mjs";
+import "./chunk-L6YA6KX2.mjs";
+import "./chunk-AKTUATR4.mjs";
+import "./chunk-KAVOFZRP.mjs";
+import "./chunk-PRW46OIX.mjs";
+import "./chunk-TJJKN4R4.mjs";
+import "./chunk-GV23VLGE.mjs";
+import "./chunk-LUGPVOJB.mjs";
+import "./chunk-SNZA445Z.mjs";
+import "./chunk-2L4MDFTM.mjs";
+import "./chunk-RG3GLVHK.mjs";
+import "./chunk-A25X47LK.mjs";
+import "./chunk-Q4KSO6XS.mjs";
+import "./chunk-V7UDRSFE.mjs";
 import "./chunk-X2WCE2OT.mjs";
-import "./chunk-ZB56NDBC.mjs";
-import "./chunk-LM3OHVUB.mjs";
-import "./chunk-E5WYI4HS.mjs";
-import "./chunk-L5A2YFTA.mjs";
+import "./chunk-VMZOCFVW.mjs";
+import "./chunk-ZDR6YJUN.mjs";
+import "./chunk-ORCYZTID.mjs";
+import "./chunk-U6H22PJL.mjs";
+import "./chunk-6CFHBQDL.mjs";
+import "./chunk-IQJ7F2EJ.mjs";
 import {
   loadProject
-} from "./chunk-PMB2KA5B.mjs";
-import "./chunk-6U4EFBOS.mjs";
-import "./chunk-ZMXOEL7W.mjs";
+} from "./chunk-GLADIMS7.mjs";
+import "./chunk-TYVKYRGK.mjs";
+import "./chunk-6BX3QKN4.mjs";
 import "./chunk-QJ7QJMYG.mjs";
-import "./chunk-GYCYDSSF.mjs";
+import "./chunk-WNEH6APA.mjs";
 import {
   Fault,
   failure
@@ -99,6 +107,7 @@ var booleans = /* @__PURE__ */ new Set([
   "saved",
   "workingCopy",
   "includeUnresolved",
+  "screenshotInbox",
   "reset",
   "all"
 ]);
@@ -206,11 +215,22 @@ function help() {
       "Read a result ID, grammar:production-name, component: ID or pattern: ID.",
       "Follow nextOffset using --offset; catalog navigationOffset recovers all dependency links."
     );
+  if (key === "project.scaffold")
+    lines.push(
+      "",
+      "Use --design-file or --design JSON for up to ten public Jev requests. Keep SQL and identifiers in --spec-file.",
+      "Reuse the returned appliedSpec as --spec-file for later display edits. No deployment is performed.",
+      "--preview check checks the saved revision. start serves it locally. review also opens a local screenshot inbox.",
+      "--preview draft or draft-review serves an isolated copy without writing project source. Omit --env.",
+      "Reuse draftSpec in draft mode to iterate. Omit draft mode and design to save it without another model call.",
+      "Preview findings are separate from a successful write. Retry only the preview if it fails."
+    );
   if (key === "docs.select")
     lines.push(
       "",
       "Select components from concise page needs. Uses project decisionApi settings, otherwise local retrieval.",
-      "Only the supplied request and public catalog descriptions are sent to OpenAI. Final APEXlang is built by the host."
+      "OpenAI receives the request and public descriptions. TypeSafe Jev (26.2) selects components and display settings.",
+      "Jev --component tunes an existing type. --screenshot sends one reviewed local PNG/JPEG only with allowScreenshots."
     );
   if (key === "panel.status")
     lines.push(
@@ -355,14 +375,14 @@ try {
     }
   } else if (argv[0] === "--broker") {
     if (argv.length !== 2) throw new Fault("INVALID_INPUT", "Invalid internal broker request.", 2);
-    const { runBroker } = await import("./chunk-RQRJQLAC.mjs");
+    const { runBroker } = await import("./chunk-CJZ7LTN7.mjs");
     const project = await loadProject(argv[1]);
     await runBroker(project, dispatch);
     prewarmCompiler(project.root);
     await new Promise(() => void 0);
   } else if (argv[0] === "mcp") {
     if (argv.length !== 1) throw new Fault("INVALID_INPUT", "mcp accepts no arguments.", 2);
-    const { startMcp } = await import("./chunk-IMEXF46G.mjs");
+    const { startMcp } = await import("./chunk-BRFMYPQY.mjs");
     await startMcp();
   } else {
     const selectedOp = argv[0] === "--version" ? { op: "version", start: 1 } : selected;
@@ -386,10 +406,11 @@ try {
             const files = [value];
             while (argv[i + 1] && !argv[i + 1].startsWith("--")) files.push(argv[++i]);
             input[name] = files;
-          } else if (name === "confirmation" || name === "requests" || name === "operations" || name === "statements" || name === "components" || name === "entries" || name === "request" && ["project.recipe", "project.author", "project.context"].includes(selectedOp.op) || name === "query" && selectedOp.op === "lov.edit") {
+          } else if (name === "confirmation" || name === "requests" || name === "operations" || name === "statements" || name === "components" || name === "design" || name === "entries" || name === "request" && ["project.recipe", "project.author", "project.context"].includes(selectedOp.op) || name === "query" && selectedOp.op === "lov.edit") {
             try {
               input[name] = JSON.parse(value);
             } catch {
+              if (name === "design") throw new Fault("INVALID_INPUT", "Design must be a JSON object.", 2);
               throw new Fault(
                 "INVALID_INPUT",
                 name === "requests" ? "Metadata requests must be a JSON array of scoped requests." : "Confirmation must be a JSON object bound to the reviewed plan digest.",
@@ -408,9 +429,9 @@ try {
         else throw new Fault("INVALID_INPUT", `Unexpected argument: ${token}`, 2);
       }
     }
-    const servesPreview = ["preview.start", "compose.workflow", "compose.resume"].includes(selectedOp.op);
+    const servesPreview = ["preview.start", "compose.workflow", "compose.resume"].includes(selectedOp.op) || selectedOp.op === "project.scaffold" && ["start", "review", "draft", "draft-review"].includes(String(input.preview));
     if (servesPreview) setPreviewOwner("cli");
-    let result = selectedOp.op === "ship" ? await (await import("./chunk-JYJCXGKK.mjs")).shipThroughBroker(input, dispatch) : void 0;
+    let result = selectedOp.op === "ship" ? await (await import("./chunk-A6MDJGFE.mjs")).shipThroughBroker(input, dispatch) : void 0;
     if (!result) {
       result = await dispatch(selectedOp.op, input);
       if (selectedOp.op === "ship" && input.mode === "apply" && result.data && typeof result.data === "object")
@@ -418,7 +439,7 @@ try {
     }
     console.log(JSON.stringify(result, null, argv.includes("--json") ? 0 : 2));
     process.exitCode = result.exitCode;
-    if (result.ok && servesPreview && (selectedOp.op === "preview.start" || result.data?.preview))
+    if (result.ok && servesPreview && (selectedOp.op === "preview.start" || (selectedOp.op === "project.scaffold" ? result.data?.preview?.url : result.data?.preview)))
       process.stderr.write("Preview running. Press Ctrl+C to stop.\n");
   }
 } catch (e) {

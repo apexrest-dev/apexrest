@@ -1,5 +1,5 @@
 # APEXREST for Codex and Claude Code
-Source version 3.1.0. See implementation status for verification limits.
+Source version 3.2.0. See implementation status for verification limits.
 
 - [Overview](https://apexrest-dev.github.io/apexrest/)
 - [Features](https://apexrest-dev.github.io/apexrest/features/)
@@ -11,6 +11,7 @@ Source version 3.1.0. See implementation status for verification limits.
 - [Existing applications](https://apexrest-dev.github.io/apexrest/existing-app/)
 - [Local preview](https://apexrest-dev.github.io/apexrest/local-preview/)
 - [Component catalog](https://apexrest-dev.github.io/apexrest/component-catalog/)
+- [Jev UI decisions](https://apexrest-dev.github.io/apexrest/jev/)
 - [Pattern catalog](https://apexrest-dev.github.io/apexrest/pattern-catalog/)
 - [Public APEXlang templates](https://apexrest-dev.github.io/apexrest/internet-template-sources/)
 - [Testing](https://apexrest-dev.github.io/apexrest/testing/)

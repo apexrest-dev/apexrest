@@ -240,6 +240,10 @@ ${sql('select id, title, start_date, end_date, css from events')}
             columnMapping {
                 geometryColumn: GEOMETRY
             }
+            tooltip {
+                advancedFormatting: true
+                htmlExpression: "&TITLE!HTML."
+            }
         )
     )
 )
@@ -453,6 +457,8 @@ test('calendar regions feed FullCalendar from SQL and maps draw offline', async 
   assert.equal((map.match(/class="apex-local-map-point"/g) ?? []).length, 3);
   assert.equal((map.match(/class="apex-local-map-shape"/g) ?? []).length, 1);
   assert.match(map, /data-tip="Cities\tAustin"/);
+  assert.match(map, /data-tip="Places\tBerlin"/);
+  assert.doesNotMatch(map, /TITLE!HTML/);
   assert.match(map, /No mappable rows \(the map has no layers\)/);
 
   const result = checkApplication({ sourceDir: app, assetsDir: assets });

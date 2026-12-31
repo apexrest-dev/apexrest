@@ -1,6 +1,203 @@
 # Implementation status
 
-The current source and bundled plugin version is **3.1.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
+The current source and bundled plugin version is **3.2.0**. The current contract is described in [architecture](architecture.md), [testing](testing.md) and the [acceptance matrix](acceptance.json).
+
+## Jev UI decisions on APEX 26.2
+
+The [optional TypeSafe route](jev.md) offers 21 native component choices, with bounded settings on 12 of them. One request can tune ten scaffold targets. A separate image opt-in permits review of individual project-local screenshots. A failed required decision stops the design before any source write.
+
+On ten synthetic English and Ukrainian tasks, Jev 1.16.0 selected the intended component and requested display settings on 10/10 independent text calls. It returned the requested change on 10/10 follow-ups with the component supplied. Twenty additional parameter checks covered 13 requested settings and seven cases that had to stay unchanged. All twenty matched. These are small development cases.
+
+The first blind pass recognized 9/10 components from local preview and 9/10 from Oracle. On the initial Oracle screenshots it returned six expected settings, correctly identified a calendar whose requested times were missing, and left three cases unclear. A more precise description of sortable classic reports improved component recognition on the same images to 10/10. The screenshot batch for edits used a corrected calendar and an open date control. It identified nine prior settings and proposed 10/10 intended changes. A screenshot could not establish the exact text area row count. The first repeated visual trial stopped on one uncertain decision. Restricting explicit row counts to the numbers in the request improved that case. These repeat measurements reuse the original inputs.
+
+A second English and Ukrainian set described goals such as following weekly trends and booking a courier for 14:30. The ten new requests reused these screens with the settings from the previous edits. Both unbound text selection and unbound selection with the current screen gave the intended type and settings on all ten requests. The visual pass recognized ten existing types and nine existing values. A single additional call for all ten bound targets reproduced the expected application digest. Its preview and offline SQLcl validation passed. All 21 calls together used 120,532 input tokens (about $0.002531). These are new prompts on known screens.
+
+### Compound requests and follow-up edits
+
+For general selection without predefined bindings, ten development prompts requested 22 component types in total. The tuned selector found all 22 with 21 exact bundles of settings. A second set of ten unfamiliar prompts initially returned 19 of 21 requested types. With revised wording the latter set still scored 19/21, missing a map and an event calendar. Neither set produced extra types. Overall, 17/20 requests matched in full. An ambiguous count of recent orders was left unresolved.
+
+After refining the criteria, repeating the same 20 prompts gave 43/43 types, 42/43 exact setting bundles and 19/20 complete responses. Another 20 previously unused English and Ukrainian prompts returned all 39 intended types and setting bundles with no extra types on the first attempt. The repeated set reflects tuning on known examples. Neither sample estimates general accuracy.
+
+In a separate test the host supplied public subjects for known bindings. Ten shared English and Ukrainian requests gave the expected settings on 24/24 targets. The same ten requests with reviewed screenshots also matched on 24/24 targets. The ten materializations passed local SQLite preview checks with zero errors and warnings. Together these twenty calls used 81,206 input tokens. These results test assignment of settings to subjects. They do not measure unrestricted component discovery.
+
+Ten relative edits matched the expected local values, including three fields sharing one screenshot. In one case Jev chose to double the height and add four characters to the width. The local renderer changed a 37-character, nine-line text area to 41 characters and 18 lines. The batch also passed an offline SQLcl compiler check and local preview. The combined scaffold command can check the saved revision, start a local preview and open a one-use screenshot inbox. Later page-only checks use the committed change manifest.
+
+In a separate visual editing test Jev switched six reports, charts and card galleries using approved Oracle screenshots. Four new screenshots from local preview guided a second change on the same pages. All ten prior component types and requested replacements matched. Both generated revisions passed SQLcl and local preview, and the host browser showed all ten replacements. The original SQL remained unchanged. These additional revisions stayed local.
+
+### Two-pass generation time
+
+Each pass covered ten independent tasks, one local source operation and one page-scoped preview check. The second Jev pass included ten reviewed Oracle screenshots. The offline controls received the intended spec in advance. The older renderer lacks several of the new settings. The 3.2 offline control produced the same application digests as the Jev arm on both passes.
+
+The 3.1 search returned the exact Oracle inventory contract ID in its first 16 results for four initial requests and three edits. The merged lookup covered three initial targets and six edit targets. Recipes and example pages can also provide the component, so these counts only measure exact ID retrieval. In the generation benchmark six bindings permitted a choice among compatible views. The other four fixed the control type. All ten required display decisions. The separate unbound selection tests above cover choice of type.
+
+| Workflow | First pass | Changes | Paired total |
+| --- | ---: | ---: | ---: |
+| 3.1, ten local searches per pass | 4.470 s | 4.515 s | 9.029 s |
+| 3.2, ten local searches per pass | 1.177 s | 1.125 s | 2.302 s |
+| 3.2, one Jev request per pass | 1.008 s | 1.325 s | 2.254 s |
+| 3.1, one merged search per pass | 1.312 s | 1.052 s | 2.401 s |
+
+These are medians of ten runs in two blocks with reversed order. Each total uses the sum of corresponding runs before taking the median. All 200 Jev target decisions matched the expected settings. All 60 variable view choices were correct. Visual review recognized 95/100 component types and 85/100 previous settings on repeated images. The two-pass median was 4.01× faster than ten separate 3.1 searches. All ten pairs exceeded 2×. Against a single merged 3.1 lookup or ten optimized 3.2 lookups with preselected specs, the ratios were 1.07× and 1.02×. Neither offline control interpreted the screenshots. The twenty Jev requests used 341,863 input tokens, an estimated $0.007179 at the December 2026 price. A separate batch of ten text-only edits with known components took 970 ms at the median.
+
+An earlier series measured 6.237 s in 3.1 with separate searches, 1.734 s with a merged search and 1.802 s with Jev. The small gap against merged search changed direction across runs. Network and host variation matter at this scale.
+
+For individual page generation across 50 samples per arm, the medians were 606 ms in 3.1 and 461 ms with Jev (1.31×). A separate initial trial started a new process per task. The sums for ten tasks were 24.470 s and 7.251 s, with six tasks exceeding 2×. See the [benchmark protocol](jev.md#reproduce-the-development-measurement). Timing excludes host reasoning, browser capture, project copying, SQLcl and deployment.
+
+### Packaged plugin over MCP
+
+The Windows stdio comparison used the repository 3.1.0 bundle and the 3.2.0 build, Node 24.21.0, installed preview assets and ten synthetic tasks. The ten independent searches represent ten separate tasks. The 3.1 work skill recommends a maximum of three lookups per change. For a single brief covering all ten pages, the merged and grouped controls better reflect that guidance. Each arm ran ten two-pass trials in alternating order. The first call sequence wrote ten pages, checked the full application and started SQLite preview. The second wrote changes, checked the affected pages and reused the same server. Only Jev processed screenshots. The comparison used the same saved Oracle crops across trials. Connection startup, project copies, host reasoning, browser capture, compiler and deployment time were excluded.
+
+| Searches per pass | MCP calls for both passes | Median total |
+| --- | ---: | ---: |
+| 3.1, ten independent searches | 26 | 9.519 s |
+| 3.1, three grouped searches | 12 | 3.969 s |
+| 3.1, one merged search | 8 | 2.804 s |
+| 3.1, preselected input with no search | 6 | 2.133 s |
+| 3.2, ten independent searches | 22 | 2.701 s |
+| 3.2, one Jev batch per pass | 2 | 2.421 s |
+
+The inline design and screenshot workflow took 1.135 s and 1.296 s per pass (medians). The median of paired totals was 3.93× faster than 3.1 with separate searches, 1.64× faster than 3.1 with three grouped searches and 1.16× faster than a merged lookup. All ten pairs against 3.1 with separate searches exceeded 2×. Applying a prepared spec without a lookup was faster. The two 3.2 workflows produced matching source digests throughout. All 200 requested setting bundles matched. From the repeated screenshots Jev recognized 98/100 prior components and 88/100 prior settings. The 20 provider calls used 341,855 input tokens, an estimated $0.007179.
+
+The 3.2 offline path also became faster. The catalog reuses normalized words within one verified index, reads independent documents concurrently and resolves already selected IDs directly. The median for two passes over 26 local requests fell from 372 ms to 44 ms per search. All 52 sets of results and example pages matched by digest. In the packaged comparison, Jev with batching was 1.12× faster than the optimized 3.2 workflow with separate lookups. The 3.93× gain over 3.1 includes improvements to the catalog, writing, preview and number of tool calls.
+
+The measured gap varied across runs. Earlier inline comparisons with ten separate 3.1 lookups and one Jev batch per pass gave 6.898 s and 2.365 s (2.92×), then 9.557 s and 2.403 s (3.98×). Before the catalog improvement the latter series took 8.879 s on 3.2 with ten separate lookups. Separate interrupted runs included a visual timeout and a low-confidence choice for the second chart. No failed request was automatically retried. The ten-pair results are from completed runs.
+
+### One page per project
+
+The [individual MCP comparison](jev.md#compare-one-page-at-a-time) ran each of the ten cases in a separate project for each workflow. It measured creation with full preview startup, then one edit with a page check and server reuse. The Jev workflow used one text call and one call with a saved Oracle screenshot per project. Offline workflows received the expected input spec. The order alternated by case.
+
+| Workflow | MCP calls per project | Median two-pass time | Sum over ten projects |
+| --- | ---: | ---: | ---: |
+| 3.1, search on both passes | 8 | 2.077 s | 23.982 s |
+| 3.1, search only on creation | 7 | 1.590 s | 20.189 s |
+| 3.1, preselected input | 6 | 1.169 s | 12.056 s |
+| 3.2, search on both passes | 4 | 0.914 s | 11.461 s |
+| 3.2, preselected input | 2 | 0.768 s | 7.937 s |
+| 3.2, Jev text then image | 2 | 1.221 s | 12.802 s |
+
+With one search per pass in 3.1 the median improvement was 1.70×. Reusing the initial lookup for the edit in 3.1 reduced that advantage to 1.30×. Only one of ten pairs reached 2× against either search workflow. Local 3.2 with preselected input was faster than Jev. All three 3.2 workflows produced the same sources on both passes of every case. The 60 trials had zero preview errors and warnings. Jev selected all 20 requested settings and recognized ten prior types and nine prior values. Its 20 calls used 38,824 input tokens, an estimated $0.000815. In an earlier comparison both versions had a first edit lookup above 25 s without Jev, and one Jev edit took 5.35 s. The corresponding medians for the reuse and Jev workflows were 1.601 s and 1.217 s.
+
+### Time to a draft and time to save
+
+The [draft comparison](jev.md#measure-time-to-a-draft-and-time-to-save) used 80 two-pass trials over the ten-page set and 70 in separate one-page projects. Each workflow ran ten paired trials in alternating order. Totals are medians of paired sums. A draft generates the application in a private directory, checks it and returns a running SQLite preview. The configured source remains unchanged until a normal journaled write. Each saved 3.2 application matched its corresponding preview by digest. These are elapsed times through the MCP responses, excluding host reasoning, browser capture, SQLcl and import.
+
+| Workflow | First preview, ten pages | Both previews | Through save | First preview, one page | Both previews | Through save |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3.1, one search on each pass | 1.256 s | 2.079 s | 2.079 s | 0.849 s | 1.452 s | 1.452 s |
+| 3.1, reuse first search | 1.220 s | 1.829 s | 1.829 s | 0.849 s | 1.126 s | 1.126 s |
+| 3.2, local search and prepared spec | 0.677 s | 1.303 s | 1.303 s | 0.332 s | 0.607 s | 0.607 s |
+| 3.2, prepared drafts | 0.193 s | 0.373 s | 0.989 s | 0.140 s | 0.268 s | 0.547 s |
+| Jev, save both versions | 0.929 s | 1.926 s | 1.926 s | 0.553 s | 1.090 s | 1.090 s |
+| Jev, draft then save the edit | 0.425 s | 1.546 s | 1.546 s | 0.401 s | 0.951 s | 0.951 s |
+| Jev, two drafts and a separate save | 0.451 s | 1.097 s | 1.732 s | 0.354 s | 0.838 s | 1.130 s |
+
+Using Jev on both drafts improved the median time to the first checked preview by 2.78× and 2.40× for ten pages and one page respectively against a 3.1 search on each pass. At this stage 9/10 batch pairs and 8/10 single-page pairs reached 2×. Version 3.1 had already saved the first version. Across both previews the ratios were 1.89× and 1.73×. With a direct save on the second pass the total gains were 1.34× and 1.53× against a search on each pass, or 1.18× and 1.18× against a reused search. These results do not establish a general doubling of end-to-end speed.
+
+In the completed trials, each Jev route matched all 200 requested setting bundles on the ten-page set and all 20 on the single-page set. The two-draft route recognized 100/100 types and 90/100 values on the repeated Oracle screenshots and 10/10 types and 9/10 values on individual pages. Twenty calls for this route consumed 341,870 input tokens in batches and 38,821 on individual pages. At the test rate these cost about $0.007179 and $0.000815. Saving a checked draft added no provider call.
+
+The following means use the [December 2026 input rate](https://docs.typesafe.ai/models). The ten-page workflow shared a request across ten targets. The one-page workflow used a separate request per page. Estimates cover provider usage only. At the scheduled January 2027 rate they double.
+
+| Draft workload | Mean creation cost | Mean screenshot edit cost | Mean cost for both |
+| --- | ---: | ---: | ---: |
+| One project with ten pages | $0.00011573 | $0.00060220 | $0.00071793 |
+| One project with one page | $0.00001645 | $0.00006508 | $0.00008152 |
+
+The first attempt at the single-page comparison stopped after 33 complete trials. During the visual edit of page 15, Jev did not provide a confident report row count. The plugin blocked the change. The full comparison restarted with the same requests, thresholds and code. Its medians exclude the interrupted run. The total usage estimate includes all 28 requests from that attempt.
+
+An earlier series measured 2.57× and 2.38× to the first preview, and 1.25× and 1.43× through a direct save on the second pass. In a separate comparison without Jev, reusing verified asset and source parsing within one operation reduced draft latency from 138.25 to 125.1 ms for one page and from 188.4 to 164.05 ms for ten pages. Each size used one warm-up pair and ten timed pairs with alternating order. All 20 improved and produced the same source digests.
+
+### Individual edits in a running preview
+
+Ten sequential changes alternated between three charts and a date picker. The benchmark started a separate local MCP session for each workflow and kept the preview running. Each change came from the last state. Every workflow produced the same application digest after each of the ten changes. Each offline control received a prepared spec. The Jev arms received the previous spec, the previous source revision and the change in an inline design. Initial creation and screen capture are outside this measurement.
+
+| Workflow | Median per change | Ten changes | MCP calls |
+| --- | ---: | ---: | ---: |
+| 3.1, one search | 660 ms | 9.657 s | 40 |
+| 3.1, known settings | 374 ms | 3.831 s | 30 |
+| 3.2, one local search | 542 ms | 8.105 s | 20 |
+| 3.2, known settings | 268 ms | 2.633 s | 10 |
+| 3.2, Jev text | 521 ms | 6.983 s | 10 |
+| 3.2, Jev with a previous screenshot | 1,657 ms | 22.104 s | 10 |
+
+Both Jev arms chose the intended settings on all ten changes. Jev also recognized all ten previous controls and nine previous settings. Median API time was 230 ms for text and 1,339 ms with an image. The earlier series with the default connection handling took 738 ms and 683 ms per change respectively. These runs happened at different times. Network variation can outweigh the effect of local changes.
+
+A separate transport comparison alternated request order and included five pauses longer than five seconds. The median for ten small text requests fell from 421 ms with default fetch to 187 ms with a reusable connection. In ten image pairs the medians were 263 ms and 213 ms. Connection reuse was faster in seven image pairs. These are API times only. The client does not replay a failed request automatically. An individual edit has no demonstrated twofold gain.
+
+The SQLite preview now initializes its internal tables and views in a single transaction. A ten-pair comparison on 40 objects measured median initial setup at 169.0 ms before and 8.1 ms after the change. On reopen it measured 273.7 ms and 8.1 ms. The comparison checked the schema and database integrity. A repository test injected a failure to verify rollback. These figures cover only SQLite initialization.
+
+### Ten consecutive edits with fresh screenshots
+
+One local preview page contained two charts and two date pickers. Each of ten English or Ukrainian instructions changed two to four settings. In the visual workflow the host captured and inspected the current page before each request and inspected the last render as well. Each screenshot went to Jev once for the controls in that request. The host supplied stable bindings and public subjects. Both Jev workflows chose 30/30 settings, and the image workflow recognized 30/30 prior types and 30/30 prior settings. The seven workflows produced identical application sources after every step. The preview checks reported no errors or warnings.
+
+| Workflow | MCP calls | Median per edit | Total time for ten edits |
+| --- | ---: | ---: | ---: |
+| 3.1, one search per control | 60 | 1,675 ms | 15.934 s |
+| 3.1, one search per edit | 40 | 885 ms | 8.674 s |
+| 3.1, known settings | 30 | 469 ms | 4.708 s |
+| 3.2, one search per control | 40 | 1,460 ms | 13.893 s |
+| 3.2, known settings | 10 | 324 ms | 3.342 s |
+| 3.2, Jev text | 10 | 576 ms | 5.813 s |
+| 3.2, Jev with the current screen | 10 | 603 ms | 6.496 s |
+
+Compared with a 3.1 lookup per control, total plugin time improved by 2.74× for text and 2.45× with screenshots. Ten text edits and eight visual edits individually reached 2×. Against a single 3.1 lookup per edit the total gains were 1.49× and 1.34×. Applying an already prepared spec was faster. The ten text requests used 10,272 input tokens (about $0.000216), and the ten with images used 80,189 (about $0.001684). These measurements include selection, writing and running or reusing the checked preview. They exclude initial creation, host reasoning, browser capture, manual inspection, compilation and import.
+
+Two preliminary runs stopped before a write on uncertain chart and date choices respectively. The selector now distinguishes the desired chart from the existing one and asks separately which date control should include time. A diagnostic with 53 date choices matched all 53 with and without images. The completed sequence reused the original tasks.
+
+The pre-draft bundle repeated the ten edits with the same reviewed images, checking every previous source digest before using a screenshot. All seven workflows reproduced the files of the fresh-capture sequence. Each Jev workflow selected 30/30 values and the visual pass recognized all 30 previous types and settings. The visual pass took 6.694 s for all ten edits. This was 2.32× faster than 3.1 with separate searches (15.520 s) and 1.26× faster than 3.1 with one search per edit (8.429 s). The text-only Jev pass took 5.660 s. The optimized local 3.2 search with prepared settings took 5.415 s. Replaying a verified image is separate from making a new browser observation.
+
+### Ten consecutive edits with drafts
+
+The [3.2 demo and supporting data](https://github.com/apexrest-dev/apexrest/tree/main/media/jev-3.2) include both film layouts and the [per-edit measurements](https://github.com/apexrest-dev/apexrest/blob/main/media/jev-3.2/benchmark/edits.csv). The offline checker recalculates both comparisons, input estimates and the figures shown in the film. The animated card example illustrates a separate relative edit.
+
+The host repeated the two-chart and two-date sequence with nine workflows, this time inspecting a new browser capture of the draft at each step. The initial state and ten revisions matched across all nine workflows. In the eighth revision Jev changed one of two donut charts to a pie and switched which date field had a time picker. It retained the second donut. The browser showed all eleven states. Both the text and visual draft workflows chose 30/30 requested values. The visual workflow recognized 30/30 prior types and 30/30 prior values.
+
+| Workflow | Median per edit | Ten edits | Separate save | Total after initial creation |
+| --- | ---: | ---: | ---: | ---: |
+| 3.1, search per component | 1,048 ms | 10.198 s | Included | 10.198 s |
+| 3.1, search per edit | 571 ms | 5.776 s | Included | 5.776 s |
+| 3.1, prepared settings | 311 ms | 3.183 s | Included | 3.183 s |
+| 3.2, prepared settings | 235 ms | 2.344 s | Included | 2.344 s |
+| Jev, save each visual edit | 560 ms | 5.727 s | Included | 5.727 s |
+| Jev, text drafts | 400 ms | 3.965 s | 0.315 s | 4.280 s |
+| Jev, visual drafts | 452 ms | 4.788 s | 0.300 s | 5.088 s |
+
+With one final write, the visual drafts were 2.00× faster than one 3.1 search per component and 1.14× faster than a shared search per edit. Before that write five of ten individual visual edits reached 2× against the per-component workflow. With initial creation included, the visual drafts took 5.828 s, and the same two 3.1 workflows took 14.191 s and 8.910 s. Each had only one initial creation. These results exclude browser interaction and human review. Ten visual edits used 80,196 input tokens and ten text edits used 10,272. Both final writes matched the last draft. SQLcl validated the saved visual project with zero warnings. This sequence ran locally without import.
+
+A separate repeat with the optimized bundle reused the reviewed images after verifying every source digest. Visual drafts plus a final save took 5.065 s compared with 10.891 s for separate 3.1 searches and 5.980 s for one search per edit. Text drafts and a final save took 3.870 s. The visual draft workflow selected 30/30 settings and recognized 30/30 prior types and 30/30 prior values. This repeat made no new browser observations.
+
+### Oracle and browser observations
+
+The Windows Podman TEST application used Oracle APEX 26.2.0, MMD `26.2.0+3479` and SQLcl `26.3.0.260.1620`. The initial compiler and full import succeeded. The browser confirmed that time labels were missing from timed month events. A page-only correction restored those labels. The ten-page follow-up import completed on the server. Its first comparison reported drift on five omitted defaults. After checking the exported source, normal recovery verified the ten pages from a live export without replay. See [comparison rules](apex-26.2.md).
+
+The host browser showed the edited charts, two cards per row, changed report page sizes, all-day calendar entries, ten text area rows, a date popup without time controls and a secondary button. The button opened the revenue page. Pagination advanced and returned to the first results. These observations cover one local deployment. The preview, repository tests and live provider results are separate evidence.
+
+On the ten edited Oracle screenshots, a neutral request initially yielded ten correct types and seven settings. Refining the criteria for secondary buttons and date picker icons raised the result to ten types and nine settings on those same images. Local preview screenshots after editing also gave ten types and nine settings. The remaining text area needed a browser check of its row count.
+
+### One screen with five changes
+
+The packaged plugin selected a chart, cards, a date picker, a text area and a button from one Ukrainian request. A follow-up asked for twice as many lines while retaining the field width. The first local preview trial doubled both dimensions. Asking which dimension to change before using the corresponding decisions raised the score from 11/20 to 20/20 in two repeats of the dimension checks.
+
+The isolated Oracle TEST application then received the original and revised versions of page 31 through two backed-up file imports. Both passed the primary comparison. The browser showed a line chart becoming bars, three cards per row becoming two, the time controls disappearing, four rows becoming eight with width held at 45, and a primary button becoming secondary. Jev identified the five visible types without extra controls on a final neutral screenshot review. All five initial settings and all five requested changes matched. Selection, initial generation, screenshot-assisted revision and final review took 355, 752, 937 and 412 ms respectively. The four calls used 38,386 input tokens, an estimated $0.000806 at the test rate. This single example excludes host reasoning, browser work, SQLcl and imports.
+
+### Package and local discovery
+
+An unsigned local archive of the 3.2.0 plugin matched all 3,682 files in the built compatibility distribution. From an extracted copy, both CLI and MCP reproduced the ten initial settings and the ten edits. Each preview check completed with zero errors and warnings. Both states of a separate 12-page demo also passed SQLcl validation and local preview checks.
+
+On Windows x64, native-only setup installed the extracted candidate in an isolated Codex profile. A fresh Codex app server (`0.180.0-alpha.5.1`) reported the enabled local version 3.2.0, six skills and 13 MCP tools. The advertised tool schemas included `design`, `designFile`, `preview` with `draft` and `draft-review`, `component` and `screenshot`. This check covered discovery only. No model turn or installation into the user's active profile was involved.
+
+An offline Linux container with Node 24.24.0 passed 1,503 repository tests across contracts, packaging, installers and units. Nine tests were skipped. Windows x64 with Node 24.21.0 passed 1,439 tests and skipped 58. The other 15 failed with `EPERM` when the tests tried to create symbolic links. Two earlier Windows runs exceeded the ten-second CLI test limit for the doctor command during concurrent validation. The separate CLI suite and the repeat of the full contract suite both passed this case with the original timeout. The repository plugin smoke check passed on both platforms. These development checks are separate from Oracle and browser observations.
+
+## Managed installation on Windows x64
+
+On Windows x64, `apexrest setup` installed the 3.1.0 checkout bundle, Node.js 24.21.0, Temurin 21.0.12.1 and SQLcl `26.3.0.260.1620`. A fresh Codex app server (`0.180.0-alpha.5.1`) listed the enabled plugin, six skills and 13 MCP tools.
+
+The installed CLI and stdio MCP server both matched the blank starter's 26.2 lock, compiled it offline without warnings and checked the Home and Login pages with the local preview runtime. The ORDS helper also compiled the starter offline with a separately installed Temurin 21 JDK and Oracle MMD `26.2.0+3479`. Standalone CodeScan reported zero warnings across 16 files but returned text instead of JSON, so APEXREST marked the advisory scan unavailable.
+
+These checks covered local installation and discovery. Fresh native-host qualification and browser behavior remain open.
+
+The local Windows test host runs Podman Desktop 1.31.0 with client 6.2.0 and server 6.2.1 on WSL 2. Oracle AI Database 26ai Free reported 23.26.4.0.0 in `FREEPDB1`. The APEX registry reported 26.2.0 with status `VALID` and APEXlang `26.2.0+3479`. ORDS reported 26.3.2.r3291616. Both host ports were bound to IPv4 loopback.
+
+SQLcl connected as the test schema. A separate JDBC check confirmed the workspace administrator's credentials through the APEX API. The APEX sign-in form and static version file both returned HTTP 200. This check covered the local services. It did not import an application, sign in through a browser or qualify the 26.2.1 patch.
 
 ## npm package 3.1.0
 

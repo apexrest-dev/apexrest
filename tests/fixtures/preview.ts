@@ -207,6 +207,7 @@ export async function workspace(
   files: Record<string, string> = {},
   /** Extra `wwv_flow_imp_shared.create_*` calls appended to the synthetic theme export. */
   extraThemeSql = '',
+  baseThemeSql = THEME_SQL,
 ) {
   const root = await mkdtemp(path.join(tmpdir(), 'apexrest-preview-'));
   // Windows releases file handles shortly after close; retry instead of failing the cleanup.
@@ -220,7 +221,7 @@ export async function workspace(
   await writeFile(
     zip,
     zipSync({
-      'apex/core/themes/f8842.262.sql': strToU8(THEME_SQL + extraThemeSql),
+      'apex/core/themes/f8842.262.sql': strToU8(baseThemeSql + extraThemeSql),
       'apex/images/libraries/apex/minified/desktop_all.min.js': strToU8('window.apex=window.apex||{};'),
       'apex/images/themes/theme_42/26.2/css/Core.min.css': strToU8('.t-Region{}'),
       'apex/images/libraries/monaco-editor/skip.js': strToU8('not extracted'),

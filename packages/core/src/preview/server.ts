@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import type { Duplex } from 'node:stream';
 import { loadApplication, statSignature, str, type ApxComponent, type ApxParseCache } from './apexlang.ts';
-import { loadAssets, type ApexAssets } from './assets.ts';
+import { loadAssets, type ApexAssets, type AssetCache } from './assets.ts';
 import { rejectUpgrade } from './websocket.ts';
 import { messagesScript, RUNTIME_CSS, RUNTIME_JS } from './client.ts';
 import {
@@ -201,6 +201,12 @@ class IncoherentLoad extends Error {
   }
 }
 
+/** One local check may prime the next start. No sessions, database handles,
+ * renderer state or diagnostics cross that boundary. */
+export type PreviewPreparation = AssetCache & {
+  checked?: { app: ReturnType<typeof loadApplication>; files: ApxParseCache };
+};
+
 export class PreviewServer {
   readonly options: PreviewOptions;
   readonly assets: ApexAssets;
@@ -227,11 +233,13 @@ export class PreviewServer {
   loadTimings: LoadTimings | undefined;
   #loadError?: string | undefined;
 
-  constructor(options: PreviewOptions) {
+  constructor(options: PreviewOptions, preparation?: PreviewPreparation) {
     this.options = { ...options, sourceDir: path.resolve(options.sourceDir) };
     let db: LocalDatabase | undefined;
     try {
-      this.assets = loadAssets(options.assetsDir);
+      this.assets = loadAssets(options.assetsDir, preparation);
+      if (preparation?.checked?.app.root === this.options.sourceDir)
+        this.#cache = new Map(preparation.checked.files);
       // Connected mode keeps only preview-internal state in SQLite, so it starts empty and unseeded.
       const file =
         options.database ??
@@ -263,6 +271,7 @@ export class PreviewServer {
         },
         onSource: (file) => this.#sourceMessage(file),
       });
+      if (preparation) preparation.checked = { app: this.renderer.app, files: this.#cache };
     } catch (error) {
       try {
         db?.close();
@@ -304,7 +313,9 @@ export class PreviewServer {
     timings.parsedFiles = app.parsedFiles?.length ?? 0;
     // Integrity recheck, for correctness only: a file parsed now must still have the signature the
     // snapshot recorded; otherwise it changed while this load read it and the load is not coherent.
-    for (const relative of app.parsedFiles ?? []) {
+    // At startup recheck all files, including pages reused from a previous
+    // check. Incremental reloads keep their existing changed-file scope.
+    for (const relative of this.#signatures.size ? (app.parsedFiles ?? []) : snapshot.keys()) {
       let current: string | undefined;
       try {
         current = statSignature(path.join(this.options.sourceDir, relative));
@@ -1029,11 +1040,14 @@ export class PreviewServer {
 }
 
 /** Renders every page once without a browser and returns the collected diagnostics. */
-export function checkApplication(options: PreviewOptions & { pages?: string[] }): {
+export function checkApplication(
+  options: PreviewOptions & { pages?: string[] },
+  preparation?: PreviewPreparation,
+): {
   pages: { id: string; name: string; bytes: number; error?: string }[];
   diagnostics: Diagnostic[];
 } {
-  const preview = new PreviewServer({ ...options, database: options.database ?? ':memory:' });
+  const preview = new PreviewServer({ ...options, database: options.database ?? ':memory:' }, preparation);
   try {
     const renderer = preview.renderer;
     const ids = options.pages?.length

@@ -9,7 +9,7 @@ import { APEX_DOWNLOAD_URL, APEX_FULL_VERSION, defaultAssetsDir, loadAssets, set
 import { loadApplication } from './apexlang.ts';
 import { localGaps } from './gaps.ts';
 import { pageContext } from '../edit/patch.ts';
-import { recordRevision, revisionOf } from '../revision.ts';
+import { recordRevision, revisionOf, sourceInventories } from '../revision.ts';
 import {
   describeReviewComment,
   listReviewComments,
@@ -19,7 +19,7 @@ import {
 } from './review.ts';
 import type { Diagnostic } from './render.ts';
 import { connectOracle } from './oracle/connect.ts';
-import { checkApplication, PreviewServer } from './server.ts';
+import { checkApplication, PreviewServer, type PreviewPreparation } from './server.ts';
 import {
   onPreviewShutdown,
   otherPreviews,
@@ -30,18 +30,26 @@ import {
 } from './registry.ts';
 
 const running = new Map<string, PreviewServer>();
+const inboxes = new WeakMap<PreviewServer, () => void>();
+const drafts = new WeakSet<PreviewServer>();
+// Internal operation state. Never accepted from CLI or MCP input or included in results.
+type PreviewRun = PreviewPreparation & { draftOf?: string };
 onPreviewShutdown(async () => {
   for (const [source, server] of [...running]) await stopServer(source, server);
 });
 const DIAGNOSTICS_LIMIT = 60;
 
 /** Explicit sourceDir, else apexrest.json application.sourceDir, else a folder that holds application.apx. */
-async function resolveSource(root: string, explicit: string | undefined): Promise<string> {
+async function resolveSource(
+  root: string,
+  explicit: string | undefined,
+  loaded?: ProjectContext | null,
+): Promise<string> {
   let source = explicit ? path.resolve(root, explicit) : undefined;
   if (!source) {
     try {
-      const ctx = await loadProject(root);
-      source = path.resolve(ctx.root, ctx.config.application.sourceDir);
+      const ctx = loaded === undefined ? await loadProject(root) : loaded;
+      source = ctx ? path.resolve(ctx.root, ctx.config.application.sourceDir) : path.resolve(root);
     } catch {
       source = path.resolve(root);
     }
@@ -74,14 +82,15 @@ async function projectSource(ctx: ProjectContext, physical: string) {
 async function projectData(
   root: string,
   sourceDir: string,
+  project?: ProjectContext | null,
 ): Promise<{ database?: string; seedDirs?: string[]; parsingSchema?: string }> {
   let ctx;
   try {
-    ctx = await loadProject(root);
+    ctx = project === undefined ? await loadProject(root) : project;
   } catch {
     return {};
   }
-  if (!(await projectSource(ctx, sourceDir))) return {};
+  if (!ctx || !(await projectSource(ctx, sourceDir))) return {};
   const owners = new Set(Object.values(ctx.config.environments).map((e) => e.parsingSchema));
   const owner = owners.size === 1 ? { parsingSchema: [...owners][0]! } : {};
   if (fs.existsSync(path.join(sourceDir, '.apex-local'))) return owner;
@@ -89,6 +98,19 @@ async function projectData(
     ...owner,
     database: path.join(ctx.root, '.apexrest', 'preview', 'preview.sqlite'),
     seedDirs: [path.resolve(ctx.root, ctx.config.database.migrationsDir), path.join(ctx.root, '.apex-local')],
+  };
+}
+
+// A draft uses the same local fixtures as the configured project but no shared
+// SQLite file, comments, revision receipt, or Oracle connection.
+async function draftData(root: string, original: string, project?: ProjectContext | null) {
+  if (!project || !(await projectSource(project, original)))
+    throw new Fault('SOURCE_DRIFT', 'The draft project no longer points to its original application.', 5);
+  const { seedDirs, parsingSchema } = await projectData(root, original, project);
+  return {
+    database: ':memory:',
+    seedDirs: seedDirs ?? [path.join(original, '.apex-local')],
+    ...(parsingSchema ? { parsingSchema } : {}),
   };
 }
 
@@ -106,10 +128,10 @@ function summarize(diagnostics: Diagnostic[]) {
 }
 
 /** Source features the preview never runs (read fresh, so edits after start are included). */
-function gapsFor(sourceDir: string, pages?: string[]) {
+function gapsFor(sourceDir: string, pages?: string[], loaded?: ReturnType<typeof loadApplication>) {
   let gaps;
   try {
-    gaps = localGaps(loadApplication(sourceDir)).filter(
+    gaps = localGaps(loaded ?? loadApplication(sourceDir)).filter(
       (gap) => !pages || gap.pageId === '0' || pages.includes(gap.pageId),
     );
   } catch {
@@ -123,16 +145,26 @@ function gapsFor(sourceDir: string, pages?: string[]) {
  * here (from the cached APEX distribution, or downloaded once) instead of returning an error that
  * only asks the caller to run setup.
  */
-async function assetsReady(assetsDir: string | undefined): Promise<void> {
+async function assetsReady(
+  assetsDir: string | undefined,
+  installedOnly: boolean,
+  preparation: PreviewPreparation,
+): Promise<void> {
   try {
-    loadAssets(assetsDir);
+    loadAssets(assetsDir, preparation);
     return;
   } catch {
-    // Not installed yet: set up below.
+    if (installedOnly)
+      throw new Fault(
+        'PREVIEW_ASSETS_MISSING',
+        'Set up preview assets before previewing the saved revision.',
+        3,
+        'blocked',
+      );
   }
   try {
     await previewSetup({ assetsDir });
-    loadAssets(assetsDir);
+    loadAssets(assetsDir, preparation);
   } catch (error) {
     throw new Fault('PREVIEW_ASSETS_MISSING', (error as Error).message, 3, 'blocked', {
       nextActions: [
@@ -173,10 +205,18 @@ export async function previewStart(
     sampleRows?: number | undefined;
     user?: string | undefined;
     toolbar?: boolean | undefined;
+    screenshotInbox?: boolean | undefined;
     env?: string | undefined;
     commit?: boolean | undefined;
   },
+  // A post-write preview must never replace a connected or incompatible live session.
+  checkedSource?: string,
+  preparation: PreviewRun = {},
 ) {
+  const { draftOf } = preparation;
+  const retainExisting = checkedSource !== undefined;
+  if (draftOf && (!retainExisting || !input.sourceDir || input.env || input.commit))
+    throw new Fault('INVALID_INPUT', 'A draft server needs an isolated, checked SQLite source.', 2);
   const commit = input.commit === true;
   if (commit && !input.env)
     throw new Fault(
@@ -184,10 +224,36 @@ export async function previewStart(
       "commit needs env: it commits requests to that environment's local Oracle database. The SQLite preview keeps its data anyway.",
       2,
     );
-  const sourceDir = await resolveSource(root, input.sourceDir);
-  await assetsReady(input.assetsDir);
-  const data = await projectData(root, sourceDir);
+  // Only a post-write start can reuse this read. Ordinary starts can spend
+  // time downloading assets and must still reload the project afterwards.
+  const project = retainExisting ? await loadProject(root) : undefined;
+  const sourceDir = await resolveSource(root, input.sourceDir, project);
+  if (retainExisting && sourceDir !== checkedSource)
+    throw new Fault(
+      'SOURCE_DRIFT',
+      'The project now points to a different application. Repeat the preview check.',
+      5,
+      'conflict',
+    );
+  const inboxProject = input.screenshotInbox
+    ? await (await import('../jev/inbox.ts')).captureProject(root, draftOf ?? sourceDir)
+    : undefined;
+  const describeStart = async (server: PreviewServer, reused: boolean) => {
+    const description = describe(server, reused, retainExisting);
+    if (!inboxProject) return description;
+    const { startInbox } = await import('../jev/inbox.ts');
+    const { url, expiresAt, stop } = await startInbox(inboxProject, draftOf ?? sourceDir);
+    inboxes.get(server)?.();
+    inboxes.set(server, stop);
+    return { ...description, screenshotInbox: { url, expiresAt } };
+  };
+  await assetsReady(input.assetsDir, retainExisting, preparation);
+  const data = draftOf
+    ? await draftData(root, draftOf, project)
+    : await projectData(root, sourceDir, project);
   const previous = running.get(sourceDir);
+  if (previous && (draftOf || drafts.has(previous)))
+    throw new Fault('PREVIEW_IN_USE', 'A preview draft already owns this folder.', 5, 'blocked');
   if (
     previous &&
     !input.reset &&
@@ -196,28 +262,43 @@ export async function previewStart(
     (previous.options.oracle?.environment ?? undefined) === input.env &&
     (previous.options.oracle?.commit === true) === commit
   )
-    return describe(previous, true);
+    return describeStart(previous, true);
+  if (previous && retainExisting)
+    throw new Fault(
+      'PREVIEW_IN_USE',
+      'A different preview is running. Inspect its status before switching.',
+      5,
+      'blocked',
+    );
   if (previous) await stopServer(sourceDir, previous);
   const oracle = input.env ? await connectOracle(root, input.env, undefined, { commit }) : undefined;
-  const reviewFile = await reviewFileFor(root);
-  const onLoad = await previewRevisionRecorder(root, sourceDir);
-  const server = new PreviewServer({
-    reviewFile,
-    ...(onLoad ? { onLoad } : {}),
-    ...(oracle ? { oracle } : {}),
-    ...(data.parsingSchema ? { parsingSchema: data.parsingSchema } : {}),
-    ...(data.seedDirs ? { seedDirs: data.seedDirs } : {}),
-    ...(data.database && !oracle ? { database: data.database } : {}),
-    sourceDir,
-    ...(input.assetsDir ? { assetsDir: input.assetsDir } : {}),
-    ...(input.port === undefined ? {} : { port: input.port }),
-    ...(input.reset ? { reset: true } : {}),
-    ...(input.sampleRows === undefined ? {} : { sampleRows: input.sampleRows }),
-    ...(input.user ? { user: input.user } : {}),
-    ...(input.toolbar === undefined ? {} : { toolbar: input.toolbar }),
-  });
+  const reviewFile = draftOf
+    ? reviewFilePath(path.dirname(sourceDir))
+    : project
+      ? reviewFilePath(project.root)
+      : await reviewFileFor(root);
+  const onLoad = draftOf ? undefined : await previewRevisionRecorder(root, sourceDir, project);
+  const server = new PreviewServer(
+    {
+      reviewFile,
+      ...(onLoad ? { onLoad } : {}),
+      ...(oracle ? { oracle } : {}),
+      ...(data.parsingSchema ? { parsingSchema: data.parsingSchema } : {}),
+      ...(data.seedDirs ? { seedDirs: data.seedDirs } : {}),
+      ...(data.database && !oracle ? { database: data.database } : {}),
+      sourceDir,
+      ...(input.assetsDir ? { assetsDir: input.assetsDir } : {}),
+      ...(input.port === undefined ? {} : { port: input.port }),
+      ...(input.reset ? { reset: true } : {}),
+      ...(input.sampleRows === undefined ? {} : { sampleRows: input.sampleRows }),
+      ...(input.user ? { user: input.user } : {}),
+      ...(input.toolbar === undefined ? {} : { toolbar: input.toolbar }),
+    },
+    preparation,
+  );
   await server.start();
   running.set(sourceDir, server);
+  if (draftOf) drafts.add(server);
   const address = new URL(server.url);
   registerPreview({
     port: Number(address.port),
@@ -226,7 +307,12 @@ export async function previewStart(
     sourceDir,
     ...(server.options.oracle ? { environment: server.options.oracle.environment } : {}),
   });
-  return describe(server, false);
+  try {
+    return await describeStart(server, false);
+  } catch (error) {
+    await stopServer(sourceDir, server);
+    throw error;
+  }
 }
 
 /**
@@ -235,10 +321,10 @@ export async function previewStart(
  * preview rendered next to validated, importing and deployed revisions. Best effort: recording
  * never affects rendering, and an older load's result never replaces a newer one.
  */
-export async function previewRevisionRecorder(root: string, sourceDir: string) {
+export async function previewRevisionRecorder(root: string, sourceDir: string, loaded?: ProjectContext) {
   let ctx;
   try {
-    ctx = await loadProject(root);
+    ctx = loaded ?? (await loadProject(root));
   } catch {
     return undefined;
   }
@@ -323,6 +409,8 @@ async function previewInventory(ctx: ProjectContext, known: Map<string, { signat
 }
 
 async function stopServer(sourceDir: string, server: PreviewServer): Promise<void> {
+  inboxes.get(server)?.();
+  inboxes.delete(server);
   let port: number | undefined;
   try {
     port = Number(new URL(server.url).port);
@@ -334,7 +422,14 @@ async function stopServer(sourceDir: string, server: PreviewServer): Promise<voi
   if (port !== undefined) unregisterPreview(port);
 }
 
-function describe(server: PreviewServer, reused: boolean) {
+/** Only this process's superseded draft can be retired implicitly. Never stop
+ * another CLI, a normal project preview, or a connected application. */
+export async function retireDraft(sourceDir: string) {
+  const server = running.get(sourceDir);
+  if (server && drafts.has(server)) await stopServer(sourceDir, server);
+}
+
+function describe(server: PreviewServer, reused: boolean, alreadyChecked = false) {
   return {
     url: server.url,
     reused,
@@ -354,7 +449,9 @@ function describe(server: PreviewServer, reused: boolean) {
         }
       : { mode: 'sqlite' },
     ...summarize(server.diagnostics()),
-    ...gapsFor(server.options.sourceDir),
+    // A combined scaffold already returns the gaps from the exact checked
+    // revision. Avoid parsing the application again for a discarded copy.
+    ...(alreadyChecked ? {} : gapsFor(server.options.sourceDir)),
   };
 }
 
@@ -528,19 +625,28 @@ export async function previewCheck(
     env?: string | undefined;
   },
   signal?: AbortSignal,
+  installedOnly = false,
+  preparation: PreviewRun = {},
 ) {
+  const { draftOf } = preparation;
+  if (draftOf && (!installedOnly || !input.sourceDir || input.env))
+    throw new Fault('INVALID_INPUT', 'A draft check requires an isolated SQLite source.', 2);
   function checkCancellation() {
     if (signal?.aborted) throw new Fault('CANCELLED', 'Preview check cancelled.', 6, 'cancelled');
   }
   checkCancellation();
-  const sourceDir = await resolveSource(root, input.sourceDir);
-  const project = await loadProject(root).catch(() => undefined);
+  const project = await loadProject(root).catch(() => null);
+  const sourceDir = await resolveSource(root, input.sourceDir, project);
   const ctx = project && (await projectSource(project, sourceDir)) ? project : undefined;
   const observe = async () => {
-    const app = revisionOf(await inventory(sourceDir));
-    if (!ctx) return { app, revision: app };
-    const { sourceInventory } = await import('../deploy.ts');
-    return { app, revision: revisionOf(await sourceInventory(ctx)) };
+    if (!ctx) {
+      const app = revisionOf(await inventory(sourceDir));
+      return { app, revision: app };
+    }
+    const { files, application } = await sourceInventories(ctx);
+    if (!application || !(await projectSource(ctx, sourceDir)))
+      throw new Fault('SOURCE_DRIFT', 'Application directory changed during preview.', 5, 'conflict');
+    return { app: revisionOf(application), revision: revisionOf(files) };
   };
   const initial = await observe();
   const requestedPages = input.pages ?? [];
@@ -584,25 +690,30 @@ export async function previewCheck(
       ...summarize(
         errors.map((p) => ({ level: 'error', page: p.id, message: p.error, code: 'PAGE_NOT_FOUND' })),
       ),
-      ...gapsFor(sourceDir, []),
+      ...gapsFor(sourceDir, [], selected),
     };
   }
-  await assetsReady(input.assetsDir);
-  const { seedDirs, parsingSchema } = await projectData(root, sourceDir);
+  await assetsReady(input.assetsDir, installedOnly, preparation);
+  const { seedDirs, parsingSchema } = draftOf
+    ? await draftData(root, draftOf, project)
+    : await projectData(root, sourceDir, ctx ?? null);
   checkCancellation();
   const oracle = input.env ? await connectOracle(root, input.env) : undefined;
-  const result = checkApplication({
-    sourceDir,
-    ...(oracle ? { oracle } : {}),
-    ...(parsingSchema ? { parsingSchema } : {}),
-    ...(seedDirs ? { seedDirs } : {}),
-    ...(input.assetsDir ? { assetsDir: input.assetsDir } : {}),
-    ...(pages ? { pages } : {}),
-    ...(input.sampleRows === undefined ? {} : { sampleRows: input.sampleRows }),
-    toolbar: false,
-  });
+  const result = checkApplication(
+    {
+      sourceDir,
+      ...(oracle ? { oracle } : {}),
+      ...(parsingSchema ? { parsingSchema } : {}),
+      ...(seedDirs ? { seedDirs } : {}),
+      ...(input.assetsDir ? { assetsDir: input.assetsDir } : {}),
+      ...(pages ? { pages } : {}),
+      ...(input.sampleRows === undefined ? {} : { sampleRows: input.sampleRows }),
+      toolbar: false,
+    },
+    preparation,
+  );
   const checkedPages = result.pages.filter((p) => !p.error).map((p) => p.id);
-  const gaps = gapsFor(sourceDir, checkedPages);
+  const gaps = gapsFor(sourceDir, checkedPages, preparation.checked?.app);
   const current = await observe();
   checkCancellation();
   if (initial.app !== current.app || initial.revision !== current.revision)
@@ -727,6 +838,8 @@ export async function previewDispatch(
 ) {
   const { action, ...input } = parsed as Record<string, never> & { action?: string };
   const selected = operation === 'preview' ? String(action) : operation.slice('preview.'.length);
+  if (input.screenshotInbox !== undefined && selected !== 'start')
+    throw new Fault('INVALID_INPUT', 'screenshotInbox applies only to preview start.', 2);
   if ((input as { commit?: boolean }).commit && selected !== 'start')
     throw new Fault('INVALID_INPUT', 'commit applies only to preview start with env', 2);
   switch (selected) {

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
-import { managedHome, parse, type ProjectContext } from './config.ts';
+import { managedHome, openAiKeyEnv, parse, type ProjectContext } from './config.ts';
 import { exists, readJson, withLock, writeJson } from './fs.ts';
 import { resourceRoot } from './project.ts';
 import { Fault } from './result.ts';
@@ -23,10 +23,7 @@ export const globalSettingsSchema = z.strictObject({
   decisionApi: z
     .strictObject({
       enabled: z.boolean().default(false),
-      apiKeyEnv: z
-        .string()
-        .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
-        .default('OPENAI_API_KEY'),
+      apiKeyEnv: openAiKeyEnv,
       timeoutMs: z.number().int().min(250).max(10000).default(3000),
     })
     .optional(),

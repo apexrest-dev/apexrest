@@ -150,9 +150,9 @@ const mercator = ([lon, lat]: Position): Position => {
   return [lon, (Math.log(Math.tan(Math.PI / 4 + (clamped * Math.PI) / 360)) * 180) / Math.PI];
 };
 
-/** `&COLUMN.` substitution with HTML-escaped values, as APEX applies to HTML expressions. */
+/** Both `&COLUMN.` and the scaffold's explicit `&COLUMN!HTML.` escape the column value. */
 function htmlSubstitute(template: string, row: Row): string {
-  return template.replace(/&([A-Za-z][\w$#]*)\./gu, (whole, name: string) => {
+  return template.replace(/&([A-Za-z][\w$#]*)(?:!HTML)?\./gu, (whole, name: string) => {
     const key = name.toUpperCase();
     return key in row ? esc(String(row[key] ?? '')) : whole;
   });

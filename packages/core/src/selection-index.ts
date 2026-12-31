@@ -11,6 +11,18 @@ export type SelectionEntry = {
 };
 export type SelectionCandidate = Omit<SelectionEntry, 'text'> & { summary: string; score: number };
 
+// Keep normalized words on the verified catalog revision only. A replacement index owns
+// a new object, and the request, its score and its summary are never cached.
+export function selectionTerms(id: string, title: string, text: string) {
+  const words = referenceStems(title);
+  return {
+    stems: new Set(referenceStems(`${id} ${title} ${text}`)),
+    titleText: ' ' + words.join(' ') + ' ',
+    titleStems: new Set(words),
+  };
+}
+type Searchable = SelectionEntry & { indexed?: ReturnType<typeof selectionTerms> };
+
 // Path segments that structure the inventory rather than name a component.
 const structural = new Set(['inventory', 'app', 'page', 'plugin-variants', 'template-component']);
 // Requests describe some components by what they do rather than by their Oracle name.
@@ -42,11 +54,7 @@ function componentNameBoost(id: string, phrase: string) {
 }
 
 /** Broad OR retrieval for prose requests; ordinary search keeps its stricter matching rule. */
-export function rankSelection(
-  entries: SelectionEntry[],
-  request: string,
-  version: string,
-): SelectionCandidate[] {
+export function rankSelection(entries: Searchable[], request: string, version: string): SelectionCandidate[] {
   const terms = referenceQueryTerms(request, 128);
   const phrase = stemmedReference(request);
   return entries
@@ -56,19 +64,19 @@ export function rankSelection(
         (entry.version === version || (!version.includes('@') && entry.version.split('@')[0] === version)),
     )
     .flatMap((entry) => {
-      const title = new Set(referenceStems(entry.title));
-      const all = new Set(referenceStems(`${entry.id} ${entry.title} ${entry.text}`));
+      const { stems, titleStems, titleText } =
+        entry.indexed ?? selectionTerms(entry.id, entry.title, entry.text);
       const matches = (stems: Set<string>) =>
         terms.filter((term) =>
           term.alternatives.some((alternative) => alternative.every((stem) => stems.has(stem))),
         );
-      const matched = matches(all);
+      const matched = matches(stems);
       if (!matched.length) return [];
       const score =
         componentNameBoost(entry.id, phrase) +
         matched.length * 100 +
-        matches(title).length * 200 +
-        (stemmedReference(entry.title).includes(phrase) ? 500 : 0) +
+        matches(titleStems).length * 200 +
+        (titleText.includes(phrase) ? 500 : 0) +
         (entry.kind === 'template' ? 20 : 0) +
         (entry.readiness === 'ready' ? 10 : 0);
       // The outbound summary is routing data, never a source document or application code.

@@ -1,8 +1,8 @@
 import { parseDocument, isAlias, isMap, isSeq, isScalar } from 'yaml';
-import { readFile, lstat, realpath } from 'node:fs/promises';
+import { readFile, lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
-import { contained, hash, exists } from '../fs.ts';
+import { containedPath, hash } from '../fs.ts';
 import { Fault } from '../result.ts';
 
 /**
@@ -94,8 +94,8 @@ export function validate<T>(schema: z.ZodType<T>, value: unknown): T {
 export async function safePath(root: string, relative: string) {
   if (path.isAbsolute(relative) || relative.split(/[\\/]/).includes('..'))
     throw new Fault('COMPOSER_PATH_UNSAFE', 'Expected a contained relative path.', 2);
-  const file = await contained(root, relative);
-  let probe = await realpath(root);
+  const { base, target: file } = await containedPath(root, relative);
+  let probe = base;
   for (const part of path.relative(probe, file).split(path.sep).filter(Boolean)) {
     probe = path.join(probe, part);
     let info;

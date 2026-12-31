@@ -85,6 +85,14 @@
       "group": "Build applications"
     },
     {
+      "slug": "jev",
+      "title": "Jev UI decisions",
+      "source": "docs/jev.md",
+      "lang": "en",
+      "key": "jev",
+      "group": "Build applications"
+    },
+    {
       "slug": "pattern-catalog",
       "title": "Pattern catalog",
       "source": "docs/pattern-catalog.md",

@@ -2157,6 +2157,22 @@
       ],
       "evidence": ["source and seed inventories", "page diagnostics and sample key metadata"],
       "budgetMs": null
+    },
+    {
+      "id": "A261-108",
+      "title": "Keep Jev design decisions outside an explicitly pinned 26.1 project",
+      "acceptance": ["JEV-01"],
+      "execution": "manual",
+      "surface": "cli",
+      "authorization": "read-only-or-local",
+      "steps": [
+        "Use an isolated 26.1 project with the TypeSafe provider enabled. Select a chart by text, then try a fixed component, a screenshot and a scaffold design file."
+      ],
+      "expected": [
+        "General selection stays local. The 26.2-only design and visual options do not contact the provider or change files. The original source profile and lock are unchanged."
+      ],
+      "evidence": ["profile and source digests", "fallback or diagnostic codes", "provider call counts"],
+      "budgetMs": null
     }
   ],
   "metrics": "quality-performance.json"

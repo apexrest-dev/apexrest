@@ -11,7 +11,14 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 test('MCP large project, job and status outputs retain usable status and paged results', async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), 'apexrest-output-'));
   const project = path.join(root, 'project');
-  const env = { ...process.env, APEXREST_HOME: path.join(root, 'managed') };
+  // This fixture verifies pagination and the synchronous validation error envelope.
+  // The 400 dummy files are not APEXlang. Never run the user's installed SQLcl on them.
+  const env = {
+    ...process.env,
+    APEXREST_HOME: path.join(root, 'managed'),
+    APEXREST_PREWARM: '0',
+    APEXREST_SQLCL: path.join(root, 'absent-fixture-sqlcl'),
+  };
   t.after(() => rm(root, { recursive: true, force: true }));
   const init = spawnSync(
     process.execPath,

@@ -2,6 +2,7 @@ import path from 'node:path';
 import { readdir, readFile } from 'node:fs/promises';
 import { componentExample, componentUsage, type PropertyUsage } from './component-examples.ts';
 import { resourceRoot } from './project.ts';
+import { parallelFiles } from './fs.ts';
 
 /** One property line of a 26.2 inventory contract. */
 interface ContractProperty {
@@ -98,7 +99,7 @@ export function parseContract(text: string, segments: string[]): Contract | unde
 
 async function load(): Promise<Contract[]> {
   const root = path.join(resourceRoot(), 'references', '26.2', 'documents', 'app');
-  const found: Contract[] = [];
+  const files: { file: string; segments: string[] }[] = [];
   const walk = async (dir: string, segments: string[]): Promise<void> => {
     let entries;
     try {
@@ -109,13 +110,15 @@ async function load(): Promise<Contract[]> {
     for (const entry of entries) {
       if (entry.isDirectory()) await walk(path.join(dir, entry.name), [...segments, entry.name]);
       else if (entry.name.endsWith('.md') && entry.name === `${segments.at(-1)}.md`) {
-        const contract = parseContract(await readFile(path.join(dir, entry.name), 'utf8'), segments);
-        if (contract) found.push(contract);
+        files.push({ file: path.join(dir, entry.name), segments });
       }
     }
   };
   await walk(root, []);
-  return found;
+  const found = await parallelFiles(files, async ({ file, segments }) =>
+    parseContract(await readFile(file, 'utf8'), segments),
+  );
+  return found.filter((c) => c !== undefined);
 }
 
 interface Label {

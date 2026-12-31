@@ -9,6 +9,76 @@ import {
 } from '../../packages/core/src/apexlang-equivalence.ts';
 import { inventory } from '../../packages/core/src/fs.ts';
 
+test('26.2 UI defaults require the exact native component, setting and retained values', () => {
+  const examples = [
+    [
+      'region',
+      'cards',
+      'componentAppearance',
+      'gridColumns: 2',
+      'layout: grid',
+      'layout: float',
+      'gridColumns: 3',
+    ],
+    [
+      'region',
+      'classicReport',
+      'reportLayout',
+      'numberOfRows: 10',
+      'numberOfRowsType: staticValue',
+      'numberOfRowsType: itemValue',
+      'numberOfRows: 5',
+    ],
+    [
+      'region',
+      'calendar',
+      'settings',
+      'startDateColumn: STARTED',
+      'showTime: false',
+      'showTime: true',
+      'startDateColumn: ENDED',
+    ],
+    ['pageItem', 'datePicker', 'settings', '', 'showTime: false', 'showTime: true', 'timeFormat: 24Hour'],
+    [
+      'button',
+      '',
+      'appearance',
+      'buttonTemplate: @/text',
+      'hot: false',
+      'hot: true',
+      'buttonTemplate: @/icon',
+    ],
+  ] as const;
+  for (const [kind, type, group, retained, setting, different, change] of examples) {
+    const make = (key: string, field: string, keep: string = retained) => {
+      const body = [keep, field].filter(Boolean).join('\n');
+      return [
+        'page 1 (',
+        key + ' control (',
+        type ? 'type: ' + type : 'buttonName: CONTINUE',
+        ...(body ? [group + ' {', body, '}'] : []),
+        ')',
+        ')',
+        '',
+      ].join('\n');
+    };
+    const actual = make(kind, '');
+    const expected = make(kind, setting);
+    const result = compareApexlangSource(expected, actual);
+    assert.equal(result.equivalent, true, setting);
+    assert(result.rules.some((rule) => rule.includes(group + '.' + setting.split(':')[0] + ':')));
+    assert.equal(compareApexlangSource(make(kind, different), actual).equivalent, false);
+    assert.equal(compareApexlangSource(expected, make(kind, '', change)).equivalent, false);
+    assert.equal(compareApexlangSource(make(kind, setting + '\n' + setting), actual).equivalent, false);
+    assert.equal(compareApexlangSource(make('unrelated', setting), make('unrelated', '')).equivalent, false);
+    if (type)
+      assert.equal(
+        compareApexlangSource(expected.replace(type, 'other'), actual.replace(type, 'other')).equivalent,
+        false,
+      );
+  }
+});
+
 const item = (layout: string, type = 'selectList') => `page 1 (
     title: Exact title
     pageItem P1_QUALIFICATION (

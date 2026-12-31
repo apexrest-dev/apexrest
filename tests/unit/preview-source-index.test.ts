@@ -4,7 +4,12 @@ import { mkdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadApplication, type ApxParseCache } from '../../packages/core/src/preview/apexlang.ts';
 import { affectedPages, apxSignatures, changedFiles } from '../../packages/core/src/preview/source-index.ts';
-import { PreviewServer } from '../../packages/core/src/preview/server.ts';
+import {
+  checkApplication,
+  PreviewServer,
+  type PreviewPreparation,
+} from '../../packages/core/src/preview/server.ts';
+import { loadAssets } from '../../packages/core/src/preview/assets.ts';
 import { workspace } from '../fixtures/preview.ts';
 
 const LOV = `lov statuses (
@@ -35,6 +40,81 @@ const PAGE3 = `page 3 (
 )
 `;
 const strip = (value: unknown) => JSON.parse(JSON.stringify(value));
+
+test('a checked preview primes a start without sharing the renderer, diagnostics or SQLite state', async (t) => {
+  const { app, assets } = await workspace(t);
+  const options = { sourceDir: app, assetsDir: assets, database: ':memory:' };
+  const inputs: PreviewPreparation = {};
+  const result = checkApplication(options, inputs);
+  assert.deepEqual(Object.keys(result).sort(), ['diagnostics', 'pages']);
+  const prior = inputs.checked!;
+  const theme = inputs.installed!.assets;
+  const first = new PreviewServer(options, inputs);
+  t.after(() => first.stop());
+  assert.equal(first.loadTimings?.parsedFiles, 0);
+  assert.equal(first.renderer.app.pages.get('1'), prior.app.pages.get('1'));
+  assert.notEqual(first.renderer.app, prior.app);
+  assert.equal(first.assets, theme);
+  first.db.db.exec('create table session_only (id integer)');
+  first.renderer.diagnose('warning', 'test-only finding');
+  const second = new PreviewServer(options, inputs);
+  t.after(() => second.stop());
+  assert.notEqual(first.db, second.db);
+  assert.equal(
+    second.db.db.prepare("select name from sqlite_master where name='session_only'").get(),
+    undefined,
+  );
+  assert(!second.diagnostics().some((d) => d.message === 'test-only finding'));
+  const separate = await workspace(t);
+  const other = new PreviewServer(
+    { sourceDir: separate.app, assetsDir: separate.assets, database: ':memory:' },
+    inputs,
+  );
+  t.after(() => other.stop());
+  assert.notEqual(other.renderer.app.pages.get('1'), prior.app.pages.get('1'));
+  assert.notEqual(other.assets, theme);
+  assert.equal(other.assets.dir, separate.assets);
+});
+
+test('check to start rereads equal-length page, theme and manifest changes even with restored mtimes', async (t) => {
+  const { app, assets } = await workspace(t);
+  const options = { sourceDir: app, assetsDir: assets, database: ':memory:' };
+  const inputs: PreviewPreparation = {};
+  const page = path.join(app, 'pages/p00001-home.apx');
+  const theme = path.join(assets, 'theme.json');
+  const manifest = path.join(assets, 'manifest.json');
+  const stamp = new Date('2025-01-01T10:00:00Z');
+  for (const file of [page, theme, manifest]) await utimes(file, stamp, stamp);
+  checkApplication(options, inputs);
+  const prior = inputs.checked!.app;
+  const first = inputs.installed!.assets;
+  const replace = async (file: string, old: string, change: string) => {
+    const raw = await readFile(file, 'utf8');
+    const updated = raw.replace(old, change);
+    assert.notEqual(updated, raw);
+    assert.equal(Buffer.byteLength(updated), Buffer.byteLength(raw));
+    await writeFile(file, updated);
+    await utimes(file, stamp, stamp);
+  };
+  await replace(page, 'title: Home', 'title: Desk');
+  await replace(theme, 'Standard', 'Replaced');
+  const second = loadAssets(assets, inputs);
+  assert.notEqual(second, first);
+  assert.match(JSON.stringify(second.theme), /Replaced/);
+  assert.equal(loadAssets(assets, inputs), second);
+  await replace(manifest, second.manifest.apexVersion, 'X'.repeat(second.manifest.apexVersion.length));
+  const third = loadAssets(assets, inputs);
+  assert.notEqual(third, second);
+  assert.notEqual(third.manifest.apexVersion, second.manifest.apexVersion);
+  const server = new PreviewServer(options, inputs);
+  t.after(() => server.stop());
+  assert.equal(server.loadTimings?.parsedFiles, 1);
+  assert.notEqual(server.renderer.app.pages.get('1'), prior.pages.get('1'));
+  assert.equal(server.renderer.app.pages.get('1')?.props.title, 'Desk');
+  await rm(theme);
+  assert.throws(() => loadAssets(assets, inputs));
+  assert.throws(() => new PreviewServer(options, inputs));
+});
 
 test('a cached reload parses only changed files and equals a clean full load', async (t) => {
   const { app } = await workspace(t, {
